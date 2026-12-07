@@ -1,0 +1,38 @@
+"""이번 판의 명령 하나.
+자리재배치가 연구보다 먼저다. 둘 다 아니면 쉼, 아니면 연주.
+LLM 은 자리재배치·연구일 때만 부른다."""
+from services.prediction.orchestra import should_ask
+
+
+def _research_why(weak, retired):
+    bits = []
+    for seat in weak or []:
+        bits.append(f"{seat['title']} {seat['name']} 최근 {round(seat['rate'] * 100)}%")
+    for why in (retired or {}).values():
+        bits.append(str(why))
+    return ' · '.join(bits)
+
+
+def choose(skip, ask, weak, retired, research_ready, busy=False, brief='', regime=None):
+    """→ {'name', 'why'}. ask 는 자리재배치 조건(낮은 승률, 3연패, 또는 최근 30판의 연패 반복)."""
+    if ask:
+        return {'name': '자리재배치', 'why': '최근 승률이 낮거나 3연패, 또는 연패가 반복됨'}
+    if busy and brief:
+        return {'name': '연구', 'why': brief}
+    sensed = regime or {}
+    if research_ready and sensed.get('name') == '규칙':
+        return {'name': '연구', 'why': sensed.get('why') or '반복되는 그림'}
+    if research_ready and (weak or retired):
+        return {'name': '연구', 'why': _research_why(weak, retired) or '약한 자리'}
+    if skip:
+        return {'name': '쉼', 'why': '모인 색의 자리 성적이 58~62% 구간'}
+    return {'name': '연주', 'why': '자리 표가 모인 색으로 친다'}
+
+
+def from_context(ctx, retired, research_ready, busy=False, brief=''):
+    """tracker.command_context() 와 연구 쪽 상태로 명령을 고른다."""
+    ctx = ctx or {}
+    ask = should_ask(ctx.get('rate'), ctx.get('since') or 0, ctx.get('streak') or 0,
+                     bool(ctx.get('streak_asked')), ctx.get('bursts') or 0)
+    return choose(bool(ctx.get('skip')), ask, ctx.get('weak') or [], retired or {},
+                  research_ready, busy, brief, ctx.get('regime'))

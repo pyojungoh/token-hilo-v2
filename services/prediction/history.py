@@ -1,0 +1,77 @@
+"""예측 히스토리 표: 회차마다 예측·실제·적중, 그 시점 연승/연패, 분석기별 투표와 적중."""
+from services.prediction.vote import tally as count_votes
+
+
+def _final_reason(r):
+    method = r.get('method')
+    if method == 'orchestra':
+        return (r.get('orchestra') or {}).get('why')
+    if method in ('day', 'recent'):
+        return (r.get('recency') or {}).get('why')
+    if method == 'tail':
+        return (r.get('tail') or {}).get('reason')
+    if method == 'ride':
+        return (r.get('ride') or {}).get('reason')
+    if method == 'supervise':
+        return (r.get('supervisor') or {}).get('reason')
+    if method == 'intervene':
+        return (r.get('intervene') or {}).get('reason')
+    return (r.get('final') or {}).get('reason')
+
+
+def _tally(rec):
+    """저장된 투표 수가 없으면(예전 기록) 당시 투표한 분석기만으로 다시 센다 (나중에 채운 투표 제외)."""
+    return rec.get('tally') or count_votes([v for v in rec['votes'] if not v.get('late')])
+
+
+def _vote_cells(rec):
+    actual = rec.get('actual')
+    out = []
+    for v in rec['votes']:
+        hit = None
+        if v['color'] and actual in ('RED', 'BLACK'):
+            hit = v['color'] == actual
+        out.append({'name': v['name'], 'color': v['color'], 'hit': hit, 'late': bool(v.get('late'))})
+    return out
+
+
+def build_rows(records_asc):
+    """회차 오름차순 레코드 → 최신순 행. 연승/연패는 참여한 회차만 센다 (조커·보류·쉼 회차는 건너뜀)."""
+    rows = []
+    kind, length = None, 0
+    for r in records_asc:
+        hit = r.get('hit')
+        skip = bool(r.get('skip'))
+        if hit is not None and not skip:
+            k = 'win' if hit else 'lose'
+            length = length + 1 if k == kind else 1
+            kind = k
+        rows.append({
+            'gameID': r['gameID'],
+            'pick': r.get('pick'),
+            'actual': r.get('actual'),
+            'hit': hit,
+            'sim': bool(r.get('sim')),
+            'tiebreak': r.get('tiebreak'),
+            'tally': _tally(r),
+            'method': r.get('method') or 'majority',
+            'grade': (r.get('confidence') or {}).get('grade') or r.get('grade'),
+            'majority': r.get('majority'),
+            'llm': (r.get('llm') or {}).get('pick'),
+            'adaptive': (r.get('adaptive') or {}).get('pick'),
+            'adaptive_grade': (r.get('adaptive') or {}).get('grade'),
+            'final_method': (r.get('final') or {}).get('method'),
+            'final_reason': _final_reason(r),
+            'supervise': (r.get('supervisor') or {}).get('pick') if r.get('method') == 'supervise' else None,
+            'skip': skip,
+            'skip_reasons': (r.get('skip_info') or {}).get('reasons') if skip else None,
+            'streak': {'kind': kind, 'length': length} if hit is not None and not skip else None,
+            'votes': _vote_cells(r),
+        })
+    rows.reverse()
+    return rows
+
+
+def page(rows_desc, before=None, limit=50, live_only=False):
+    picked = [x for x in rows_desc if (before is None or x['gameID'] < before) and (not live_only or not x['sim'])]
+    return {'rows': picked[:limit], 'has_more': len(picked) > limit}

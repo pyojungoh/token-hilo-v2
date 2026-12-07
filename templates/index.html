@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f1218">
+    <title>실시간 분석기</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/flow-graph.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/loss-review.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pictures.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="mini" aria-label="이번 회차 요약">
+            <span class="mini-round"><small>다음</small> <b id="mini-round">-</b></span>
+            <span id="mini-count" class="mini-count">-</span>
+            <span id="mini-pick" class="mini-pick"></span>
+        </div>
+        <span class="topbar-break"></span>
+        <span id="mini-streak" class="mini-streak"></span>
+        <div id="ai-live" class="ai-live" aria-live="polite">
+            <b>AI 확인 중</b>
+            <small>3연패면 자리를 다시 앉힙니다. 최근 30판에 반복되면 방법을 빨리 바꿉니다. 2연패 뒤 한 판은 쉽니다.</small>
+        </div>
+        <button id="research-top" class="top-btn rs-run" type="button" title="AI 에게 지금 패턴 연구 시키기">AI 연구</button>
+        <div id="connection" class="connection">
+            <span class="dot"></span><span class="label">연결 중…</span>
+        </div>
+    </header>
+
+    <main>
+        <div class="top-grid">
+            <section class="panel hero">
+                <div class="hero-head">
+                    <div>
+                        <span class="caption">다음 회차</span>
+                        <strong id="next-round" class="hero-round">-</strong>
+                    </div>
+                    <span id="phase" class="phase-badge">-</span>
+                </div>
+                <div class="hero-main">
+                    <div id="pd-hero" class="hero-pick"><p class="muted">예측 불러오는 중</p></div>
+                    <div class="hero-count">
+                        <span class="caption" id="bet-close-caption">배팅 마감까지</span>
+                        <strong id="bet-close-countdown" class="countdown big">-</strong>
+                    </div>
+                </div>
+                <div class="cycle-bar">
+                    <div id="cycle-fill" class="cycle-fill"></div>
+                    <div id="bet-window" class="cycle-window" title="배팅 구간"></div>
+                    <div id="bet-start-mark" class="cycle-mark start" title="배팅 시작"></div>
+                    <div id="bet-close-mark" class="cycle-mark" title="배팅 마감"></div>
+                </div>
+                <div id="pd-hero-info"></div>
+                <dl class="hero-times">
+                    <div><dt>최근 결과</dt><dd id="latest-round">-</dd></div>
+                    <div><dt>배팅 시작까지</dt><dd id="bet-start-countdown">-</dd></div>
+                    <div><dt>카드 오픈까지</dt><dd id="card-open-countdown">-</dd></div>
+                    <div><dt>오픈 후 경과</dt><dd id="since-card-open">-</dd></div>
+                    <div><dt>결과 주기</dt><dd id="period">-</dd></div>
+                </dl>
+                <p id="timing-note" class="muted tiny">결과 시각 측정 중…</p>
+                <div id="pd-bet" class="bet-record"></div>
+            </section>
+
+            <section class="panel side">
+                <h2>최근 카드 <small>왼쪽 = 최신</small></h2>
+                <div id="cards" class="cards"></div>
+                <h2 class="sub">정/꺽 그래프 <small id="flow-count"></small></h2>
+                <div class="ms-box"><div id="match-strip" class="jk-graph"></div></div>
+                <p id="flow-total" class="desc"></p>
+                <p class="desc">정 = 15회 전 카드와 같은 색, 꺽 = 다른 색. 조커는 칸으로 세지 않고, 앞뒤가 정이면 그 열을 그대로 잇는다</p>
+            </section>
+        </div>
+
+        <details class="panel fold" data-fold="history" open>
+            <summary><span class="fold-title">예측 히스토리</span><span class="fold-hint">맨 위 = 최신</span></summary>
+            <div id="prediction-history"></div>
+        </details>
+
+        <section class="panel">
+            <h2>메인 픽 성적</h2>
+            <div id="pd-stats"></div>
+            <div id="pd-research" class="hero-research"></div>
+        </section>
+
+        <h2 class="group-title">예측 상세</h2>
+        <div class="folds">
+            <details class="panel fold" data-fold="detail">
+                <summary><span class="fold-title">이번 픽 근거</span><span class="fold-hint">종합 픽 계산 · AI 모델 · 전체 투표</span></summary>
+                <div id="pd-detail"></div>
+            </details>
+            <details class="panel fold" data-fold="methods">
+                <summary><span class="fold-title">방식별 성적 · 자동 전환</span><span class="fold-hint">어느 방식이 잘 맞나</span></summary>
+                <div id="pd-methods"></div>
+            </details>
+            <details class="panel fold" data-fold="analyzer-stats">
+                <summary><span class="fold-title">분석기별 승률</span><span class="fold-hint">보류 회차 제외</span></summary>
+                <div id="analyzer-stats"></div>
+            </details>
+            <details class="panel fold" data-fold="agreement">
+                <summary><span class="fold-title">분석기 교집합</span><span class="fold-hint">두 분석기가 같은 색일 때</span></summary>
+                <p class="desc">두 분석기가 같은 색을 냈을 때 승률 · 각자보다 높으면 그 조합이 교집합 패턴</p>
+                <div id="agreement"></div>
+            </details>
+        </div>
+
+        <h2 class="group-title">AI</h2>
+        <div class="folds">
+            <details class="panel fold wide" data-fold="loss-review" open>
+                <summary><span class="fold-title">연패 복기</span><span id="loss-review-hint" class="fold-hint">4연패 이상이면 모양 저장 · 원인 분석</span></summary>
+                <p class="desc">색·정/꺽·15장·모양·연구 자리에 분석기를 하나씩 앉혀 함께 고릅니다. 3연패가 나거나 최근 30판에 3연패가 반복되면 AI 가 자리를 다시 배정하고, 맞은 배정은 다음 질문에 남습니다. 참여 2연패 뒤에는 한 판 쉽니다.</p>
+                <div id="loss-review"></div>
+            </details>
+            <details class="panel fold" data-fold="llm">
+                <summary><span class="fold-title">감독 기록</span><span class="fold-hint">자리 배정 질문 · 결과</span></summary>
+                <div id="llm-log"></div>
+            </details>
+            <details class="panel fold" data-fold="research">
+                <summary><span class="fold-title">AI 연구 노트</span><span class="fold-hint">가설 → 숨긴 기록으로 검증</span></summary>
+                <p class="desc">AI 가 패턴 가설을 세우고, 서버가 AI 가 못 본 기록으로 검증 · 통과한 규칙만 예측에 투입</p>
+                <div id="research"></div>
+            </details>
+        </div>
+
+        <h2 class="group-title">흐름 분석</h2>
+        <div class="folds">
+            <details class="panel fold wide" data-fold="segments">
+                <summary><span class="fold-title">줄 · 덩어리 · 퐁당</span><span class="fold-hint">다음 묶음 예측 포함</span></summary>
+                <p class="desc">맨 왼쪽 = 최신 · 테두리 = 진행 중 · 조커 건너뜀</p>
+                <div class="segment-block">
+                    <div class="segment-title">카드 색</div>
+                    <div id="segments-color" class="segments"></div>
+                </div>
+                <div class="segment-block">
+                    <div class="segment-title">정/꺽</div>
+                    <div id="segments-match" class="segments"></div>
+                </div>
+                <h3 class="gf-title">다음 묶음 예측 <small>묶음 = 퐁당 사이 줄들 · 줄이 끝난 뒤 1개째에서 덩어리로 이어질지 퐁당이 될지 판단</small></h3>
+                <div id="group-flow"></div>
+            </details>
+            <details class="panel fold" data-fold="balance">
+                <summary><span class="fold-title">15장 색 밸런스 · 줄/퐁당 추세</span></summary>
+                <p class="desc">15장에서 줄어드는 색과 많은 색, 그리고 7:8·8:7로 가운데에 머무는 흐름을 본다. 한쪽으로 기울면 최근 색을 7번째 카드보다 크게 본다. 비슷한 구간이 쌓일수록, 가까운 기록일수록 그 결과를 더 크게 반영한다. 그래프 왼쪽 = 최신</p>
+                <div id="balance"></div>
+            </details>
+            <details class="panel fold" data-fold="pictures">
+                <summary><span class="fold-title">그림 반복</span><span class="fold-hint">최근 되풀이된 레드·블랙 모양</span></summary>
+                <p class="desc">그림 = 레드·블랙 구간 길이 순서 (색이 반대여도 같은 그림, 3개 이상 줄은 비슷하게 봄) ·
+                    최근에 같은 그림이 3번 이상 나왔고 그 뒤가 한쪽으로 75% 이상 쏠렸을 때만 픽 · 그림은 왼쪽 = 옛날, 오른쪽 = 최근</p>
+                <div id="pictures"></div>
+            </details>
+            <details class="panel fold" data-fold="rotation">
+                <summary><span class="fold-title">흐름 로테이션</span></summary>
+                <p class="desc">흐름을 긴 퐁당 · 짧은 퐁당 · 짧은 줄 · 긴 줄 조각으로 나누고, 직전 조각 순서가 같았던 과거에서 다음을 판단 · 왼쪽 = 최신</p>
+                <div id="rotation"></div>
+            </details>
+            <details class="panel fold" data-fold="shapes">
+                <summary><span class="fold-title">줄 높이 모양</span></summary>
+                <p class="desc">퐁당 사이 줄 높이들이 만드는 모양 · 1퐁당이면 리셋 · 저장된 기록 전체에서 같은 모양을 찾아 다음 줄 예측</p>
+                <div id="shapes"></div>
+            </details>
+            <details class="panel fold" data-fold="heights">
+                <summary><span class="fold-title">줄 높이</span></summary>
+                <p class="desc">덩어리와 무관하게 구간 하나하나의 길이 · 맨 왼쪽 = 최신(진행 중)</p>
+                <div class="height-block">
+                    <div class="segment-title">카드 색</div>
+                    <div>
+                        <div id="heights-color-summary" class="height-summary"></div>
+                        <div id="heights-color-bars" class="height-bars"></div>
+                    </div>
+                </div>
+                <div class="height-block">
+                    <div class="segment-title">정/꺽</div>
+                    <div>
+                        <div id="heights-match-summary" class="height-summary"></div>
+                        <div id="heights-match-bars" class="height-bars"></div>
+                    </div>
+                </div>
+            </details>
+            <details class="panel fold" data-fold="post-pong">
+                <summary><span class="fold-title">퐁당 다음 줄</span></summary>
+                <p class="desc">퐁당이 끝나고 나온 줄이 2개에서 꺾이는지, 3개 이상 줄을 만드는지 · 최근 100판</p>
+                <div id="post-pong"></div>
+            </details>
+            <details class="panel fold wide" data-fold="run-impact">
+                <summary><span class="fold-title">색 줄 → 정/꺽 영향</span></summary>
+                <p class="desc">마지막 카드 색이 몇 개째 이어지는지, 그 구간 카드들이 정/꺽으로 어떻게 나왔는지 · 조커 건너뜀</p>
+                <div id="run-impact"></div>
+            </details>
+            <details class="panel fold wide" data-fold="patterns">
+                <summary><span class="fold-title">최근 100판 패턴</span></summary>
+                <p class="desc">분석별 흐름에서 반복 규칙을 찾고, 각 회차를 직전 100판으로만 예측해 실제 적중률로 검증</p>
+                <div id="patterns"></div>
+            </details>
+        </div>
+
+        <h2 class="group-title">도구</h2>
+        <div class="folds">
+            <details class="panel fold calibration-panel" data-fold="calibration">
+                <summary><span class="fold-title">시각 보정</span><span class="fold-hint">게임 화면에서 그 순간 누르기</span></summary>
+                <p class="desc">여러 번 누를수록 정확</p>
+                <div class="calibration-row">
+                    <button class="btn primary" type="button" data-calibrate="bet_start">배팅 시작!</button>
+                    <span id="calibration-bet_start" class="muted">-</span>
+                </div>
+                <div class="calibration-row">
+                    <button class="btn primary" type="button" data-calibrate="bet_close">배팅 마감!</button>
+                    <span id="calibration-bet_close" class="muted">-</span>
+                </div>
+                <div class="calibration-row">
+                    <button class="btn primary" type="button" data-calibrate="card_open">카드 오픈!</button>
+                    <span id="calibration-card_open" class="muted">-</span>
+                </div>
+                <div class="calibration-row">
+                    <button id="calibrate-reset" class="btn" type="button">보정 초기화</button>
+                </div>
+            </details>
+            <details class="panel fold" data-fold="totals">
+                <summary><span class="fold-title">현재 배팅 현황</span><span class="fold-hint">원본 소켓 연결 시</span></summary>
+                <div id="totals" class="totals"><p class="muted">원본 소켓 미연결</p></div>
+            </details>
+            <details class="panel fold" data-fold="sources">
+                <summary><span class="fold-title">데이터 출처</span></summary>
+                <ul id="sources" class="sources"></ul>
+            </details>
+        </div>
+    </main>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+/* 정/꺽 그래프: 한 열 = 같은 결과가 이어진 구간, 맨 왼쪽 = 최신, 열 아래 = 개수 */
+.jk-graph { overflow: auto; padding: 0 4px 4px 0; }
+.ms-box > .jk-graph { position: absolute; inset: 0; }
+.jk-inner { display: flex; align-items: flex-end; gap: 3px; min-height: 100%; width: max-content; }
+.jk-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.jk-b {
+    width: 18px; height: 15px; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: bold; color: #fff;
+}
+.jk-b.jung { background: var(--jung); }
+.jk-b.kkeok { background: var(--kkeok); }
+.jk-num { font-size: 11px; font-weight: bold; color: #bbb; margin-top: 1px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.jk-col.newest .jk-b { box-shadow: 0 0 0 1px var(--accent) inset; }
+.jk-col.newest .jk-num { color: var(--accent); }
+.jk-gap { align-self: stretch; width: 0; margin: 0 3px; border-left: 1px dashed var(--muted); }
+#flow-total { margin-bottom: 0; }
+
+@media (max-width: 640px) {
+    .jk-b { width: 15px; height: 13px; font-size: 8px; }
+    .jk-num { font-size: 10px; }
+}

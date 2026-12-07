@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+scripts/last_brackets.json
+data/
+llm_node/node_modules/

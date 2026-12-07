@@ -1,0 +1,36 @@
+"""브라우저 Socket.IO 이벤트. 접속 즉시 전체 스냅샷을 보낸다."""
+import time
+
+from flask_socketio import emit
+
+from services.prediction import service as prediction_service
+from services.timing.event_offsets import calibration, with_events
+
+
+def register(socketio, state):
+    @socketio.on('connect')
+    def on_connect(auth=None):
+        emit('snapshot', state.snapshot())
+        emit('prediction', prediction_service.payload())
+
+    @socketio.on('request_snapshot')
+    def on_request_snapshot(_data=None):
+        emit('snapshot', state.snapshot())
+        emit('prediction', prediction_service.payload())
+
+    @socketio.on('calibrate_event')
+    def on_calibrate(data=None):
+        """data = {event: 'card_open'|'bet_start'|'bet_close', at: 브라우저가 서버 시계로 환산한 클릭 시각}."""
+        data = data or {}
+        at = data.get('at')
+        click_at = at if isinstance(at, (int, float)) else time.time()
+        event = data.get('event')
+        sample = calibration.add_click(event, click_at, state.get_timing())
+        emit('calibration_result', {'event': event, 'sample': sample, 'events': calibration.info(state.get_timing())})
+        state.set_timing(with_events(state.get_timing(), calibration))
+
+    @socketio.on('reset_calibration')
+    def on_reset(data=None):
+        calibration.reset((data or {}).get('event'))
+        emit('calibration_result', {'event': None, 'sample': None, 'events': calibration.info(state.get_timing())})
+        state.set_timing(with_events(state.get_timing(), calibration))

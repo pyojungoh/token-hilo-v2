@@ -1,0 +1,12 @@
+/* 그림 반복 패널 */
+.pic-draw { display: inline-flex; align-items: flex-end; gap: 5px; flex-wrap: wrap; }
+.pic-draw.big { margin: 4px 0 6px; gap: 7px; }
+.pic-run { display: inline-flex; gap: 2px; padding: 2px; border-radius: 4px; }
+.pic-run.open { outline: 1px dashed var(--muted); }
+.pic-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.pic-draw.big .pic-dot { width: 14px; height: 14px; }
+.pic-dot.v-red { background: #e5484d; }
+.pic-dot.v-black { background: #000; box-shadow: inset 0 0 0 1.5px #b8b8b8; }
+.pic-ex, .pic-lib { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pic-next { font-size: 12px; font-weight: 600; }
+.pic-lib b { font-size: 13px; }

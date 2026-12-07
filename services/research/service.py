@@ -1,0 +1,213 @@
+"""AI 연구 세션: RESEARCH_EVERY_MIN 분마다 (또는 화면 버튼으로) 백그라운드에서
+1) 저장된 카드로 회차별 특징을 만들고 학습/검증 구간으로 나눔
+2) 학습 구간 요약 + 지난 연구 기록을 AI 에게 보내 세어 볼 조건을 받고, 학습 구간에서만 세어 돌려준 뒤 최종 규칙을 받음
+3) 각 규칙을 학습·검증 구간에서 채점 → 통과하면 채택 (채택 회차 이후부터 'AI 연구 규칙' 분석기로 투표)
+매 회차 채택 규칙의 실전 성적을 갱신하고, 기준 아래로 떨어지면 퇴출한다."""
+import json
+import os
+import threading
+import time
+from collections import deque
+from datetime import date
+
+from config import (
+    RESEARCH_DAILY_MAX, RESEARCH_DATA_MAX, RESEARCH_ENABLED, RESEARCH_EVERY_MIN, RESEARCH_FEATURE_CARDS,
+    RESEARCH_JOURNAL_SEND, RESEARCH_LIVE_CHECK_N, RESEARCH_LIVE_MIN_RATE, RESEARCH_LOG_FILE, RESEARCH_MIN_CARDS,
+    RESEARCH_TIMEOUT, RESEARCH_USAGE_FILE,
+)
+from services.prediction import llm_client
+from services.research.backtest import evaluate, probe, score, split
+from services.research.data_summary import summarize
+from services.research.features import rows as build_rows
+from services.research.plain import latest as plain_latest
+from services.research.prompt import build_final_prompt, build_probe_prompt, parse, parse_plain, parse_probes
+from services.research.registry import registry as default_registry
+from services.research.rules import describe, normalize
+from services.storage import llm_log as jsonl
+
+
+def _default_ask(prompt):
+    return llm_client.ask(prompt, timeout=RESEARCH_TIMEOUT)
+
+
+class ResearchService:
+    def __init__(self, registry=default_registry, ask=_default_ask, available=llm_client.available,
+                 rates_text=lambda: '-', log_file=RESEARCH_LOG_FILE, usage_file=RESEARCH_USAGE_FILE, run_async=True):
+        self._registry = registry
+        self._ask = ask
+        self._available = available
+        self._rates_text = rates_text
+        self._log_file = log_file
+        self._usage_file = usage_file
+        self._run_async = run_async
+        self._lock = threading.Lock()
+        self._busy = False
+        self._error = None
+        self._sessions = deque(jsonl.load(log_file, 50), maxlen=50)
+        self._usage = self._load_usage()
+        self._just_retired = {}
+        self._brief = ''
+
+    def _load_usage(self):
+        try:
+            with open(self._usage_file, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {'date': None, 'count': 0}
+
+    def _used_today(self):
+        return self._usage['count'] if self._usage.get('date') == date.today().isoformat() else 0
+
+    def _count(self):
+        self._usage = {'date': date.today().isoformat(), 'count': self._used_today() + 1}
+        os.makedirs(os.path.dirname(self._usage_file), exist_ok=True)
+        with open(self._usage_file, 'w', encoding='utf-8') as f:
+            json.dump(self._usage, f)
+
+    def _last_at(self):
+        return self._sessions[-1]['at'] if self._sessions else None
+
+    def status(self):
+        ok, why = self._available()
+        last = self._last_at()
+        return {'enabled': bool(ok and RESEARCH_ENABLED), 'reason': why if not ok else ('' if RESEARCH_ENABLED else 'RESEARCH_ENABLED=0'),
+                'busy': self._busy, 'last_at': last, 'next_at': (last or 0) + RESEARCH_EVERY_MIN * 60,
+                'every_min': RESEARCH_EVERY_MIN, 'used_today': self._used_today(), 'daily_max': RESEARCH_DAILY_MAX,
+                'error': self._error}
+
+    def refresh_live(self, cards_asc):
+        """채택 규칙의 실전(채택 회차 이후) 성적 갱신 + 기준 미달 퇴출."""
+        active = self._registry.active()
+        if not active or not cards_asc:
+            return {}
+        first = min(r['adopted_gid'] for r in active)
+        gids = [c['gameID'] for c in cards_asc]
+        idx = next((i for i, g in enumerate(gids) if g > first), len(gids))
+        rows = build_rows(cards_asc[max(0, idx - RESEARCH_FEATURE_CARDS):])
+        live, retire = {}, {}
+        for r in active:
+            s = score(r, [x for x in rows if x['gameID'] > r['adopted_gid']])
+            live[r['id']] = s
+            if s['n'] >= RESEARCH_LIVE_CHECK_N and s['rate'] < RESEARCH_LIVE_MIN_RATE:
+                retire[r['id']] = f"실전 {s['hits']}/{s['n']} ({s['rate']:.0%}) — 기준 {RESEARCH_LIVE_MIN_RATE:.0%} 미달"
+        self._registry.update_live(live, retire)
+        if retire:
+            self._just_retired = retire
+        return retire
+
+    def pending_retired(self):
+        """아직 연구로 넘기지 않은 퇴출. 세션이 시작되면 비운다."""
+        return dict(self._just_retired)
+
+    def brief(self):
+        """진행 중인 연구에 넘긴 오케스트라 지시."""
+        return self._brief or ''
+
+    def ready(self, n_cards):
+        """간격·하루 한도·카드 수가 맞아 연구 세션을 열 수 있는지."""
+        st = self.status()
+        cap = st.get('daily_max')
+        return bool(st['enabled'] and not self._busy and (cap is None or self._used_today() < cap)
+                    and n_cards >= RESEARCH_MIN_CARDS and time.time() >= (st.get('next_at') or 0))
+
+    def maybe_run(self, cards_asc, on_update=None, force=False, brief=''):
+        """조건이 맞으면 연구 세션을 시작. 시작했으면 True."""
+        st = self.status()
+        if not st['enabled']:
+            return False
+        with self._lock:
+            if self._busy or self._used_today() >= RESEARCH_DAILY_MAX or len(cards_asc) < RESEARCH_MIN_CARDS:
+                return False
+            if not force and time.time() < st['next_at']:
+                return False
+            self._busy = True
+            self._brief = brief or ''
+            self._just_retired = {}
+            self._count()
+        cards = list(cards_asc[-RESEARCH_DATA_MAX:])
+        brief_used = self._brief
+        job = lambda: self._session(cards, on_update, brief_used)  # noqa: E731
+        if self._run_async:
+            threading.Thread(target=job, daemon=True).start()
+        else:
+            job()
+        return True
+
+    def _tested(self, rule):
+        if self._registry.has(rule):
+            return True
+        return any(h.get('rule') and h['rule']['when'] == rule['when'] and h['rule']['predict'] == rule['predict']
+                   for s in self._sessions for h in s.get('hypotheses', []))
+
+    def judge(self, raws, cards_asc, prefix='v'):
+        """다른 곳(연패 복기)에서 AI 가 낸 규칙도 같은 기준(학습·검증 구간 채점)으로 판정하고, 통과하면 채택."""
+        cards = list(cards_asc[-RESEARCH_DATA_MAX:])
+        rows = build_rows(cards)
+        started = time.time()
+        return [self._judge(raw, i, rows, started, cards[-1]['gameID'], prefix) for i, raw in enumerate(raws)]
+
+    def _judge(self, raw, i, rows, started, latest_gid, prefix='r'):
+        try:
+            rule = normalize(raw)
+        except ValueError as e:
+            return {'raw': raw, 'error': str(e)}
+        res = evaluate(rule, rows)
+        hyp = {'rule': rule, 'desc': describe(rule), 'result': res, 'adopted': False}
+        if self._tested(rule):
+            res.update(passed=False, verdict='이미 시험한 규칙 — 다시 채택하지 않음')
+        elif res['passed']:
+            self._registry.adopt(dict(rule, id=f'{prefix}{int(started)}_{i}', adopted_gid=latest_gid, adopted_at=time.time(),
+                                      train=res['train'], test=res['test'], p=res['p'], live={'n': 0, 'hits': 0, 'rate': None}))
+            hyp['adopted'] = True
+        return hyp
+
+    def _session(self, cards, on_update, brief=''):
+        started = time.time()
+        entry = {'at': started, 'latest_gid': cards[-1]['gameID']}
+        try:
+            rows = build_rows(cards)
+            train, test = split(rows)
+            entry.update(train_n=len(train), test_n=len(test),
+                         test_from=test[0]['gameID'] if test else None, test_to=test[-1]['gameID'] if test else None)
+            ctx = (summarize(train), list(self._sessions)[-RESEARCH_JOURNAL_SEND:], self._registry.active(),
+                   self._rates_text())
+            prompt1 = build_probe_prompt(*ctx, brief)
+            text1, ms1 = self._ask(prompt1)
+            entry.update(probe_prompt=prompt1, probe_answer=(text1 or '')[:3000])
+            thinking, raw_probes = parse_probes(text1)
+            probes = [probe(raw, train) for raw in raw_probes]
+            entry.update(thinking=thinking, probes=probes)
+            prompt2 = build_final_prompt(*ctx, probes, brief)
+            text2, ms2 = self._ask(prompt2)
+            entry.update(prompt=prompt2, answer=(text2 or '')[:3000], ms=(ms1 or 0) + (ms2 or 0))
+            observation, next_idea, raws = parse(text2)
+            entry.update(status='ok', observation=observation, next_idea=next_idea, plain=parse_plain(text2),
+                         hypotheses=[self._judge(raw, i, rows, started, cards[-1]['gameID']) for i, raw in enumerate(raws)])
+            self._error = None
+        except Exception as e:      # 호출·해석 실패해도 예측은 계속
+            self._error = f'{type(e).__name__}: {e}'[:300]
+            entry.update(status='error', error=self._error)
+        finally:
+            entry['took'] = round(time.time() - started, 1)
+            self._sessions.append(entry)
+            try:
+                jsonl.append(self._log_file, entry)
+            except OSError as e:
+                print(f'[research] 기록 저장 실패: {e}')
+            self._busy = False
+            if on_update:
+                on_update()
+
+    def report(self):
+        sessions = list(self._sessions)[-RESEARCH_JOURNAL_SEND:][::-1]
+        with_desc = lambda rs: [dict(r, desc=describe(r)) for r in rs]  # noqa: E731
+        return {
+            'status': self.status(),
+            'active': with_desc(self._registry.active()),
+            'retired': with_desc(self._registry.retired(5)),
+            'sessions': [dict(s, **({} if i == 0 else {'prompt': None, 'answer': None, 'probe_prompt': None,
+                                                         'probe_answer': None}))
+                         for i, s in enumerate(sessions)],
+            'total_sessions': len(self._sessions),
+            'latest': plain_latest(list(self._sessions), self._registry.active()),
+        }
