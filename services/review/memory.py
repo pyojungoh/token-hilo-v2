@@ -2,7 +2,7 @@
 - lose_streak: 메인 픽 연패 수 (참여 회차만, 쉰 회차는 건너뜀 — 화면 연승/연패와 같은 방식)
 - 같은 모양(key) 다음에 실제로 이어졌는지/꺾였는지 센다. REVIEW_STREAK 연패 구간 안의 회차(복기 기억)는 REVIEW_LESSON_WEIGHT 배.
 - 표본이 REVIEW_MEMORY_MIN_N 보다 적으면 흐름대로: 줄 진행 중이면 유지, 아니면 꺾임."""
-from config import REVIEW_LESSON_WEIGHT, REVIEW_MEMORY_MIN_N, REVIEW_STREAK
+from config import REVIEW_ANALYZE_STREAK, REVIEW_LESSON_WEIGHT, REVIEW_MEMORY_MIN_N, REVIEW_STREAK
 from services.prediction.context import opposite
 
 DIR_TEXT = {'same': '이어짐', 'flip': '꺾임'}
@@ -59,3 +59,16 @@ def decide(shape, last_color, past, streak):
                   f"{'줄 진행 중이라 유지' if d == 'same' else '퐁당/줄 끝이라 꺾임'}")
     return {'pick': last_color if d == 'same' else opposite(last_color), 'dir': d, 'basis': basis, 'streak': streak,
             'hist': [hist_same, hist_flip], 'lesson': [les_same, les_flip], 'reason': reason}
+
+
+def streak_response(streak, research_color, intervene):
+    """5연패 이상이면 픽을 바꾼다. 지금 조건에 맞는 연구 규칙이 있으면 그 색, 없으면 흐름 기억 색."""
+    if (streak or 0) < REVIEW_ANALYZE_STREAK:
+        return None
+    if research_color in ('RED', 'BLACK'):
+        return {'pick': research_color, 'method': 'research', 'streak': streak,
+                'reason': f'{streak}연패 대응: 지금 조건에 맞는 연구 규칙'}
+    if intervene and intervene.get('pick') in ('RED', 'BLACK'):
+        return {'pick': intervene['pick'], 'method': 'intervene', 'streak': streak,
+                'reason': intervene.get('reason') or f'{streak}연패 대응: 같은 모양의 과거 결과'}
+    return None

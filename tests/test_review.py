@@ -6,7 +6,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from services.review.incidents import build, key_stats  # noqa: E402
-from services.review.memory import decide, lesson_items, lose_streak  # noqa: E402
+from services.review.memory import decide, lesson_items, lose_streak, streak_response  # noqa: E402
 from services.review.service import ReviewService  # noqa: E402
 
 SHAPE = {'key': 'line_2|JK', 'state': 'line_2', 'cur_run': 2, 'pong_len': 0, 'run_types': 'LP',
@@ -56,6 +56,33 @@ def test_build_incidents():
     r = incs[0]['rounds'][0]
     assert r['pick_dir'] == 'flip' and r['act_dir'] == 'same' and '꺾음 예측 → 실제 이어짐' in r['kind']
     assert key_stats(recs, {'line_2|JK'}, 8)['line_2|JK'] == [5, 2]
+
+
+def test_streak_response_changes_the_pick_from_five_losses():
+    assert streak_response(4, 'RED', {'pick': 'BLACK', 'reason': '기억'}) is None
+    research = streak_response(5, 'RED', {'pick': 'BLACK', 'reason': '기억'})
+    assert research['pick'] == 'RED' and research['method'] == 'research'
+    memory = streak_response(6, None, {'pick': 'BLACK', 'reason': '같은 모양'})
+    assert memory['pick'] == 'BLACK' and memory['method'] == 'intervene'
+    assert streak_response(5, None, None) is None
+
+
+def test_longer_streak_asks_again():
+    recs = [_rec(1, True)] + [_rec(g, False) for g in range(2, 7)]
+    cards = [{'gameID': g, 'color': 'RED', 'match': True} for g in range(1, 8)]
+    asked = []
+
+    def ask(prompt):
+        asked.append(prompt)
+        return json.dumps({'why': '줄', 'lesson': '유지', 'rules': []}), 1
+
+    with tempfile.TemporaryDirectory() as d:
+        svc = ReviewService(judge=lambda raws, c: [], ask=ask, available=lambda: (True, ''),
+                            path=os.path.join(d, 'r.json'), run_async=False)
+        assert svc.refresh(recs, cards) is True
+        recs.append(_rec(7, False))
+        assert svc.refresh(recs, cards) is True
+        assert len(asked) == 2 and '6연패' in asked[1]
 
 
 def test_service_saves_and_asks_ai_once():

@@ -4,7 +4,7 @@ import { colorChip, esc, pct } from './pred-common.js';
 const DIR = { same: '이어짐', flip: '꺾임' };
 const PICK = { same: '유지', flip: '꺾음' };
 const METHOD = {
-    intervene: 'AI개입', ride: '줄타기', tail: '끝규칙', recent: '최근패턴', day: '하루패턴', orchestra: '지휘',
+    intervene: 'AI개입', research: '연패대응', ride: '줄타기', tail: '끝규칙', recent: '최근패턴', day: '하루패턴', orchestra: '지휘',
     adaptive: '종합', adaptive_rev: '종합 반대', best_single: '최고분석기', follow: '줄따라',
     flip: '퐁당따라', ml: 'AI모델', majority: '다수결', llm: 'Cursor AI',
 };
@@ -14,9 +14,10 @@ function rate(s) {
 }
 
 function statsHtml(iv, review, next) {
-    const now = next?.method === 'intervene'
-        ? `<span class="rv-on">지금 개입 중 (${next.intervene.streak}연패)</span>`
-        : '<span class="muted">지금은 개입 안 함</span>';
+    const responding = next?.method === 'research' || next?.method === 'intervene';
+    const now = responding
+        ? `<span class="rv-on">지금 대응 중 (${next.lose_streak || next.intervene?.streak || ''}연패)</span>`
+        : '<span class="muted">지금은 대응 안 함</span>';
     const st = review?.status;
     const ai = !st ? '' : st.enabled
         ? `AI 원인 분석 ${st.busy ? `<b>분석 중 (${st.busy}~ 구간)</b>` : '대기'} · 오늘 ${st.used_today}/${st.daily_max}회`

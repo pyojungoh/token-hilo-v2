@@ -67,7 +67,8 @@ class ReviewService:
                     changed = True
             if changed:
                 self._save()
-            todo = next((store[i['id']] for i in reversed(found) if not store[i['id']].get('ai')), None)
+            todo = next((store[i['id']] for i in reversed(found)
+                          if i['length'] > ((store[i['id']].get('ai') or {}).get('length_at') or 0)), None)
             st = self.status()
             if not todo or not st['enabled'] or self._busy or self._used_today() >= REVIEW_DAILY_MAX:
                 return False

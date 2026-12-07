@@ -16,7 +16,9 @@ def _final_reason(r):
     if method == 'supervise':
         return (r.get('supervisor') or {}).get('reason')
     if method == 'intervene':
-        return (r.get('intervene') or {}).get('reason')
+        return (r.get('streak_response') or r.get('intervene') or {}).get('reason')
+    if method == 'research':
+        return (r.get('streak_response') or {}).get('reason')
     return (r.get('final') or {}).get('reason')
 
 

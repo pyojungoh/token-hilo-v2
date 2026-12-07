@@ -30,10 +30,15 @@ function interveneHtml(n) {
         return `<div class="pd-intervene"><b>감독 · ${sup.streak}연패 전에 분석기 교체</b>
             <small>${sup.reason}</small></div>`;
     }
+    if (n.method === 'research' && n.streak_response) {
+        return `<div class="pd-intervene"><b>연패 대응 · ${n.streak_response.streak}연패</b>
+            <small>${n.streak_response.reason}</small></div>`;
+    }
     const iv = n.intervene;
     if (!iv || n.method !== 'intervene') return '';
-    return `<div class="pd-intervene"><b>AI 개입 중 · ${iv.streak}연패</b>
-        <small>흐름 기억 픽 ${iv.dir === 'same' ? '이어짐' : '꺾임'} — ${iv.reason}</small></div>`;
+    const why = n.streak_response?.reason || `흐름 기억 픽 ${iv.dir === 'same' ? '이어짐' : '꺾임'} — ${iv.reason}`;
+    return `<div class="pd-intervene"><b>${(n.lose_streak || 0) >= 5 ? '연패 대응' : 'AI 개입'} 중 · ${iv.streak}연패</b>
+        <small>${why}</small></div>`;
 }
 
 function heroInfo(n, labels, job) {
@@ -84,7 +89,9 @@ function heroInfo(n, labels, job) {
 function miniPick(n) {
     if (!n?.pick) return '';
     const g = n.grade ? `<span class="pd-grade g-${n.grade} sm">${n.grade}</span>` : '';
-    const iv = n.method === 'supervise' ? '<span class="mini-iv">감독</span>' : n.method === 'intervene' ? '<span class="mini-iv">AI개입</span>' : '';
+    const iv = n.method === 'supervise' ? '<span class="mini-iv">감독</span>'
+        : n.method === 'research' ? '<span class="mini-iv">연패대응</span>'
+        : n.method === 'intervene' ? '<span class="mini-iv">AI개입</span>' : '';
     return n.skip ? '<span class="mini-skip">쉼</span>' : `${colorChip(n.pick)}${g}${iv}`;
 }
 

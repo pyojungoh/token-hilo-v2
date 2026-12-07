@@ -34,7 +34,7 @@ from services.prediction.orchestra import (
 from services.prediction.recency import judge as recency_judge, pull as recency_pull, stamp_ultra
 from services.prediction.ride import ride_pick
 from services.prediction.tail_rule import judge as tail_judge
-from services.review.memory import decide as flow_memory, lose_streak
+from services.review.memory import decide as flow_memory, lose_streak, streak_response
 from services.review.shape import direction, shape_of
 from services.storage import prediction_log
 
@@ -263,6 +263,14 @@ class PredictionTracker:
         tail = rec.get('tail')
         if tail and tail.get('pick') in ('RED', 'BLACK') and tail['pick'] != pick:
             pick, method = tail['pick'], 'tail'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+        research_color = next((v.get('color') for v in rec.get('votes') or []
+                                if v.get('name') == 'ai_research' and v.get('color') in ('RED', 'BLACK')), None)
+        resp = streak_response(rec.get('lose_streak') or 0, research_color, iv)
+        if resp:
+            pick, method = resp['pick'], resp['method']
+            rec['streak_response'] = resp
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
         pick, method, ultra = stamp_ultra(pick, method, rec.get('recency'))
