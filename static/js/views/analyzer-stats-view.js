@@ -8,7 +8,7 @@ const pct = (r) => (r == null ? '-' : `${(r * 100).toFixed(1)}%`);
 function rateCell(rate) {
     if (rate == null) return '<td class="muted">-</td>';
     const cls = rate >= 0.55 ? 'good' : rate < 0.45 ? 'bad' : '';
-    return `<td class="as-rate ${cls}"><span class="as-bar"><span style="width:${Math.round(rate * 100)}%"></span></span>${pct(rate)}</td>`;
+    return `<td class="as-rate ${cls}">${pct(rate)}</td>`;
 }
 
 export function renderAnalyzerStats(state) {

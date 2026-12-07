@@ -330,13 +330,9 @@
 .as-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .as-table th, .as-table td { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; white-space: nowrap; }
 .as-table thead th { color: var(--muted); font-weight: normal; font-size: 12px; }
-.as-rate { min-width: 120px; }
-.as-bar { display: inline-block; width: 60px; height: 6px; margin-right: 6px; background: var(--line); border-radius: 3px; overflow: hidden; vertical-align: middle; }
-.as-bar span { display: block; height: 100%; background: #64b5f6; }
+.as-rate { min-width: 64px; }
 .as-rate.good { color: #66bb6a; }
-.as-rate.good .as-bar span { background: #66bb6a; }
 .as-rate.bad { color: #ef5350; }
-.as-rate.bad .as-bar span { background: #ef5350; }
 
 /* 배팅 현황 */
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
