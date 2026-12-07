@@ -169,13 +169,14 @@ CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)    # '강' = 점수 상위 10%
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)          # '중' = 상위 35% 까지
 CONF_MIN_N = _int('CONF_MIN_N', 30)                  # 비교할 과거 점수가 이보다 적으면 '약'
 CONF_WINDOW = _int('CONF_WINDOW', 300)               # 메인 픽 확신: 신호 순위를 매기는 직전 회차 수
-# 쉬기: 지휘가 모은 색의 자리 최근 성적이 아래 구간이면 쉼. 너무 자주·오래 쉬지 않게 상한.
-# 확신 하위·보류 과다는 그 회차가 오히려 더 맞아서 더 이상 쉼 조건이 아니다.
+# 쉬기: 1위·2위 방식 점수차가 SKIP_GAP 미만인 판끼리, 그 이상인 판끼리 이전 적중률만 본다.
+# 그 묶음이 SKIP_MIN_N 판을 넘고 적중률이 SKIP_MAX_RATE 미만일 때만 쉼. 다음 판에서 다시 센다.
+# 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.
 SKIP_ENABLED = _int('SKIP_ENABLED', 1)
-SKIP_WINDOW = _int('SKIP_WINDOW', 20)                    # 최근 몇 회차에서 쉰 비율을 볼지
-SKIP_MAX_SHARE = _float('SKIP_MAX_SHARE', 0.45)          # 최근 SKIP_WINDOW 회차 중 쉰 비율 상한
-SKIP_MAX_STREAK = _int('SKIP_MAX_STREAK', 2)             # 연속으로 쉴 수 있는 최대 회차
-SKIP_BREATH_AT = _int('SKIP_BREATH_AT', 2)               # 참여 연패가 이 값 이상이면 그 연패에서 한 판 쉼
+SKIP_GAP = _float('SKIP_GAP', 0.03)
+SKIP_MIN_N = _int('SKIP_MIN_N', 80)
+SKIP_MAX_RATE = _float('SKIP_MAX_RATE', 0.50)
+SKIP_WINDOW = _int('SKIP_WINDOW', 20)                    # 화면에 보여줄 최근 쉼 횟수 창
 # 참고 표시: 점수가 비슷했던 과거 회차의 실제 적중률
 CONF_NEIGHBORS = _int('CONF_NEIGHBORS', 60)          # 점수가 가장 가까운 과거 회차 몇 개로 볼지
 CONF_PRIOR = _int('CONF_PRIOR', 10)                  # 표본이 적을수록 50% 쪽으로 당김
@@ -263,9 +264,6 @@ ORCHESTRA_GAP = _int('ORCHESTRA_GAP', 25)                 # 재배치 질문 사
 ORCHESTRA_BURST_WATCH = _int('ORCHESTRA_BURST_WATCH', 30) # 연패가 반복되는지 보는 최근 참여 회차
 ORCHESTRA_BURST_EPISODES = _int('ORCHESTRA_BURST_EPISODES', 2)  # 그 창에서 3연패가 이 횟수 이상이면 방법을 빨리 바꿈
 ORCHESTRA_BURST_GAP = _int('ORCHESTRA_BURST_GAP', 5)      # 그때의 재배치 간격
-# 이 구간으로 모인 지휘 색은 다음 판 적중이 낮았다 (전체 48.5%, 최근 1500회 42.7%). 그 아래는 치고, 그 이상은 친다.
-ORCHESTRA_SKIP_LO = _float('ORCHESTRA_SKIP_LO', 0.58)
-ORCHESTRA_SKIP_HI = _float('ORCHESTRA_SKIP_HI', 0.62)
 ORCHESTRA_FILE = os.path.join(DATA_DIR, 'orchestra_roster.json')
 LLM_USAGE_FILE = os.path.join(DATA_DIR, 'llm_usage.json')
 # AI 연구: AI 가 가설(규칙)을 내고 서버가 AI 가 안 본 최근 기록으로 검증 → 통과한 규칙만 분석기로 채택

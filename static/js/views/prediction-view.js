@@ -5,7 +5,7 @@ function skipHtml(s) {
     if (!s) return '';
     const recent = `최근 ${s.recent_n}회 중 ${s.recent_skips}회 쉼`;
     if (s.skip) return `<div class="pd-skip"><b>이번 회차 쉼</b><small>${s.reasons.join(' · ')} · ${recent}</small></div>`;
-    if (s.note) return `<p class="muted small">쉬기 조건(${s.reasons.join(' · ')})이지만 ${s.note}</p>`;
+    if (s.note) return `<p class="muted small">${s.note}</p>`;
     return '';
 }
 
@@ -138,7 +138,7 @@ function notesHtml(p) {
         <ul class="desc-list">
             <li>참여 적중률 = 쉰 회차 제외 · 실시간 예측 ${p.counts.live}회 + 서버가 꺼져 있던 회차 재현 ${p.counts.sim}회 (같은 방식, 그 회차 직전 기록만 사용) · 조커 회차 제외</li>
             <li>${skip}</li>
-            <li>쉼은 참여 2연패 뒤 그 연패에서 한 판, 또는 지휘가 모은 색의 자리 최근 성적이 58% 이상 62% 미만일 때. 확신 하위나 보류가 많다는 이유만으로 쉬지 않는다. 연속 2회를 이미 쉬었거나 최근 20회 중 45%를 쉬었으면 참여하고, 초강은 참여한다.</li>
+            <li>쉼은 1위와 2위 방식의 최근 점수 차이가 3%p 미만인 판끼리, 3%p 이상인 판끼리 이전 결과만 모아 판단한다. 그 묶음이 80판을 넘고 적중률이 50% 미만일 때만 쉬고, 다음 판에서 50% 이상이면 다시 참여한다. 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.</li>
             <li>확신 점수 = 세 신호(종합 점수 중 메인 픽 쪽 몫 · 메인 픽과 같은 색을 낸 방식 수 · 유리한 분석기 수)를 직전 300회 안에서 각각 순위로 바꿔 평균 ·
                 직전 기록 중 상위 10% 이내면 강, 35% 이내면 중, 나머지 약 (과거 30회 미만이면 약) ·
                 오늘 하루 같은 끝이 길게 반복되고 최근 50회도 그 색이면 초강 · 등급별 적중률은 쉰 회차 포함</li>

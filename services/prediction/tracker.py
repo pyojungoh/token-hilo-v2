@@ -23,7 +23,7 @@ from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade, signals as main_signals
 from services.prediction.ml_model import predict as ml_predict
 from services.prediction.situation import state_of
-from services.prediction.skip import decide as decide_skip
+from services.prediction.skip import decide as decide_skip, gap_of
 from services.prediction.summary import build_payload
 from services.prediction.supervisor import choose as supervise, recent_table
 from services.prediction.switcher import candidates, choose
@@ -55,6 +55,8 @@ def _past_entry(rec):
             'conf_score': (rec.get('confidence') or {}).get('score'),
             'last_color': rec.get('last_color'), 'hit': rec.get('hit'),
             'shape_key': (rec.get('shape') or {}).get('key'),
+            'method_gap': gap_of((rec.get('final') or {}).get('scores')),
+            'sim': bool(rec.get('sim')),
             'act_dir': direction(rec['actual'], rec.get('last_color'))}
 
 
@@ -79,6 +81,11 @@ class _Past:
     def before(self, target):
         i = bisect.bisect_left(self.gids, target)
         return self.items[max(0, i - ENS_LOOKBACK):i]
+
+    def before_all(self, target):
+        """쉼 묶음 성적은 창을 자르지 않고 대상 회차 이전 전체를 본다."""
+        i = bisect.bisect_left(self.gids, target)
+        return self.items[:i]
 
 
 class PredictionTracker:
@@ -135,7 +142,9 @@ class PredictionTracker:
         else:
             main = rec['intervene']['pick'] if rec['intervene'] and REVIEW_INTERVENE else rec['final']['pick']
         rec['confidence'] = main_grade(main_signals(rec, main), past)
-        rec['skip_info'] = decide_skip(rec['votes'], rec['adaptive'], rec['confidence'], past)
+        rec['skip_info'] = decide_skip(
+            rec['votes'], rec['adaptive'], rec['confidence'], self._past.before_all(rec['gameID']),
+            (rec.get('final') or {}).get('scores'))
         rec['skip'] = rec['skip_info']['skip']
         rec['calc'] = CALC_VERSION
 
@@ -260,9 +269,9 @@ class PredictionTracker:
         if ultra:
             c = dict(c, grade='초강')
             rec['confidence'] = c
-        past = self._past.before(rec['gameID'])
-        orch = rec.get('orchestra') if method == 'orchestra' and not ultra else None
-        rec['skip_info'] = decide_skip(rec['votes'], rec['adaptive'], c, past, orch)
+        rec['skip_info'] = decide_skip(
+            rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
+            (rec.get('final') or {}).get('scores'))
         rec['skip'] = rec['skip_info']['skip']
         rec.update(pick=pick, method=method, grade=c['grade'], prob=c['score'])
 

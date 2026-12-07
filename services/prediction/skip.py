@@ -1,71 +1,52 @@
 """쉬기 판단.
-1) 참여 연패가 SKIP_BREATH_AT 이상이면 그 연패에서 한 판만 쉰다. 같은 방식으로 연패를 이어가지 않기 위해서다.
-2) 지휘가 모은 색의 자리 최근 성적이 ORCHESTRA_SKIP_LO 이상 ORCHESTRA_SKIP_HI 미만이면 쉼.
-확신 하위·보류 과다는 그 판이 더 맞아서 쉼 조건이 아니다.
-연속 SKIP_MAX_STREAK 회를 이미 쉬었거나 최근 SKIP_WINDOW 중 쉰 비율이 SKIP_MAX_SHARE 이상이면 참여한다.
-past 항목: {'skip': bool, 'hit': bool} (대상 회차 이전, 오래된 → 최신)."""
-from config import (
-    ORCHESTRA_SKIP_HI, ORCHESTRA_SKIP_LO, SKIP_BREATH_AT, SKIP_ENABLED, SKIP_MAX_SHARE, SKIP_MAX_STREAK, SKIP_WINDOW,
-)
+1위·2위 방식의 최근 점수 차이가 SKIP_GAP 미만이면 좁음, 아니면 넓음.
+그 묶음의 이전 판만 모아, 표본이 SKIP_MIN_N 이상이고 적중률이 SKIP_MAX_RATE 미만이면 쉼.
+다음 판에서 다시 세어 기준을 넘으면 참여한다.
+연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.
+past 항목: {'method_gap': float|None, 'hit': bool, 'skip': bool, 'sim': bool} (대상 회차 이전, 오래된 → 최신).
+서버가 꺼져 있던 재현 판은 세지 않는다."""
+from config import SKIP_ENABLED, SKIP_GAP, SKIP_MAX_RATE, SKIP_MIN_N, SKIP_WINDOW
 
 
-def _heat(orchestra):
-    """지휘가 모은 색을 낸 자리들의 최근 성적 평균. 쉼 구간이면 이유 문장."""
-    if not orchestra or orchestra.get('pick') not in ('RED', 'BLACK'):
+def gap_of(scores):
+    """방식별 최근 점수 중 1위와 2위의 차이. 점수가 둘 미만이면 None."""
+    ps = sorted(
+        (b.get('p') for b in (scores or {}).values()
+         if isinstance(b, dict) and isinstance(b.get('p'), (int, float))),
+        reverse=True)
+    if len(ps) < 2:
         return None
-    agree = [s for s in orchestra.get('seats') or []
-             if s.get('color') == orchestra['pick'] and isinstance(s.get('rate'), (int, float))]
-    if len(agree) < 2:
+    return ps[0] - ps[1]
+
+
+def bucket_of(gap):
+    if not isinstance(gap, (int, float)):
         return None
-    avg = sum(s['rate'] for s in agree) / len(agree)
-    if not (ORCHESTRA_SKIP_LO <= avg < ORCHESTRA_SKIP_HI):
-        return None
-    lo, hi, pct = round(ORCHESTRA_SKIP_LO * 100), round(ORCHESTRA_SKIP_HI * 100), round(avg * 100)
-    return f'지휘가 모은 색, 자리 최근 성적 {pct}% ({len(agree)}자리). {lo}~{hi}% 구간이라 쉼'
+    return 'close' if gap < SKIP_GAP else 'wide'
 
 
-def _breath(past):
-    """이번 연패에서 아직 한 판도 쉬지 않았고, 참여 연패가 기준 이상이면 이유 문장."""
-    streak = 0
-    breathed = False
-    for p in reversed(past or []):
-        if p.get('skip'):
-            breathed = True
-            continue
-        if p.get('hit') is True:
-            break
-        if p.get('hit') is False:
-            streak += 1
-    if streak >= SKIP_BREATH_AT and not breathed:
-        return f'{streak}연패 뒤 한 판 쉼. 같은 방식으로 연패를 이어가지 않음'
-    return None
-
-
-def decide(votes, adaptive, confidence, past, orchestra=None):
+def decide(votes, adaptive, confidence, past, scores=None):
     on_time = [v for v in (votes or []) if not v.get('late')]
     abstain = sum(1 for v in on_time if not v.get('color'))
-    reasons = []
-    heat = _heat(orchestra)
-    breath = _breath(past)
-    if breath:
-        reasons.append(breath)
-    if heat:
-        reasons.append(heat)
-    recent = past[-SKIP_WINDOW:]
+    gap = gap_of(scores)
+    bucket = bucket_of(gap)
+    same = [p for p in (past or [])
+            if not p.get('sim') and bucket_of(p.get('method_gap')) == bucket and p.get('hit') in (True, False)]
+    n = len(same)
+    rate = sum(1 for p in same if p['hit']) / n if n else None
+    recent = (past or [])[-SKIP_WINDOW:]
     skipped = sum(1 for p in recent if p.get('skip'))
-    streak = 0
-    for p in reversed(past):
-        if not p.get('skip'):
-            break
-        streak += 1
-    out = {'skip': False, 'reasons': reasons, 'abstain': abstain, 'total': len(on_time),
-           'recent_skips': skipped, 'recent_n': len(recent), 'streak': streak, 'note': None}
-    if not SKIP_ENABLED or not reasons:
-        return out
-    if streak >= SKIP_MAX_STREAK:
-        out['note'] = f'{streak}회 연속 쉬어서 이번엔 참여'
-    elif recent and skipped / len(recent) >= SKIP_MAX_SHARE:
-        out['note'] = f'최근 {len(recent)}회 중 {skipped}회 쉬어서 이번엔 참여'
-    else:
-        out['skip'] = True
-    return out
+    reasons = []
+    note = None
+    skip = False
+    if SKIP_ENABLED and bucket and n >= SKIP_MIN_N and rate < SKIP_MAX_RATE:
+        skip = True
+        label = '좁음' if bucket == 'close' else '넓음'
+        reasons.append(
+            f"1·2위 방식 점수차 {round(gap * 100, 1)}%p ({label}). "
+            f"같은 묶음 과거 {n}판 적중 {round(rate * 100, 1)}%. {round(SKIP_MAX_RATE * 100)}% 미만이라 쉼")
+    elif bucket and n < SKIP_MIN_N:
+        note = f'같은 묶음 과거 {n}판. {SKIP_MIN_N}판이 안 되어 참여'
+    return {'skip': skip, 'reasons': reasons, 'abstain': abstain, 'total': len(on_time),
+            'recent_skips': skipped, 'recent_n': len(recent), 'streak': 0, 'note': note,
+            'bucket': bucket, 'gap': gap, 'past_n': n, 'past_rate': rate}

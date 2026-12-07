@@ -25,7 +25,7 @@ def choose(skip, ask, weak, retired, research_ready, busy=False, brief='', regim
     if research_ready and (weak or retired):
         return {'name': '연구', 'why': _research_why(weak, retired) or '약한 자리'}
     if skip:
-        return {'name': '쉼', 'why': '모인 색의 자리 성적이 58~62% 구간'}
+        return {'name': '쉼', 'why': '비슷한 과거 판의 적중률이 50% 미만'}
     return {'name': '연주', 'why': '자리 표가 모인 색으로 친다'}
 
 
