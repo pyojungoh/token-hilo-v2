@@ -59,6 +59,16 @@ function heroInfo(n, labels, job) {
         ? `방식 <b>연속줄</b>`
         : n.method === 'rhythm'
         ? `방식 <b>오늘 패턴</b>`
+        : n.method === 'similar'
+        ? `방식 <b>색바뀜</b> · ${n.similar?.why || ''}`
+        : n.method === 'ride'
+        ? `방식 <b>줄타기</b>`
+        : n.method === 'tail'
+        ? `방식 <b>끝규칙</b>`
+        : n.method === 'research'
+        ? `방식 <b>연패 대응</b>`
+        : n.method === 'switch'
+        ? `방식 <b>${ml[f?.method] || '-'}${best}</b> · ${f?.reason || ''}`
         : n.method === 'supervise'
         ? `방식 <b>감독</b> · 자동 전환이었다면 ${ml[f?.method] || '-'}${best} ${COLOR_TEXT[f?.pick] || ''}`
         : n.method === 'intervene'

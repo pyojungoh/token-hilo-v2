@@ -221,6 +221,16 @@ RECENT_MIN_NEAR = _int('RECENT_MIN_NEAR', 6)
 RECENT_MIN_MID = _int('RECENT_MIN_MID', 8)
 RECENT_MIN_ALL = _int('RECENT_MIN_ALL', 8)
 RECENT_CLEAR = _float('RECENT_CLEAR', 0.06)      # 창 가중 평균이 이만큼 한쪽으로 기울면 픽에 반영
+# 색이 막 바뀐 직후(왼쪽 1칸). 비슷한 15장으로 올릴지 멈출지 정한다. 완전히 같지 않아도 된다.
+SIMILAR_HISTORY = _int('SIMILAR_HISTORY', 42000)  # 10일 안쪽을 보려고 보는 카드 수
+SIMILAR_MIN = _float('SIMILAR_MIN', 0.72)         # 15장 가중 겹침이 이 이상이면 비슷한 그림
+SIMILAR_MARGIN = _float('SIMILAR_MARGIN', 0.55)   # 올림/멈춤 가중이 이 비율 이상일 때만 색을 바꿈
+SIMILAR_MIN_WEIGHT = _float('SIMILAR_MIN_WEIGHT', 3.0)
+SIMILAR_NEAR_DAYS = _int('SIMILAR_NEAR_DAYS', 5)  # 이 날수까지가 10일보다 무겁다
+SIMILAR_FAR_DAYS = _int('SIMILAR_FAR_DAYS', 10)
+SIMILAR_W_NEAR_DAYS = _float('SIMILAR_W_NEAR_DAYS', 2.0)
+SIMILAR_W_FAR_DAYS = _float('SIMILAR_W_FAR_DAYS', 1.0)
+SIMILAR_W_OLDER_DAYS = _float('SIMILAR_W_OLDER_DAYS', 0.5)
 DAY_MIN_N = _int('DAY_MIN_N', 6)                 # 하루 패턴으로 보려면 오늘 이 횟수 이상
 DAY_SHARE = _float('DAY_SHARE', 0.62)
 DAY_MIN_HOURS = _float('DAY_MIN_HOURS', 4.0)     # 이 시간 이상 벌어져 있거나 오전·오후 둘 다

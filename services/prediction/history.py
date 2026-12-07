@@ -19,6 +19,8 @@ def _final_reason(r):
         return (r.get('streak_response') or r.get('intervene') or {}).get('reason')
     if method == 'research':
         return (r.get('streak_response') or {}).get('reason')
+    if method == 'similar':
+        return (r.get('similar') or {}).get('why')
     return (r.get('final') or {}).get('reason')
 
 

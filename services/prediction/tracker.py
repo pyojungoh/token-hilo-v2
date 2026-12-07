@@ -11,9 +11,11 @@ import time
 from config import (
     COMPARE_OFFSET, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW, PREDICT_MIN_HISTORY,
     ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND, RECENT_HISTORY,
-    PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SUPERVISOR_ASK, SUPERVISOR_STREAK,
+    PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
+    SUPERVISOR_ASK, SUPERVISOR_STREAK,
 )
 from services.analysis.day_rhythm import read_rhythm
+from services.analysis.similar_change import judge as similar_judge
 from services.analysis.flows import color_flow
 from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
@@ -170,6 +172,7 @@ class PredictionTracker:
                 self._attach_recency(rec, cards_asc, gids)
                 self._attach_regime(rec, cards_asc, gids)
                 self._attach_rhythm(rec, cards_asc, gids)
+                self._attach_similar(rec, cards_asc, gids)
                 self._use_final(rec)
             else:
                 rec['grade'] = rec['confidence']['grade']
@@ -184,6 +187,7 @@ class PredictionTracker:
         self._attach_recency(rec, cards_asc, gids)
         self._attach_regime(rec, cards_asc, gids)
         self._attach_rhythm(rec, cards_asc, gids)
+        self._attach_similar(rec, cards_asc, gids)
         self._use_final(rec)
         return rec
 
@@ -210,6 +214,15 @@ class PredictionTracker:
         if window and gids:
             now -= max(0, gids[-1] - window[-1]['gameID']) * DEFAULT_ROUND_SEC
         rec['rhythm'] = read_rhythm(window, now)
+
+    def _attach_similar(self, rec, cards_asc, gids):
+        """왼쪽 1칸일 때 비슷한 15장으로 올릴지 멈출지. 직전 카드만 본다."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - SIMILAR_HISTORY):i]
+        now = time.time()
+        if window and gids:
+            now -= max(0, gids[-1] - window[-1]['gameID']) * DEFAULT_ROUND_SEC
+        rec['similar'] = similar_judge(window, now)
 
     def _use_final(self, rec):
         """메인 픽 = 자동 전환 픽. 2연패면 감독이 고른 분석기 색이 다를 때 그 색.
@@ -271,6 +284,11 @@ class PredictionTracker:
         if resp:
             pick, method = resp['pick'], resp['method']
             rec['streak_response'] = resp
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+        similar = rec.get('similar') or {}
+        if similar.get('pick') in ('RED', 'BLACK'):
+            pick, method = similar['pick'], 'similar'
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
         pick, method, ultra = stamp_ultra(pick, method, rec.get('recency'))
@@ -341,15 +359,18 @@ class PredictionTracker:
                 before = (pending.get('pick'), pending.get('method'), pending.get('grade'),
                           (pending.get('recency') or {}).get('why'), pending.get('skip'),
                           (pending.get('regime') or {}).get('why'),
-                          (pending.get('rhythm') or {}).get('why'))
+                          (pending.get('rhythm') or {}).get('why'),
+                          (pending.get('similar') or {}).get('why'))
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
                 self._attach_rhythm(pending, cards_asc, gids)
+                self._attach_similar(pending, cards_asc, gids)
                 self._use_final(pending)
                 after = (pending.get('pick'), pending.get('method'), pending.get('grade'),
                          (pending.get('recency') or {}).get('why'), pending.get('skip'),
                          (pending.get('regime') or {}).get('why'),
-                         (pending.get('rhythm') or {}).get('why'))
+                         (pending.get('rhythm') or {}).get('why'),
+                         (pending.get('similar') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)
         self._store.save(changed)
