@@ -100,7 +100,7 @@ def test_session_adopts_only_validated_rules():
     assert svc.maybe_run(cs) is False                     # 간격 안 지남
     svc.maybe_run(cs, force=True)                         # 같은 규칙 다시 내면 채택 안 함
     assert len(reg.active()) == 1
-    assert '이미 시험한' in svc.report()['sessions'][0]['hypotheses'][0]['result']['verdict']
+    assert '이미 켜져 있는' in svc.report()['sessions'][0]['hypotheses'][0]['result']['verdict']
 
 
 def test_hidden_test_period_not_in_prompt():
@@ -121,6 +121,16 @@ def test_probes_counted_on_train_only_and_sent_to_final_step():
     assert 'error' in bad
     assert '확인을 요청한 조건의 학습 구간 결과' in s['prompt'] and '2개째' in s['prompt']
     assert s['thinking'] == '퐁당 길이 확인'
+
+
+def test_retired_rule_can_be_adopted_again():
+    svc, reg = _service(ANSWER)
+    svc.maybe_run(cards('RRBB' * 120), force=True)
+    rule = reg.active()[0]
+    svc.refresh_live(cards('RRBB' * 120 + 'RRRBBB' * 30))
+    assert reg.active() == []
+    hyp = svc.judge([{'name': rule['name'], 'when': rule['when'], 'predict': rule['predict']}], cards('RRBB' * 120))[0]
+    assert hyp['adopted'] is True and len(reg.active()) == 1
 
 
 def test_live_retire():

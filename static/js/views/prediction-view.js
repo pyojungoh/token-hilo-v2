@@ -72,7 +72,11 @@ function heroInfo(n, labels, job) {
         ? `<b>실시간 감지</b> ${n.regime.why}`
         : '';
     const rhythm = n.rhythm?.why ? `<b>오늘 패턴</b> ${n.rhythm.why}` : '';
-    const lines = [gradeNote(n), method, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
+    const sit = n.situation;
+    const sitLine = sit?.pick
+        ? `<b>상황 픽</b> ${COLOR_TEXT[sit.pick] || '-'} · ${sit.why} · ${sit.same ? '이번 판은 메인 픽과 같은 색' : '이번 판은 이 색으로 바꿈'}`
+        : '';
+    const lines = [gradeNote(n), method, sitLine, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
         .filter(Boolean).map((t) => `<li>${t}</li>`).join('');
     return `${interveneHtml(n)}${skipHtml(n.skip_info)}<ul class="hero-notes">${lines}</ul>`;
 }
@@ -138,7 +142,7 @@ function notesHtml(p) {
         <ul class="desc-list">
             <li>참여 적중률 = 쉰 회차 제외 · 실시간 예측 ${p.counts.live}회 + 서버가 꺼져 있던 회차 재현 ${p.counts.sim}회 (같은 방식, 그 회차 직전 기록만 사용) · 조커 회차 제외</li>
             <li>${skip}</li>
-            <li>쉼은 1위와 2위 방식의 최근 점수 차이가 3%p 미만인 판끼리, 3%p 이상인 판끼리 이전 결과만 모아 판단한다. 그 묶음이 80판을 넘고 적중률이 50% 미만일 때만 쉬고, 다음 판에서 50% 이상이면 다시 참여한다. 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.</li>
+            <li>쉼은 1위와 2위 방식의 최근 점수 차이가 3%p 미만인 판끼리, 3%p 이상인 판끼리 이전 결과만 모아 판단한다. 그 묶음이 80판을 넘고 적중률이 47% 미만일 때만 쉬고, 다음 판에서 47% 이상이면 다시 참여한다. 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.</li>
             <li>확신 점수 = 세 신호(종합 점수 중 메인 픽 쪽 몫 · 메인 픽과 같은 색을 낸 방식 수 · 유리한 분석기 수)를 직전 300회 안에서 각각 순위로 바꿔 평균 ·
                 직전 기록 중 상위 10% 이내면 강, 35% 이내면 중, 나머지 약 (과거 30회 미만이면 약) ·
                 오늘 하루 같은 끝이 길게 반복되고 최근 50회도 그 색이면 초강 · 등급별 적중률은 쉰 회차 포함</li>

@@ -76,9 +76,11 @@ function methodsHtml(m, n) {
     return `<div class="scroll-x"><table class="pd-methods">
         <thead><tr><th>방식</th><th>적중률</th><th>적중/판단</th><th>최근 ${sw.recent_n}회</th><th>최대 연패</th><th>전환 점수</th></tr></thead>
         <tbody>${row(`<b>자동 전환</b> <small class="muted">(${sw.changes}번 전환)</small>`, sw)}
-        ${m.candidates.map((c) => row(`└ ${c.label}${c.selectable ? '' : ' <small class="muted">(비교용)</small>'}`, c, c.method)).join('')}</tbody></table></div>
+        ${m.candidates.map((c) => row(`└ ${c.label}${c.selectable ? '' : ' <small class="muted">(비교용)</small>'}`, c, c.method)).join('')}
+        ${m.situation ? row('└ 상황 픽 <small class="muted">(비교용)</small>', m.situation) : ''}</tbody></table></div>
         <p class="desc">자동 전환: 지금 방식이 ${sw.rule.lose_streak}연패하거나 다른 방식이 최근 성적에서 ${Math.round(sw.rule.margin * 100)}%p 이상 앞서면
-            그 방식으로 바꿈 (전환 점수 = 최근 ${sw.rule.recent}회, 최근일수록 크게) · 각 회차 직전 기록만으로 계산 · 굵은 줄 = 지금 쓰는 방식</p>`;
+            그 방식으로 바꿈 (전환 점수 = 최근 ${sw.rule.recent}회, 최근일수록 크게) · 각 회차 직전 기록만으로 계산 · 굵은 줄 = 지금 쓰는 방식</p>
+        <p class="desc">상황 분석은 퐁당에서 줄 높이 국면과 색 줄→정/꺽 영향이 같은 색일 때, 줄 3개 이상이면 흐름 로테이션(없으면 덩어리 모양), 줄 2개째면 정/꺽 줄 이어짐에 표를 낸다. 그 외에는 보류한다. 종합 픽은 다른 분석기와 같이, 그 상황의 최근 성적이 53% 이상일 때만 이 표에 가중치를 준다. 위 상황 픽 줄은 그 규칙을 매 판 적용한 비교다.</p>`;
 }
 
 export function renderPredictionDetail(state) {

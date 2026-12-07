@@ -57,7 +57,9 @@ function rowHtml(r, names) {
         <td>${colorChip(r.actual)}</td>${resultCell(r)}
         <td class="small${['intervene','supervise','ride','tail','recent','day','orchestra'].includes(r.method) ? ' ph-iv' : ''}" title="${r.final_reason || ''}">${r.method === 'orchestra' ? '지휘' : r.method === 'day' ? '하루패턴' : r.method === 'recent' ? '최근패턴' : r.method === 'tail' ? '끝규칙' : r.method === 'ride' ? '줄타기' : r.method === 'supervise' ? '감독' : r.method === 'intervene' ? 'AI개입' : METHOD_SHORT[r.final_method] || '-'}</td>
         <td>${r.grade || r.adaptive_grade || '-'}</td>
-        <td>${marked(r.adaptive, r.actual)}</td><td>${marked(r.majority, r.actual)}</td>
+        <td>${marked(r.adaptive, r.actual)}</td>
+        <td title="${r.situation_why || ''}">${marked(r.situation, r.actual)}</td>
+        <td>${marked(r.majority, r.actual)}</td>
         <td title="${r.final_reason || '2연패일 때 유리한 분석기 색으로 바꾼 픽'}">${marked(r.supervise, r.actual)}</td>
         <td class="ph-opt muted">${tally}${r.tiebreak ? '*' : ''}</td>${streakCell(r)}
         ${names.map((n) => voteCell(byName[n])).join('')}
@@ -79,8 +81,8 @@ function render() {
     const hasMore = olderHasMore ?? p.history.has_more;
     shownRows = rows;
     el.querySelector('tbody').innerHTML = rows.map((r) => rowHtml(r, names)).join('')
-        || `<tr><td colspan="${11 + names.length}" class="muted">기록 없음</td></tr>`;
-    el.querySelector('thead').innerHTML = `<tr><th>회차</th><th>예측</th><th>실제</th><th>결과</th><th title="그 회차 자동 전환이 고른 방식 (마우스를 올리면 이유)">방식</th><th>확신</th><th>종합</th><th>다수결</th><th title="2연패일 때 감독이 분석기를 갈아 바꾼 색">감독</th><th class="ph-opt">표 R:B</th><th>연승/연패</th>
+        || `<tr><td colspan="${12 + names.length}" class="muted">기록 없음</td></tr>`;
+    el.querySelector('thead').innerHTML = `<tr><th>회차</th><th>예측</th><th>실제</th><th>결과</th><th title="그 회차 자동 전환이 고른 방식 (마우스를 올리면 이유)">방식</th><th>확신</th><th>종합</th><th title="퐁당에서 두 분석기가 같은 색일 때, 줄 3개 이상은 흐름 로테이션(색), 줄 2개째는 정/꺽 줄 이어짐. 나머지는 메인 픽">상황</th><th>다수결</th><th title="2연패일 때 감독이 분석기를 갈아 바꾼 색">감독</th><th class="ph-opt">표 R:B</th><th>연승/연패</th>
         ${analyzers.map((a) => `<th class="ph-opt ph-an" title="${a.label}">${a.label}</th>`).join('')}</tr>`;
     el.querySelector('.ph-more').hidden = !hasMore;
     el.querySelector('.ph-count').textContent = `${rows.length}행 표시`;

@@ -30,6 +30,15 @@ def test_tally_ignores_late_votes_and_vote_hits():
     assert [v['hit'] for v in row['votes']] == [False, True, True, None]
 
 
+def test_situation_column_uses_agreed_pong_color():
+    votes = [{'name': 'height_phase', 'color': 'RED'}, {'name': 'run_impact', 'color': 'RED'}]
+    rec = _rec(1, 'BLACK', 'RED', votes=votes)
+    rec['state'] = 'pong'
+    row = build_rows([rec])[0]
+    assert row['situation'] == 'RED'
+    assert '퐁당' in row['situation_why']
+
+
 def test_llm_pick_included():
     rec = _rec(1, 'RED', 'BLACK')
     rec['llm'] = {'pick': 'BLACK'}

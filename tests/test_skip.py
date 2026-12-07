@@ -35,7 +35,7 @@ def test_skips_close_bucket_only_after_eighty_below_half():
     cold = _rows(80, 0.40, 0.02)
     skipped = decide(VOTES, {}, {}, cold, CLOSE)
     assert skipped['skip'] is True and skipped['past_n'] == 80
-    assert '50% 미만' in skipped['reasons'][0]
+    assert '47% 미만' in skipped['reasons'][0]
     wide = decide(VOTES, {}, {}, cold, WIDE)
     assert wide['skip'] is False and wide['bucket'] == 'wide'
 

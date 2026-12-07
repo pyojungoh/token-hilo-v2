@@ -1,8 +1,8 @@
-"""연패 구간 찾기: 메인 픽(참여 회차, 쉰 회차는 건너뜀)이 REVIEW_STREAK 번 이상 연속으로 틀린 구간.
+"""연패 구간 찾기: 메인 픽(참여 회차, 쉰 회차는 건너뜀)이 REVIEW_ANALYZE_STREAK 번 이상 연속으로 틀린 구간.
 구간마다 틀린 회차의 모양·예측 방향·실제 방향·틀린 유형을 모은다. records_asc = 회차 오름차순 예측 기록."""
 from collections import Counter
 
-from config import REVIEW_STREAK
+from config import REVIEW_ANALYZE_STREAK
 from services.prediction.situation import STATES
 from services.review.memory import DIR_TEXT
 from services.review.shape import direction, label
@@ -33,14 +33,20 @@ def build(records_asc):
     out, cur = [], []
     for r in played:
         if r['hit']:
-            if len(cur) >= REVIEW_STREAK:
+            if len(cur) >= REVIEW_ANALYZE_STREAK:
                 out.append(_incident(cur, False))
             cur = []
         else:
             cur.append(r)
-    if len(cur) >= REVIEW_STREAK:
+    if len(cur) >= REVIEW_ANALYZE_STREAK:
         out.append(_incident(cur, True))
     return out
+
+
+def nearby_rounds(records_asc, start_gid, n=8):
+    """연패가 시작되기 직전 n판의 모양. 갑자기 반복된 줄·퐁당·정/꺽을 본다."""
+    before = [r for r in records_asc if r.get('gameID', 0) < start_gid and r.get('shape')]
+    return [_round(r) for r in before[-n:]]
 
 
 def key_stats(records_asc, keys, before):

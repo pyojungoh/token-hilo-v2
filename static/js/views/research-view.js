@@ -105,8 +105,8 @@ export function renderResearch(state) {
     el.innerHTML = `${statusHtml(r.status, r.total_sessions)}
         <p class="muted small">1단계: AI 가 오래된 기록(학습 구간)을 보고 세어 볼 조건을 요청하면 서버가 학습 구간에서만 세어 돌려줍니다.
             2단계: AI 가 그 결과로 최종 규칙을 내면, 서버가 AI 가 못 본 최근 기록(검증 구간)으로 채점합니다.
-            검증에서도 맞아야 채택되고, 채택 이후 회차부터 'AI 연구 규칙' 분석기로 투표합니다. 실전 성적이 50% 아래로 떨어지면 자동 퇴출.
-            지난 연구 결과(탈락 이유 포함)를 다음 연구에 다시 보여줘서 같은 실수를 반복하지 않게 합니다.</p>
+            검증에서도 맞아야 채택되고, 채택 이후 회차부터 'AI 연구 규칙' 분석기로 투표합니다. 실전 성적이 50% 아래로 떨어지면 지금은 빼지만, 나중에 같은 조건이 다시 통과하면 다시 넣습니다.
+            줄·퐁당·모양 반복을 한 종류로 몰지 않습니다.</p>
         <div class="caption">채택된 규칙</div>${activeHtml(r.active, r.retired)}
         <div class="caption">연구 기록</div>
         ${r.sessions.length ? r.sessions.map(sessionHtml).join('') : '<p class="muted small">아직 연구 기록이 없습니다</p>'}`;

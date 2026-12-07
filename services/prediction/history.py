@@ -1,4 +1,5 @@
 """예측 히스토리 표: 회차마다 예측·실제·적중, 그 시점 연승/연패, 분석기별 투표와 적중."""
+from services.prediction.situation_pick import situation_pick
 from services.prediction.vote import tally as count_votes
 
 
@@ -46,6 +47,7 @@ def build_rows(records_asc):
             k = 'win' if hit else 'lose'
             length = length + 1 if k == kind else 1
             kind = k
+        situation = situation_pick(r.get('votes'), r.get('state'), r.get('pick'))
         rows.append({
             'gameID': r['gameID'],
             'pick': r.get('pick'),
@@ -60,6 +62,8 @@ def build_rows(records_asc):
             'llm': (r.get('llm') or {}).get('pick'),
             'adaptive': (r.get('adaptive') or {}).get('pick'),
             'adaptive_grade': (r.get('adaptive') or {}).get('grade'),
+            'situation': situation['pick'],
+            'situation_why': situation['why'],
             'final_method': (r.get('final') or {}).get('method'),
             'final_reason': _final_reason(r),
             'supervise': (r.get('supervisor') or {}).get('pick') if r.get('method') == 'supervise' else None,

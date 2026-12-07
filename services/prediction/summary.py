@@ -9,6 +9,7 @@ from services.prediction.bet_record import bet_record
 from services.prediction.ensemble import analyzer_rates
 from services.prediction.history import build_rows, page
 from services.prediction.situation import STATES
+from services.prediction.situation_pick import situation_pick
 from services.prediction.stats import summarize
 from services.prediction.switcher import METHODS
 
@@ -29,14 +30,36 @@ def _method_stats(colored):
                    **summarize([r['candidates'][m] == r['actual'] for r in colored
                                 if (r.get('candidates') or {}).get(m)], PREDICT_STATS_RECENT)}
                   for m, label in METHODS.items()]
+    situation = _situation_stats(colored)
     return {
         'switch': {**summarize(switch, PREDICT_STATS_RECENT), 'changes': changes,
                    'rule': {'lose_streak': SWITCH_LOSE_STREAK, 'margin': SWITCH_MARGIN, 'recent': SWITCH_RECENT}},
         'candidates': candidates,
         'adaptive': summarize([h for _, h in adaptive], PREDICT_STATS_RECENT),
         'majority': summarize(outcomes('majority'), PREDICT_STATS_RECENT),
+        'situation': situation,
         'by_grade': by_grade,
     }
+
+
+def _situation_stats(colored):
+    """상황 픽은 메인 픽을 세 상황에서만 바꾼 비교다. 조커는 colored 에 없다."""
+    hits, live, changed = [], [], []
+    for r in colored:
+        s = situation_pick(r.get('votes'), r.get('state'), r.get('pick'))
+        if s['pick'] not in ('RED', 'BLACK'):
+            continue
+        hit = s['pick'] == r['actual']
+        hits.append(hit)
+        if not r.get('sim'):
+            live.append(hit)
+        if s['replaced'] and not s['same']:
+            changed.append(hit)
+    return {**summarize(hits, PREDICT_STATS_RECENT),
+            'live_n': len(live), 'live_wins': sum(live),
+            'live_rate': round(sum(live) / len(live), 4) if live else None,
+            'changed': len(changed), 'changed_wins': sum(changed),
+            'changed_rate': round(sum(changed) / len(changed), 4) if changed else None}
 
 
 def _analyzer_rows(colored, nxt, past):
@@ -68,6 +91,7 @@ def _next(nxt):
                                    'lose_streak', 'supervisor_asked', 'regime', 'rhythm')}
     out['state_label'] = STATES.get(nxt.get('state'))
     out['method_labels'] = METHODS
+    out['situation'] = situation_pick(nxt.get('votes'), nxt.get('state'), nxt.get('pick'))
     return out
 
 

@@ -82,7 +82,7 @@ export function renderLossReview(state) {
     const r = p.review;
     const list = r?.incidents?.length
         ? r.incidents.map((inc, i) => incidentHtml(inc, i, r.status?.busy)).join('')
-        : '<p class="muted">아직 4연패 이상 구간 없음</p>';
+        : '<p class="muted">아직 5연패 이상 구간 없음</p>';
     el.innerHTML = `${statsHtml(p.intervene, r, p.next)}
         <div class="caption">연패 구간 ${r?.total ?? 0}개 <small class="muted">(최근 ${r?.incidents?.length ?? 0}개 표시)</small></div>${list}`;
     const hint = document.getElementById('loss-review-hint');

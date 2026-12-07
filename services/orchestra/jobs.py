@@ -1,6 +1,7 @@
 """이번 판의 명령 하나.
 자리재배치가 연구보다 먼저다. 둘 다 아니면 쉼, 아니면 연주.
 LLM 은 자리재배치·연구일 때만 부른다."""
+from config import SKIP_MAX_RATE
 from services.prediction.orchestra import should_ask
 
 
@@ -25,7 +26,7 @@ def choose(skip, ask, weak, retired, research_ready, busy=False, brief='', regim
     if research_ready and (weak or retired):
         return {'name': '연구', 'why': _research_why(weak, retired) or '약한 자리'}
     if skip:
-        return {'name': '쉼', 'why': '비슷한 과거 판의 적중률이 50% 미만'}
+        return {'name': '쉼', 'why': f'비슷한 과거 판의 적중률이 {round(SKIP_MAX_RATE * 100)}% 미만'}
     return {'name': '연주', 'why': '자리 표가 모인 색으로 친다'}
 
 

@@ -9,7 +9,7 @@ from datetime import date
 
 from config import REVIEW_AI, REVIEW_DAILY_MAX, REVIEW_FILE, REVIEW_SEND, REVIEW_TIMEOUT
 from services.prediction import llm_client
-from services.review.incidents import build, flow_text, key_stats
+from services.review.incidents import build, flow_text, key_stats, nearby_rounds
 from services.review.prompt import build_prompt, parse
 
 
@@ -75,7 +75,8 @@ class ReviewService:
             self._data['usage'] = {'date': date.today().isoformat(), 'count': self._used_today() + 1}
             self._save()
         stats = key_stats(records_asc, {x['shape']['key'] for x in todo['rounds'] if x['shape']}, todo['from'])
-        job = lambda: self._analyze(dict(todo), stats, list(cards_asc), on_update)  # noqa: E731
+        near = nearby_rounds(records_asc, todo['from'])
+        job = lambda: self._analyze(dict(todo, nearby=near), stats, list(cards_asc), on_update)  # noqa: E731
         if self._run_async:
             threading.Thread(target=job, daemon=True).start()
         else:

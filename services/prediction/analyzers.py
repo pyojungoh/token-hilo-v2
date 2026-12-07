@@ -9,6 +9,7 @@ from services.analysis.run_impact import run_impact
 from services.analysis.segments import runs
 from services.prediction.context import COLOR_TEXT, Context, flip_match, opposite  # noqa: F401  (Context 재노출)
 from services.prediction.context import match_vote as _match_vote
+from services.prediction.situation_pick import vote as situation_vote
 from services.prediction.shape_analyzers import (
     group_color, group_match, picture_color, shape_both, shape_color, shape_match,
 )
@@ -145,6 +146,7 @@ ANALYZERS = (
     ('rotation_color', '흐름 로테이션 (색)', rotation_color),
     ('rotation_match', '흐름 로테이션 (정/꺽)', rotation_match),
     ('ai_research', 'AI 연구 규칙', ai_research),
+    ('situation', '상황 분석', situation_vote),
 )
 LABELS = {name: label for name, label, _ in ANALYZERS}
 

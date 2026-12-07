@@ -134,10 +134,8 @@ class ResearchService:
         return True
 
     def _tested(self, rule):
-        if self._registry.has(rule):
-            return True
-        return any(h.get('rule') and h['rule']['when'] == rule['when'] and h['rule']['predict'] == rule['predict']
-                   for s in self._sessions for h in s.get('hypotheses', []))
+        """지금 켜져 있는 규칙만 막는다. 예전에 탈락했거나 실전에서 빠진 규칙은 구간이 바뀌면 다시 채택할 수 있다."""
+        return any(r['when'] == rule['when'] and r['predict'] == rule['predict'] for r in self._registry.active())
 
     def judge(self, raws, cards_asc, prefix='v'):
         """다른 곳(연패 복기)에서 AI 가 낸 규칙도 같은 기준(학습·검증 구간 채점)으로 판정하고, 통과하면 채택."""
@@ -154,7 +152,7 @@ class ResearchService:
         res = evaluate(rule, rows)
         hyp = {'rule': rule, 'desc': describe(rule), 'result': res, 'adopted': False}
         if self._tested(rule):
-            res.update(passed=False, verdict='이미 시험한 규칙 — 다시 채택하지 않음')
+            res.update(passed=False, verdict='이미 켜져 있는 규칙 — 같은 조건을 또 넣지 않음')
         elif res['passed']:
             self._registry.adopt(dict(rule, id=f'{prefix}{int(started)}_{i}', adopted_gid=latest_gid, adopted_at=time.time(),
                                       train=res['train'], test=res['test'], p=res['p'], live={'n': 0, 'hits': 0, 'rate': None}))

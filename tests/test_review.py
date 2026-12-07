@@ -52,14 +52,14 @@ def _rec(g, hit, skip=False):
 def test_build_incidents():
     recs = [_rec(1, True)] + [_rec(g, False) for g in range(2, 7)] + [_rec(7, True)] + [_rec(g, False) for g in (8, 9, 10, 11)]
     incs = build(recs)
-    assert [(i['from'], i['length'], i['ongoing']) for i in incs] == [(2, 5, False), (8, 4, True)]
+    assert [(i['from'], i['length'], i['ongoing']) for i in incs] == [(2, 5, False)]
     r = incs[0]['rounds'][0]
     assert r['pick_dir'] == 'flip' and r['act_dir'] == 'same' and '꺾음 예측 → 실제 이어짐' in r['kind']
     assert key_stats(recs, {'line_2|JK'}, 8)['line_2|JK'] == [5, 2]
 
 
 def test_service_saves_and_asks_ai_once():
-    recs = [_rec(1, True)] + [_rec(g, False) for g in range(2, 6)]
+    recs = [_rec(1, True)] + [_rec(g, False) for g in range(2, 7)]
     cards = [{'gameID': g, 'color': 'RED' if g % 3 else 'BLACK', 'match': g % 2 == 0} for g in range(1, 7)]
     asked = []
 
@@ -76,7 +76,8 @@ def test_service_saves_and_asks_ai_once():
         assert svc.refresh(recs, cards) is False
         rep = svc.report()
         ai = rep['incidents'][0]['ai']
-        assert len(asked) == 1 and '4연패' in asked[0] and ai['why'] == '줄인데 꺾음' and ai['hypotheses']
+        assert len(asked) == 1 and '5연패' in asked[0] and '연패 직전 근처 모양' in asked[0]
+        assert ai['why'] == '줄인데 꺾음' and ai['hypotheses']
         assert ReviewService(path=path, available=lambda: (False, 'x')).report()['total'] == 1
 
 

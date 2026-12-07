@@ -171,11 +171,12 @@ CONF_MIN_N = _int('CONF_MIN_N', 30)                  # 비교할 과거 점수�
 CONF_WINDOW = _int('CONF_WINDOW', 300)               # 메인 픽 확신: 신호 순위를 매기는 직전 회차 수
 # 쉬기: 1위·2위 방식 점수차가 SKIP_GAP 미만인 판끼리, 그 이상인 판끼리 이전 적중률만 본다.
 # 그 묶음이 SKIP_MIN_N 판을 넘고 적중률이 SKIP_MAX_RATE 미만일 때만 쉼. 다음 판에서 다시 센다.
+# 50%에 붙으면 좁은 점수차 판이 계속 쉬어 게임이 진행되지 않는다. 47% 미만일 때만 쉰다.
 # 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.
 SKIP_ENABLED = _int('SKIP_ENABLED', 1)
 SKIP_GAP = _float('SKIP_GAP', 0.03)
 SKIP_MIN_N = _int('SKIP_MIN_N', 80)
-SKIP_MAX_RATE = _float('SKIP_MAX_RATE', 0.50)
+SKIP_MAX_RATE = _float('SKIP_MAX_RATE', 0.47)
 SKIP_WINDOW = _int('SKIP_WINDOW', 20)                    # 화면에 보여줄 최근 쉼 횟수 창
 # 참고 표시: 점수가 비슷했던 과거 회차의 실제 적중률
 CONF_NEIGHBORS = _int('CONF_NEIGHBORS', 60)          # 점수가 가장 가까운 과거 회차 몇 개로 볼지
@@ -281,7 +282,7 @@ RESEARCH_MIN_TEST_N = _int('RESEARCH_MIN_TEST_N', 20)        # 검증 구간 최
 RESEARCH_MIN_TRAIN_RATE = _float('RESEARCH_MIN_TRAIN_RATE', 0.55)
 RESEARCH_MIN_TEST_RATE = _float('RESEARCH_MIN_TEST_RATE', 0.58)
 RESEARCH_MAX_P = _float('RESEARCH_MAX_P', 0.10)              # 검증 구간 '우연일 확률' 상한
-RESEARCH_MAX_ACTIVE = _int('RESEARCH_MAX_ACTIVE', 5)         # 동시에 쓰는 규칙 수
+RESEARCH_MAX_ACTIVE = _int('RESEARCH_MAX_ACTIVE', 8)         # 동시에 쓰는 규칙 수. 줄·퐁당·모양·밸런스를 한 종류로 몰지 않는다
 RESEARCH_LIVE_CHECK_N = _int('RESEARCH_LIVE_CHECK_N', 30)    # 채택 후 이만큼 적용되면 실전 성적 점검
 RESEARCH_LIVE_MIN_RATE = _float('RESEARCH_LIVE_MIN_RATE', 0.50)   # 실전 성적이 이 아래면 퇴출
 RESEARCH_JOURNAL_SEND = _int('RESEARCH_JOURNAL_SEND', 5)     # 화면·다음 질문에 넣는 최근 세션 수
@@ -297,6 +298,7 @@ LLM_SANDBOX_DIR = os.path.join(DATA_DIR, 'llm_sandbox')   # Cursor AI 작업 폴
 # 연패 복기 · AI 개입: 메인 픽(참여 회차)이 REVIEW_STREAK 연패하면 그 구간 모양을 저장하고 AI 가 원인 분석,
 # 연패가 이어지는 동안 메인 픽을 '흐름 기억 픽'(같은 모양 다음에 실제로 나온 쪽)으로 바꾼다
 REVIEW_STREAK = _int('REVIEW_STREAK', 4)
+REVIEW_ANALYZE_STREAK = _int('REVIEW_ANALYZE_STREAK', 5)     # 이 길이 이상이면 근처 모양을 AI가 보고 규칙을 다시 넣는다
 REVIEW_INTERVENE = _int('REVIEW_INTERVENE', 1)               # 0 = 개입 안 함 (비교 기록만)
 REVIEW_MEMORY_MIN_N = _int('REVIEW_MEMORY_MIN_N', 15)        # 같은 모양 과거 횟수가 이보다 적으면 흐름대로 (줄이면 유지, 퐁당이면 꺾임)
 REVIEW_LESSON_WEIGHT = _float('REVIEW_LESSON_WEIGHT', 2)     # 연패 구간에서 저장한 모양은 과거 기록보다 이만큼 무겁게

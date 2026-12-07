@@ -82,8 +82,8 @@ def result_text(h):
     tr, te = r['train'], r['test']
     if h.get('adopted'):
         return f"통과 — AI 가 못 본 최근 기록에서도 {_pct(te['rate'])} 맞아서 지금부터 예측에 사용"
-    if '이미 시험' in r['verdict']:
-        return '예전에 이미 시험해 본 규칙이라 다시 쓰지 않음'
+    if '이미 켜져' in r['verdict']:
+        return '지금 켜져 있는 규칙과 같은 조건이라 또 넣지 않음'
     if tr['n'] < RESEARCH_MIN_TRAIN_N:
         return f"과거 기록에 이런 경우가 {tr['n']}번뿐이라 판단할 수 없음 ({RESEARCH_MIN_TRAIN_N}번 이상 필요)"
     if tr['rate'] < RESEARCH_MIN_TRAIN_RATE:
