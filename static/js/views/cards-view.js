@@ -30,7 +30,22 @@ function cardHtml(card, index) {
     </div>`;
 }
 
-export function renderCards(state) {
-    const shown = state.results.slice(0, CARD_COUNT);
-    document.getElementById('cards').innerHTML = shown.map(cardHtml).join('');
+function fitTopbar() {
+    const bar = document.querySelector('.topbar');
+    if (!bar) return;
+    if (window.innerWidth > 640) {
+        document.documentElement.style.removeProperty('--topbar-h');
+        return;
+    }
+    document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
+
+export function renderCards(state) {
+    const html = state.results.slice(0, CARD_COUNT).map(cardHtml).join('');
+    document.getElementById('cards').innerHTML = html;
+    const bar = document.getElementById('cards-bar');
+    if (bar) bar.innerHTML = html;
+    fitTopbar();
+}
+
+window.addEventListener('resize', fitTopbar);
