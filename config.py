@@ -117,6 +117,7 @@ PICTURE_MIN_RATE = _float('PICTURE_MIN_RATE', 0.75)  # 한쪽(이어짐/꺾임) 
 PICTURE_LIB_K = _int('PICTURE_LIB_K', 4)          # '자주 나온 그림' 목록의 그림 길이
 PICTURE_LIB_TOP = _int('PICTURE_LIB_TOP', 10)     # '자주 나온 그림' 목록 수
 PICTURE_EXAMPLES = _int('PICTURE_EXAMPLES', 8)    # 화면에 보여주는 같은 그림 예시 수
+# 초강은 같은 최소 반복·쏠림을 쓰되 길이를 묶지 않는다. 3과 4는 다른 그림이다.
 
 # 실시간 감지: 그림(모양 위주) · 규칙 · 연속줄. 그림 픽의 75% 문턱보다 앞서 흐름을 알아챈다.
 REGIME_TAIL = _int('REGIME_TAIL', 4)                  # 지금 그림으로 보는 끝난 줄 개수

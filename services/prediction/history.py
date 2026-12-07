@@ -25,6 +25,8 @@ def _final_reason(r):
         return (r.get('flow_watch') or {}).get('why')
     if method == 'wave':
         return (r.get('wave') or {}).get('why')
+    if method == 'exact':
+        return (r.get('exact') or {}).get('why')
     return (r.get('final') or {}).get('reason')
 
 
