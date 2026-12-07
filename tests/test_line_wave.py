@@ -1,0 +1,56 @@
+"""실행: python tests/test_line_wave.py"""
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from services.analysis.line_wave import read  # noqa: E402
+
+KST = timezone(timedelta(hours=9))
+NOW = datetime(2026, 12, 7, 15, 0, tzinfo=KST).timestamp()
+
+
+def _cards(spec, start):
+    out = []
+    gid = start
+    for color, n in spec:
+        for _ in range(n):
+            out.append({'gameID': gid, 'color': color})
+            gid += 1
+    return out
+
+
+def test_long_short_repeat_rides_until_the_long_length():
+    cards = _cards([('RED', 3), ('BLACK', 1), ('RED', 3), ('BLACK', 1), ('RED', 2)], 1)
+    got = read(cards, NOW)
+    assert got['pick'] == 'RED'
+    assert '3장까지' in got['why']
+
+
+def test_long_short_repeat_flips_when_the_length_is_full():
+    cards = _cards([('RED', 3), ('BLACK', 1), ('RED', 3), ('BLACK', 1), ('RED', 3)], 1)
+    got = read(cards, NOW)
+    assert got['pick'] == 'BLACK'
+
+
+def test_open_line_rides_until_todays_frozen_break():
+    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
+    late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 2)], 900)
+    got = read(early + late, NOW)
+    assert got['break_at'] == 4
+    assert got['pick'] == 'RED'
+
+
+def test_line_at_the_frozen_break_changes_color():
+    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
+    late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 4)], 900)
+    got = read(early + late, NOW)
+    assert got['break_at'] == 4
+    assert got['pick'] == 'BLACK'
+
+
+if __name__ == '__main__':
+    for name, fn in list(globals().items()):
+        if name.startswith('test_'):
+            fn()
+            print('통과', name)

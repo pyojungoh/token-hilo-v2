@@ -2,7 +2,7 @@
 - lose_streak: 메인 픽 연패 수 (참여 회차만, 쉰 회차는 건너뜀 — 화면 연승/연패와 같은 방식)
 - 같은 모양(key) 다음에 실제로 이어졌는지/꺾였는지 센다. REVIEW_STREAK 연패 구간 안의 회차(복기 기억)는 REVIEW_LESSON_WEIGHT 배.
 - 표본이 REVIEW_MEMORY_MIN_N 보다 적으면 흐름대로: 줄 진행 중이면 유지, 아니면 꺾임."""
-from config import REVIEW_ANALYZE_STREAK, REVIEW_LESSON_WEIGHT, REVIEW_MEMORY_MIN_N, REVIEW_STREAK
+from config import REVIEW_ANALYZE_STREAK, REVIEW_LESSON_WEIGHT, REVIEW_MEMORY_MIN_N, REVIEW_STREAK, CYCLE_MIN_LOSSES
 from services.prediction.context import opposite
 
 DIR_TEXT = {'same': '이어짐', 'flip': '꺾임'}
@@ -18,6 +18,28 @@ def lose_streak(past):
         if p['hit']:
             break
         n += 1
+    return n
+
+
+def win_gap_cycles(past, min_losses=None):
+    """연패 다음 한 번 승이 끝에서 몇 번 반복되는지. 진행 중인 연패는 빼고 센다."""
+    if min_losses is None:
+        min_losses = CYCLE_MIN_LOSSES
+    seq = [bool(p['hit']) for p in _played(past)]
+    while seq and not seq[-1]:
+        seq.pop()
+    n = 0
+    i = len(seq) - 1
+    while i >= 0 and seq[i]:
+        losses = 0
+        j = i - 1
+        while j >= 0 and not seq[j]:
+            losses += 1
+            j -= 1
+        if losses < min_losses:
+            break
+        n += 1
+        i = j
     return n
 
 

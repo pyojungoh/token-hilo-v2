@@ -61,6 +61,10 @@ function heroInfo(n, labels, job) {
         ? `방식 <b>오늘 패턴</b>`
         : n.method === 'similar'
         ? `방식 <b>색바뀜</b> · ${n.similar?.why || ''}`
+        : n.method === 'flow'
+        ? `방식 <b>흐름</b> · ${n.flow_watch?.why || ''}`
+        : n.method === 'wave'
+        ? `방식 <b>장단</b> · ${n.wave?.why || ''}`
         : n.method === 'ride'
         ? `방식 <b>줄타기</b>`
         : n.method === 'tail'
@@ -91,7 +95,9 @@ function heroInfo(n, labels, job) {
     const sitLine = sit?.pick
         ? `<b>상황 픽</b> ${COLOR_TEXT[sit.pick] || '-'} · ${sit.why} · ${sit.same ? '이번 판은 메인 픽과 같은 색' : '이번 판은 이 색으로 바꿈'}`
         : '';
-    const lines = [gradeNote(n), method, sitLine, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
+    const flow = n.flow_watch?.why ? `<b>15장 흐름</b> ${n.flow_watch.why}` : '';
+    const wave = n.wave?.why ? `<b>줄 패턴</b> ${n.wave.why}` : '';
+    const lines = [gradeNote(n), method, wave, flow, sitLine, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
         .filter(Boolean).map((t) => `<li>${t}</li>`).join('');
     return `${interveneHtml(n)}${skipHtml(n.skip_info)}<ul class="hero-notes">${lines}</ul>`;
 }

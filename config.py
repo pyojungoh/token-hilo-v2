@@ -203,6 +203,18 @@ RHYTHM_LONG = _int('RHYTHM_LONG', 4)             # 이 길이 이상이면 장�
 RHYTHM_LOW_MAX = _int('RHYTHM_LOW_MAX', 2)       # 이 길이 이하는 낮게
 RHYTHM_DUE = _float('RHYTHM_DUE', 0.75)          # 낮게가 보통 길이의 이 비율에 닿으면 장줄이 나올 수 있다
 RHYTHM_MIN_LOW = _int('RHYTHM_MIN_LOW', 3)       # 이보다 짧은 낮게는 아직 '어느정도'가 아니다
+# 15장 흐름에서 앞뒤가 같이 메인보다 나은 분석기만 메인 픽에 앉힌다.
+# 긴 줄 떨어짐 → 색 줄 이어짐 (앞 +13, 뒤 +7). 보통 → 줄·덩어리 흐름 정/꺽 (앞 +19, 뒤 +7).
+# 긴 줄 붙임·퐁당 줄·낮은 줄 연속은 뒤에서 부호가 뒤집혀 픽을 유지한다.
+FLOW_ASSIGN = {
+    'long_drop': 'color_run',
+    'plain': 'group_match',
+}
+# 길게-짧게가 반복되면 그 길이까지 줄을 따라가고, 채워지면 색을 바꾼다.
+# 오늘 줄이 끊기는 길이는 하루에 WAVE_READS 번만 다시 잡는다.
+WAVE_READS = _int('WAVE_READS', 10)
+WAVE_MIN_LINE = _int('WAVE_MIN_LINE', 3)       # 이 길이부터 줄. 한 장짜리는 끊김 길이에 넣지 않는다
+WAVE_NEAR = _int('WAVE_NEAR', 6)               # 주변에 보여 줄 끝난 줄 수
 TAIL_MIN_N = _int('TAIL_MIN_N', 4)               # 14·15 같은색 규칙 최소 표본
 TAIL_SHARE = _float('TAIL_SHARE', 0.54)          # 이 비율 이상일 때만 정/꺽 규칙을 쓴다
 # 나올 픽: 최근 50회 > 최근 100회 > 전체. 오늘 > 어제, 같은 오전/오후 > 다른 쪽.
@@ -275,6 +287,9 @@ ORCHESTRA_GAP = _int('ORCHESTRA_GAP', 25)                 # 재배치 질문 사
 ORCHESTRA_BURST_WATCH = _int('ORCHESTRA_BURST_WATCH', 30) # 연패가 반복되는지 보는 최근 참여 회차
 ORCHESTRA_BURST_EPISODES = _int('ORCHESTRA_BURST_EPISODES', 2)  # 그 창에서 3연패가 이 횟수 이상이면 방법을 빨리 바꿈
 ORCHESTRA_BURST_GAP = _int('ORCHESTRA_BURST_GAP', 5)      # 그때의 재배치 간격
+# 연패(2패 이상) 다음 한 번 승이 이 횟수만큼 반복되면 자리를 다시 찾는다. 픽 색은 바꾸지 않는다.
+CYCLE_NEED = _int('CYCLE_NEED', 3)
+CYCLE_MIN_LOSSES = _int('CYCLE_MIN_LOSSES', 2)
 ORCHESTRA_FILE = os.path.join(DATA_DIR, 'orchestra_roster.json')
 LLM_USAGE_FILE = os.path.join(DATA_DIR, 'llm_usage.json')
 # AI 연구: AI 가 가설(규칙)을 내고 서버가 AI 가 안 본 최근 기록으로 검증 → 통과한 규칙만 분석기로 채택

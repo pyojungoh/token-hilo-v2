@@ -21,6 +21,10 @@ def _final_reason(r):
         return (r.get('streak_response') or {}).get('reason')
     if method == 'similar':
         return (r.get('similar') or {}).get('why')
+    if method == 'flow':
+        return (r.get('flow_watch') or {}).get('why')
+    if method == 'wave':
+        return (r.get('wave') or {}).get('why')
     return (r.get('final') or {}).get('reason')
 
 

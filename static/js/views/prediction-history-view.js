@@ -5,7 +5,7 @@ const METHOD_SHORT = {
     adaptive: '종합', adaptive_rev: '종합↔', majority: '다수결', majority_rev: '다수결↔',
     best_single: '최고분석기', follow: '줄따라', flip: '퐁당따라', ml: 'AI', llm: 'Cursor AI',
     orchestra: '지휘', day: '하루패턴', recent: '최근패턴', tail: '끝규칙', ride: '줄타기',
-    supervise: '감독', intervene: 'AI개입', research: '연패대응', similar: '색바뀜',
+    supervise: '감독', intervene: 'AI개입', research: '연패대응', similar: '색바뀜', flow: '흐름', wave: '장단',
     picture: '그림', run: '연속줄', rhythm: '오늘패턴', switch: '전환',
 };
 
@@ -58,7 +58,7 @@ function rowHtml(r, names) {
         <td>${r.gameID}${r.sim ? ' <small class="muted">재현</small>' : ''}</td>
         <td>${colorChip(r.pick)}${r.method === 'majority' ? ' <small class="muted">다수결</small>' : ''}</td>
         <td>${colorChip(r.actual)}</td>${resultCell(r)}
-        <td class="small${['intervene','supervise','ride','tail','recent','day','orchestra','research','similar'].includes(r.method) ? ' ph-iv' : ''}" title="${r.final_reason || ''}">${METHOD_SHORT[r.method] || METHOD_SHORT[r.final_method] || '-'}</td>
+        <td class="small${['intervene','supervise','ride','tail','recent','day','orchestra','research','similar','flow','wave'].includes(r.method) ? ' ph-iv' : ''}" title="${r.final_reason || ''}">${METHOD_SHORT[r.method] || METHOD_SHORT[r.final_method] || '-'}</td>
         <td>${r.grade || r.adaptive_grade || '-'}</td>
         <td>${marked(r.adaptive, r.actual)}</td>
         <td title="${r.situation_why || ''}">${marked(r.situation, r.actual)}</td>

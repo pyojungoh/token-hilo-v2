@@ -50,6 +50,13 @@ def test_research_on_weak_seat_or_retirement_only_when_ready():
     assert from_context(_ctx(streak=4), {'r1': '실전 퇴출'}, True)['name'] == '자리재배치'
 
 
+def test_loss_then_win_three_times_seeks_a_method():
+    job = from_context(_ctx(cycles=3), {}, False)
+    assert job['name'] == '자리재배치'
+    assert '3번' in job['why']
+    assert from_context(_ctx(cycles=2), {}, False)['name'] == '연주'
+
+
 def test_busy_research_keeps_the_command():
     job = choose(False, False, [], {}, False, busy=True, brief='색 줄 color_run 최근 40%')
     assert job['name'] == '연구' and 'color_run' in job['why']

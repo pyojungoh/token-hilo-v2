@@ -9,14 +9,16 @@ import threading
 import time
 
 from config import (
-    COMPARE_OFFSET, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW, PREDICT_MIN_HISTORY,
-    ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND, RECENT_HISTORY,
+    COMPARE_OFFSET, CYCLE_NEED, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW, PREDICT_MIN_HISTORY,
+    ORCHESTRA_BURST_GAP, ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND, RECENT_HISTORY,
     PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
     SUPERVISOR_ASK, SUPERVISOR_STREAK,
 )
 from services.analysis.day_rhythm import read_rhythm
 from services.analysis.similar_change import judge as similar_judge
 from services.analysis.flows import color_flow
+from services.analysis.flow_watch import decide as flow_decide, watch as flow_watch
+from services.analysis.line_wave import read as read_wave
 from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
 from services.prediction.confidence import calibrate
@@ -36,7 +38,7 @@ from services.prediction.orchestra import (
 from services.prediction.recency import judge as recency_judge, pull as recency_pull, stamp_ultra
 from services.prediction.ride import ride_pick
 from services.prediction.tail_rule import judge as tail_judge
-from services.review.memory import decide as flow_memory, lose_streak, streak_response
+from services.review.memory import decide as flow_memory, lose_streak, streak_response, win_gap_cycles
 from services.review.shape import direction, shape_of
 from services.storage import prediction_log
 
@@ -173,6 +175,8 @@ class PredictionTracker:
                 self._attach_regime(rec, cards_asc, gids)
                 self._attach_rhythm(rec, cards_asc, gids)
                 self._attach_similar(rec, cards_asc, gids)
+                self._attach_flow(rec, cards_asc, gids)
+                self._attach_wave(rec, cards_asc, gids)
                 self._use_final(rec)
             else:
                 rec['grade'] = rec['confidence']['grade']
@@ -188,6 +192,8 @@ class PredictionTracker:
         self._attach_regime(rec, cards_asc, gids)
         self._attach_rhythm(rec, cards_asc, gids)
         self._attach_similar(rec, cards_asc, gids)
+        self._attach_flow(rec, cards_asc, gids)
+        self._attach_wave(rec, cards_asc, gids)
         self._use_final(rec)
         return rec
 
@@ -223,6 +229,21 @@ class PredictionTracker:
         if window and gids:
             now -= max(0, gids[-1] - window[-1]['gameID']) * DEFAULT_ROUND_SEC
         rec['similar'] = similar_judge(window, now)
+
+    def _attach_flow(self, rec, cards_asc, gids):
+        """직전 15장으로 줄 흐름을 고른다. 픽을 쓸지는 _use_final 에서 정한다."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - 40):i]
+        rec['flow_watch'] = flow_watch(window)
+
+    def _attach_wave(self, rec, cards_asc, gids):
+        """길게·짧게 반복과 오늘 끊김. 끊김 길이는 하루 10번만 다시 잡는다."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - RECENT_HISTORY):i]
+        now = time.time()
+        if window and gids:
+            now -= max(0, gids[-1] - window[-1]['gameID']) * DEFAULT_ROUND_SEC
+        rec['wave'] = read_wave(window, now)
 
     def _use_final(self, rec):
         """메인 픽 = 자동 전환 픽. 2연패면 감독이 고른 분석기 색이 다를 때 그 색.
@@ -289,6 +310,17 @@ class PredictionTracker:
         similar = rec.get('similar') or {}
         if similar.get('pick') in ('RED', 'BLACK'):
             pick, method = similar['pick'], 'similar'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+        flow = flow_decide(rec.get('flow_watch'), rec.get('votes'), LABELS)
+        rec['flow_watch'] = flow
+        if flow.get('use') and flow.get('pick') in ('RED', 'BLACK'):
+            pick, method = flow['pick'], 'flow'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+        wave = rec.get('wave') or {}
+        if wave.get('pick') in ('RED', 'BLACK'):
+            pick, method = wave['pick'], 'wave'
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
         pick, method, ultra = stamp_ultra(pick, method, rec.get('recency'))
@@ -360,17 +392,23 @@ class PredictionTracker:
                           (pending.get('recency') or {}).get('why'), pending.get('skip'),
                           (pending.get('regime') or {}).get('why'),
                           (pending.get('rhythm') or {}).get('why'),
-                          (pending.get('similar') or {}).get('why'))
+                          (pending.get('similar') or {}).get('why'),
+                          (pending.get('flow_watch') or {}).get('why'),
+                          (pending.get('wave') or {}).get('why'))
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
                 self._attach_rhythm(pending, cards_asc, gids)
                 self._attach_similar(pending, cards_asc, gids)
+                self._attach_flow(pending, cards_asc, gids)
+                self._attach_wave(pending, cards_asc, gids)
                 self._use_final(pending)
                 after = (pending.get('pick'), pending.get('method'), pending.get('grade'),
                          (pending.get('recency') or {}).get('why'), pending.get('skip'),
                          (pending.get('regime') or {}).get('why'),
                          (pending.get('rhythm') or {}).get('why'),
-                         (pending.get('similar') or {}).get('why'))
+                         (pending.get('similar') or {}).get('why'),
+                         (pending.get('flow_watch') or {}).get('why'),
+                         (pending.get('wave') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)
         self._store.save(changed)
@@ -392,6 +430,7 @@ class PredictionTracker:
                 'streak': rec.get('lose_streak') or 0,
                 'streak_asked': self._asked_this_streak(gid, rec.get('lose_streak') or 0),
                 'bursts': loss_bursts(past),
+                'cycles': win_gap_cycles(past),
                 'regime': rec.get('regime') or {'name': '보통'},
                 'weak': weak_roster(past, roster),
             }
@@ -410,6 +449,17 @@ class PredictionTracker:
             else:
                 since_win.append(rec)
         return any(r.get('supervisor_asked') for r in since_win)
+
+    def _asked_recently(self, gid, n):
+        """최근 참여 n판 안에 자리 질문을 했는지. 락을 잡은 쪽에서 부른다."""
+        played = []
+        for g in sorted(self._records):
+            if g >= gid:
+                break
+            rec = self._records[g]
+            if rec.get('hit') in (True, False) and not rec.get('skip'):
+                played.append(rec)
+        return any(r.get('supervisor_asked') for r in played[-n:])
 
     def played_span(self, after_gid, before_gid, method=None):
         """after 초과, before 미만인 참여 판의 (적중 수, 판 수). 쉼은 빼다.
@@ -449,11 +499,13 @@ class PredictionTracker:
             since = gid - ((self._roster or {}).get('gameID') or 0)
             streak = rec.get('lose_streak') or 0
             bursts = loss_bursts(past)
-            if not should_ask(played_rate(past, ORCHESTRA_WATCH), since, streak,
-                              self._asked_this_streak(gid, streak), bursts):
+            cycles = win_gap_cycles(past)
+            seek = cycles >= CYCLE_NEED and not self._asked_recently(gid, ORCHESTRA_BURST_GAP)
+            if not seek and not should_ask(played_rate(past, ORCHESTRA_WATCH), since, streak,
+                                            self._asked_this_streak(gid, streak), bursts):
                 return None
             table = recent_table(past, NAMES)
-            shown = dict(rec, bursts=bursts)
+            shown = dict(rec, bursts=bursts, cycles=cycles)
             return gid, shown, LABELS, table
 
     def mark_supervisor_asked(self, gid):

@@ -1,0 +1,133 @@
+"""길게-짧게 반복과 오늘의 끊김.
+끝난 줄 4개가 긴 길이와 짧은 길이를 번갈아 내면, 다음 길이까지 그 색을 따라가고 채워지면 바꾼다.
+그 반복이 없으면, 오늘 줄이 보통 끊기는 길이 전에는 줄을 따라가고 그 길이에 닿으면 바꾼다.
+끊기는 길이는 하루 10번, 시간 칸이 바뀔 때만 다시 잡는다.
+cards 는 대상 회차 직전, 오래된 → 최신."""
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
+from config import DEFAULT_ROUND_SEC, KST_OFFSET_HOURS, WAVE_MIN_LINE, WAVE_NEAR, WAVE_READS
+from services.analysis.flows import color_flow
+from services.analysis.segments import runs
+
+KST = timezone(timedelta(hours=KST_OFFSET_HOURS))
+KO = {'RED': '빨강', 'BLACK': '검정'}
+_SLOT = (24 * 60) // WAVE_READS
+_PLAIN = {'pick': None, 'why': '', 'break_at': None, 'near': []}
+
+
+def _opposite(color):
+    return 'BLACK' if color == 'RED' else 'RED'
+
+
+def _slot_start(now):
+    local = datetime.fromtimestamp(now, KST)
+    minutes = local.hour * 60 + local.minute
+    start = (minutes // _SLOT) * _SLOT
+    return local.replace(hour=start // 60, minute=start % 60, second=0, microsecond=0)
+
+
+def _stamp(cards, now):
+    """카드마다 추정 시각. 기록에 시각이 없으면 마지막 카드에서 회차 간격으로 되돌린다."""
+    if not cards:
+        return {}
+    last = cards[-1]['gameID']
+    out = {}
+    for card in cards:
+        gid = card['gameID']
+        out[gid] = card.get('at') or now - (last - gid) * DEFAULT_ROUND_SEC
+    return out
+
+
+def _break_at(lengths):
+    if not lengths:
+        return None
+    counts = Counter(lengths)
+    best = max(counts.values())
+    tops = sorted(n for n, count in counts.items() if count == best)
+    if len(tops) == 1:
+        return tops[0]
+    ordered = sorted(lengths)
+    return ordered[len(ordered) // 2]
+
+
+def _today_break(cards, now):
+    """이번 시간 칸 시작 전에 끝난 오늘 줄. 표본이 적으면 그 이전 줄로 채운다."""
+    stamps = _stamp(cards, now)
+    start = _slot_start(now).timestamp()
+    today = datetime.fromtimestamp(now, KST).date()
+    flow = color_flow(cards)
+    done = runs(flow)[:-1] if len(runs(flow)) >= 2 else []
+    today_lines, older = [], []
+    for run in done:
+        if run['length'] < WAVE_MIN_LINE:
+            continue
+        ts = stamps.get(run['end'], now)
+        if ts >= start:
+            continue
+        when = datetime.fromtimestamp(ts, KST).date()
+        if when == today:
+            today_lines.append(run['length'])
+        else:
+            older.append(run['length'])
+    chosen = today_lines if len(today_lines) >= 4 else (today_lines + older)[-8:]
+    return _break_at(chosen)
+
+
+def _near(done):
+    return [run['length'] for run in done[-WAVE_NEAR:]][::-1]
+
+
+def _pattern(done, cur):
+    """A-B-A-B 이고 A와 B가 다르면 다음은 A. 지금 길이가 A보다 짧으면 따라가고, A면 바꾼다."""
+    if len(done) < 4:
+        return None
+    a, b, c, d = [run['length'] for run in done[-4:]]
+    if not (a == c and b == d and a != b):
+        return None
+    if cur['length'] < a:
+        return cur['value'], a
+    if cur['length'] == a:
+        return _opposite(cur['value']), a
+    return None
+
+
+def read(cards, now):
+    """→ {pick, why, break_at, near}. pick 이 있으면 그 색을 메인 픽에 쓴다."""
+    flow = color_flow(cards or [])
+    rs = runs(flow)
+    if len(rs) < 2:
+        return dict(_PLAIN)
+    done, cur = rs[:-1], rs[-1]
+    break_at = _today_break(cards, now)
+    near = _near(done)
+    found = _pattern(done, cur)
+    if found:
+        color, length = found
+        why = _why(cur, color, near, break_at, length)
+        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near}
+    if cur['length'] >= 2 and break_at:
+        color = cur['value'] if cur['length'] < break_at else _opposite(cur['value'])
+        why = _why(cur, color, near, break_at, None)
+        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near}
+    return {'pick': None, 'why': _why(cur, None, near, break_at, None), 'break_at': break_at, 'near': near}
+
+
+def _why(cur, color, near, break_at, pattern_len):
+    heights = '·'.join(str(n) for n in near) or '-'
+    now = f"지금 {KO.get(cur['value'], '')} {cur['length']}개째"
+    today = f"오늘은 {break_at}장에서 많이 끊김" if break_at else '오늘 끊김은 아직 모름'
+    if pattern_len and color == cur['value']:
+        head = f"길게·짧게 {pattern_len}장 반복. {now}라 {pattern_len}장까지 따라감"
+    elif pattern_len:
+        head = f"길게·짧게 {pattern_len}장 반복. {now}라 그 길이가 차서 색을 바꿈"
+    elif color == cur['value']:
+        head = f"{now}라 {break_at}장이 되기 전에는 줄을 따라감"
+    elif color:
+        head = f"{now}라 {break_at}장에 닿아 색을 바꿈"
+    else:
+        head = now
+    text = f"{head}. 주변 줄 {heights}. {today}"
+    if color:
+        text += f" → {KO[color]}"
+    return text

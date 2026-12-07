@@ -6,7 +6,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from services.review.incidents import build, key_stats  # noqa: E402
-from services.review.memory import decide, lesson_items, lose_streak, streak_response  # noqa: E402
+from services.review.memory import decide, lesson_items, lose_streak, streak_response, win_gap_cycles  # noqa: E402
 from services.review.service import ReviewService  # noqa: E402
 
 SHAPE = {'key': 'line_2|JK', 'state': 'line_2', 'cur_run': 2, 'pong_len': 0, 'run_types': 'LP',
@@ -106,6 +106,14 @@ def test_service_saves_and_asks_ai_once():
         assert len(asked) == 1 and '5연패' in asked[0] and '연패 직전 근처 모양' in asked[0]
         assert ai['why'] == '줄인데 꺾음' and ai['hypotheses']
         assert ReviewService(path=path, available=lambda: (False, 'x')).report()['total'] == 1
+
+
+def test_two_losses_then_a_win_counts_three_cycles():
+    hits = [False, False, True, False, False, True, False, False, True, False]
+    past = [{'hit': h, 'skip': False} for h in hits]
+    assert win_gap_cycles(past) == 3
+    past[-3]['hit'] = True
+    assert win_gap_cycles(past) == 0
 
 
 if __name__ == '__main__':

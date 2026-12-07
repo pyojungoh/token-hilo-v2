@@ -55,7 +55,7 @@ def vote_record(rec):
 
 EXTRA_KEYS = ('majority', 'adaptive', 'best_single', 'candidates', 'final', 'calc', 'last_color', 'ml', 'llm',
               'skip_info', 'confidence', 'shape', 'intervene', 'ride', 'tail', 'recency', 'orchestra',
-              'similar')
+              'similar', 'flow_watch', 'wave')
 
 
 def load():
