@@ -254,7 +254,7 @@ class PredictionTracker:
         rec['flow_watch'] = flow_watch(window)
 
     def _attach_wave(self, rec, cards_asc, gids):
-        """길게·짧게 반복과 오늘 끊김. 끊김 길이는 하루 10번만 다시 잡는다."""
+        """길게·짧게 반복과 최근 끊김. 끊김 길이는 최근 50판 줄로 잡고 최근일수록 무겁다."""
         i = bisect.bisect_left(gids, rec['gameID'])
         window = cards_asc[max(0, i - RECENT_HISTORY):i]
         now = time.time()

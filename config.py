@@ -226,14 +226,17 @@ FLOW_ASSIGN = {
     'plain': 'group_match',
 }
 # 길게-짧게가 반복되면 그 길이까지 줄을 따라가고, 채워지면 색을 바꾼다.
-# 오늘 줄이 끊기는 길이는 하루에 WAVE_READS 번만 다시 잡는다.
-WAVE_READS = _int('WAVE_READS', 10)
-WAVE_MIN_LINE = _int('WAVE_MIN_LINE', 3)       # 이 길이부터 줄. 한 장짜리는 끊김 길이에 넣지 않는다
+# 끊김 길이는 최근 WAVE_BREAK_WINDOW 판의 끝난 줄로 잡고, 최근 줄일수록 WAVE_BREAK_WEIGHT 배.
+WAVE_READS = _int('WAVE_READS', 10)            # 오늘 2장 덩어리용 시간 칸 수
+WAVE_MIN_LINE = _int('WAVE_MIN_LINE', 3)       # 이 길이부터 끊김 표본 줄. 한 장짜리는 넣지 않는다
 WAVE_NEAR = _int('WAVE_NEAR', 6)               # 주변에 보여 줄 끝난 줄 수
 WAVE_CHUNK = _int('WAVE_CHUNK', 2)             # 낮은 덩어리의 줄 길이. 2222 는 이 길이가 이어진 것
 WAVE_CHUNK_NEED = _int('WAVE_CHUNK_NEED', 3)   # 오늘 이 길이 줄이 이만큼 이어지면 그 덩어리를 탄다
 WAVE_HOLD_RUNS = _int('WAVE_HOLD_RUNS', 6)     # 끝난 줄이 이만큼 모두 2장 이상이면 줄만 이어지는 덩어리
-WAVE_HOLD_FROM = _int('WAVE_HOLD_FROM', 1)     # 그 덩어리에서는 첫 장부터 끊지 않고 지금 색. 평소 끊김은 오늘 기준으로 따로 쓴다.
+WAVE_HOLD_FROM = _int('WAVE_HOLD_FROM', 1)     # 그 덩어리에서는 첫 장부터 끊지 않고 지금 색
+WAVE_BREAK_WINDOW = _int('WAVE_BREAK_WINDOW', 50)  # 끊김 길이를 볼 최근 카드 수
+WAVE_BREAK_MIN_N = _int('WAVE_BREAK_MIN_N', 3)     # 끝난 줄 표본이 이보다 적으면 끊김 없음
+WAVE_BREAK_WEIGHT = _float('WAVE_BREAK_WEIGHT', 1.2)  # 최근 줄일수록 이만큼씩 더 무겁게
 # 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄 6줄이 되면, 진행 중인 그 줄은 지금 색.
 FLOW_EXIT_WINDOW = _int('FLOW_EXIT_WINDOW', 6)
 FLOW_EXIT_LONG = _int('FLOW_EXIT_LONG', 3)         # 이 길이 이상이면 긴 줄

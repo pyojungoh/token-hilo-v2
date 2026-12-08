@@ -33,12 +33,13 @@ def test_long_short_repeat_flips_when_the_length_is_full():
     assert got['pick'] == 'BLACK'
 
 
-def test_open_line_rides_until_todays_frozen_break():
-    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
-    late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 2)], 900)
-    got = read(early + late, NOW)
+def test_open_line_rides_until_recent_weighted_break():
+    # 최근 50판 끝난 줄(3장+)이 4장 위주 → 끊김 4. 한 장 줄이 섞여 줄덩어리는 아님.
+    cards = _cards([('RED', 4), ('BLACK', 1)] * 8 + [('RED', 2)], 1)
+    got = read(cards, NOW)
     assert got['break_at'] == 4
     assert got['pick'] == 'RED'
+    assert got['chunk'] is False
 
 
 def test_todays_low_chunk_rides_until_two():
@@ -83,19 +84,17 @@ def test_lines_only_chunk_rides_from_the_first_card():
     assert '끊지 않고' in got['why']
 
 
-def test_mixed_day_still_uses_todays_break():
-    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
-    late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 2)], 900)
-    got = read(early + late, NOW)
+def test_mixed_day_still_uses_recent_break():
+    cards = _cards([('RED', 4), ('BLACK', 1)] * 8 + [('RED', 2)], 1)
+    got = read(cards, NOW)
     assert got['break_at'] == 4
     assert got['pick'] == 'RED'
     assert '끊지 않고' not in got['why']
 
 
-def test_line_at_the_frozen_break_changes_color():
-    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
-    late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 4)], 900)
-    got = read(early + late, NOW)
+def test_line_at_the_recent_break_changes_color():
+    cards = _cards([('RED', 4), ('BLACK', 1)] * 8 + [('RED', 4)], 1)
+    got = read(cards, NOW)
     assert got['break_at'] == 4
     assert got['pick'] == 'BLACK'
 
