@@ -61,11 +61,10 @@ function homeHtml(b, ai) {
     const pick = ai?.pick || b.pick;
     return `<div class="home-bl-head">
             <b>15장 밸런스</b>
-            <span class="muted small">왼쪽 = 최신 · 막대 색 = 많은 쪽</span>
+            <span class="muted small">왼쪽 = 최신</span>
         </div>
         <div class="bl-now home-bl-now"><b>${b.phase_label}</b> · ${b.dir_label} → 다음 ${chip(pick)}</div>
         ${meterHtml(b)}
-        ${seriesHtml(b)}
         ${momentumHtml(b.momentum)}`;
 }
 
