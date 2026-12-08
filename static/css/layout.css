@@ -70,6 +70,7 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 /* 최근 카드: 칸 폭을 15등분해 항상 15장이 한 줄에 보인다 */
 .cards { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px; overflow: visible; padding: 2px 0 0; container-type: inline-size; }
 .cards.cards-bar { display: none; }
+.bet-bar { display: none; }
 .cards .card-wrap { min-width: 0; gap: 2px; }
 .cards .card { width: 100%; height: auto; aspect-ratio: 5 / 7; border-radius: 4px; }
 .cards .card .suit { font-size: clamp(8px, 2.6cqi, 22px); }
@@ -214,6 +215,14 @@ details.fold > summary + * { margin-top: 12px; }
         display: grid; order: 10; flex: 1 0 100%; width: 100%;
         margin-top: 2px;
     }
+    .bet-bar:not(:empty) {
+        display: block; order: 11; flex: 1 0 100%; width: 100%;
+        margin-top: 4px;
+    }
+    .bet-bar-line { display: flex; gap: 8px; font-size: 12px; line-height: 1; margin-bottom: 3px; }
+    .bet-bar .br-cells { grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 2px; }
+    .bet-bar .br-cell { font-size: 9px; border-radius: 2px; }
+    .hero .bet-record { display: none; }
     .side > .cards-title, .side > #cards { display: none; }
     body { padding-top: var(--topbar-h, 200px); }
     .topbar { height: auto; overflow: visible; }

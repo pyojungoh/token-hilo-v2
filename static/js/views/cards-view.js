@@ -30,7 +30,7 @@ function cardHtml(card, index) {
     </div>`;
 }
 
-function fitTopbar() {
+export function fitTopbar() {
     const bar = document.querySelector('.topbar');
     if (!bar) return;
     if (window.innerWidth > 640) {
