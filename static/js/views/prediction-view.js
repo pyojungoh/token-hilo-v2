@@ -46,6 +46,7 @@ function easyMethod(n, labels) {
     const name = {
         streak_hot: '잘 맞는 분석기',
         balance_grow: '늘어나는 색',
+        balance_opp_line: '반대색 줄',
         orchestra: '지휘',
         exact: '같은 그림',
         picture_note: '내가 적은 그림',
@@ -81,6 +82,7 @@ function easyWhy(n) {
         ['exact', n.exact?.why],
         ['picture_note', n.picture_note?.why],
         ['wave', n.wave?.why],
+        ['balance_opp_line', n.balance_opp_line?.why],
         ['balance_grow', n.balance_grow?.why],
         ['flow_exit', n.flow_exit?.why],
         ['flow', n.flow_watch?.why],

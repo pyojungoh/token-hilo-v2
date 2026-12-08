@@ -152,6 +152,8 @@ BALANCE_MIDDLE_ASK = _int('BALANCE_MIDDLE_ASK', 4)    # 가운데가 이 장수 
 BALANCE_SERIES = _int('BALANCE_SERIES', 40)           # 화면에 보여줄 밸런스 흐름 길이
 BALANCE_VERIFY_WINDOW = _int('BALANCE_VERIFY_WINDOW', 3000)  # 밸런스 규칙 검증에 쓰는 회차 수
 BALANCE_GROW_HISTORY = _int('BALANCE_GROW_HISTORY', 600)  # 늘어나는 색 덮기가 보는 최근 회차 (길면 수집·시계가 밀림)
+BALANCE_OPP_LOOK = _int('BALANCE_OPP_LOOK', 5)            # 반대색 줄/낱개 버릇을 볼 끝난 반대 줄 수
+BALANCE_OPP_LINE_EDGE = _int('BALANCE_OPP_LINE_EDGE', 2)  # 줄 횟수가 낱개보다 이만큼 많으면 줄 버릇
 
 # 최근 줄/퐁당 추세 (같은 색이 이어지는 비율)
 MOMENTUM_WINDOW = _int('MOMENTUM_WINDOW', 20)
