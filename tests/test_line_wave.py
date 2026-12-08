@@ -75,9 +75,20 @@ def test_lines_only_chunk_keeps_a_long_line():
     assert '끊지 않고' in got['why']
 
 
-def test_lines_only_chunk_waits_for_the_line_to_grow():
-    cards = _cards([('BLACK', 8), ('RED', 4), ('BLACK', 4), ('RED', 10), ('BLACK', 12), ('RED', 8), ('BLACK', 3)], 900)
+def test_lines_only_chunk_rides_from_the_first_card():
+    cards = _cards([('BLACK', 8), ('RED', 4), ('BLACK', 4), ('RED', 10), ('BLACK', 12), ('RED', 8), ('BLACK', 1)], 900)
     got = read(cards, NOW)
+    assert got['pick'] == 'BLACK'
+    assert got['chunk'] is True
+    assert '끊지 않고' in got['why']
+
+
+def test_mixed_day_still_uses_todays_break():
+    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
+    late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 2)], 900)
+    got = read(early + late, NOW)
+    assert got['break_at'] == 4
+    assert got['pick'] == 'RED'
     assert '끊지 않고' not in got['why']
 
 

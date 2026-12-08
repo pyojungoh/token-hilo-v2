@@ -131,8 +131,9 @@ def read(cards, now):
         return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': True}
     if _holding(done, cur):
         heights = '·'.join(str(n) for n in near) or '-'
-        why = (f"줄만 이어지는 덩어리. 지금 {KO[cur['value']]} {cur['length']}개째라 끊지 않고 따라감. "
-               f"주변 줄 {heights} → {KO[cur['value']]}")
+        today = f"오늘은 {break_at}장에서 많이 끊기지만, " if break_at else ''
+        why = (f"줄만 이어지는 덩어리. {today}지금 {KO[cur['value']]} {cur['length']}개째라 "
+               f"끊지 않고 따라감. 주변 줄 {heights} → {KO[cur['value']]}")
         return {'pick': cur['value'], 'why': why, 'break_at': break_at, 'near': near, 'chunk': True}
     found = _pattern(done, cur)
     if found:
