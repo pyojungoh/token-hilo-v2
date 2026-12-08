@@ -129,6 +129,11 @@ function heroInfo(n, labels, job) {
     }
     if (n.wide_flow?.why) lines.push(`넓은 흐름 · ${n.wide_flow.why}`);
     if (n.color_line?.why) lines.push(`색·정꺽 · ${n.color_line.why}`);
+    if (n.joker_risk?.why) {
+        const lv = n.joker_risk.level || '';
+        const mark = lv === '높음' ? '⚠ ' : (lv === '주의' ? '! ' : '');
+        lines.push(`${mark}<b>조커</b> · ${n.joker_risk.why}`);
+    }
     if (n.state_label) lines.push(`지금 흐름 · ${n.state_label}`);
     if (streak >= 2) lines.push(`지금 ${streak}연패`);
     if (job?.name) lines.push(`명령 · ${job.name}`);

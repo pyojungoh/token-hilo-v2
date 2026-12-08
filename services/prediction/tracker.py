@@ -11,7 +11,8 @@ import time
 from config import (
     BALANCE_GROW_HISTORY, COMPARE_OFFSET, CYCLE_NEED, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW,
     PREDICT_MIN_HISTORY, ORCHESTRA_BURST_GAP, ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND,
-    PONG_SHORT_WINDOW, RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
+    JOKER_FAR, PONG_SHORT_WINDOW, RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW,
+    SIMILAR_HISTORY,
     SUPERVISOR_ASK, SUPERVISOR_STREAK,
 )
 from services.analysis.day_rhythm import read_rhythm
@@ -24,6 +25,7 @@ from services.analysis.line_hold import read as read_line_hold
 from services.analysis.line_wave import read as read_wave
 from services.analysis.wide_flow import read as read_wide_flow
 from services.analysis.color_line import read as read_color_line
+from services.analysis.joker_risk import read as read_joker_risk
 from services.analysis.picture_notes import read as read_picture_note
 from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
@@ -189,6 +191,7 @@ class PredictionTracker:
                 self._attach_flow(rec, cards_asc, gids)
                 self._attach_wide_flow(rec, cards_asc, gids)
                 self._attach_color_line(rec, cards_asc, gids)
+                self._attach_joker_risk(rec, cards_asc, gids)
                 self._attach_wave(rec, cards_asc, gids)
                 self._attach_exact(rec, cards_asc, gids)
                 self._attach_flow_exit(rec, cards_asc, gids)
@@ -212,6 +215,7 @@ class PredictionTracker:
         self._attach_flow(rec, cards_asc, gids)
         self._attach_wide_flow(rec, cards_asc, gids)
         self._attach_color_line(rec, cards_asc, gids)
+        self._attach_joker_risk(rec, cards_asc, gids)
         self._attach_wave(rec, cards_asc, gids)
         self._attach_exact(rec, cards_asc, gids)
         self._attach_flow_exit(rec, cards_asc, gids)
@@ -270,6 +274,12 @@ class PredictionTracker:
         i = bisect.bisect_left(gids, rec['gameID'])
         window = cards_asc[max(0, i - 60):i]
         rec['color_line'] = read_color_line(window)
+
+    def _attach_joker_risk(self, rec, cards_asc, gids):
+        """조커 위험 표시. 최근 패턴에 더 무게. 자동 쉼은 하지 않는다."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - JOKER_FAR):i]
+        rec['joker_risk'] = read_joker_risk(window)
 
     def _attach_wave(self, rec, cards_asc, gids):
         """길게·짧게 반복과 최근 끊김. 끊김 길이는 최근 50판 줄로 잡고 최근일수록 무겁다."""
@@ -561,6 +571,7 @@ class PredictionTracker:
                           (pending.get('flow_watch') or {}).get('why'),
                           (pending.get('wide_flow') or {}).get('why'),
                           (pending.get('color_line') or {}).get('why'),
+                          (pending.get('joker_risk') or {}).get('why'),
                           (pending.get('wave') or {}).get('why'),
                           (pending.get('exact') or {}).get('why'),
                           (pending.get('picture_note') or {}).get('why'),
@@ -576,6 +587,7 @@ class PredictionTracker:
                 self._attach_flow(pending, cards_asc, gids)
                 self._attach_wide_flow(pending, cards_asc, gids)
                 self._attach_color_line(pending, cards_asc, gids)
+                self._attach_joker_risk(pending, cards_asc, gids)
                 self._attach_wave(pending, cards_asc, gids)
                 self._attach_exact(pending, cards_asc, gids)
                 self._attach_flow_exit(pending, cards_asc, gids)
@@ -590,6 +602,7 @@ class PredictionTracker:
                          (pending.get('flow_watch') or {}).get('why'),
                          (pending.get('wide_flow') or {}).get('why'),
                          (pending.get('color_line') or {}).get('why'),
+                         (pending.get('joker_risk') or {}).get('why'),
                          (pending.get('wave') or {}).get('why'),
                          (pending.get('exact') or {}).get('why'),
                          (pending.get('picture_note') or {}).get('why'),

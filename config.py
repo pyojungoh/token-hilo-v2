@@ -236,6 +236,16 @@ COLOR_LINE_WINDOWS = (15, 30, 50)
 COLOR_LINE_LONG = _int('COLOR_LINE_LONG', 3)     # 이 길이 이상 줄은 온전히 셈
 COLOR_LINE_RATIO = _float('COLOR_LINE_RATIO', 1.5)  # 한쪽이 다른 쪽의 이 배 이상이면 위주
 COLOR_LINE_MIN = _float('COLOR_LINE_MIN', 4.0)   # 위주로 보려면 점수 하한
+# 조커 위험 표시. 자동 쉼은 하지 않고, 최근 창에 더 무게를 둔다.
+JOKER_NEAR = _int('JOKER_NEAR', 50)
+JOKER_MID = _int('JOKER_MID', 150)
+JOKER_FAR = _int('JOKER_FAR', 800)
+JOKER_W_NEAR = _float('JOKER_W_NEAR', 4.0)
+JOKER_W_MID = _float('JOKER_W_MID', 2.0)
+JOKER_W_FAR = _float('JOKER_W_FAR', 1.0)
+JOKER_CLUSTER_GAP = _int('JOKER_CLUSTER_GAP', 3)  # 이 칸 안에 조커가 두 번이면 뭉침
+JOKER_WARN_RATIO = _float('JOKER_WARN_RATIO', 1.5)   # 가중 비율이 전체의 이 배면 주의
+JOKER_HIGH_RATIO = _float('JOKER_HIGH_RATIO', 2.5)   # 이 배면 높음
 # 길게-짧게가 반복되면 그 길이까지 줄을 따라가고, 채워지면 색을 바꾼다.
 # 끊김 길이는 최근 WAVE_BREAK_WINDOW 판의 끝난 줄로 잡고, 최근 줄일수록 WAVE_BREAK_WEIGHT 배.
 WAVE_READS = _int('WAVE_READS', 10)            # 오늘 2장 덩어리용 시간 칸 수
