@@ -266,7 +266,7 @@ class PredictionTracker:
         rec['wide_flow'] = read_wide_flow(window)
 
     def _attach_color_line(self, rec, cards_asc, gids):
-        """검정/빨강 줄 위주를 15→30→50으로 기록. 픽을 덮는 것은 _use_final 에서."""
+        """색 줄·정/꺽 줄을 15→30→50으로 기록. 픽을 덮는 것은 _use_final 에서."""
         i = bisect.bisect_left(gids, rec['gameID'])
         window = cards_asc[max(0, i - 60):i]
         rec['color_line'] = read_color_line(window)
@@ -328,7 +328,7 @@ class PredictionTracker:
         줄이 이어지는 날인데 지금 줄도 이미 길면 꺾지 않고 지금 색으로 덮는다.
         장단·같은그림이 지금 줄과 반대 색이면 꺾지 않고 지금 색을 탄다.
         30장으로 넓혀 예전은 긴 줄인데 최근 15장이 짧은 줄·퐁당이면 지금 색을 탄다.
-        검정/빨강 줄 위주를 15·30·50으로 보고, 15 위주가 50과 안 싸우면 지금 그 색을 탄다.
+        색 줄·정/꺽 줄을 15·30·50으로 보고, 둘이 같으면 그 색, 한쪽만 말하면 그쪽, 다르면 색 줄을 탄다.
         끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
@@ -479,7 +479,7 @@ class PredictionTracker:
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = False
-        # 15장 색 줄 위주가 50장과 안 싸우고 지금 줄도 그 색이면 탄다.
+        # 색 줄·정/꺽 줄 위주를 조합해 탄다.
         lines = rec.get('color_line') or {}
         if lines.get('pick') in ('RED', 'BLACK'):
             pick, method = lines['pick'], 'color_line'

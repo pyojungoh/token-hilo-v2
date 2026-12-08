@@ -8,7 +8,7 @@ const METHOD_SHORT = {
     supervise: '감독', intervene: 'AI개입', research: '연패대응', similar: '색바뀜', flow: '흐름', wave: '장단',
     exact: '같은그림', picture_note: '내그림', streak_hot: '잘맞는분석기', balance_grow: '늘어나는색',
     balance_opp_line: '반대색줄', pong_short_surge: '짧은퐁당대비', flow_exit: '흐름전환',
-    wide_flow: '넓은흐름', color_line: '색줄위주',
+    wide_flow: '넓은흐름', color_line: '색·정꺽줄',
     line_hold: '줄유지',
     picture: '그림', run: '연속줄', rhythm: '오늘패턴', switch: '전환',
 };
