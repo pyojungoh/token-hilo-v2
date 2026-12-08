@@ -20,6 +20,7 @@ from services.analysis.flows import color_flow
 from services.analysis.flow_watch import decide as flow_decide, watch as flow_watch
 from services.analysis.exact_picture import read as read_exact
 from services.analysis.flow_exit import read as read_flow_exit
+from services.analysis.line_hold import read as read_line_hold
 from services.analysis.line_wave import read as read_wave
 from services.analysis.picture_notes import read as read_picture_note
 from services.analysis.regime import sense as sense_regime
@@ -187,6 +188,7 @@ class PredictionTracker:
                 self._attach_wave(rec, cards_asc, gids)
                 self._attach_exact(rec, cards_asc, gids)
                 self._attach_flow_exit(rec, cards_asc, gids)
+                self._attach_line_hold(rec, cards_asc, gids)
                 self._attach_balance_grow(rec, cards_asc, gids)
                 self._use_final(rec)
             else:
@@ -207,6 +209,7 @@ class PredictionTracker:
         self._attach_wave(rec, cards_asc, gids)
         self._attach_exact(rec, cards_asc, gids)
         self._attach_flow_exit(rec, cards_asc, gids)
+        self._attach_line_hold(rec, cards_asc, gids)
         self._attach_balance_grow(rec, cards_asc, gids)
         self._use_final(rec)
         return rec
@@ -277,6 +280,12 @@ class PredictionTracker:
         window = cards_asc[max(0, i - RECENT_HISTORY):i]
         rec['flow_exit'] = read_flow_exit(window)
 
+    def _attach_line_hold(self, rec, cards_asc, gids):
+        """줄이 이어지는 날의 진행 중 줄. 픽을 덮는 것은 _use_final 마지막이다."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - RECENT_HISTORY):i]
+        rec['line_hold'] = read_line_hold(window)
+
     def _attach_balance_grow(self, rec, cards_asc, gids):
         """늘어나는 색·반대색 줄 버릇·짧은 퐁당 갑자기 김. 픽은 _use_final 에서."""
         i = bisect.bisect_left(gids, rec['gameID'])
@@ -298,6 +307,7 @@ class PredictionTracker:
         15장에서 늘어나는 색 줄이 이어지면 그 색으로 덮는다.
         반대색이 줄 버릇인데 막 바뀌었으면 그 줄을 탄다.
         짧은 퐁당이 갑자기 길어지면 지금 색으로 줄을 끊어 대비한다.
+        줄이 이어지는 날인데 지금 줄도 이미 길면 꺾지 않고 지금 색으로 덮는다.
         끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
@@ -427,6 +437,13 @@ class PredictionTracker:
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = False
+        # 줄이 이어지는 날인데 지금 줄도 이미 길면, 꺾는 픽을 지금 색으로 덮는다.
+        hold = rec.get('line_hold') or {}
+        if hold.get('pick') in ('RED', 'BLACK'):
+            pick, method = hold['pick'], 'line_hold'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
@@ -504,6 +521,7 @@ class PredictionTracker:
                           (pending.get('exact') or {}).get('why'),
                           (pending.get('picture_note') or {}).get('why'),
                           (pending.get('flow_exit') or {}).get('why'),
+                          (pending.get('line_hold') or {}).get('why'),
                           (pending.get('balance_grow') or {}).get('why'),
                           (pending.get('balance_opp_line') or {}).get('why'),
                           (pending.get('pong_short_surge') or {}).get('why'))
@@ -515,6 +533,7 @@ class PredictionTracker:
                 self._attach_wave(pending, cards_asc, gids)
                 self._attach_exact(pending, cards_asc, gids)
                 self._attach_flow_exit(pending, cards_asc, gids)
+                self._attach_line_hold(pending, cards_asc, gids)
                 self._attach_balance_grow(pending, cards_asc, gids)
                 self._use_final(pending)
                 after = (pending.get('pick'), pending.get('method'), pending.get('grade'),
@@ -527,6 +546,7 @@ class PredictionTracker:
                          (pending.get('exact') or {}).get('why'),
                          (pending.get('picture_note') or {}).get('why'),
                          (pending.get('flow_exit') or {}).get('why'),
+                         (pending.get('line_hold') or {}).get('why'),
                          (pending.get('balance_grow') or {}).get('why'),
                          (pending.get('balance_opp_line') or {}).get('why'),
                          (pending.get('pong_short_surge') or {}).get('why'))

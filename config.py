@@ -239,6 +239,11 @@ FLOW_EXIT_WINDOW = _int('FLOW_EXIT_WINDOW', 6)
 FLOW_EXIT_LONG = _int('FLOW_EXIT_LONG', 3)         # 이 길이 이상이면 긴 줄
 FLOW_EXIT_LONG_NEED = _int('FLOW_EXIT_LONG_NEED', 3)  # 최근 6줄 중 긴 줄이 이만큼이고 한 장보다 많으면 긴 줄 흐름
 FLOW_EXIT_CHOP_NEED = _int('FLOW_EXIT_CHOP_NEED', 4)  # 6줄 중 한 장이 이만큼이고 긴 줄보다 많으면 퐁당
+# 끝난 줄이 줄 위주인데 지금 줄도 이미 길면, 꺾지 않고 지금 색.
+LINE_HOLD_RUN = _int('LINE_HOLD_RUN', 3)           # 진행 중 줄이 이만큼이면 유지
+LINE_HOLD_LOOK = _int('LINE_HOLD_LOOK', 6)         # 최근 끝난 줄 몇 개를 볼지
+LINE_HOLD_MIN_DONE = _int('LINE_HOLD_MIN_DONE', 3)  # 끝난 줄이 이만큼은 있어야 함
+LINE_HOLD_NEED = _int('LINE_HOLD_NEED', 3)         # 그중 2장 이상 줄이 이만큼이면 줄 국면
 TAIL_MIN_N = _int('TAIL_MIN_N', 4)               # 14·15 같은색 규칙 최소 표본
 TAIL_SHARE = _float('TAIL_SHARE', 0.54)          # 이 비율 이상일 때만 정/꺽 규칙을 쓴다
 # 나올 픽: 최근 50회 > 최근 100회 > 전체. 오늘 > 어제, 같은 오전/오후 > 다른 쪽.

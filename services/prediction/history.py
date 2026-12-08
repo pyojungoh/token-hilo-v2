@@ -29,6 +29,16 @@ def _final_reason(r):
         return (r.get('exact') or {}).get('why')
     if method == 'flow_exit':
         return (r.get('flow_exit') or {}).get('why')
+    if method == 'line_hold':
+        return (r.get('line_hold') or {}).get('why')
+    if method == 'balance_grow':
+        return (r.get('balance_grow') or {}).get('why')
+    if method == 'balance_opp_line':
+        return (r.get('balance_opp_line') or {}).get('why')
+    if method == 'pong_short_surge':
+        return (r.get('pong_short_surge') or {}).get('why')
+    if method == 'streak_hot':
+        return (r.get('streak_hot') or {}).get('why')
     return (r.get('final') or {}).get('reason')
 
 
