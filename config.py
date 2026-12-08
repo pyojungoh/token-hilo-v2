@@ -231,6 +231,11 @@ WIDE_FLOW_FAR = _int('WIDE_FLOW_FAR', 30)
 WIDE_FLOW_LONG = _int('WIDE_FLOW_LONG', 4)       # 이 길이 이상이면 긴 줄
 WIDE_FLOW_LOW = _int('WIDE_FLOW_LOW', 2)         # 이 길이 이하면 짧은 줄
 WIDE_FLOW_LOOK = _int('WIDE_FLOW_LOOK', 6)       # 구간마다 끝난 줄 몇 개로 흐름을 볼지
+# 검정/빨강 줄 위주. 15→30→50으로 넓혀 기록하고, 15 위주가 50과 안 싸우면 지금 그 색을 탄다.
+COLOR_LINE_WINDOWS = (15, 30, 50)
+COLOR_LINE_LONG = _int('COLOR_LINE_LONG', 3)     # 이 길이 이상 줄은 온전히 셈
+COLOR_LINE_RATIO = _float('COLOR_LINE_RATIO', 1.5)  # 한쪽이 다른 쪽의 이 배 이상이면 위주
+COLOR_LINE_MIN = _float('COLOR_LINE_MIN', 4.0)   # 위주로 보려면 점수 하한
 # 길게-짧게가 반복되면 그 길이까지 줄을 따라가고, 채워지면 색을 바꾼다.
 # 끊김 길이는 최근 WAVE_BREAK_WINDOW 판의 끝난 줄로 잡고, 최근 줄일수록 WAVE_BREAK_WEIGHT 배.
 WAVE_READS = _int('WAVE_READS', 10)            # 오늘 2장 덩어리용 시간 칸 수

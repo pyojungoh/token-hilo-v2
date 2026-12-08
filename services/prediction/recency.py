@@ -244,6 +244,6 @@ def stamp_ultra(pick, method, info):
     """하루 패턴이 최종 픽과 같으면 초강. 줄타기·끝규칙은 방식 이름을 유지한다."""
     if not info or not info.get('ultra') or info.get('pick') != pick:
         return pick, method, False
-    if method in ('ride', 'tail', 'picture', 'run', 'rhythm', 'intervene', 'research', 'similar', 'flow', 'wide_flow', 'wave', 'flow_exit', 'line_hold', 'exact'):
+    if method in ('ride', 'tail', 'picture', 'run', 'rhythm', 'intervene', 'research', 'similar', 'flow', 'wide_flow', 'color_line', 'wave', 'flow_exit', 'line_hold', 'exact'):
         return pick, method, True
     return pick, 'day', True

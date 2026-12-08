@@ -23,6 +23,7 @@ from services.analysis.flow_exit import read as read_flow_exit
 from services.analysis.line_hold import read as read_line_hold
 from services.analysis.line_wave import read as read_wave
 from services.analysis.wide_flow import read as read_wide_flow
+from services.analysis.color_line import read as read_color_line
 from services.analysis.picture_notes import read as read_picture_note
 from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
@@ -187,6 +188,7 @@ class PredictionTracker:
                 self._attach_similar(rec, cards_asc, gids)
                 self._attach_flow(rec, cards_asc, gids)
                 self._attach_wide_flow(rec, cards_asc, gids)
+                self._attach_color_line(rec, cards_asc, gids)
                 self._attach_wave(rec, cards_asc, gids)
                 self._attach_exact(rec, cards_asc, gids)
                 self._attach_flow_exit(rec, cards_asc, gids)
@@ -209,6 +211,7 @@ class PredictionTracker:
         self._attach_similar(rec, cards_asc, gids)
         self._attach_flow(rec, cards_asc, gids)
         self._attach_wide_flow(rec, cards_asc, gids)
+        self._attach_color_line(rec, cards_asc, gids)
         self._attach_wave(rec, cards_asc, gids)
         self._attach_exact(rec, cards_asc, gids)
         self._attach_flow_exit(rec, cards_asc, gids)
@@ -261,6 +264,12 @@ class PredictionTracker:
         i = bisect.bisect_left(gids, rec['gameID'])
         window = cards_asc[max(0, i - 40):i]
         rec['wide_flow'] = read_wide_flow(window)
+
+    def _attach_color_line(self, rec, cards_asc, gids):
+        """검정/빨강 줄 위주를 15→30→50으로 기록. 픽을 덮는 것은 _use_final 에서."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - 60):i]
+        rec['color_line'] = read_color_line(window)
 
     def _attach_wave(self, rec, cards_asc, gids):
         """길게·짧게 반복과 최근 끊김. 끊김 길이는 최근 50판 줄로 잡고 최근일수록 무겁다."""
@@ -319,6 +328,7 @@ class PredictionTracker:
         줄이 이어지는 날인데 지금 줄도 이미 길면 꺾지 않고 지금 색으로 덮는다.
         장단·같은그림이 지금 줄과 반대 색이면 꺾지 않고 지금 색을 탄다.
         30장으로 넓혀 예전은 긴 줄인데 최근 15장이 짧은 줄·퐁당이면 지금 색을 탄다.
+        검정/빨강 줄 위주를 15·30·50으로 보고, 15 위주가 50과 안 싸우면 지금 그 색을 탄다.
         끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
@@ -469,6 +479,13 @@ class PredictionTracker:
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = False
+        # 15장 색 줄 위주가 50장과 안 싸우고 지금 줄도 그 색이면 탄다.
+        lines = rec.get('color_line') or {}
+        if lines.get('pick') in ('RED', 'BLACK'):
+            pick, method = lines['pick'], 'color_line'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
@@ -543,6 +560,7 @@ class PredictionTracker:
                           (pending.get('similar') or {}).get('why'),
                           (pending.get('flow_watch') or {}).get('why'),
                           (pending.get('wide_flow') or {}).get('why'),
+                          (pending.get('color_line') or {}).get('why'),
                           (pending.get('wave') or {}).get('why'),
                           (pending.get('exact') or {}).get('why'),
                           (pending.get('picture_note') or {}).get('why'),
@@ -557,6 +575,7 @@ class PredictionTracker:
                 self._attach_similar(pending, cards_asc, gids)
                 self._attach_flow(pending, cards_asc, gids)
                 self._attach_wide_flow(pending, cards_asc, gids)
+                self._attach_color_line(pending, cards_asc, gids)
                 self._attach_wave(pending, cards_asc, gids)
                 self._attach_exact(pending, cards_asc, gids)
                 self._attach_flow_exit(pending, cards_asc, gids)
@@ -570,6 +589,7 @@ class PredictionTracker:
                          (pending.get('similar') or {}).get('why'),
                          (pending.get('flow_watch') or {}).get('why'),
                          (pending.get('wide_flow') or {}).get('why'),
+                         (pending.get('color_line') or {}).get('why'),
                          (pending.get('wave') or {}).get('why'),
                          (pending.get('exact') or {}).get('why'),
                          (pending.get('picture_note') or {}).get('why'),
