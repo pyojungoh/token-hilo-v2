@@ -19,18 +19,34 @@ def _cards(parts):
 
 
 def test_exact_repeat_that_stopped_flips():
-    cards = _cards([('BLACK', 2), ('RED', 1)] * 4 + [('BLACK', 2)])
+    cards = _cards([('BLACK', 2), ('RED', 1)] * 6 + [('BLACK', 2)])
     got = read(cards, NOW)
     assert got['pick'] == 'RED', got
     assert got['text']
     assert '꺾임' in got['why']
+    assert '오늘' in got['why']
 
 
 def test_exact_repeat_that_continued_rides():
-    cards = _cards([('BLACK', 3), ('RED', 1)] * 4 + [('BLACK', 2)])
+    cards = _cards([('BLACK', 3), ('RED', 1)] * 6 + [('BLACK', 2)])
     got = read(cards, NOW)
     assert got['pick'] == 'BLACK', got
     assert '이어짐' in got['why']
+
+
+def test_short_picture_is_not_ultra():
+    cards = _cards([('BLACK', 2), ('RED', 1), ('BLACK', 4), ('RED', 1), ('BLACK', 2), ('RED', 1),
+                    ('BLACK', 3), ('RED', 1), ('BLACK', 2)])
+    got = read(cards, NOW)
+    assert got['pick'] is None, got
+
+
+def test_yesterday_repeat_is_not_ultra():
+    cards = _cards([('BLACK', 2), ('RED', 1)] * 6 + [('BLACK', 2)])
+    for card in cards:
+        card['at'] = NOW - 2 * 86400
+    got = read(cards, NOW)
+    assert got['pick'] is None, got
 
 
 def test_length_four_is_not_the_same_as_three():

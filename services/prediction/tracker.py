@@ -338,7 +338,8 @@ class PredictionTracker:
             rec['confidence'] = c
         pick, method, ultra = stamp_ultra(pick, method, rec.get('recency'))
         exact = rec.get('exact') or {}
-        if exact.get('pick') in ('RED', 'BLACK'):
+        chunk = (rec.get('wave') or {}).get('chunk') and pick in ('RED', 'BLACK')
+        if exact.get('pick') in ('RED', 'BLACK') and not (chunk and exact['pick'] != pick):
             pick, method = exact['pick'], 'exact'
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             ultra = True

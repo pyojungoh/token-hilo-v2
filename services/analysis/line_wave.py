@@ -1,4 +1,4 @@
-"""길게-짧게 반복과 오늘의 끊김.
+"""길게-짧게 반복, 오늘의 낮은 2장 덩어리, 오늘의 끊김.
 끝난 줄 4개가 긴 길이와 짧은 길이를 번갈아 내면, 다음 길이까지 그 색을 따라가고 채워지면 바꾼다.
 그 반복이 없으면, 오늘 줄이 보통 끊기는 길이 전에는 줄을 따라가고 그 길이에 닿으면 바꾼다.
 끊기는 길이는 하루 10번, 시간 칸이 바뀔 때만 다시 잡는다.
@@ -6,14 +6,16 @@ cards 는 대상 회차 직전, 오래된 → 최신."""
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from config import DEFAULT_ROUND_SEC, KST_OFFSET_HOURS, WAVE_MIN_LINE, WAVE_NEAR, WAVE_READS
+from config import (
+    DEFAULT_ROUND_SEC, KST_OFFSET_HOURS, WAVE_CHUNK, WAVE_CHUNK_NEED, WAVE_MIN_LINE, WAVE_NEAR, WAVE_READS,
+)
 from services.analysis.flows import color_flow
 from services.analysis.segments import runs
 
 KST = timezone(timedelta(hours=KST_OFFSET_HOURS))
 KO = {'RED': '빨강', 'BLACK': '검정'}
 _SLOT = (24 * 60) // WAVE_READS
-_PLAIN = {'pick': None, 'why': '', 'break_at': None, 'near': []}
+_PLAIN = {'pick': None, 'why': '', 'break_at': None, 'near': [], 'chunk': False}
 
 
 def _opposite(color):
@@ -78,6 +80,18 @@ def _near(done):
     return [run['length'] for run in done[-WAVE_NEAR:]][::-1]
 
 
+def _today_chunk(done, stamps, now):
+    """오늘 끝난 줄이 낮은 길이로 이어진 개수. 날짜가 바뀌거나 길이가 달라지면 멈춘다."""
+    today = datetime.fromtimestamp(now, KST).date()
+    n = 0
+    for run in reversed(done):
+        ts = stamps.get(run['end'], now)
+        if datetime.fromtimestamp(ts, KST).date() != today or run['length'] != WAVE_CHUNK:
+            break
+        n += 1
+    return n
+
+
 def _pattern(done, cur):
     """A-B-A-B 이고 A와 B가 다르면 다음은 A. 지금 길이가 A보다 짧으면 따라가고, A면 바꾼다."""
     if len(done) < 4:
@@ -99,18 +113,33 @@ def read(cards, now):
     if len(rs) < 2:
         return dict(_PLAIN)
     done, cur = rs[:-1], rs[-1]
+    stamps = _stamp(cards, now)
     break_at = _today_break(cards, now)
     near = _near(done)
+    if _today_chunk(done, stamps, now) >= WAVE_CHUNK_NEED and cur['length'] <= WAVE_CHUNK:
+        color = cur['value'] if cur['length'] < WAVE_CHUNK else _opposite(cur['value'])
+        why = _chunk_why(cur, color, near)
+        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': True}
     found = _pattern(done, cur)
     if found:
         color, length = found
         why = _why(cur, color, near, break_at, length)
-        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near}
+        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': False}
     if cur['length'] >= 2 and break_at:
         color = cur['value'] if cur['length'] < break_at else _opposite(cur['value'])
         why = _why(cur, color, near, break_at, None)
-        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near}
-    return {'pick': None, 'why': _why(cur, None, near, break_at, None), 'break_at': break_at, 'near': near}
+        return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': False}
+    return {'pick': None, 'why': _why(cur, None, near, break_at, None), 'break_at': break_at, 'near': near, 'chunk': False}
+
+
+def _chunk_why(cur, color, near):
+    heights = '·'.join(str(n) for n in near) or '-'
+    now = f"지금 {KO.get(cur['value'], '')} {cur['length']}개째"
+    if color == cur['value']:
+        head = f"오늘 2장 덩어리. {now}라 2장까지 따라감"
+    else:
+        head = f"오늘 2장 덩어리. {now}라 2장이 차서 다음 색으로 넘어감"
+    return f"{head}. 주변 줄 {heights} → {KO[color]}"
 
 
 def _why(cur, color, near, break_at, pattern_len):

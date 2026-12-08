@@ -117,7 +117,8 @@ PICTURE_MIN_RATE = _float('PICTURE_MIN_RATE', 0.75)  # 한쪽(이어짐/꺾임) 
 PICTURE_LIB_K = _int('PICTURE_LIB_K', 4)          # '자주 나온 그림' 목록의 그림 길이
 PICTURE_LIB_TOP = _int('PICTURE_LIB_TOP', 10)     # '자주 나온 그림' 목록 수
 PICTURE_EXAMPLES = _int('PICTURE_EXAMPLES', 8)    # 화면에 보여주는 같은 그림 예시 수
-# 초강은 같은 최소 반복·쏠림을 쓰되 길이를 묶지 않는다. 3과 4는 다른 그림이다.
+# 초강은 오늘 나온 특정 그림만. 끝난 줄 4개 이상. 짧은 조각과 어제 그림은 넣지 않는다.
+EXACT_K_MIN = _int('EXACT_K_MIN', 4)
 
 # 실시간 감지: 그림(모양 위주) · 규칙 · 연속줄. 그림 픽의 75% 문턱보다 앞서 흐름을 알아챈다.
 REGIME_TAIL = _int('REGIME_TAIL', 4)                  # 지금 그림으로 보는 끝난 줄 개수
@@ -216,6 +217,8 @@ FLOW_ASSIGN = {
 WAVE_READS = _int('WAVE_READS', 10)
 WAVE_MIN_LINE = _int('WAVE_MIN_LINE', 3)       # 이 길이부터 줄. 한 장짜리는 끊김 길이에 넣지 않는다
 WAVE_NEAR = _int('WAVE_NEAR', 6)               # 주변에 보여 줄 끝난 줄 수
+WAVE_CHUNK = _int('WAVE_CHUNK', 2)             # 낮은 덩어리의 줄 길이. 2222 는 이 길이가 이어진 것
+WAVE_CHUNK_NEED = _int('WAVE_CHUNK_NEED', 3)   # 오늘 이 길이 줄이 이만큼 이어지면 그 덩어리를 탄다
 TAIL_MIN_N = _int('TAIL_MIN_N', 4)               # 14·15 같은색 규칙 최소 표본
 TAIL_SHARE = _float('TAIL_SHARE', 0.54)          # 이 비율 이상일 때만 정/꺽 규칙을 쓴다
 # 나올 픽: 최근 50회 > 최근 100회 > 전체. 오늘 > 어제, 같은 오전/오후 > 다른 쪽.

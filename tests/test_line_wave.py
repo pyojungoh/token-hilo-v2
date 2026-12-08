@@ -41,6 +41,31 @@ def test_open_line_rides_until_todays_frozen_break():
     assert got['pick'] == 'RED'
 
 
+def test_todays_low_chunk_rides_until_two():
+    cards = _cards([('RED', 2), ('BLACK', 2), ('RED', 2), ('BLACK', 1)], 900)
+    got = read(cards, NOW)
+    assert got['chunk'] is True
+    assert got['pick'] == 'BLACK'
+    assert '2장까지' in got['why']
+
+
+def test_todays_low_chunk_switches_when_two_is_full():
+    cards = _cards([('RED', 2), ('BLACK', 2), ('RED', 2), ('BLACK', 2)], 900)
+    got = read(cards, NOW)
+    assert got['chunk'] is True
+    assert got['pick'] == 'RED'
+
+
+def test_yesterdays_low_chunk_is_not_used():
+    cards = _cards([('RED', 2), ('BLACK', 2), ('RED', 2), ('BLACK', 1)], 1)
+    old = NOW - 2 * 86400
+    for card in cards:
+        card['at'] = old
+    got = read(cards, NOW)
+    assert got['chunk'] is False
+    assert got['pick'] is None
+
+
 def test_line_at_the_frozen_break_changes_color():
     early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
     late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 4)], 900)
