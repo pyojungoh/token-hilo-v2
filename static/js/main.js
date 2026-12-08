@@ -23,6 +23,7 @@ import { renderAiLive } from './views/ai-live-view.js';
 import { renderPredictionDetail } from './views/prediction-detail-view.js';
 import { renderBetRecord } from './views/bet-record-view.js';
 import { setupFolds } from './ui/folds.js';
+import { setupTabs } from './ui/tabs.js';
 import { renderLossReview } from './views/loss-review-view.js';
 import { renderLlmLog } from './views/llm-log-view.js';
 import { renderResearch, setupResearch } from './views/research-view.js';
@@ -77,6 +78,7 @@ subscribe((state) => {
 });
 
 setupFolds();
+setupTabs();
 setupPredictionHistory();
 setupResearch();
 setupPictureNotes();

@@ -113,10 +113,39 @@ export function renderPictureNotes(state) {
     if (saved) saved.innerHTML = notesHtml(localNotes);
 }
 
+function openModal() {
+    const modal = document.getElementById('pn-modal');
+    if (!modal) return;
+    modal.hidden = false;
+    document.getElementById('pn-input')?.focus();
+}
+
+function closeModal() {
+    const modal = document.getElementById('pn-modal');
+    if (modal) modal.hidden = true;
+}
+
 export function setupPictureNotes() {
     const root = document.getElementById('picture-notes');
+    const modal = document.getElementById('pn-modal');
     if (!root || root.dataset.ready) return;
     root.dataset.ready = '1';
+
+    document.getElementById('pn-open')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        openModal();
+    });
+    document.getElementById('pn-close')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        closeModal();
+    });
+    modal?.addEventListener('click', (ev) => {
+        if (ev.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && modal && !modal.hidden) closeModal();
+    });
+
     root.addEventListener('click', (ev) => {
         const t = ev.target;
         if (t.matches?.('#pn-lookup') || t.closest?.('#pn-lookup')) {

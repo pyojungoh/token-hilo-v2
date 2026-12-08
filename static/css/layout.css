@@ -223,7 +223,7 @@ details.fold > summary + * { margin-top: 12px; }
     .bet-bar .br-cells { grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 2px; }
     .bet-bar .br-cell { font-size: 9px; border-radius: 2px; }
     .hero .bet-record { display: none; }
-    .side > .cards-title, .side > #cards { display: none; }
+    /* 모바일에서도 홈의 최근 카드는 남긴다 (상단바 카드와 함께) */
     body { padding-top: var(--topbar-h, 200px); }
     .topbar { height: auto; overflow: visible; }
     main { padding: 10px 10px 32px; gap: 10px; }
