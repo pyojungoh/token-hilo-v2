@@ -9,9 +9,9 @@ import threading
 import time
 
 from config import (
-    COMPARE_OFFSET, CYCLE_NEED, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW, PREDICT_MIN_HISTORY,
-    ORCHESTRA_BURST_GAP, ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND, RECENT_HISTORY,
-    PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
+    BALANCE_GROW_HISTORY, COMPARE_OFFSET, CYCLE_NEED, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW,
+    PREDICT_MIN_HISTORY, ORCHESTRA_BURST_GAP, ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND,
+    RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
     SUPERVISOR_ASK, SUPERVISOR_STREAK,
 )
 from services.analysis.day_rhythm import read_rhythm
@@ -278,7 +278,7 @@ class PredictionTracker:
     def _attach_balance_grow(self, rec, cards_asc, gids):
         """늘어나는 색 줄이 이어지면 그 색으로 덮는다. 픽은 _use_final 에서."""
         i = bisect.bisect_left(gids, rec['gameID'])
-        window = cards_asc[max(0, i - RECENT_HISTORY):i]
+        window = cards_asc[max(0, i - BALANCE_GROW_HISTORY):i]
         colors = [None if c.get('joker') else c.get('color') for c in window]
         rec['balance_grow'] = balance_grow(colors)
 

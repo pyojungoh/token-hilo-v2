@@ -151,6 +151,7 @@ BALANCE_MIDDLE_GAP = _int('BALANCE_MIDDLE_GAP', 1)    # 빨강·검정 차이가
 BALANCE_MIDDLE_ASK = _int('BALANCE_MIDDLE_ASK', 4)    # 가운데가 이 장수 이상이면 AI 가 흐름을 읽는다
 BALANCE_SERIES = _int('BALANCE_SERIES', 40)           # 화면에 보여줄 밸런스 흐름 길이
 BALANCE_VERIFY_WINDOW = _int('BALANCE_VERIFY_WINDOW', 3000)  # 밸런스 규칙 검증에 쓰는 회차 수
+BALANCE_GROW_HISTORY = _int('BALANCE_GROW_HISTORY', 600)  # 늘어나는 색 덮기가 보는 최근 회차 (길면 수집·시계가 밀림)
 
 # 최근 줄/퐁당 추세 (같은 색이 이어지는 비율)
 MOMENTUM_WINDOW = _int('MOMENTUM_WINDOW', 20)

@@ -1,6 +1,8 @@
 """예측 서비스 연결: 회차가 바뀔 때마다 판정·다음 예측을 하고 브라우저에 'prediction' 이벤트로 보낸다.
 오케스트라는 한 판에 명령 하나만 낸다. 자리재배치면 지휘에게 자리를 묻고, 연구면 약한 자리 이유를 붙여 연구 세션을 연다.
-4연패면 간격·하루 한도를 무시하고 긴급 연구를 연다. 시험 1승 전까지 쉰다."""
+4연패면 간격·하루 한도를 무시하고 긴급 연구를 연다. 시험 1승 전까지 쉰다.
+예측은 결과 수집 스레드와 따로 돌려, 계산이 길어도 시계·카드 수신이 밀리지 않게 한다."""
+import threading
 import time
 
 from config import PREDICT_HISTORY_MAX, PREDICT_HISTORY_SEND
@@ -18,6 +20,8 @@ llm = LlmService(tracker)
 research = ResearchService(rates_text=tracker.rates_text)
 review = ReviewService(judge=research.judge)
 _state = None
+_wake = threading.Event()
+_worker_started = False
 
 
 def _llm_report():
@@ -104,8 +108,23 @@ def _run(state):
     review.refresh(tracker.review_records(), cards, on_update=_emit)
 
 
+def _worker():
+    while True:
+        _wake.wait()
+        _wake.clear()
+        if _state is None:
+            continue
+        try:
+            _run(_state)
+        except Exception as e:
+            print(f'[prediction] 백그라운드 오류: {e}')
+        # 계산 중에 또 카드가 왔으면 한 번 더
+        if _wake.is_set():
+            continue
+
+
 def attach(state):
-    global _state
+    global _state, _worker_started
     _state = state
     tracker.load()
     llm.seed(tracker.llm_answers())
@@ -118,8 +137,12 @@ def attach(state):
     status = llm.status()
     print(f"[prediction] Cursor AI: {'켜짐' if status['enabled'] else '꺼짐 (' + status['reason'] + ')'}")
 
+    if not _worker_started:
+        _worker_started = True
+        threading.Thread(target=_worker, name='prediction-worker', daemon=True).start()
+
     def on_change(event, _payload):
         if event == 'cards_changed':
-            _run(state)
+            _wake.set()
 
     state.subscribe(on_change)
