@@ -41,6 +41,7 @@ from services.prediction.orchestra import (
 from services.prediction.recency import judge as recency_judge, pull as recency_pull, stamp_ultra
 from services.prediction.ride import ride_pick
 from services.prediction import streak_gate
+from services.prediction.streak_hot import decide as streak_hot
 from services.prediction.tail_rule import judge as tail_judge
 from services.review.memory import decide as flow_memory, lose_streak, streak_response, win_gap_cycles
 from services.review.shape import direction, shape_of
@@ -378,6 +379,15 @@ class PredictionTracker:
         elif ultra:
             c = dict(c, grade='초강')
             rec['confidence'] = c
+        # 3연패부터는 최근 잘 맞춘 분석기 색으로 마지막에 덮어, 꺾기만 이어지지 않게 한다.
+        hot = streak_hot(rec.get('lose_streak') or 0, rec.get('votes') or [],
+                         self._past.before(rec['gameID']), LABELS)
+        rec['streak_hot'] = hot
+        if hot and hot.get('pick') in ('RED', 'BLACK'):
+            pick, method = hot['pick'], 'streak_hot'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))

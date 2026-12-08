@@ -78,39 +78,41 @@
             </section>
         </div>
 
-        <details class="panel fold" data-fold="tools-desk" open>
-            <summary><span class="fold-title">그림 메모 · 입출금</span><span class="fold-hint">왼쪽=최신 숫자 · 입금/출금 기록</span></summary>
-            <div class="tools-desk">
-                <div class="desk-panel" id="picture-notes">
-                    <h3>그림 메모</h3>
-                    <p class="desk-hint">왼쪽이 최신입니다. 예: 1331 → 오늘·최근에서 이어짐/꺾임을 센 뒤 반영합니다.</p>
-                    <div class="pn-row">
-                        <input id="pn-input" type="text" inputmode="numeric" placeholder="예: 1331" autocomplete="off">
-                        <button id="pn-lookup" class="btn primary" type="button">검색</button>
-                    </div>
-                    <div id="pn-result"></div>
-                    <h3 class="sub">저장한 그림</h3>
-                    <div id="pn-saved"></div>
+        <details class="panel fold" data-fold="picture-notes" open>
+            <summary><span class="fold-title">그림 메모</span><span class="fold-hint">왼쪽=최신 · 이어짐/꺾임 반영</span></summary>
+            <div class="desk-panel desk-alone" id="picture-notes">
+                <p class="desk-hint">왼쪽이 최신입니다. 예: 1331 → 오늘·최근에서 이어짐/꺾임을 센 뒤 반영합니다.</p>
+                <div class="pn-row">
+                    <input id="pn-input" type="text" inputmode="numeric" placeholder="예: 1331" autocomplete="off">
+                    <button id="pn-lookup" class="btn primary" type="button">검색</button>
                 </div>
-                <div class="desk-panel" id="cash-ledger">
-                    <h3>입출금 표</h3>
-                    <p class="desk-hint">입금·출금 금액을 적으면 합이 아래에 쌓입니다.</p>
-                    <div id="cl-sum"></div>
-                    <div class="cl-row">
-                        <select id="cl-kind" aria-label="입금 또는 출금">
-                            <option value="in">입금</option>
-                            <option value="out">출금</option>
-                        </select>
-                        <input id="cl-amount" type="number" inputmode="numeric" placeholder="금액" min="1" step="1">
-                        <input id="cl-memo" type="text" placeholder="메모 (선택)" maxlength="80">
-                        <button id="cl-add" class="btn primary" type="button">적기</button>
-                    </div>
-                    <div class="cl-table-wrap">
-                        <table class="cl-table">
-                            <thead><tr><th>시각</th><th>구분</th><th>금액</th><th>메모</th></tr></thead>
-                            <tbody id="cl-body"></tbody>
-                        </table>
-                    </div>
+                <div id="pn-toast" class="pn-toast" hidden aria-live="polite"></div>
+                <div id="pn-result"></div>
+                <h3 class="sub">저장한 그림</h3>
+                <div id="pn-saved"></div>
+            </div>
+        </details>
+
+        <details class="panel fold" data-fold="cash-ledger">
+            <summary><span class="fold-title">입출금 표</span><span class="fold-hint">입금 · 출금 · 차액</span></summary>
+            <div class="desk-panel desk-alone" id="cash-ledger">
+                <p class="desk-hint">입금·출금 금액을 적으면 합이 아래에 쌓입니다.</p>
+                <div id="cl-sum"></div>
+                <div class="cl-row">
+                    <select id="cl-kind" aria-label="입금 또는 출금">
+                        <option value="in">입금</option>
+                        <option value="out">출금</option>
+                    </select>
+                    <input id="cl-amount" type="number" inputmode="numeric" placeholder="금액" min="1" step="1">
+                    <input id="cl-memo" type="text" placeholder="메모 (선택)" maxlength="80">
+                    <button id="cl-add" class="btn primary" type="button">적기</button>
+                </div>
+                <div id="cl-toast" class="pn-toast" hidden aria-live="polite"></div>
+                <div class="cl-table-wrap">
+                    <table class="cl-table">
+                        <thead><tr><th>시각</th><th>구분</th><th>금액</th><th>메모</th></tr></thead>
+                        <tbody id="cl-body"></tbody>
+                    </table>
                 </div>
             </div>
         </details>

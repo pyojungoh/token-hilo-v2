@@ -53,6 +53,8 @@ function heroInfo(n, labels, job) {
         ? `방식 <b>같은 그림${n.grade === '초강' ? ' · 초강' : ''}</b> · ${n.exact?.why || ''}`
         : n.method === 'picture_note'
         ? `방식 <b>내가 적은 그림</b> · ${n.picture_note?.why || ''}`
+        : n.method === 'streak_hot'
+        ? `방식 <b>연패 핫분석기</b> · ${n.streak_hot?.why || ''}`
         : n.method === 'day'
         ? `방식 <b>하루 패턴 · 초강</b>`
         : n.method === 'recent'

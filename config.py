@@ -341,6 +341,10 @@ LLM_SANDBOX_DIR = os.path.join(DATA_DIR, 'llm_sandbox')   # Cursor AI 작업 폴
 # 연패 복기 · AI 개입: 메인 픽(참여 회차)이 REVIEW_STREAK 연패하면 그 구간 모양을 저장하고 AI 가 원인 분석,
 # 연패가 이어지는 동안 메인 픽을 '흐름 기억 픽'(같은 모양 다음에 실제로 나온 쪽)으로 바꾼다
 REVIEW_STREAK = _int('REVIEW_STREAK', 4)
+# 3연패부터는 최근 창에서 제일 잘 맞춘 분석기 색으로 마지막에 덮는다 (종합만 끼우면 더 짐).
+STREAK_HOT_AT = _int('STREAK_HOT_AT', 3)
+STREAK_HOT_WINDOW = _int('STREAK_HOT_WINDOW', 40)
+STREAK_HOT_MIN_N = _int('STREAK_HOT_MIN_N', 12)
 # 4연패면 30분·하루 한도와 상관없이 연구를 바로 연다. 시험 1승 전까지 쉼. 승률이 낮아도 연다.
 STREAK_RESEARCH_AT = _int('STREAK_RESEARCH_AT', 4)
 STREAK_RESEARCH_PICTURES = _int('STREAK_RESEARCH_PICTURES', 50)

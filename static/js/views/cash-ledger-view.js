@@ -5,6 +5,16 @@ function won(n) {
     return `${Number(n || 0).toLocaleString('ko-KR')}원`;
 }
 
+function showToast(msg, ok = true) {
+    const el = document.getElementById('cl-toast');
+    if (!el) return;
+    el.hidden = false;
+    el.className = `pn-toast ${ok ? 'ok' : 'bad'}`;
+    el.textContent = msg;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.hidden = true; }, 2800);
+}
+
 function when(at) {
     if (!at) return '';
     const d = new Date(at * 1000);
@@ -48,7 +58,7 @@ async function add() {
     });
     const data = await res.json();
     if (!data.ok) {
-        alert(data.error || '저장 실패');
+        showToast(data.error || '저장 실패', false);
         return;
     }
     ledger = data;
@@ -57,17 +67,20 @@ async function add() {
     if (amt) amt.value = '';
     if (memoEl) memoEl.value = '';
     paint();
+    const kind = data.row?.kind === 'out' ? '출금' : '입금';
+    showToast(`${kind} ${won(data.row?.amount)} 저장됐습니다`);
 }
 
 async function remove(id) {
     const res = await fetch(`/api/cash-ledger/${encodeURIComponent(id)}`, { method: 'DELETE' });
     const data = await res.json();
     if (!data.ok) {
-        alert(data.error || '삭제 실패');
+        showToast(data.error || '삭제 실패', false);
         return;
     }
     ledger = data;
     paint();
+    showToast('그 줄을 지웠습니다');
 }
 
 export function renderCashLedger(state) {

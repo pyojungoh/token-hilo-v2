@@ -1,13 +1,6 @@
-/* 그림 메모 · 입출금 장부 — PC는 두 칸, 모바일은 큰 버튼·큰 입력 */
+/* 그림 메모 · 입출금 장부 — 접는 칸을 따로 씀. 모바일은 큰 버튼·큰 입력 */
 
-.tools-desk {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: 14px;
-    align-items: start;
-}
-
-.tools-desk .desk-panel {
+.desk-panel {
     background: var(--panel-2, #131821);
     border: 1px solid var(--line);
     border-radius: 10px;
@@ -15,16 +8,33 @@
     min-width: 0;
 }
 
-.tools-desk h3 {
+.desk-panel.desk-alone {
+    border: 0;
+    background: transparent;
+    padding: 0;
+}
+
+.desk-panel h3 {
     margin: 0 0 8px;
     font-size: 15px;
 }
 
-.tools-desk .desk-hint {
+.desk-hint {
     color: var(--muted);
     font-size: 12px;
     margin: 0 0 12px;
 }
+
+.pn-toast {
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+}
+.pn-toast.ok { background: #1b3a24; color: #b6f0c2; border: 1px solid #2ea05a; }
+.pn-toast.bad { background: #3a1b1b; color: #ffc9c9; border: 1px solid #c62828; }
+.pn-toast[hidden] { display: none; }
 
 .pn-row, .cl-row {
     display: flex;
@@ -108,12 +118,8 @@
 .cl-memo { color: var(--muted); margin-right: 8px; }
 
 /* 모바일: 입력·버튼을 크게, 한 열, 하단 여유 */
-@media (max-width: 900px) {
-    .tools-desk { grid-template-columns: 1fr; gap: 12px; }
-}
-
 @media (max-width: 640px) {
-    .tools-desk .desk-panel { padding: 12px; border-radius: 12px; }
+    .desk-panel:not(.desk-alone) { padding: 12px; border-radius: 12px; }
     .pn-row, .cl-row { flex-direction: column; align-items: stretch; gap: 10px; }
     .pn-row input[type="text"],
     .cl-row input[type="text"],

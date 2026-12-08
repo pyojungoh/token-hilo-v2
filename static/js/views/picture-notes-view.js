@@ -6,6 +6,16 @@ function sideLabel(side) {
     return side === 'same' ? '이어짐' : side === 'flip' ? '꺾임' : '-';
 }
 
+function showToast(msg, ok = true) {
+    const el = document.getElementById('pn-toast');
+    if (!el) return;
+    el.hidden = false;
+    el.className = `pn-toast ${ok ? 'ok' : 'bad'}`;
+    el.textContent = msg;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.hidden = true; }, 2800);
+}
+
 function packHtml(title, pack) {
     if (!pack) return '';
     const sug = pack.suggest ? ` · 많은 쪽 <b>${sideLabel(pack.suggest)}</b>` : '';
@@ -72,20 +82,27 @@ async function save(side) {
     });
     const data = await res.json();
     if (!data.ok) {
-        alert(data.error || '저장 실패');
+        showToast(data.error || '저장 실패', false);
         return;
     }
     localNotes = data.notes || [];
     const list = document.getElementById('pn-saved');
     if (list) list.innerHTML = notesHtml(localNotes);
+    const label = data.note?.text || text;
+    showToast(`${label} · ${sideLabel(side)} 반영 저장됐습니다`);
 }
 
 async function remove(text) {
     const res = await fetch(`/api/picture-notes/${encodeURIComponent(text)}`, { method: 'DELETE' });
     const data = await res.json();
+    if (!data.ok) {
+        showToast(data.error || '삭제 실패', false);
+        return;
+    }
     localNotes = data.notes || [];
     const list = document.getElementById('pn-saved');
     if (list) list.innerHTML = notesHtml(localNotes);
+    showToast(`${text} 메모를 지웠습니다`);
 }
 
 export function renderPictureNotes(state) {
