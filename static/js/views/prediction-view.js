@@ -115,6 +115,14 @@ function heroInfo(n, labels, job) {
     lines.push(`<b>방식</b> · ${easyMethod(n, labels)}`);
     const tip = easyWhy(n);
     if (tip) lines.push(tip);
+    const lh = n.line_hold;
+    if (lh && (lh.line_n != null || lh.pong_n != null)) {
+        const run = lh.run ? ` · 지금 줄 ${lh.run}개째` : '';
+        lines.push(`최근 줄 ${lh.line_n ?? 0} · 퐁당 ${lh.pong_n ?? 0}${run}`);
+    }
+    if (n.wave?.break_at != null) {
+        lines.push(`장단이 오늘 끊는 길이 · ${n.wave.break_at}장`);
+    }
     if (n.state_label) lines.push(`지금 흐름 · ${n.state_label}`);
     if (streak >= 2) lines.push(`지금 ${streak}연패`);
     if (job?.name) lines.push(`명령 · ${job.name}`);
@@ -195,7 +203,8 @@ function notesHtml(p) {
                 오늘 21211(왼쪽 = 최신)이 세 번째부터는 쏠림을 기다리지 않고 지금 색을 씀 (초강 아님) ·
                 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄이 되면 그 줄 동안 지금 색을 씀 ·
                 장단은 줄만 이어지는 덩어리에서는 첫 장부터 끊지 않고 지금 색을 씀 ·
-                평소 끊김 길이는 그날 끝난 줄로 다시 잡음 ·
+                평소 끊김 길이는 그날 끝난 줄(3장 이상만)로 다시 잡고, 그 길이에 닿으면 꺾음 ·
+                최근 끝난 칸의 줄·퐁당 개수는 화면에 보여 주고, 줄이 우세하고 지금 줄이 이미 길면 줄 유지가 지금 색을 씀 ·
                 끝규칙은 15장 끝 같은색 2·3장일 때 말하고, 장단보다 뒤에 남김 ·
                 끝 같은색이 긴 줄이면 몇 장에서 끊겼는지만 모아 두고 색은 아직 바꾸지 않음 · 등급별 적중률은 쉰 회차 포함</li>
             <li>나올 픽은 최근 50회를 가장 크게, 최근 100회를 그다음, 전체 기록은 작게 본다. 어제보다 오늘, 다른 시간대보다 지금 오전·오후를 더 크게 본다. 색 줄과 정/꺽 줄을 같이 보고, 정은 15회 전 색, 꺽은 그 반대 색이다.</li>

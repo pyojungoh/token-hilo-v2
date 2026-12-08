@@ -26,17 +26,21 @@ def test_line_day_holds_open_run():
     got = read(_cards(_LINEY + [('BLACK', 3)]))
     assert got['pick'] == 'BLACK'
     assert '따라감' in got['why']
+    assert '줄' in got['why'] and '퐁당' in got['why']
+    assert got['line_n'] >= 3
 
 
 def test_short_open_run_stays_quiet():
     got = read(_cards(_LINEY + [('BLACK', 2)]))
     assert got['pick'] is None
+    assert got['line_n'] + got['pong_n'] >= 1
 
 
 def test_chop_day_stays_quiet():
     chop = [('RED', 1), ('BLACK', 1), ('RED', 1), ('BLACK', 1), ('RED', 1), ('BLACK', 1)]
     got = read(_cards(chop + [('RED', 3)]))
     assert got['pick'] is None
+    assert got['pong_n'] >= got['line_n']
 
 
 if __name__ == '__main__':
