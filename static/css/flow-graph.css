@@ -10,6 +10,8 @@
 }
 .jk-b.jung { background: var(--jung); }
 .jk-b.kkeok { background: var(--kkeok); }
+.jk-b.red { background: var(--red, #c62828); }
+.jk-b.black { background: #2a2e38; border: 1px solid #6a7388; }
 .jk-num { font-size: 11px; font-weight: bold; color: #bbb; margin-top: 1px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .jk-col.newest .jk-b { box-shadow: 0 0 0 1px var(--accent) inset; }
 .jk-col.newest .jk-num { color: var(--accent); }

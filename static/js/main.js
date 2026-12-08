@@ -4,6 +4,7 @@ import { renderConnection } from './views/connection-view.js';
 import { renderRound, renderCountdown } from './views/round-view.js';
 import { renderCards } from './views/cards-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
+import { renderColorStrip } from './views/color-strip-view.js';
 import { renderTotals } from './views/totals-view.js';
 import { renderSources } from './views/sources-view.js';
 import { renderCalibration, setupCalibration } from './views/calibration-view.js';
@@ -41,6 +42,7 @@ subscribe((state) => {
     if (state.results !== lastResultsRef) {
         lastResultsRef = state.results;
         renderCards(state);
+        renderColorStrip(state);
         renderMatchStrip(state);
         renderSegments(state);
         renderGroupFlow(state);

@@ -1,0 +1,39 @@
+// 블록 그래프 공통: 맨 왼쪽 = 최신. 같은 값이 이어지면 세로로 쌓고, 열 아래에 개수.
+// 값이 없는 회차(조커 등)는 칸으로 세지 않고, 앞뒤가 같으면 그 열을 그대로 잇는다.
+// 회차 기록이 빠진 곳만 열을 끊고 점선으로 표시.
+
+export function columns(items) {
+    const cols = [];
+    let prevG = null;
+    items.forEach((f) => {
+        if (prevG !== null && prevG - f.g > 1) {
+            cols.push({ gap: prevG - f.g - 1, from: f.g + 1, to: prevG - 1 });
+        }
+        prevG = f.g;
+        if (f.v == null) return;
+        const last = cols[cols.length - 1];
+        if (last && !last.gap && last.v === f.v) last.games.push(f.g);
+        else cols.push({ v: f.v, games: [f.g] });
+    });
+    return cols;
+}
+
+export function colHtml(c, i, style) {
+    if (c.gap) return `<div class="jk-gap" title="${c.from}~${c.to} 회차 기록 없음 (${c.gap}회)"></div>`;
+    const meta = style[c.v] || { cls: '', text: String(c.v) };
+    const blocks = c.games
+        .map((g) => `<span class="jk-b ${meta.cls}" title="${g}회차">${meta.text}</span>`)
+        .join('');
+    return `<div class="jk-col${i === 0 ? ' newest' : ''}">${blocks}<span class="jk-num">${c.games.length}</span></div>`;
+}
+
+export function fillStrip(el, items, style) {
+    if (!el) return 0;
+    if (!items.length) {
+        el.innerHTML = '<p class="muted">결과가 더 모이면 표시됩니다</p>';
+        return 0;
+    }
+    const cols = columns(items);
+    el.innerHTML = `<div class="jk-inner">${cols.map((c, i) => colHtml(c, i, style)).join('')}</div>`;
+    return cols.filter((c) => !c.gap).length;
+}

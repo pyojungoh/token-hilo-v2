@@ -38,9 +38,12 @@
         <div class="top-grid">
             <section class="panel hero">
                 <div class="hero-head">
-                    <div>
-                        <span class="caption">다음 회차</span>
-                        <strong id="next-round" class="hero-round">-</strong>
+                    <div class="hero-round-row">
+                        <div>
+                            <span class="caption">다음 회차</span>
+                            <strong id="next-round" class="hero-round">-</strong>
+                        </div>
+                        <button id="pn-open" class="btn-tool primary" type="button">그림 메모</button>
                     </div>
                     <span id="phase" class="phase-badge">-</span>
                 </div>
@@ -72,11 +75,11 @@
             <section class="panel side">
                 <h2 class="cards-title">최근 카드 <small>왼쪽 = 최신</small></h2>
                 <div id="cards" class="cards"></div>
+                <h3 class="home-graph-title">카드 그래프 <small id="home-color-count"></small></h3>
+                <div class="ms-box home-graph"><div id="color-strip" class="jk-graph"></div></div>
+                <h3 class="home-graph-title">정/꺽 그래프 <small id="home-match-count"></small></h3>
+                <div class="ms-box home-graph"><div id="home-match-strip" class="jk-graph"></div></div>
             </section>
-        </div>
-
-        <div class="home-actions">
-            <button id="pn-open" class="btn-tool primary" type="button">그림 메모</button>
         </div>
 
         <section class="panel">

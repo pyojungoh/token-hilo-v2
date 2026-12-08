@@ -1,13 +1,6 @@
 /* 홈은 고정, 나머지는 탭 페이지. 그림 메모는 팝업. */
 
-.home-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0 0 4px;
-}
-
-.home-actions .btn-tool {
+.btn-tool {
     padding: 8px 14px;
     border-radius: 8px;
     border: 1px solid #3a4a62;
@@ -16,9 +9,10 @@
     font-size: 13px;
     font-weight: bold;
     cursor: pointer;
+    white-space: nowrap;
 }
-.home-actions .btn-tool:hover { background: #243044; }
-.home-actions .btn-tool.primary {
+.btn-tool:hover { background: #243044; }
+.btn-tool.primary {
     border-color: #2ea05a;
     background: #145a3c;
     color: #fff;
@@ -122,10 +116,10 @@
 }
 
 @media (max-width: 640px) {
-    .home-actions .btn-tool {
-        flex: 1 1 auto;
-        padding: 12px 14px;
-        font-size: 14px;
+    .btn-tool {
+        min-height: 40px;
+        padding: 6px 12px;
+        font-size: 13px;
     }
     .tab-nav button { padding: 12px 12px; font-size: 12px; }
     .tab-pages { padding: 12px; border-radius: 0 0 10px 10px; }
