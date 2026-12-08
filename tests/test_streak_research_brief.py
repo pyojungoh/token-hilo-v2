@@ -25,10 +25,14 @@ def test_brief_has_graphs_and_tasks():
     assert '긴급: 4연패' in text
     assert '카드 색 30칸' in text
     assert '정/꺽 30칸' in text
+    assert '지금 흐름 숫자' in text
+    assert '평균 줄 길이' in text
+    assert '줄↔퐁당 간격' in text
     assert '지금 켜져 있는 연구 규칙' in text
     assert '지금 지휘가 앉힌 분석기' in text
     assert 'seats' in text
     assert '왼쪽=가장 최근' in text
+    assert '서버가 지금 그림·최근 성적으로 자리를 다시 걸러' in text
 
 
 if __name__ == '__main__':

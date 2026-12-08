@@ -390,6 +390,7 @@ STREAK_RESEARCH_AT = _int('STREAK_RESEARCH_AT', 4)
 STREAK_RESEARCH_PICTURES = _int('STREAK_RESEARCH_PICTURES', 50)  # 예전 길이 요약용(호환)
 STREAK_RESEARCH_GRAPH = _int('STREAK_RESEARCH_GRAPH', 30)  # 연패 연구가 먼저 보는 색·정/꺽 칸 수
 STREAK_RESEARCH_MAX_SEC = _float('STREAK_RESEARCH_MAX_SEC', 600)  # 이 시간 넘으면 연구 중 멈춘 것으로 보고 참여 재개
+STREAK_SNAP_LOOK = _int('STREAK_SNAP_LOOK', 40)  # 연패 연구 '지금' 줄·퐁당 숫자를 셀 끝난 칸 수
 
 REVIEW_ANALYZE_STREAK = _int('REVIEW_ANALYZE_STREAK', 5)     # 이 길이 이상이면 근처 모양을 AI가 보고 규칙을 다시 넣는다
 REVIEW_INTERVENE = _int('REVIEW_INTERVENE', 1)               # 0 = 개입 안 함 (비교 기록만)

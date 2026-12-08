@@ -166,19 +166,58 @@ class ResearchService:
             hyp['adopted'] = True
         return hyp
 
-    def _apply_urgent_seats(self, raw_seats, strategy, gid, entry):
-        """연패 연구가 낸 자리를 지휘 로스터에 바로 앉힌다."""
+    def _past_for_seats(self, gid):
+        """자리 검증용 직전 기록 (투표·실제). 순환 import 피하려고 저장소에서만 읽는다."""
+        from services.storage.prediction_log import load as load_preds
+
+        try:
+            records = load_preds() or {}
+        except OSError:
+            return []
+        done = sorted(
+            (r for r in records.values()
+             if r.get('actual') in ('RED', 'BLACK') and (r.get('gameID') or 0) < gid),
+            key=lambda r: r['gameID'],
+        )
+        out = []
+        for r in done[-400:]:
+            votes = r.get('votes') or []
+            if isinstance(votes, dict):
+                vote_map = {k: v for k, v in votes.items() if v in ('RED', 'BLACK')}
+            else:
+                vote_map = {v['name']: v.get('color') for v in votes
+                            if isinstance(v, dict) and v.get('color') in ('RED', 'BLACK')}
+            out.append({'votes': vote_map, 'actual': r['actual'],
+                        'hit': r.get('hit'), 'skip': bool(r.get('skip'))})
+        return out
+
+    def _apply_urgent_seats(self, raw_seats, strategy, gid, entry, cards=None):
+        """연패 연구가 낸 자리를 지금 흐름 숫자·최근 성적으로 걸러 낸 뒤 앉힌다."""
         from services.prediction.llm_prompt import parse_seats
         from services.prediction.orchestra import save_roster
         from services.prediction.streak_research_brief import allowed_analyzers
+        from services.research.flow_snapshot import filter_seats, snapshot
 
         text = json.dumps({'seats': raw_seats or {}, 'reason': strategy or ''}, ensure_ascii=False)
         seats, reason = parse_seats(text, allowed_analyzers())
-        entry['seats'] = seats
+        entry['seats_raw'] = seats
         entry['seat_reason'] = reason
-        if not seats:
+        snap = snapshot(cards or [])
+        entry['flow_snap'] = {k: snap[k] for k in (
+            'look', 'line_n', 'pong_n', 'avg_line', 'chunk_lines', 'cur_run', 'mood', 'gap_avg', 'open_label'
+        ) if k in snap}
+        past = self._past_for_seats(gid)
+        kept, notes = filter_seats(seats, past, snap)
+        entry['seats'] = kept
+        entry['seat_filter'] = notes
+        if not kept:
+            entry['roster_saved'] = False
+            entry['seat_skip'] = '지금 그림·성적에 맞는 자리 없음'
             return
-        roster = {'seats': seats, 'reason': reason or strategy or '연패 연구 자리 교체', 'gameID': gid}
+        why = reason or strategy or '연패 연구 자리 교체'
+        if notes:
+            why = f"{why} · " + '; '.join(notes[:5])
+        roster = {'seats': kept, 'reason': why[:400], 'gameID': gid}
         try:
             save_roster(roster)
             entry['roster_saved'] = True
@@ -210,7 +249,7 @@ class ResearchService:
                          strategy=strategy,
                          hypotheses=[self._judge(raw, i, rows, started, cards[-1]['gameID']) for i, raw in enumerate(raws)])
             if urgent:
-                self._apply_urgent_seats(raw_seats, strategy, cards[-1]['gameID'], entry)
+                self._apply_urgent_seats(raw_seats, strategy, cards[-1]['gameID'], entry, cards=cards)
             self._error = None
         except Exception as e:      # 호출·해석 실패해도 예측은 계속
             self._error = f'{type(e).__name__}: {e}'[:300]

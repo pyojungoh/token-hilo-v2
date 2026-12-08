@@ -123,7 +123,8 @@ def build_final_prompt(summary, journal, active, analyzer_rates_text, probes, br
         seat_bits = """
 4) 연패 긴급이면 strategy(한국어 한두 문장)와 seats 도 반드시 넣어라.
    seats 예: {"color":"color_pattern","match":"match_run","balance":"balance_color","shape":"picture_color","research":"ai_research"}
-   오케스트라 지시에 있는 30칸 그래프·지금 규칙을 보고 자리를 갈아 앉아라.
+   오케스트라 지시에 있는 30칸 그래프·지금 흐름 숫자(줄·퐁당·평균 줄·덩어리·줄↔퐁당 간격)·지금 규칙을 보고 자리를 갈아 앉아라.
+   줄 우세면 줄·덩어리 쪽 분석기, 퐁당 우세면 퐁당·줄 끝 쪽 분석기를 고르라. 서버가 숫자·최근 성적으로 한 번 더 걸러 낸다.
 """
     seat_json = (
         ',\n "strategy": "연패를 끊으려는 전략 한두 문장",\n'
