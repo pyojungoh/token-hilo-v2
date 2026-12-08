@@ -350,9 +350,11 @@ class PredictionTracker:
         exact = rec.get('exact') or {}
         chunk = (rec.get('wave') or {}).get('chunk') and pick in ('RED', 'BLACK')
         if exact.get('pick') in ('RED', 'BLACK') and not (chunk and exact['pick'] != pick):
+            kept = ultra and exact['pick'] == pick
             pick, method = exact['pick'], 'exact'
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
-            ultra = True
+            rec['confidence'] = c
+            ultra = exact.get('ultra', True) or kept
         shift = rec.get('flow_exit') or {}
         if shift.get('pick') in ('RED', 'BLACK'):
             pick, method = shift['pick'], 'flow_exit'

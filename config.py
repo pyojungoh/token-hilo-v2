@@ -119,6 +119,9 @@ PICTURE_LIB_TOP = _int('PICTURE_LIB_TOP', 10)     # '자주 나온 그림' 목�
 PICTURE_EXAMPLES = _int('PICTURE_EXAMPLES', 8)    # 화면에 보여주는 같은 그림 예시 수
 # 초강은 오늘 나온 특정 그림만. 끝난 줄 4개 이상. 짧은 조각과 어제 그림은 넣지 않는다.
 EXACT_K_MIN = _int('EXACT_K_MIN', 4)
+# 쏠림이 75%에 못 닿아도, 오늘 이 그림(왼쪽 = 최신 길이)이 이 번째로 나오면 지금 색. 초강은 아니다.
+EXACT_RIDE_PICTURES = ((2, 1, 2, 1, 1),)
+EXACT_RIDE_FROM = _int('EXACT_RIDE_FROM', 3)
 
 # 실시간 감지: 그림(모양 위주) · 규칙 · 연속줄. 그림 픽의 75% 문턱보다 앞서 흐름을 알아챈다.
 REGIME_TAIL = _int('REGIME_TAIL', 4)                  # 지금 그림으로 보는 끝난 줄 개수
@@ -220,7 +223,7 @@ WAVE_NEAR = _int('WAVE_NEAR', 6)               # 주변에 보여 줄 끝난 줄
 WAVE_CHUNK = _int('WAVE_CHUNK', 2)             # 낮은 덩어리의 줄 길이. 2222 는 이 길이가 이어진 것
 WAVE_CHUNK_NEED = _int('WAVE_CHUNK_NEED', 3)   # 오늘 이 길이 줄이 이만큼 이어지면 그 덩어리를 탄다
 WAVE_HOLD_RUNS = _int('WAVE_HOLD_RUNS', 6)     # 끝난 줄이 이만큼 모두 2장 이상이면 줄만 이어지는 덩어리
-WAVE_HOLD_FROM = _int('WAVE_HOLD_FROM', 4)     # 그 덩어리에서 지금 줄이 이 길이부터는 끊지 않고 지금 색
+WAVE_HOLD_FROM = _int('WAVE_HOLD_FROM', 1)     # 그 덩어리에서는 첫 장부터 끊지 않고 지금 색. 평소 끊김은 오늘 기준으로 따로 쓴다.
 # 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄 6줄이 되면, 진행 중인 그 줄은 지금 색.
 FLOW_EXIT_WINDOW = _int('FLOW_EXIT_WINDOW', 6)
 FLOW_EXIT_LONG = _int('FLOW_EXIT_LONG', 3)         # 이 길이 이상이면 긴 줄

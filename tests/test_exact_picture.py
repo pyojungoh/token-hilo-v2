@@ -61,6 +61,24 @@ def test_two_copies_stay_quiet():
     assert got['pick'] is None
 
 
+_REPEAT = [('RED', 1), ('BLACK', 1), ('RED', 2), ('BLACK', 1)]
+
+
+def test_third_21211_today_rides_without_ultra():
+    cards = _cards(_REPEAT + [('RED', 3), ('BLACK', 5)] + _REPEAT + [('RED', 2), ('BLACK', 5)]
+                   + _REPEAT + [('RED', 2)])
+    got = read(cards, NOW)
+    assert got['pick'] == 'RED', got
+    assert got['ultra'] is False
+    assert '21211' in got['why'] and '3번째' in got['why']
+
+
+def test_second_21211_today_stays_quiet():
+    cards = _cards(_REPEAT + [('RED', 3), ('BLACK', 5)] + _REPEAT + [('RED', 2)])
+    got = read(cards, NOW)
+    assert got['pick'] is None, got
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

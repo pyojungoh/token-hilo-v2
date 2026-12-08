@@ -3,19 +3,20 @@
 끝난 줄 4개 이상의 길이만 본다. 짧은 조각은 경우가 너무 많아 쓰지 않는다.
 어제와 그 전은 세지 않는다. 오늘 안에서는 같은 오전·오후가 더 무겁다.
 색이 반대여도 길이가 같으면 같은 그림이다. 3과 4는 다른 그림이다.
+쏠림이 모자라도 오늘 자주 나오는 그림(EXACT_RIDE_PICTURES)이 여러 번째면 지금 색을 낸다. 이때는 초강이 아니다.
 cards 는 대상 회차 직전, 오래된 → 최신.
 """
 from datetime import datetime, timedelta, timezone
 
 from config import (
-    DEFAULT_ROUND_SEC, EXACT_K_MIN, KST_OFFSET_HOURS, PICTURE_K_MAX, PICTURE_MIN_N, PICTURE_MIN_RATE,
-    RECENT_W_OTHER_HALF, RECENT_W_SAME_HALF,
+    DEFAULT_ROUND_SEC, EXACT_K_MIN, EXACT_RIDE_FROM, EXACT_RIDE_PICTURES, KST_OFFSET_HOURS, PICTURE_K_MAX,
+    PICTURE_MIN_N, PICTURE_MIN_RATE, RECENT_W_OTHER_HALF, RECENT_W_SAME_HALF,
 )
 from services.analysis.flows import color_flow
 
 KST = timezone(timedelta(hours=KST_OFFSET_HOURS))
 KO = {'RED': '빨강', 'BLACK': '검정'}
-_PLAIN = {'pick': None, 'why': '', 'text': '', 'n': 0}
+_PLAIN = {'pick': None, 'why': '', 'text': '', 'n': 0, 'ultra': False}
 
 
 def _opposite(color):
@@ -99,5 +100,27 @@ def read(cards, now):
         side = '이어짐' if same else '꺾임'
         why = (f"오늘 그림 {text} 이 {len(hits)}번. 이어짐 {raw_longer}, 꺾임 {raw_stop}. "
                f"오늘 같은 시간대를 더 실어 {side} → {KO[color]}")
-        return {'pick': color, 'why': why, 'text': text, 'n': len(hits)}
+        return {'pick': color, 'why': why, 'text': text, 'n': len(hits), 'ultra': True}
+    return _ride_repeat(done, cur, stamps, now_dt)
+
+
+def _ride_repeat(done, cur, stamps, now_dt):
+    """오늘 자주 나온 그림이 이미 여러 번 나왔으면 지금 색. 지금이 몇 번째인지 센다."""
+    for picture in EXACT_RIDE_PICTURES:
+        head, tail = picture[0], list(reversed(picture[1:]))
+        k = len(tail)
+        if cur['length'] != head or len(done) < k or [r['length'] for r in done[-k:]] != tail:
+            continue
+        seen = 0
+        for j in range(k, len(done)):
+            if done[j]['length'] < head or [r['length'] for r in done[j - k:j]] != tail:
+                continue
+            ts = stamps.get(done[j]['gids'][head - 1], now_dt.timestamp())
+            if datetime.fromtimestamp(ts, KST).date() == now_dt.date():
+                seen += 1
+        if seen + 1 < EXACT_RIDE_FROM:
+            continue
+        text = ''.join(str(n) for n in picture)
+        why = f"오늘 그림 {text} 이 {seen + 1}번째. 자주 나온 그림이라 지금 {KO[cur['color']]}을 따라감"
+        return {'pick': cur['color'], 'why': why, 'text': text, 'n': seen + 1, 'ultra': False}
     return dict(_PLAIN)
