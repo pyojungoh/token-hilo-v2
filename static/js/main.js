@@ -28,6 +28,8 @@ import { renderLlmLog } from './views/llm-log-view.js';
 import { renderResearch, setupResearch } from './views/research-view.js';
 import { renderAnalyzerStats } from './views/analyzer-stats-view.js';
 import { renderPredictionHistory, setupPredictionHistory } from './views/prediction-history-view.js';
+import { renderPictureNotes, setupPictureNotes } from './views/picture-notes-view.js';
+import { renderCashLedger, setupCashLedger } from './views/cash-ledger-view.js';
 
 let lastResultsRef = null;
 let lastTimingRef = null;
@@ -68,6 +70,8 @@ subscribe((state) => {
         lastTimingRef = state.timing;
         renderCalibration(state);
     }
+    renderPictureNotes(state);
+    renderCashLedger(state);
     renderTotals(state);
     renderSources(state);
 });
@@ -75,6 +79,8 @@ subscribe((state) => {
 setupFolds();
 setupPredictionHistory();
 setupResearch();
+setupPictureNotes();
+setupCashLedger();
 renderConnection('connecting');
 const socket = connect({ onConnectionChange: renderConnection });
 setupCalibration(socket);

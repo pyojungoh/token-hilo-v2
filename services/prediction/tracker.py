@@ -21,6 +21,7 @@ from services.analysis.flow_watch import decide as flow_decide, watch as flow_wa
 from services.analysis.exact_picture import read as read_exact
 from services.analysis.flow_exit import read as read_flow_exit
 from services.analysis.line_wave import read as read_wave
+from services.analysis.picture_notes import read as read_picture_note
 from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
 from services.prediction.confidence import calibrate
@@ -260,6 +261,9 @@ class PredictionTracker:
         if window and gids:
             now -= max(0, gids[-1] - window[-1]['gameID']) * DEFAULT_ROUND_SEC
         rec['exact'] = read_exact(window, now)
+        # 내가 저장한 그림 메모 (오늘·최근을 보고 직접 고른 쪽)
+        note_window = cards_asc[max(0, i - max(RECENT_HISTORY, 900)):i]
+        rec['picture_note'] = read_picture_note(note_window, now)
 
     def _attach_flow_exit(self, rec, cards_asc, gids):
         """퐁당이 방금 긴 줄로 바뀐 진행 중 줄. 픽을 덮는 것은 _use_final 마지막이다."""
@@ -352,6 +356,13 @@ class PredictionTracker:
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = exact.get('ultra', True) or kept
+        # 내가 적은 그림은 같은그림 뒤에 덮는다 (직접 확인한 메모).
+        note = rec.get('picture_note') or {}
+        if note.get('pick') in ('RED', 'BLACK'):
+            pick, method = note['pick'], 'picture_note'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         shift = rec.get('flow_exit') or {}
         if shift.get('pick') in ('RED', 'BLACK'):
             pick, method = shift['pick'], 'flow_exit'
@@ -437,6 +448,7 @@ class PredictionTracker:
                           (pending.get('flow_watch') or {}).get('why'),
                           (pending.get('wave') or {}).get('why'),
                           (pending.get('exact') or {}).get('why'),
+                          (pending.get('picture_note') or {}).get('why'),
                           (pending.get('flow_exit') or {}).get('why'))
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
@@ -455,6 +467,7 @@ class PredictionTracker:
                          (pending.get('flow_watch') or {}).get('why'),
                          (pending.get('wave') or {}).get('why'),
                          (pending.get('exact') or {}).get('why'),
+                         (pending.get('picture_note') or {}).get('why'),
                          (pending.get('flow_exit') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)

@@ -1,5 +1,7 @@
 from flask import Blueprint, jsonify, request
 
+from services import cash_ledger
+from services.analysis import picture_notes
 from services.game_state import state
 from services.prediction import service as prediction_service
 
@@ -14,7 +16,10 @@ def _no_store(data):
 
 @bp.get('/api/state')
 def get_state():
-    return _no_store(state.snapshot())
+    snap = state.snapshot()
+    snap['picture_notes'] = {'notes': picture_notes.list_notes()}
+    snap['cash_ledger'] = cash_ledger.report()
+    return _no_store(snap)
 
 
 @bp.get('/api/prediction-history')
@@ -30,6 +35,50 @@ def prediction_history():
 @bp.post('/api/research/run')
 def research_run():
     return _no_store(prediction_service.research_now())
+
+
+@bp.post('/api/picture-notes/lookup')
+def picture_notes_lookup():
+    body = request.get_json(silent=True) or {}
+    return _no_store(picture_notes.lookup(state.cards_ascending(), body.get('text') or ''))
+
+
+@bp.get('/api/picture-notes')
+def picture_notes_list():
+    return _no_store({'notes': picture_notes.list_notes()})
+
+
+@bp.post('/api/picture-notes')
+def picture_notes_save():
+    body = request.get_json(silent=True) or {}
+    out = picture_notes.save_note(body.get('text') or '', body.get('side') or '', body.get('why') or '')
+    if out.get('ok'):
+        prediction_service.refresh_pick()
+    return _no_store(out)
+
+
+@bp.delete('/api/picture-notes/<path:text>')
+def picture_notes_delete(text):
+    out = picture_notes.remove_note(text)
+    if out.get('ok'):
+        prediction_service.refresh_pick()
+    return _no_store(out)
+
+
+@bp.get('/api/cash-ledger')
+def cash_ledger_get():
+    return _no_store(cash_ledger.report())
+
+
+@bp.post('/api/cash-ledger')
+def cash_ledger_add():
+    body = request.get_json(silent=True) or {}
+    return _no_store(cash_ledger.add(body.get('kind'), body.get('amount'), body.get('memo') or ''))
+
+
+@bp.delete('/api/cash-ledger/<row_id>')
+def cash_ledger_delete(row_id):
+    return _no_store(cash_ledger.remove(row_id))
 
 
 @bp.get('/health')

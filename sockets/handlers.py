@@ -3,19 +3,28 @@ import time
 
 from flask_socketio import emit
 
+from services import cash_ledger
+from services.analysis import picture_notes
 from services.prediction import service as prediction_service
 from services.timing.event_offsets import calibration, with_events
+
+
+def _snapshot(state):
+    snap = state.snapshot()
+    snap['picture_notes'] = {'notes': picture_notes.list_notes()}
+    snap['cash_ledger'] = cash_ledger.report()
+    return snap
 
 
 def register(socketio, state):
     @socketio.on('connect')
     def on_connect(auth=None):
-        emit('snapshot', state.snapshot())
+        emit('snapshot', _snapshot(state))
         emit('prediction', prediction_service.payload())
 
     @socketio.on('request_snapshot')
     def on_request_snapshot(_data=None):
-        emit('snapshot', state.snapshot())
+        emit('snapshot', _snapshot(state))
         emit('prediction', prediction_service.payload())
 
     @socketio.on('calibrate_event')

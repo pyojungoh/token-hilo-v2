@@ -6,7 +6,7 @@ const METHOD_SHORT = {
     best_single: '최고분석기', follow: '줄따라', flip: '퐁당따라', ml: 'AI', llm: 'Cursor AI',
     orchestra: '지휘', day: '하루패턴', recent: '최근패턴', tail: '끝규칙', ride: '줄타기',
     supervise: '감독', intervene: 'AI개입', research: '연패대응', similar: '색바뀜', flow: '흐름', wave: '장단',
-    exact: '같은그림', flow_exit: '흐름전환',
+    exact: '같은그림', picture_note: '내그림', flow_exit: '흐름전환',
     picture: '그림', run: '연속줄', rhythm: '오늘패턴', switch: '전환',
 };
 

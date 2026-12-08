@@ -53,6 +53,17 @@ def research_now():
     return {'started': started, 'status': research.status()}
 
 
+def refresh_pick():
+    """그림 메모가 바뀌면 다음 픽을 다시 계산해 화면에 보낸다."""
+    if not _state:
+        return
+    try:
+        tracker.sync(_state.cards_ascending())
+    except Exception as e:
+        print(f'[prediction] 메모 반영 오류: {e}')
+    _emit()
+
+
 def _run(state):
     cards = state.cards_ascending()
     try:

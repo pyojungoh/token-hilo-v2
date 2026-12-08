@@ -89,7 +89,7 @@ def _next(nxt):
                                    'state', 'majority', 'adaptive', 'method', 'final', 'candidates', 'best_single', 'ml', 'llm', 'last_color',
                                    'skip', 'skip_info', 'confidence', 'intervene', 'supervisor', 'flow_ai', 'shape', 'recency', 'orchestra',
                                    'lose_streak', 'supervisor_asked', 'regime', 'rhythm', 'streak_response', 'similar',
-                                   'flow_watch', 'wave', 'exact', 'flow_exit')}
+                                   'flow_watch', 'wave', 'exact', 'picture_note', 'flow_exit')}
     out['state_label'] = STATES.get(nxt.get('state'))
     out['method_labels'] = METHODS
     out['situation'] = situation_pick(nxt.get('votes'), nxt.get('state'), nxt.get('pick'))
