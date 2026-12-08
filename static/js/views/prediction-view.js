@@ -72,7 +72,7 @@ function heroInfo(n, labels, job) {
         : n.method === 'ride'
         ? `방식 <b>줄타기</b>`
         : n.method === 'tail'
-        ? `방식 <b>끝규칙</b>`
+        ? `방식 <b>끝규칙</b> · ${n.tail?.reason || ''}`
         : n.method === 'research'
         ? `방식 <b>연패 대응</b>`
         : n.method === 'switch'
@@ -101,7 +101,10 @@ function heroInfo(n, labels, job) {
         : '';
     const flow = n.flow_watch?.why ? `<b>15장 흐름</b> ${n.flow_watch.why}` : '';
     const wave = n.wave?.why ? `<b>줄 패턴</b> ${n.wave.why}` : '';
-    const lines = [gradeNote(n), method, wave, flow, sitLine, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
+    const tailLong = n.tail?.long?.why && n.method !== 'tail'
+        ? `<b>끝 긴줄 기록</b> ${n.tail.long.why}`
+        : '';
+    const lines = [gradeNote(n), method, wave, flow, tailLong, sitLine, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
         .filter(Boolean).map((t) => `<li>${t}</li>`).join('');
     return `${interveneHtml(n)}${skipHtml(n.skip_info)}<ul class="hero-notes">${lines}</ul>`;
 }
@@ -177,7 +180,9 @@ function notesHtml(p) {
                 오늘 21211(왼쪽 = 최신)이 세 번째부터는 쏠림을 기다리지 않고 지금 색을 씀 (초강 아님) ·
                 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄이 되면 그 줄 동안 지금 색을 씀 ·
                 장단은 줄만 이어지는 덩어리에서는 첫 장부터 끊지 않고 지금 색을 씀 ·
-                평소 끊김 길이는 그날 끝난 줄로 다시 잡음 · 등급별 적중률은 쉰 회차 포함</li>
+                평소 끊김 길이는 그날 끝난 줄로 다시 잡음 ·
+                끝규칙은 15장 끝 같은색 2·3장일 때 말하고, 장단보다 뒤에 남김 ·
+                끝 같은색이 긴 줄이면 몇 장에서 끊겼는지만 모아 두고 색은 아직 바꾸지 않음 · 등급별 적중률은 쉰 회차 포함</li>
             <li>나올 픽은 최근 50회를 가장 크게, 최근 100회를 그다음, 전체 기록은 작게 본다. 어제보다 오늘, 다른 시간대보다 지금 오전·오후를 더 크게 본다. 색 줄과 정/꺽 줄을 같이 보고, 정은 15회 전 색, 꺽은 그 반대 색이다.</li>
             <li>최근 결과: 위 점 = 예측, 아래 점 = 실제 · 흐린 칸 = 재현</li>
         </ul></details>`;

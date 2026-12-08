@@ -24,7 +24,27 @@ def test_same_tail_color_repeats_as_kkeok_kkeok():
 def test_no_rule_without_a_two_or_three_tail():
     cols = 'R' * 30
     cards = [{'gameID': i + 1, 'color': 'RED'} for i, _ in enumerate(cols)]
-    assert judge(cards) is None
+    got = judge(cards)
+    assert got is None or got.get('pick') is None
+
+
+def test_long_tail_keeps_break_data_without_pick():
+    # 긴 줄이 여러 번 끊긴 뒤, 15장 전체가 한 색이 되게 해서 끝 긴 줄 기록을 남긴다.
+    seq = []
+    gid = 1
+    for _ in range(6):
+        for color, n in (('RED', 5), ('BLACK', 5)):
+            for _ in range(n):
+                seq.append({'gameID': gid, 'color': color})
+                gid += 1
+    for _ in range(15):
+        seq.append({'gameID': gid, 'color': 'RED'})
+        gid += 1
+    got = judge(seq)
+    assert got is not None
+    assert got.get('pick') is None
+    assert got.get('long') and got['long']['tail'] >= 4
+    assert '끊김' in (got.get('reason') or got['long']['why'])
 
 
 if __name__ == '__main__':

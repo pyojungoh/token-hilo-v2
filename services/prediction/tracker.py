@@ -273,7 +273,8 @@ class PredictionTracker:
         줄이 쏟아지는 구간의 진행 중 줄은 그 색을 따라간다.
         하루 종일 같은 패턴이고 최종 픽이 그 색이면 초강.
         길이까지 같은 그림이 반복되면 그 색이 메인 픽이고 초강.
-        퐁당이 방금 긴 줄로 바뀌면 그 진행 중 줄은 지금 색으로 덮는다."""
+        퐁당이 방금 긴 줄로 바뀌면 그 진행 중 줄은 지금 색으로 덮는다.
+        끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
         pick = iv['pick'] if iv else rec['final']['pick']
@@ -317,11 +318,6 @@ class PredictionTracker:
         if method == 'rhythm':
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
-        tail = rec.get('tail')
-        if tail and tail.get('pick') in ('RED', 'BLACK') and tail['pick'] != pick:
-            pick, method = tail['pick'], 'tail'
-            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
-            rec['confidence'] = c
         research_color = next((v.get('color') for v in rec.get('votes') or []
                                 if v.get('name') == 'ai_research' and v.get('color') in ('RED', 'BLACK')), None)
         resp = streak_response(rec.get('lose_streak') or 0, research_color, iv)
@@ -360,6 +356,13 @@ class PredictionTracker:
             pick, method = shift['pick'], 'flow_exit'
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
+        # 끝규칙(2·3장)은 장단·같은그림·흐름전환 뒤에 남겨, 말한 색이 덮이지 않게 한다.
+        tail = rec.get('tail') or {}
+        if tail.get('pick') in ('RED', 'BLACK'):
+            pick, method = tail['pick'], 'tail'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         elif ultra:
             c = dict(c, grade='초강')
             rec['confidence'] = c
