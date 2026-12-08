@@ -166,6 +166,26 @@ class ResearchService:
             hyp['adopted'] = True
         return hyp
 
+    def _apply_urgent_seats(self, raw_seats, strategy, gid, entry):
+        """연패 연구가 낸 자리를 지휘 로스터에 바로 앉힌다."""
+        from services.prediction.llm_prompt import parse_seats
+        from services.prediction.orchestra import save_roster
+        from services.prediction.streak_research_brief import allowed_analyzers
+
+        text = json.dumps({'seats': raw_seats or {}, 'reason': strategy or ''}, ensure_ascii=False)
+        seats, reason = parse_seats(text, allowed_analyzers())
+        entry['seats'] = seats
+        entry['seat_reason'] = reason
+        if not seats:
+            return
+        roster = {'seats': seats, 'reason': reason or strategy or '연패 연구 자리 교체', 'gameID': gid}
+        try:
+            save_roster(roster)
+            entry['roster_saved'] = True
+        except OSError as e:
+            entry['roster_saved'] = False
+            print(f'[research] 연패 자리 저장 실패: {e}')
+
     def _session(self, cards, on_update, brief='', urgent=False):
         started = time.time()
         entry = {'at': started, 'latest_gid': cards[-1]['gameID'], 'urgent': bool(urgent)}
@@ -182,12 +202,15 @@ class ResearchService:
             thinking, raw_probes = parse_probes(text1)
             probes = [probe(raw, train) for raw in raw_probes]
             entry.update(thinking=thinking, probes=probes)
-            prompt2 = build_final_prompt(*ctx, probes, brief)
+            prompt2 = build_final_prompt(*ctx, probes, brief, urgent=urgent)
             text2, ms2 = self._ask(prompt2)
             entry.update(prompt=prompt2, answer=(text2 or '')[:3000], ms=(ms1 or 0) + (ms2 or 0))
-            observation, next_idea, raws = parse(text2)
+            observation, next_idea, raws, strategy, raw_seats = parse(text2)
             entry.update(status='ok', observation=observation, next_idea=next_idea, plain=parse_plain(text2),
+                         strategy=strategy,
                          hypotheses=[self._judge(raw, i, rows, started, cards[-1]['gameID']) for i, raw in enumerate(raws)])
+            if urgent:
+                self._apply_urgent_seats(raw_seats, strategy, cards[-1]['gameID'], entry)
             self._error = None
         except Exception as e:      # 호출·해석 실패해도 예측은 계속
             self._error = f'{type(e).__name__}: {e}'[:300]

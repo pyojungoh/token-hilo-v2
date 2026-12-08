@@ -383,7 +383,8 @@ STREAK_HOT_MIN_N = _int('STREAK_HOT_MIN_N', 12)
 # 4연패면 30분·하루 한도와 상관없이 연구를 한 번 연다. 연구 중에만 쉼. 끝나면(또는 막히면) 바로 다시 친다.
 # 같은 연패에서는 연구를 다시 열지 않는다. 한 번 이기고 연패가 리셋된 뒤에야 다시 연다.
 STREAK_RESEARCH_AT = _int('STREAK_RESEARCH_AT', 4)
-STREAK_RESEARCH_PICTURES = _int('STREAK_RESEARCH_PICTURES', 50)
+STREAK_RESEARCH_PICTURES = _int('STREAK_RESEARCH_PICTURES', 50)  # 예전 길이 요약용(호환)
+STREAK_RESEARCH_GRAPH = _int('STREAK_RESEARCH_GRAPH', 30)  # 연패 연구가 먼저 보는 색·정/꺽 칸 수
 STREAK_RESEARCH_MAX_SEC = _float('STREAK_RESEARCH_MAX_SEC', 600)  # 이 시간 넘으면 연구 중 멈춘 것으로 보고 참여 재개
 
 REVIEW_ANALYZE_STREAK = _int('REVIEW_ANALYZE_STREAK', 5)     # 이 길이 이상이면 근처 모양을 AI가 보고 규칙을 다시 넣는다

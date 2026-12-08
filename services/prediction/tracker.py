@@ -543,6 +543,8 @@ class PredictionTracker:
         gids = [c['gameID'] for c in cards_asc]
         by_gid = {c['gameID']: c for c in cards_asc}
         with self._lock:
+            # 연패 연구가 자리를 바꾸면 파일을 다시 읽어 지휘에 바로 쓴다.
+            self._roster = load_roster() or self._roster
             changed = self._fill_missing(cards_asc, gids, by_gid) if len(gids) > PREDICT_MIN_HISTORY else []
             for g, rec in self._records.items():
                 if rec.get('actual') is None and g in by_gid:

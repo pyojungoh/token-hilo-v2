@@ -8,11 +8,7 @@ import os
 import threading
 import time
 
-from config import (
-    DATA_DIR, STREAK_RESEARCH_AT, STREAK_RESEARCH_MAX_SEC, STREAK_RESEARCH_PICTURES,
-)
-from services.analysis.flows import color_flow
-from services.analysis.segments import segments
+from config import DATA_DIR, STREAK_RESEARCH_AT, STREAK_RESEARCH_MAX_SEC
 
 GATE_FILE = os.path.join(DATA_DIR, 'streak_gate.json')
 _lock = threading.Lock()
@@ -146,33 +142,11 @@ def force_idle():
         _save()
 
 
-def _length_text(colors):
-    runs = []
-    for v in colors:
-        if runs and runs[-1][0] == v:
-            runs[-1][1] += 1
-        else:
-            runs.append([v, 1])
-    return ' '.join(str(k) for _, k in reversed(runs))
-
-
 def pictures_brief(cards_asc, n=None, streak=None):
-    """최근 n장 그림·흐름을 연구 프롬프트 앞에 붙일 짧은 글."""
-    n = n or STREAK_RESEARCH_PICTURES
-    colored = [c for c in (cards_asc or []) if c.get('color') in ('RED', 'BLACK')][-n:]
-    colors = [c['color'] for c in colored]
-    lengths = _length_text(colors) if colors else '-'
-    segs = segments(color_flow(colored)) if colored else []
-    flow = ' → '.join(
-        f"{s['label']}{' (진행)' if s.get('open') else ''}" for s in reversed(segs[-12:])
-    ) or '-'
+    """연패 긴급 연구용. 색·정/꺽 30칸(최근 가중) + 지금 규칙·지휘 자리."""
+    from services.prediction.streak_research_brief import build
     n_streak = streak if streak is not None else (_load().get('streak') or STREAK_RESEARCH_AT)
-    return (
-        f'긴급: {n_streak}연패. 30분·하루 한도 무시. 승률과 무관. 연패를 끊을 규칙을 찾아라.\n'
-        f'최근 {len(colored)}장 색 구간(왼쪽=최신): {lengths}\n'
-        f'흐름: {flow}\n'
-        f'이번 연패에서 연구 한 번. 연구 중에만 쉼. 끝나면 다시 참여.'
-    )
+    return build(cards_asc, streak=n_streak)
 
 
 def force_skip(skip_info):

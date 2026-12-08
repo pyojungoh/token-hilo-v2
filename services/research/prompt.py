@@ -117,7 +117,19 @@ def build_probe_prompt(summary, journal, active, analyzer_rates_text, brief=''):
  "probes": [{{"name": "짧은 이름", "when": {{"cur_run": [1, 1], "run_types": "LL"}}, "predict": "flip"}}]}}"""
 
 
-def build_final_prompt(summary, journal, active, analyzer_rates_text, probes, brief=''):
+def build_final_prompt(summary, journal, active, analyzer_rates_text, probes, brief='', urgent=False):
+    seat_bits = ''
+    if urgent or (brief and '긴급:' in brief):
+        seat_bits = """
+4) 연패 긴급이면 strategy(한국어 한두 문장)와 seats 도 반드시 넣어라.
+   seats 예: {"color":"color_pattern","match":"match_run","balance":"balance_color","shape":"picture_color","research":"ai_research"}
+   오케스트라 지시에 있는 30칸 그래프·지금 규칙을 보고 자리를 갈아 앉아라.
+"""
+    seat_json = (
+        ',\n "strategy": "연패를 끊으려는 전략 한두 문장",\n'
+        ' "seats": {"color": "id", "match": "id", "balance": "id", "shape": "id", "research": "id"}'
+        if (urgent or (brief and '긴급:' in brief)) else ''
+    )
     return _context(summary, journal, active, analyzer_rates_text, brief) + f"""
 
 ## 네가 확인을 요청한 조건의 학습 구간 결과
@@ -128,13 +140,12 @@ def build_final_prompt(summary, journal, active, analyzer_rates_text, probes, br
 2) 최종 규칙 최대 {RESEARCH_MAX_RULES}개를 내라. 확인 결과에서 앞쪽·뒤쪽 절반 모두 기준 근처이고 적용 횟수가 넉넉한 것을 우선해라.
    확인 결과가 좋은 조건을 쓸 때는 1단계에서 보낸 when 을 글자 그대로 복사해라 (조건을 조금만 바꿔도 다른 조건이라 결과가 달라진다).
    지금 채택된 규칙과 같은 조건은 내지 마라. 예전에 떨어진 조건은 다시 내도 된다.
-3) 50%를 넘는 근거가 약하면 솔직히 그렇다고 쓰고 그래도 가장 유망한 것을 내라.
-
+3) 50%를 넘는 근거가 약하면 솔직히 그렇다고 쓰고 그래도 가장 유망한 것을 내라.{seat_bits}
 반드시 아래 JSON 하나로만 답해 (설명 문장은 JSON 안에):
 {{"observation": "한국어 관찰 요약 (3문장 이내)",
  "plain": "이 게임을 처음 보는 사람도 알아듣게 쉬운 한국어 2문장. L·P·J·K 같은 기호, same/flip 같은 영어, 퍼센트 남발 없이 '같은 색이 두 번 나온 다음에는 ~' 처럼",
  "next_idea": "다음에 시험해 볼 방향 한 문장",
- "rules": [{{"name": "짧은 이름", "idea": "왜 통할 거라 보는지 한 문장", "when": {{"cur_run": [1, 1], "run_types": "LL", "chunk_lines": [2, null]}}, "predict": "flip"}}]}}"""
+ "rules": [{{"name": "짧은 이름", "idea": "왜 통할 거라 보는지 한 문장", "when": {{"cur_run": [1, 1], "run_types": "LL", "chunk_lines": [2, null]}}, "predict": "flip"}}]{seat_json}}}"""
 
 
 def _json(text):
@@ -165,9 +176,12 @@ def parse_plain(text):
 
 
 def parse(text):
-    """→ (관찰, 다음 방향, 규칙 원본 목록). 해석 실패 시 ValueError."""
+    """→ (관찰, 다음 방향, 규칙 원본 목록, 전략, seats원본). 해석 실패 시 ValueError."""
     data = _json(text)
     rules = data.get('rules') or []
     if not isinstance(rules, list):
         raise ValueError('rules 가 목록이 아님')
-    return str(data.get('observation') or '')[:600], str(data.get('next_idea') or '')[:300], rules[:RESEARCH_MAX_RULES]
+    seats = data.get('seats') if isinstance(data.get('seats'), dict) else {}
+    strategy = str(data.get('strategy') or data.get('reason') or '')[:400]
+    return (str(data.get('observation') or '')[:600], str(data.get('next_idea') or '')[:300],
+            rules[:RESEARCH_MAX_RULES], strategy, seats)
