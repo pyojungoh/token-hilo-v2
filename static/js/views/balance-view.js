@@ -57,15 +57,31 @@ function momentumHtml(m) {
         <b class="bl-regime ${m.regime}">${m.label}</b> → 다음 ${chip(m.pick)}</div>`;
 }
 
+function homeHtml(b, ai) {
+    const pick = ai?.pick || b.pick;
+    return `<div class="home-bl-head">
+            <b>15장 밸런스</b>
+            <span class="muted small">왼쪽 = 최신 · 막대 색 = 많은 쪽</span>
+        </div>
+        <div class="bl-now home-bl-now"><b>${b.phase_label}</b> · ${b.dir_label} → 다음 ${chip(pick)}</div>
+        ${meterHtml(b)}
+        ${seriesHtml(b)}
+        ${momentumHtml(b.momentum)}`;
+}
+
 export function renderBalance(state) {
     const el = document.getElementById('balance');
+    const home = document.getElementById('home-balance');
     const b = state.balance;
     if (!b) {
-        el.innerHTML = '<p class="muted">데이터 모으는 중</p>';
+        if (el) el.innerHTML = '<p class="muted">데이터 모으는 중</p>';
+        if (home) home.innerHTML = '';
         return;
     }
     const v = b.verify;
     const ai = state.prediction?.next?.flow_ai;
+    if (home) home.innerHTML = homeHtml(b, ai);
+    if (!el) return;
     const aiLine = ai ? `<p class="small"><b>AI 흐름</b> ${chip(ai.pick)} ${ai.reason || ''}
         <span class="muted">· 지난 판단을 기억하고, 회차가 늘면 그 성적을 다시 본다</span></p>` : '';
     el.innerHTML = `<div class="bl-grid">

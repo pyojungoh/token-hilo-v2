@@ -124,6 +124,14 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .pd-grade.sm { padding: 1px 7px; font-size: 12px; }
 .bet-record:empty { display: none; }
 .bet-record { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.home-balance:empty { display: none; }
+.home-balance {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+.home-bl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.home-bl-now { margin-bottom: 6px; }
+.home-balance .bl-series { height: 48px; margin-bottom: 6px; }
+.home-balance .bl-meter { height: 22px; font-size: 12px; }
 .br-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .br-head b { font-size: 14px; }
 .br-head small { font-size: 11px; }
