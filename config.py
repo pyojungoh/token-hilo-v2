@@ -345,9 +345,12 @@ REVIEW_STREAK = _int('REVIEW_STREAK', 4)
 STREAK_HOT_AT = _int('STREAK_HOT_AT', 3)
 STREAK_HOT_WINDOW = _int('STREAK_HOT_WINDOW', 40)
 STREAK_HOT_MIN_N = _int('STREAK_HOT_MIN_N', 12)
-# 4연패면 30분·하루 한도와 상관없이 연구를 바로 연다. 시험 1승 전까지 쉼. 승률이 낮아도 연다.
+# 4연패면 30분·하루 한도와 상관없이 연구를 한 번 연다. 연구 중에만 쉼. 끝나면(또는 막히면) 바로 다시 친다.
+# 같은 연패에서는 연구를 다시 열지 않는다. 한 번 이기고 연패가 리셋된 뒤에야 다시 연다.
 STREAK_RESEARCH_AT = _int('STREAK_RESEARCH_AT', 4)
 STREAK_RESEARCH_PICTURES = _int('STREAK_RESEARCH_PICTURES', 50)
+STREAK_RESEARCH_MAX_SEC = _float('STREAK_RESEARCH_MAX_SEC', 600)  # 이 시간 넘으면 연구 중 멈춘 것으로 보고 참여 재개
+
 REVIEW_ANALYZE_STREAK = _int('REVIEW_ANALYZE_STREAK', 5)     # 이 길이 이상이면 근처 모양을 AI가 보고 규칙을 다시 넣는다
 REVIEW_INTERVENE = _int('REVIEW_INTERVENE', 1)               # 0 = 개입 안 함 (비교 기록만)
 REVIEW_MEMORY_MIN_N = _int('REVIEW_MEMORY_MIN_N', 15)        # 같은 모양 과거 횟수가 이보다 적으면 흐름대로 (줄이면 유지, 퐁당이면 꺾임)

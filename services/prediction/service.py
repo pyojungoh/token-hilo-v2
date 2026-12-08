@@ -73,13 +73,23 @@ def _run(state):
         print(f'[prediction] 예측 처리 오류: {e}')
         return
     _emit()
+    busy = bool(research.status().get('busy'))
+    if streak_gate.tick(busy=busy):
+        # 연구가 멈춘 채로 문이 남아 있으면 바로 참여로 돌리고 픽을 다시 계산한다.
+        try:
+            tracker.sync(cards)
+        except Exception as e:
+            print(f'[prediction] 연구 중단 반영 오류: {e}')
+        _emit()
     ctx = tracker.command_context()
     streak = ctx.get('streak') or 0
     nxt = (cards[-1]['gameID'] + 1) if cards else None
     if streak_gate.on_streak(streak, nxt):
         brief = streak_gate.pictures_brief(cards, streak=streak)
-        research.maybe_run(cards, on_update=_emit, urgent=True, brief=brief)
-        # 긴급 연구가 열리면 pending 픽을 다시 계산해 쉼을 바로 붙인다.
+        started = research.maybe_run(cards, on_update=_emit, urgent=True, brief=brief)
+        if not started and not research.status().get('busy'):
+            # 시작도 못 했으면 연구중으로 묶지 말고 바로 배팅한다.
+            streak_gate.abandon_research()
         try:
             tracker.sync(cards)
         except Exception as e:
@@ -99,6 +109,8 @@ def attach(state):
     _state = state
     tracker.load()
     llm.seed(tracker.llm_answers())
+    # 재시작 때 연구 문에 묶여 있으면 바로 풀어 배팅부터 한다.
+    streak_gate.force_idle()
     started = time.time()
     tracker.sync(state.cards_ascending())
     review.refresh(tracker.review_records(), state.cards_ascending(), on_update=_emit)

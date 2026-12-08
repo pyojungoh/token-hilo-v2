@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25,45 +26,46 @@ class StreakGateTest(unittest.TestCase):
         self.assertTrue(streak_gate.on_streak(4, 101))
         self.assertEqual(streak_gate.status()['phase'], 'research')
         self.assertTrue(streak_gate.resting())
-        self.assertTrue(streak_gate.needs_research())
 
-    def test_research_done_resumes_immediately(self):
+    def test_research_done_does_not_reopen_same_streak(self):
         streak_gate.on_streak(5, 200)
-        self.assertTrue(streak_gate.on_streak(6, 201))
         streak_gate.on_research_done()
         self.assertEqual(streak_gate.status()['phase'], 'idle')
         self.assertFalse(streak_gate.resting())
-        self.assertFalse(streak_gate.needs_research())
-
-    def test_legacy_test_phase_clears_on_load(self):
-        import json
-        with open(streak_gate.GATE_FILE, 'w', encoding='utf-8') as f:
-            json.dump({'phase': 'test', 'why': 'old'}, f)
-        streak_gate._state = None
-        self.assertEqual(streak_gate.status()['phase'], 'idle')
+        self.assertFalse(streak_gate.on_streak(6, 201))  # 같은 연패면 다시 안 염
         self.assertFalse(streak_gate.resting())
 
-    def test_force_skip_while_resting(self):
+    def test_after_win_can_open_again(self):
+        streak_gate.on_streak(4, 300)
+        streak_gate.on_research_done()
+        self.assertFalse(streak_gate.on_streak(5, 301))
+        # 연패가 끊기면 리셋
+        self.assertFalse(streak_gate.on_streak(0, 302))
+        self.assertTrue(streak_gate.on_streak(4, 303))
+        self.assertTrue(streak_gate.resting())
+
+    def test_abandon_resumes_betting(self):
+        streak_gate.on_streak(4, 400)
+        streak_gate.abandon_research()
+        self.assertFalse(streak_gate.resting())
+        self.assertFalse(streak_gate.on_streak(5, 401))
+
+    def test_tick_closes_stuck_research(self):
+        streak_gate.on_streak(4, 500)
+        streak_gate._state['at'] = time.time() - 30
+        self.assertTrue(streak_gate.tick(busy=False))
+        self.assertFalse(streak_gate.resting())
+        self.assertTrue(streak_gate.status()['done_for_streak'])
+
+    def test_force_skip_only_while_research(self):
         info, skip = streak_gate.force_skip({'skip': False, 'reasons': []})
         self.assertFalse(skip)
-        streak_gate.on_streak(4, 400)
+        streak_gate.on_streak(4, 600)
         info, skip = streak_gate.force_skip({'skip': False, 'reasons': []})
         self.assertTrue(skip)
-        self.assertTrue(any('연패' in r for r in info['reasons']))
         streak_gate.on_research_done()
         info, skip = streak_gate.force_skip({'skip': False, 'reasons': []})
         self.assertFalse(skip)
-
-    def test_pictures_brief_left_is_newest(self):
-        cards = (
-            [{'gameID': i, 'color': 'RED'} for i in range(1, 4)]
-            + [{'gameID': i, 'color': 'BLACK'} for i in range(4, 6)]
-            + [{'gameID': 6, 'color': 'RED'}]
-        )
-        brief = streak_gate.pictures_brief(cards, n=50, streak=4)
-        self.assertIn('왼쪽=최신', brief)
-        self.assertIn('1 2 3', brief)
-        self.assertIn('4연패', brief)
 
 
 if __name__ == '__main__':

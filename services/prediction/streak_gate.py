@@ -1,14 +1,16 @@
-"""4연패가 나면 연구를 바로 열고, 연구하는 동안만 쉰다.
+"""4연패가 나면 연구를 한 번 열고, 연구하는 동안만 쉰다.
 
-30분 간격·하루 횟수와 상관없이 연패를 막기 위한 문이다.
-승률이 낮아도 연다. 연구가 끝나면 다음 판부터 바로 다시 친다.
+같은 연패에서는 연구를 다시 열지 않는다. 연구가 끝나거나 막히면 바로 다시 친다.
+연패가 한 번 끊긴 뒤에야 다시 긴급 연구를 열 수 있다.
 """
 import json
 import os
 import threading
 import time
 
-from config import DATA_DIR, STREAK_RESEARCH_AT, STREAK_RESEARCH_PICTURES
+from config import (
+    DATA_DIR, STREAK_RESEARCH_AT, STREAK_RESEARCH_MAX_SEC, STREAK_RESEARCH_PICTURES,
+)
 from services.analysis.flows import color_flow
 from services.analysis.segments import segments
 
@@ -18,7 +20,10 @@ _state = None
 
 
 def _default():
-    return {'phase': 'idle', 'at': 0, 'trigger_gid': None, 'streak': 0, 'why': ''}
+    return {
+        'phase': 'idle', 'at': 0, 'trigger_gid': None, 'streak': 0, 'why': '',
+        'done_for_streak': False,
+    }
 
 
 def _load():
@@ -28,9 +33,10 @@ def _load():
     try:
         with open(GATE_FILE, encoding='utf-8') as f:
             raw = {**_default(), **json.load(f)}
-        # 예전에 시험 단계에서 쉼이 안 풀리던 상태는 바로 참여로 되돌린다.
-        if raw.get('phase') == 'test':
-            _state = _default()
+        # 예전에 시험 단계·끝난 뒤에도 연구로 남던 상태는 참여로 되돌린다.
+        if raw.get('phase') in ('test',):
+            raw = _default()
+            _state = raw
             try:
                 _save()
             except OSError:
@@ -56,7 +62,7 @@ def status():
 
 
 def resting():
-    """연구 중일 때만 쉰다. 연구가 끝나면 바로 다시 친다."""
+    """실제로 연구 문을 연 동안에만 쉰다."""
     return _load().get('phase') == 'research'
 
 
@@ -72,31 +78,64 @@ def note():
 
 
 def on_streak(streak, gid):
-    """연패가 STREAK_RESEARCH_AT 이상이면 연구 문으로 연다. → 지금 연구를 시작해야 하면 True."""
+    """연패가 STREAK_RESEARCH_AT 이상이면, 이번 연패에서 아직 안 열었을 때만 연구 문을 연다.
+    → 지금 연구를 시작해야 하면 True."""
     with _lock:
         s = _load()
         if (streak or 0) < STREAK_RESEARCH_AT:
+            if s.get('phase') != 'idle' or s.get('done_for_streak'):
+                s.update(**_default())
+                _save()
+            return False
+        # 이번 연패에서 이미 연구를 돌렸으면 다시 열지 않는다 → 배팅 계속
+        if s.get('done_for_streak'):
             return False
         if s.get('phase') == 'research':
             return True
         s.update(phase='research', at=time.time(), trigger_gid=gid, streak=streak,
-                 why=f'{streak}연패라 최근 그림을 다시 연구함. 연구가 끝나면 바로 다시 참여')
+                 done_for_streak=False,
+                 why=f'{streak}연패라 최근 그림을 다시 연구함. 연구 중에만 쉼')
         _save()
         return True
 
 
 def on_research_done():
-    """연구 세션이 끝나면 문을 닫고 바로 다시 친다."""
+    """연구 세션이 끝나면 문을 닫고, 같은 연패에서는 다시 열지 않는다."""
     with _lock:
         s = _load()
-        if s.get('phase') != 'research':
-            return
-        s.update(**_default())
+        if s.get('phase') != 'research' and not s.get('done_for_streak'):
+            # 이미 idle 이어도 이번 연패 처리 완료로 표시
+            pass
+        s.update(phase='idle', at=time.time(), why='', done_for_streak=True,
+                 trigger_gid=s.get('trigger_gid'), streak=s.get('streak') or 0)
         _save()
 
 
+def abandon_research(why=''):
+    """연구를 시작 못 했거나 멈춘 것으로 보고 바로 참여로 돌린다."""
+    with _lock:
+        s = _load()
+        s.update(phase='idle', at=time.time(), done_for_streak=True,
+                 why='', trigger_gid=s.get('trigger_gid'), streak=s.get('streak') or 0)
+        _save()
+
+
+def tick(busy=False):
+    """연구 문이 너무 오래 열려 있으면 멈춘 것으로 보고 참여 재개. → 풀렸으면 True."""
+    with _lock:
+        s = _load()
+        if s.get('phase') != 'research':
+            return False
+        age = time.time() - (s.get('at') or 0)
+        # 바쁘지 않은데 문이 남아 있거나, 최대 시간을 넘기면 닫는다.
+        if (not busy and age >= 15) or age >= STREAK_RESEARCH_MAX_SEC:
+            s.update(phase='idle', at=time.time(), done_for_streak=True, why='')
+            _save()
+            return True
+        return False
+
+
 def on_resolved(hit, skipped):
-    """예전 시험 단계용. 지금은 연구 끝나면 바로 idle 이라 할 일 없음."""
     return
 
 
@@ -132,12 +171,12 @@ def pictures_brief(cards_asc, n=None, streak=None):
         f'긴급: {n_streak}연패. 30분·하루 한도 무시. 승률과 무관. 연패를 끊을 규칙을 찾아라.\n'
         f'최근 {len(colored)}장 색 구간(왼쪽=최신): {lengths}\n'
         f'흐름: {flow}\n'
-        f'연구하는 동안만 쉼. 끝나면 바로 다시 참여.'
+        f'이번 연패에서 연구 한 번. 연구 중에만 쉼. 끝나면 다시 참여.'
     )
 
 
 def force_skip(skip_info):
-    """연구·시험 중이면 쉼으로 덮는다."""
+    """연구 중일 때만 쉼으로 덮는다."""
     if not resting():
         return skip_info, bool((skip_info or {}).get('skip'))
     info = dict(skip_info or {})
