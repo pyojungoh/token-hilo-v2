@@ -110,6 +110,9 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .hero-notes { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
 .hero-notes li { margin: 3px 0; }
 .hero-notes b { color: var(--text); }
+.hero-notes.easy { font-size: 13px; line-height: 1.45; }
+.hero-notes.easy li { margin: 5px 0; }
+.mini-pick .mini-skip { margin-left: 2px; }
 .hero-times { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0 6px; }
 .hero-times > div { background: var(--panel-2); border-radius: 8px; padding: 6px 10px; }
 .hero-times dt { color: var(--muted); font-size: 11px; }
@@ -124,10 +127,12 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .br-rate { font-size: 22px; font-weight: 800; }
 .br-joker-t { color: #c9a7ff; }
 .br-cells { display: grid; grid-template-columns: repeat(25, 1fr); gap: 2px; }
-.br-cell { aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px; font-size: 10px; font-weight: 700; }
+.br-cell { aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px; font-size: 10px; font-weight: 700; box-sizing: border-box; }
 .br-cell.win { background: #1f5f3a; color: #b8f5cf; }
 .br-cell.lose { background: #6b2626; color: #ffc9c9; }
 .br-cell.joker { background: #4b2f7a; color: #e3d2ff; }
+/* 쉼 판: 결과(O/X)는 같고, 테두리만 다르게 */
+.br-cell.skip { outline: 2px solid #e8d68a; outline-offset: -1px; opacity: 0.92; }
 .hero-research:empty { display: none; }
 .hero-research { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .hr-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }

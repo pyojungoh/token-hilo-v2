@@ -41,76 +41,76 @@ function interveneHtml(n) {
         <small>${why}</small></div>`;
 }
 
+function easyMethod(n, labels) {
+    const hot = n.streak_hot;
+    const name = {
+        streak_hot: '잘 맞는 분석기',
+        orchestra: '지휘',
+        exact: '같은 그림',
+        picture_note: '내가 적은 그림',
+        wave: '장단',
+        flow_exit: '흐름 전환',
+        flow: '흐름',
+        ride: '줄타기',
+        tail: '끝규칙',
+        recent: '최근 패턴',
+        rhythm: '오늘 패턴',
+        picture: '그림',
+        run: '연속줄',
+        similar: '색바뀜',
+        day: '하루 패턴',
+        research: '연패 대응',
+        supervise: '감독',
+        intervene: '흐름 기억',
+        switch: '자동 전환',
+    }[n.method] || n.method || '-';
+    if (n.method === 'streak_hot' && hot?.name) {
+        const label = labels?.[hot.name] || hot.name;
+        return `${name} (${label})`;
+    }
+    return name;
+}
+
+function easyWhy(n) {
+    if (n.method === 'streak_hot' && n.streak_hot?.why) {
+        // "3연패라 최근 40판 중 제일 잘 맞춘 ○○ (60%) → 빨강" 정도만 남긴다
+        return n.streak_hot.why;
+    }
+    const map = [
+        ['exact', n.exact?.why],
+        ['picture_note', n.picture_note?.why],
+        ['wave', n.wave?.why],
+        ['flow_exit', n.flow_exit?.why],
+        ['flow', n.flow_watch?.why],
+        ['tail', n.tail?.reason],
+        ['similar', n.similar?.why],
+        ['orchestra', n.orchestra?.why],
+        ['intervene', n.intervene?.reason],
+        ['recency', n.recency?.why],
+    ];
+    for (const [m, why] of map) {
+        if (n.method === m && why) return why;
+    }
+    if (n.final?.reason) return n.final.reason;
+    return '';
+}
+
 function heroInfo(n, labels, job) {
     if (!n) return '';
-    const ml = n.method_labels || {};
-    const f = n.final;
-    const best = f?.method === 'best_single' && n.best_single ? ` (${labels[n.best_single] || n.best_single})` : '';
-    const recentLine = n.recency?.why ? `최근 가중 <b>${n.recency.why}</b>` : '';
-    const method = n.method === 'orchestra'
-        ? `방식 <b>지휘</b> · ${n.orchestra?.why || ''}`
-        : n.method === 'exact'
-        ? `방식 <b>같은 그림${n.grade === '초강' ? ' · 초강' : ''}</b> · ${n.exact?.why || ''}`
-        : n.method === 'picture_note'
-        ? `방식 <b>내가 적은 그림</b> · ${n.picture_note?.why || ''}`
-        : n.method === 'streak_hot'
-        ? `방식 <b>연패 핫분석기</b> · ${n.streak_hot?.why || ''}`
-        : n.method === 'day'
-        ? `방식 <b>하루 패턴 · 초강</b>`
-        : n.method === 'recent'
-        ? `방식 <b>최근 패턴</b>`
-        : n.method === 'picture'
-        ? `방식 <b>그림</b>`
-        : n.method === 'run'
-        ? `방식 <b>연속줄</b>`
-        : n.method === 'rhythm'
-        ? `방식 <b>오늘 패턴</b>`
-        : n.method === 'similar'
-        ? `방식 <b>색바뀜</b> · ${n.similar?.why || ''}`
-        : n.method === 'flow'
-        ? `방식 <b>흐름</b> · ${n.flow_watch?.why || ''}`
-        : n.method === 'flow_exit'
-        ? `방식 <b>흐름 전환</b> · ${n.flow_exit?.why || ''}`
-        : n.method === 'wave'
-        ? `방식 <b>장단</b> · ${n.wave?.why || ''}`
-        : n.method === 'ride'
-        ? `방식 <b>줄타기</b>`
-        : n.method === 'tail'
-        ? `방식 <b>끝규칙</b> · ${n.tail?.reason || ''}`
-        : n.method === 'research'
-        ? `방식 <b>연패 대응</b>`
-        : n.method === 'switch'
-        ? `방식 <b>${ml[f?.method] || '-'}${best}</b> · ${f?.reason || ''}`
-        : n.method === 'supervise'
-        ? `방식 <b>감독</b> · 자동 전환이었다면 ${ml[f?.method] || '-'}${best} ${COLOR_TEXT[f?.pick] || ''}`
-        : n.method === 'intervene'
-        ? `방식 <b>AI 개입 (흐름 기억)</b> · 자동 전환이었다면 ${ml[f?.method] || '-'}${best} ${COLOR_TEXT[f?.pick] || ''}`
-        : (f ? `방식 <b>${ml[f.method] || '-'}${best}</b> · ${f.reason}` : '');
-    const pic = (n.votes || []).find((v) => v.name === 'picture_color' && v.color);
-    const picLine = pic ? `<b>그림 반복</b> ${pic.why} → ${COLOR_TEXT[pic.color]}` : '';
-    const order = job?.name ? `이번 명령 <b>${job.name}</b>${job.why ? ` · ${job.why}` : ''}` : '';
     const streak = n.lose_streak || 0;
-    const aiLine = streak >= 3
-        ? (n.supervisor_asked
-            ? `<b>${streak}연패 · AI 개입</b> 이번 연패에서 자리를 다시 앉히는 중입니다`
-            : `<b>${streak}연패 · AI 개입 전</b> 이번 판에 자리를 다시 묻습니다`)
-        : '';
-    const sensed = n.regime?.name && n.regime.name !== '보통'
-        ? `<b>실시간 감지</b> ${n.regime.why}`
-        : '';
-    const rhythm = n.rhythm?.why ? `<b>오늘 패턴</b> ${n.rhythm.why}` : '';
-    const sit = n.situation;
-    const sitLine = sit?.pick
-        ? `<b>상황 픽</b> ${COLOR_TEXT[sit.pick] || '-'} · ${sit.why} · ${sit.same ? '이번 판은 메인 픽과 같은 색' : '이번 판은 이 색으로 바꿈'}`
-        : '';
-    const flow = n.flow_watch?.why ? `<b>15장 흐름</b> ${n.flow_watch.why}` : '';
-    const wave = n.wave?.why ? `<b>줄 패턴</b> ${n.wave.why}` : '';
-    const tailLong = n.tail?.long?.why && n.method !== 'tail'
-        ? `<b>끝 긴줄 기록</b> ${n.tail.long.why}`
-        : '';
-    const lines = [gradeNote(n), method, wave, flow, tailLong, sitLine, order, aiLine, rhythm, sensed, recentLine, picLine, n.state_label ? `지금 상황: ${n.state_label}` : '']
-        .filter(Boolean).map((t) => `<li>${t}</li>`).join('');
-    return `${interveneHtml(n)}${skipHtml(n.skip_info)}<ul class="hero-notes">${lines}</ul>`;
+    const lines = [];
+    if (n.skip) {
+        const why = (n.skip_info?.reasons || []).slice(0, 1).join('') || '이번 판은 쉼';
+        lines.push(`<b>쉼</b> · ${why} (위 색은 참고)`);
+    }
+    lines.push(`<b>방식</b> · ${easyMethod(n, labels)}`);
+    const tip = easyWhy(n);
+    if (tip) lines.push(tip);
+    if (n.state_label) lines.push(`지금 흐름 · ${n.state_label}`);
+    if (streak >= 2) lines.push(`지금 ${streak}연패`);
+    if (job?.name) lines.push(`명령 · ${job.name}`);
+    const html = lines.filter(Boolean).map((t) => `<li>${t}</li>`).join('');
+    return `<ul class="hero-notes easy">${html}</ul>`;
 }
 
 function miniPick(n) {
@@ -118,8 +118,10 @@ function miniPick(n) {
     const g = n.grade ? `<span class="pd-grade g-${n.grade} sm">${n.grade}</span>` : '';
     const iv = n.method === 'supervise' ? '<span class="mini-iv">감독</span>'
         : n.method === 'research' ? '<span class="mini-iv">연패대응</span>'
-        : n.method === 'intervene' ? '<span class="mini-iv">AI개입</span>' : '';
-    return n.skip ? '<span class="mini-skip">쉼</span>' : `${colorChip(n.pick)}${g}${iv}`;
+        : n.method === 'intervene' ? '<span class="mini-iv">AI개입</span>'
+        : n.method === 'streak_hot' ? '<span class="mini-iv">잘맞는</span>' : '';
+    const skip = n.skip ? '<span class="mini-skip">쉼</span>' : '';
+    return `${colorChip(n.pick)}${skip}${g}${iv}`;
 }
 
 function statBox(caption, value, cls = '') {
