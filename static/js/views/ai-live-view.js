@@ -1,4 +1,4 @@
-// 상단: AI 가 지금 도는지, 무엇을 하는지. 계산은 서버 상태를 그대로 보여 준다.
+// 상단: AI 가 지금 도는지, 새 규칙·전략·흐름·분석기를 짧게 보여 준다.
 const HOW = '연속으로 세 번 지면 AI가 분석기 조합을 바꿉니다. 그게 자주 나오면 더 빨리 바꿉니다.';
 
 function busyText(p) {
@@ -31,6 +31,15 @@ function senseText(p) {
     return '';
 }
 
+function planText(p) {
+    const L = p?.research?.latest;
+    if (!L) return '';
+    if (L.topbar) return L.topbar;
+    const bits = [L.flow, L.strategy && `전략: ${L.strategy}`, L.agents && `분석기: ${L.agents}`, L.rules_short]
+        .filter(Boolean);
+    return bits.join(' | ');
+}
+
 export function renderAiLive(state) {
     const el = document.getElementById('ai-live');
     if (!el) return;
@@ -38,6 +47,7 @@ export function renderAiLive(state) {
     const llm = p?.llm_status;
     const work = busyText(p);
     const sense = senseText(p);
+    const plan = planText(p);
     if (!p || !llm) {
         el.innerHTML = '<b>AI 확인 중</b><small>예측이 오면 여기에 상태를 보여 줍니다.</small>';
         return;
@@ -46,10 +56,10 @@ export function renderAiLive(state) {
         el.innerHTML = `<b class="off">AI 꺼짐</b><small>${llm.reason || '지금은 AI를 부를 수 없습니다'}</small>`;
         return;
     }
-    const how = sense ? `${sense} ${HOW}` : HOW;
+    const detail = plan || (sense ? `${sense} ${HOW}` : HOW);
     if (work) {
-        el.innerHTML = `<b class="busy">AI 일하는 중</b><small>${work}. ${how}</small>`;
+        el.innerHTML = `<b class="busy">AI 일하는 중</b><small>${work}. ${detail}</small>`;
         return;
     }
-    el.innerHTML = `<b class="on">AI 준비됨</b><small>${how}</small>`;
+    el.innerHTML = `<b class="on">AI 준비됨</b><small>${detail}</small>`;
 }

@@ -104,19 +104,105 @@ def _rule_dict(rule):
     return {'when': cond, 'predict': pred}
 
 
-def latest(sessions, active):
-    """가장 최근 연구(성공한 것) 쉬운 말 요약."""
+SEAT_KO = {'color': '색줄', 'match': '정꺽', 'balance': '15장', 'shape': '모양', 'research': '연구'}
+MOOD_KO = {'line': '줄이 많은 흐름', 'pong': '퐁당이 많은 흐름', 'mix': '줄과 퐁당이 섞인 흐름'}
+
+
+def _seats_line(seats):
+    """자리 → 한글 분석기 이름 한 줄."""
+    if not seats:
+        return ''
+    from services.prediction.analyzers import LABELS
+    bits = []
+    for key in ('color', 'match', 'balance', 'shape', 'research'):
+        name = seats.get(key)
+        if not name:
+            continue
+        bits.append(f"{SEAT_KO.get(key, key)} {LABELS.get(name, name)}")
+    return ' · '.join(bits)
+
+
+def _flow_line(snap):
+    if not snap:
+        return ''
+    mood = MOOD_KO.get(snap.get('mood'), '지금 흐름')
+    line_n = snap.get('line_n')
+    pong_n = snap.get('pong_n')
+    avg = snap.get('avg_line')
+    chunk = snap.get('chunk_lines')
+    parts = [mood]
+    if line_n is not None and pong_n is not None:
+        parts.append(f"줄 {line_n} · 퐁당 {pong_n}")
+    if avg:
+        parts.append(f"평균 줄 {avg}장")
+    if chunk:
+        parts.append(f"덩어리 {chunk}줄")
+    return ' · '.join(parts)
+
+
+def _strategy_line(session, roster):
+    strategy = (session or {}).get('strategy') or ''
+    if strategy.strip():
+        return strategy.strip()[:120]
+    reason = (roster or {}).get('reason') or ''
+    # 자리 교체 메모에 필터 설명이 길면 앞만
+    if ' · ' in reason:
+        reason = reason.split(' · ')[0]
+    return reason.strip()[:120]
+
+
+def _new_rules_line(session, active):
+    """이번 연구로 켠 규칙 + 지금 쓰는 규칙 짧게."""
+    hyps = (session or {}).get('hypotheses') or []
+    new = []
+    for h in hyps:
+        if not h.get('adopted') or not h.get('rule'):
+            continue
+        new.append(rule_text(h['rule']))
+    if new:
+        return '새 규칙: ' + ' / '.join(new[:2])
+    if active:
+        return f"쓰는 규칙 {len(active)}개: {rule_text(active[0])}"
+    return '새 규칙 없음'
+
+
+def latest(sessions, active, cards=None):
+    """가장 최근 연구(성공한 것) 쉬운 말 요약 + 상단바용 짧은 안내."""
+    from services.prediction.orchestra import load_roster
+    from services.research.flow_snapshot import snapshot
+
     s = next((x for x in reversed(sessions) if x.get('status') == 'ok'), None)
-    if not s:
-        return None
-    hyps = s.get('hypotheses') or []
+    roster = load_roster() or {}
+    seats = (s or {}).get('seats') or roster.get('seats') or {}
+    snap = (s or {}).get('flow_snap')
+    if not snap and cards:
+        full = snapshot(cards)
+        snap = {k: full[k] for k in (
+            'look', 'line_n', 'pong_n', 'avg_line', 'chunk_lines', 'cur_run', 'mood', 'gap_avg', 'open_label'
+        ) if k in full}
+    hyps = (s or {}).get('hypotheses') or []
     adopted = sum(1 for h in hyps if h.get('adopted'))
     fallback = (f'이번 연구에서 믿을 만한 새 규칙 {adopted}개를 찾아 예측에 추가했어요.' if adopted
                 else '이번 연구에서는 믿을 만한 새 규칙을 찾지 못했어요. 예측 방식은 그대로예요.')
+    flow = _flow_line(snap)
+    strategy = _strategy_line(s, roster)
+    agents = _seats_line(seats)
+    rules_short = _new_rules_line(s, active)
+    top_bits = [x for x in (flow, strategy and f'전략: {strategy}', agents and f'분석기: {agents}', rules_short) if x]
+    topbar = ' | '.join(top_bits) if top_bits else ''
+    if not s and not topbar:
+        return None
     return {
-        'at': s['at'], 'plain': s.get('plain') or fallback,
+        'at': (s or {}).get('at'),
+        'plain': ((s or {}).get('plain') or fallback) if s else (topbar or 'AI 연구 기록이 아직 없어요.'),
         'tried': len(hyps), 'adopted': adopted,
         'rules': [{**_rule_dict(h.get('rule')), 'result': result_text(h), 'adopted': bool(h.get('adopted'))}
                   for h in hyps],
         'active': [rule_text(r) for r in active],
+        'flow': flow,
+        'strategy': strategy,
+        'agents': agents,
+        'rules_short': rules_short,
+        'topbar': topbar,
+        'urgent': bool((s or {}).get('urgent')),
     }

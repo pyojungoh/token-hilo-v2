@@ -271,9 +271,10 @@ class ResearchService:
             if on_update:
                 on_update()
 
-    def report(self):
+    def report(self, cards=None):
         sessions = list(self._sessions)[-RESEARCH_JOURNAL_SEND:][::-1]
         with_desc = lambda rs: [dict(r, desc=describe(r)) for r in rs]  # noqa: E731
+        latest = plain_latest(list(self._sessions), self._registry.active(), cards=cards)
         return {
             'status': self.status(),
             'active': with_desc(self._registry.active()),
@@ -282,5 +283,5 @@ class ResearchService:
                                                          'probe_answer': None}))
                          for i, s in enumerate(sessions)],
             'total_sessions': len(self._sessions),
-            'latest': plain_latest(list(self._sessions), self._registry.active()),
+            'latest': latest,
         }

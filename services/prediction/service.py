@@ -36,7 +36,9 @@ def _job(n_cards):
 
 def payload():
     n_cards = len(_state.cards_ascending()) if _state else 0
-    return dict(tracker.payload(), llm_status=llm.status(), llm_log=_llm_report(), research=research.report(),
+    cards = _state.cards_ascending() if _state else None
+    return dict(tracker.payload(), llm_status=llm.status(), llm_log=_llm_report(),
+                research=research.report(cards=cards),
                 review=review.report(), job=_job(n_cards), streak_gate=streak_gate.status(),
                 server_time=time.time())
 

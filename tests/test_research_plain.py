@@ -31,6 +31,22 @@ def test_latest_uses_last_ok_session():
     assert out['plain'] == '쉬운 말' and out['tried'] == 1 and out['adopted'] == 0 and out['active'] == []
 
 
+def test_latest_topbar_has_flow_strategy_agents():
+    s = [{
+        'status': 'ok', 'at': 1, 'plain': '쉬운 말', 'strategy': '줄이 많으니 줄 따라가기',
+        'urgent': True,
+        'flow_snap': {'mood': 'line', 'line_n': 10, 'pong_n': 3, 'avg_line': 3.2, 'chunk_lines': 2},
+        'seats': {'color': 'color_run', 'match': 'match_run', 'research': 'ai_research'},
+        'hypotheses': [_h({'n': 40, 'rate': 0.6}, {'n': 25, 'rate': 0.62}, adopted=True)],
+    }]
+    out = latest(s, [])
+    assert '줄이 많은 흐름' in out['flow']
+    assert out['strategy'] == '줄이 많으니 줄 따라가기'
+    assert '색줄' in out['agents'] and '색 줄 이어짐' in out['agents']
+    assert out['rules_short'].startswith('새 규칙:')
+    assert '전략:' in out['topbar'] and '분석기:' in out['topbar']
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
