@@ -48,12 +48,19 @@ def _vote_cells(rec):
     return out
 
 
+def _hit(r):
+    """조커는 패. 예전 기록에 hit 이 비어 있어도 같게 본다."""
+    if r.get('actual') == 'JOKER':
+        return False if r.get('pick') else None
+    return r.get('hit')
+
+
 def build_rows(records_asc):
-    """회차 오름차순 레코드 → 최신순 행. 연승/연패는 참여한 회차만 센다 (조커·보류·쉼 회차는 건너뜀)."""
+    """회차 오름차순 레코드 → 최신순 행. 연승/연패는 참여한 회차만 센다 (보류·쉼은 건너뛰고, 조커는 패)."""
     rows = []
     kind, length = None, 0
     for r in records_asc:
-        hit = r.get('hit')
+        hit = _hit(r)
         skip = bool(r.get('skip'))
         if hit is not None and not skip:
             k = 'win' if hit else 'lose'

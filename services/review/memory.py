@@ -8,8 +8,23 @@ from services.prediction.context import opposite
 DIR_TEXT = {'same': '이어짐', 'flip': '꺾임'}
 
 
+def _hit(p):
+    """조커는 패. 예전 기록에 hit 이 비어 있어도 같게 본다."""
+    if p.get('skip'):
+        return None
+    if p.get('actual') == 'JOKER':
+        return False
+    return p.get('hit')
+
+
 def _played(past):
-    return [p for p in past if p.get('hit') is not None and not p.get('skip')]
+    out = []
+    for p in past:
+        hit = _hit(p)
+        if hit is None:
+            continue
+        out.append({**p, 'hit': hit})
+    return out
 
 
 def lose_streak(past):

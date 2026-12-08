@@ -3,7 +3,7 @@
 - 메인 픽 = 방식 자동 전환(switcher)으로 고른 방식의 픽. 종합 픽·다수결 등 후보 방식의 픽도 모두 남긴다.
 - 서버가 꺼져 있어 실시간 예측이 없던 회차는 같은 방식으로 재현해 채운다 (sim=True).
 - 분석기·종합 방식이 나중에 추가되면 기존 회차에도 그 값을 채운다 (메인 픽은 그대로).
-- 조커가 나온 회차는 적중/실패에서 뺀다."""
+- 조커가 나온 회차는 패로 친다."""
 import bisect
 import threading
 import time
@@ -458,7 +458,12 @@ class PredictionTracker:
 
     def _resolve(self, rec, card):
         rec['actual'] = _actual(card)
-        rec['hit'] = None if rec['actual'] == 'JOKER' or rec['pick'] is None else rec['pick'] == rec['actual']
+        if rec['pick'] is None:
+            rec['hit'] = None
+        elif rec['actual'] == 'JOKER':
+            rec['hit'] = False  # 조커 = 패
+        else:
+            rec['hit'] = rec['pick'] == rec['actual']
         self._past.add(rec)
         streak_gate.on_resolved(rec.get('hit'), rec.get('skip'))
 

@@ -7,7 +7,10 @@ from services.prediction.bet_record import bet_record  # noqa: E402
 
 
 def _r(gid, pick, actual, skip=False):
-    hit = None if actual == 'JOKER' else pick == actual
+    if actual == 'JOKER':
+        hit = False
+    else:
+        hit = pick == actual
     return {'gameID': gid, 'pick': pick, 'actual': actual, 'hit': hit, 'skip': skip}
 
 

@@ -109,7 +109,15 @@ def _intervene_stats(colored):
 def build_payload(recs, nxt, past):
     resolved = [r for r in recs if r.get('actual') is not None]
     colored = [r for r in resolved if r['actual'] in ('RED', 'BLACK')]
-    judged = [r for r in resolved if r['hit'] is not None]
+    # 조커는 패로 넣어 성적·연패에 반영 (예전 hit=None 기록도 보정)
+    judged = []
+    for r in resolved:
+        if not r.get('pick'):
+            continue
+        if r.get('actual') == 'JOKER':
+            judged.append({**r, 'hit': False})
+        elif r.get('hit') is not None:
+            judged.append(r)
     played = [r for r in judged if not r.get('skip')]
     return {
         'next': _next(nxt),

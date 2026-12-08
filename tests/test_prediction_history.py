@@ -7,7 +7,12 @@ from services.prediction.history import build_rows, page  # noqa: E402
 
 
 def _rec(gid, pick, actual, sim=False, votes=None):
-    hit = None if actual in (None, 'JOKER') else pick == actual
+    if actual is None:
+        hit = None
+    elif actual == 'JOKER':
+        hit = False
+    else:
+        hit = pick == actual
     return {'gameID': gid, 'pick': pick, 'actual': actual, 'hit': hit, 'sim': sim, 'votes': votes or []}
 
 
@@ -17,9 +22,16 @@ def test_rows_streak_and_order():
     rows = build_rows(recs)
     assert [r['gameID'] for r in rows] == [5, 4, 3, 2, 1]
     assert rows[3]['streak'] == {'kind': 'win', 'length': 2}
-    assert rows[2]['streak'] is None                       # 조커는 연승을 끊지도 세지도 않음
-    assert rows[1]['streak'] == {'kind': 'lose', 'length': 1}
+    assert rows[2]['streak'] == {'kind': 'lose', 'length': 1}  # 조커 = 패
+    assert rows[1]['streak'] == {'kind': 'lose', 'length': 2}
     assert rows[0]['actual'] is None and rows[0]['streak'] is None
+
+
+def test_joker_without_stored_hit_still_counts_as_loss():
+    rec = {'gameID': 1, 'pick': 'RED', 'actual': 'JOKER', 'hit': None, 'votes': []}
+    row = build_rows([rec])[0]
+    assert row['hit'] is False
+    assert row['streak'] == {'kind': 'lose', 'length': 1}
 
 
 def test_tally_ignores_late_votes_and_vote_hits():
