@@ -150,6 +150,28 @@ def test_orchestra_brief_is_in_front_of_the_train_data():
     assert prompt.find('오케스트라 지시') < prompt.find('학습 구간 데이터')
 
 
+def test_urgent_bypasses_interval_and_daily_max():
+    """4연패 긴급 연구는 30분·하루 한도를 넘어도 연다. 사용 횟수는 안 센다."""
+    import services.prediction.streak_gate as sg
+    d = tempfile.mkdtemp()
+    sg.GATE_FILE = os.path.join(d, 'gate.json')
+    sg._state = None
+    sg.force_idle()
+    sg.on_streak(4, 9999)
+    svc, _ = _service(ANSWER)
+    cs = cards('RRBB' * 120)
+    assert svc.maybe_run(cs, force=True) is True
+    assert svc.status()['used_today'] == 1
+    assert svc.maybe_run(cs) is False
+    # 하루 한도를 꽉 채운 것처럼 보이게
+    svc._usage = {'date': svc._usage['date'], 'count': 99}
+    assert svc.maybe_run(cs, force=True) is False
+    assert svc.maybe_run(cs, urgent=True, brief='긴급: 4연패') is True
+    assert svc.status()['used_today'] == 99
+    assert svc.report()['sessions'][0].get('urgent') is True
+    assert sg.status()['phase'] == 'test'  # 긴급 세션 끝나면 시험으로
+
+
 def test_analyzer_votes_only_after_adoption():
     import services.prediction.research_analyzer as ra
     from services.prediction.context import Context

@@ -39,6 +39,7 @@ from services.prediction.orchestra import (
 )
 from services.prediction.recency import judge as recency_judge, pull as recency_pull, stamp_ultra
 from services.prediction.ride import ride_pick
+from services.prediction import streak_gate
 from services.prediction.tail_rule import judge as tail_judge
 from services.review.memory import decide as flow_memory, lose_streak, streak_response, win_gap_cycles
 from services.review.shape import direction, shape_of
@@ -151,7 +152,7 @@ class PredictionTracker:
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], rec['confidence'], self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
-        rec['skip'] = rec['skip_info']['skip']
+        rec['skip_info'], rec['skip'] = streak_gate.force_skip(rec['skip_info'])
         rec['calc'] = CALC_VERSION
 
     def _fill_missing(self, cards_asc, gids, by_gid):
@@ -369,7 +370,7 @@ class PredictionTracker:
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
-        rec['skip'] = rec['skip_info']['skip']
+        rec['skip_info'], rec['skip'] = streak_gate.force_skip(rec['skip_info'])
         rec.update(pick=pick, method=method, grade=c['grade'], prob=c['score'])
 
     def _apply_regime(self, rec, pick, method):
@@ -399,6 +400,7 @@ class PredictionTracker:
         rec['actual'] = _actual(card)
         rec['hit'] = None if rec['actual'] == 'JOKER' or rec['pick'] is None else rec['pick'] == rec['actual']
         self._past.add(rec)
+        streak_gate.on_resolved(rec.get('hit'), rec.get('skip'))
 
     def sync(self, cards_asc):
         """빠진 값 채우기 → 판정 대기 중인 예측 판정 → 예측 없는 최근 회차 재현 → 다음 회차 예측."""

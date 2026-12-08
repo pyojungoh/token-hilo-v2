@@ -47,6 +47,7 @@ class ResearchService:
         self._usage = self._load_usage()
         self._just_retired = {}
         self._brief = ''
+        self._urgent = False
 
     def _load_usage(self):
         try:
@@ -110,23 +111,29 @@ class ResearchService:
         return bool(st['enabled'] and not self._busy and (cap is None or self._used_today() < cap)
                     and n_cards >= RESEARCH_MIN_CARDS and time.time() >= (st.get('next_at') or 0))
 
-    def maybe_run(self, cards_asc, on_update=None, force=False, brief=''):
-        """조건이 맞으면 연구 세션을 시작. 시작했으면 True."""
+    def maybe_run(self, cards_asc, on_update=None, force=False, brief='', urgent=False):
+        """조건이 맞으면 연구 세션을 시작. 시작했으면 True.
+        urgent=True 이면 30분 간격·하루 횟수를 무시한다 (4연패 긴급 연구)."""
         st = self.status()
         if not st['enabled']:
             return False
         with self._lock:
-            if self._busy or self._used_today() >= RESEARCH_DAILY_MAX or len(cards_asc) < RESEARCH_MIN_CARDS:
+            if self._busy or len(cards_asc) < RESEARCH_MIN_CARDS:
                 return False
-            if not force and time.time() < st['next_at']:
+            if not urgent and self._used_today() >= RESEARCH_DAILY_MAX:
+                return False
+            if not force and not urgent and time.time() < st['next_at']:
                 return False
             self._busy = True
             self._brief = brief or ''
+            self._urgent = bool(urgent)
             self._just_retired = {}
-            self._count()
+            if not urgent:
+                self._count()
         cards = list(cards_asc[-RESEARCH_DATA_MAX:])
         brief_used = self._brief
-        job = lambda: self._session(cards, on_update, brief_used)  # noqa: E731
+        urgent_used = self._urgent
+        job = lambda: self._session(cards, on_update, brief_used, urgent_used)  # noqa: E731
         if self._run_async:
             threading.Thread(target=job, daemon=True).start()
         else:
@@ -159,9 +166,9 @@ class ResearchService:
             hyp['adopted'] = True
         return hyp
 
-    def _session(self, cards, on_update, brief=''):
+    def _session(self, cards, on_update, brief='', urgent=False):
         started = time.time()
-        entry = {'at': started, 'latest_gid': cards[-1]['gameID']}
+        entry = {'at': started, 'latest_gid': cards[-1]['gameID'], 'urgent': bool(urgent)}
         try:
             rows = build_rows(cards)
             train, test = split(rows)
@@ -193,6 +200,12 @@ class ResearchService:
             except OSError as e:
                 print(f'[research] 기록 저장 실패: {e}')
             self._busy = False
+            if urgent:
+                try:
+                    from services.prediction.streak_gate import on_research_done
+                    on_research_done()
+                except Exception as e:
+                    print(f'[research] 연패 문 갱신 실패: {e}')
             if on_update:
                 on_update()
 

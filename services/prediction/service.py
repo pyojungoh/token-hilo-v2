@@ -1,5 +1,6 @@
 """예측 서비스 연결: 회차가 바뀔 때마다 판정·다음 예측을 하고 브라우저에 'prediction' 이벤트로 보낸다.
-오케스트라는 한 판에 명령 하나만 낸다. 자리재배치면 지휘에게 자리를 묻고, 연구면 약한 자리 이유를 붙여 연구 세션을 연다."""
+오케스트라는 한 판에 명령 하나만 낸다. 자리재배치면 지휘에게 자리를 묻고, 연구면 약한 자리 이유를 붙여 연구 세션을 연다.
+4연패면 간격·하루 한도를 무시하고 긴급 연구를 연다. 시험 1승 전까지 쉰다."""
 import time
 
 from config import PREDICT_HISTORY_MAX, PREDICT_HISTORY_SEND
@@ -7,6 +8,7 @@ from core.realtime import socketio
 from services.orchestra.jobs import from_context
 from services.prediction.llm_report import report
 from services.prediction.llm_service import LlmService
+from services.prediction import streak_gate
 from services.prediction.tracker import PredictionTracker
 from services.research.service import ResearchService
 from services.review.service import ReviewService
@@ -31,7 +33,8 @@ def _job(n_cards):
 def payload():
     n_cards = len(_state.cards_ascending()) if _state else 0
     return dict(tracker.payload(), llm_status=llm.status(), llm_log=_llm_report(), research=research.report(),
-                review=review.report(), job=_job(n_cards), server_time=time.time())
+                review=review.report(), job=_job(n_cards), streak_gate=streak_gate.status(),
+                server_time=time.time())
 
 
 def history(before=None, limit=None, live_only=False):
@@ -59,10 +62,22 @@ def _run(state):
         print(f'[prediction] 예측 처리 오류: {e}')
         return
     _emit()
+    ctx = tracker.command_context()
+    streak = ctx.get('streak') or 0
+    nxt = (cards[-1]['gameID'] + 1) if cards else None
+    if streak_gate.on_streak(streak, nxt):
+        brief = streak_gate.pictures_brief(cards, streak=streak)
+        research.maybe_run(cards, on_update=_emit, urgent=True, brief=brief)
+        # 긴급 연구가 열리면 pending 픽을 다시 계산해 쉼을 바로 붙인다.
+        try:
+            tracker.sync(cards)
+        except Exception as e:
+            print(f'[prediction] 연패 쉼 반영 오류: {e}')
+        _emit()
     job = _job(len(cards))
     if job['name'] == '자리재배치':
         llm.maybe_request(cards, on_update=_emit)
-    else:
+    elif not streak_gate.needs_research():
         brief = job['why'] if job['name'] == '연구' else ''
         research.maybe_run(cards, on_update=_emit, brief=brief)
     review.refresh(tracker.review_records(), cards, on_update=_emit)
