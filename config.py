@@ -225,6 +225,12 @@ FLOW_ASSIGN = {
     'long_drop': 'color_run',
     'plain': 'group_match',
 }
+# 15장을 먼저 보고 30장까지 넓힌다. 뒤쪽(예전 15)이 긴 줄인데 앞 15가 짧은 줄·퐁당이면 지금 색.
+WIDE_FLOW_NEAR = _int('WIDE_FLOW_NEAR', 15)
+WIDE_FLOW_FAR = _int('WIDE_FLOW_FAR', 30)
+WIDE_FLOW_LONG = _int('WIDE_FLOW_LONG', 4)       # 이 길이 이상이면 긴 줄
+WIDE_FLOW_LOW = _int('WIDE_FLOW_LOW', 2)         # 이 길이 이하면 짧은 줄
+WIDE_FLOW_LOOK = _int('WIDE_FLOW_LOOK', 6)       # 구간마다 끝난 줄 몇 개로 흐름을 볼지
 # 길게-짧게가 반복되면 그 길이까지 줄을 따라가고, 채워지면 색을 바꾼다.
 # 끊김 길이는 최근 WAVE_BREAK_WINDOW 판의 끝난 줄로 잡고, 최근 줄일수록 WAVE_BREAK_WEIGHT 배.
 WAVE_READS = _int('WAVE_READS', 10)            # 오늘 2장 덩어리용 시간 칸 수

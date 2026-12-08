@@ -53,6 +53,7 @@ function easyMethod(n, labels) {
         picture_note: '내가 적은 그림',
         wave: '장단',
         flow_exit: '흐름 전환',
+        wide_flow: '넓은 흐름',
         line_hold: '줄 유지',
         flow: '흐름',
         ride: '줄타기',
@@ -88,6 +89,7 @@ function easyWhy(n) {
         ['balance_opp_line', n.balance_opp_line?.why],
         ['balance_grow', n.balance_grow?.why],
         ['flow_exit', n.flow_exit?.why],
+        ['wide_flow', n.wide_flow?.why],
         ['line_hold', n.line_hold?.why],
         ['flow', n.flow_watch?.why],
         ['tail', n.tail?.reason],
@@ -123,6 +125,7 @@ function heroInfo(n, labels, job) {
     if (n.wave?.break_at != null) {
         lines.push(`장단이 최근 50판 끊는 길이 · ${n.wave.break_at}장`);
     }
+    if (n.wide_flow?.why) lines.push(`넓은 흐름 · ${n.wide_flow.why}`);
     if (n.state_label) lines.push(`지금 흐름 · ${n.state_label}`);
     if (streak >= 2) lines.push(`지금 ${streak}연패`);
     if (job?.name) lines.push(`명령 · ${job.name}`);

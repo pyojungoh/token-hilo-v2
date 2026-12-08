@@ -8,6 +8,7 @@ const METHOD_SHORT = {
     supervise: '감독', intervene: 'AI개입', research: '연패대응', similar: '색바뀜', flow: '흐름', wave: '장단',
     exact: '같은그림', picture_note: '내그림', streak_hot: '잘맞는분석기', balance_grow: '늘어나는색',
     balance_opp_line: '반대색줄', pong_short_surge: '짧은퐁당대비', flow_exit: '흐름전환',
+    wide_flow: '넓은흐름',
     line_hold: '줄유지',
     picture: '그림', run: '연속줄', rhythm: '오늘패턴', switch: '전환',
 };
@@ -61,7 +62,7 @@ function rowHtml(r, names) {
         <td>${r.gameID}${r.sim ? ' <small class="muted">재현</small>' : ''}</td>
         <td>${colorChip(r.pick)}${r.method === 'majority' ? ' <small class="muted">다수결</small>' : ''}</td>
         <td>${colorChip(r.actual)}</td>${resultCell(r)}
-        <td class="small${['intervene','supervise','ride','tail','recent','day','orchestra','research','similar','flow','wave','exact','flow_exit','line_hold','streak_hot','picture_note','balance_grow','balance_opp_line','pong_short_surge'].includes(r.method) ? ' ph-iv' : ''}" title="${r.final_reason || ''}">${METHOD_SHORT[r.method] || METHOD_SHORT[r.final_method] || '-'}</td>
+        <td class="small${['intervene','supervise','ride','tail','recent','day','orchestra','research','similar','flow','wave','exact','flow_exit','wide_flow','line_hold','streak_hot','picture_note','balance_grow','balance_opp_line','pong_short_surge'].includes(r.method) ? ' ph-iv' : ''}" title="${r.final_reason || ''}">${METHOD_SHORT[r.method] || METHOD_SHORT[r.final_method] || '-'}</td>
         <td>${r.grade || r.adaptive_grade || '-'}</td>
         <td>${marked(r.adaptive, r.actual)}</td>
         <td title="${r.situation_why || ''}">${marked(r.situation, r.actual)}</td>
