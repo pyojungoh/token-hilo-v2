@@ -42,8 +42,8 @@
 .card.red { color: var(--red); }
 .card.black { color: var(--black); }
 .card.joker { background: var(--joker); color: #fff; }
-.card .suit { font-size: 22px; }
-.card .num { font-size: 18px; }
+.card .suit { font-size: 28px; }
+.card .num { font-size: 24px; }
 .card-wrap.newest .card { outline: 3px solid #ffd54f; }
 .card-round { font-size: 11px; color: var(--muted); }
 .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--line); }

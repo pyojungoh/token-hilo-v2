@@ -73,8 +73,8 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .bet-bar { display: none; }
 .cards .card-wrap { min-width: 0; gap: 2px; }
 .cards .card { width: 100%; height: auto; aspect-ratio: 5 / 7; border-radius: 4px; }
-.cards .card .suit { font-size: clamp(8px, 2.6cqi, 22px); }
-.cards .card .num { font-size: clamp(8px, 2.4cqi, 18px); }
+.cards .card .suit { font-size: clamp(10px, 3.4cqi, 28px); }
+.cards .card .num { font-size: clamp(10px, 3.2cqi, 24px); }
 .cards .card-wrap.newest .card { outline-width: 2px; }
 .cards .tag { width: 100%; text-align: center; padding: 0; font-size: clamp(7px, 1.6cqi, 11px); line-height: 1.5; border-radius: 3px; }
 .cards .tag.none { background: none; }
