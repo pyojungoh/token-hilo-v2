@@ -67,8 +67,8 @@ async function add() {
     if (amt) amt.value = '';
     if (memoEl) memoEl.value = '';
     paint();
-    const kind = data.row?.kind === 'out' ? '출금' : '입금';
-    showToast(`${kind} ${won(data.row?.amount)} 저장됐습니다`);
+    const kindLabel = data.row?.kind === 'out' ? '출금' : '입금';
+    showToast(`${kindLabel} ${won(data.row?.amount)} 저장됐습니다`);
 }
 
 async function remove(id) {
