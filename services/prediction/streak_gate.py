@@ -1,8 +1,7 @@
-"""4연패가 나면 연구를 바로 열고, 시험 1승 전까지 쉰다.
+"""4연패가 나면 연구를 바로 열고, 연구하는 동안만 쉰다.
 
 30분 간격·하루 횟수와 상관없이 연패를 막기 위한 문이다.
-승률이 낮아도 연다. 시험 중에는 픽은 만들되 참여하지 않는다.
-시험에서 1승(맞은 픽)이 나오면 다음 판부터 다시 친다.
+승률이 낮아도 연다. 연구가 끝나면 다음 판부터 바로 다시 친다.
 """
 import json
 import os
@@ -28,7 +27,16 @@ def _load():
         return _state
     try:
         with open(GATE_FILE, encoding='utf-8') as f:
-            _state = {**_default(), **json.load(f)}
+            raw = {**_default(), **json.load(f)}
+        # 예전에 시험 단계에서 쉼이 안 풀리던 상태는 바로 참여로 되돌린다.
+        if raw.get('phase') == 'test':
+            _state = _default()
+            try:
+                _save()
+            except OSError:
+                pass
+        else:
+            _state = raw
     except (OSError, ValueError, TypeError):
         _state = _default()
     return _state
@@ -48,8 +56,8 @@ def status():
 
 
 def resting():
-    """연구 중이거나 시험 중이면 쉬어야 한다."""
-    return _load().get('phase') in ('research', 'test')
+    """연구 중일 때만 쉰다. 연구가 끝나면 바로 다시 친다."""
+    return _load().get('phase') == 'research'
 
 
 def needs_research():
@@ -60,8 +68,6 @@ def note():
     s = _load()
     if s.get('phase') == 'research':
         return s.get('why') or '4연패라 AI가 그림을 다시 연구하는 중. 그동안 쉼'
-    if s.get('phase') == 'test':
-        return s.get('why') or '새 연구를 시험하는 중. 1승이 나면 다시 참여'
     return ''
 
 
@@ -71,34 +77,27 @@ def on_streak(streak, gid):
         s = _load()
         if (streak or 0) < STREAK_RESEARCH_AT:
             return False
-        if s.get('phase') in ('research', 'test'):
-            return s.get('phase') == 'research'
+        if s.get('phase') == 'research':
+            return True
         s.update(phase='research', at=time.time(), trigger_gid=gid, streak=streak,
-                 why=f'{streak}연패라 최근 그림을 다시 연구함. 시험 1승 전까지 쉼')
+                 why=f'{streak}연패라 최근 그림을 다시 연구함. 연구가 끝나면 바로 다시 참여')
         _save()
         return True
 
 
 def on_research_done():
-    """연구 세션이 끝나면 시험으로 넘어간다."""
+    """연구 세션이 끝나면 문을 닫고 바로 다시 친다."""
     with _lock:
         s = _load()
         if s.get('phase') != 'research':
             return
-        s.update(phase='test', at=time.time(),
-                 why='연구를 마쳐 시험 중. 맞은 픽이 한 번 나오면 다시 참여')
+        s.update(**_default())
         _save()
 
 
 def on_resolved(hit, skipped):
-    """시험 중 쉰 판이 맞았으면 문을 닫는다. 다음 판부터 참여."""
-    with _lock:
-        s = _load()
-        if s.get('phase') != 'test':
-            return
-        if skipped and hit is True:
-            s.update(**_default())
-            _save()
+    """예전 시험 단계용. 지금은 연구 끝나면 바로 idle 이라 할 일 없음."""
+    return
 
 
 def force_idle():
@@ -133,7 +132,7 @@ def pictures_brief(cards_asc, n=None, streak=None):
         f'긴급: {n_streak}연패. 30분·하루 한도 무시. 승률과 무관. 연패를 끊을 규칙을 찾아라.\n'
         f'최근 {len(colored)}장 색 구간(왼쪽=최신): {lengths}\n'
         f'흐름: {flow}\n'
-        f'시험 1승 전까지 쉼.'
+        f'연구하는 동안만 쉼. 끝나면 바로 다시 참여.'
     )
 
 

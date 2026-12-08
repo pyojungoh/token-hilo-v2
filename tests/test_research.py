@@ -169,7 +169,7 @@ def test_urgent_bypasses_interval_and_daily_max():
     assert svc.maybe_run(cs, urgent=True, brief='긴급: 4연패') is True
     assert svc.status()['used_today'] == 99
     assert svc.report()['sessions'][0].get('urgent') is True
-    assert sg.status()['phase'] == 'test'  # 긴급 세션 끝나면 시험으로
+    assert sg.status()['phase'] == 'idle'  # 긴급 세션 끝나면 바로 다시 참여
 
 
 def test_analyzer_votes_only_after_adoption():
