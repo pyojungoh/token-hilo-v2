@@ -41,6 +41,7 @@ from services.prediction.orchestra import (
 from services.prediction.recency import judge as recency_judge, pull as recency_pull, stamp_ultra
 from services.prediction.ride import ride_pick
 from services.prediction import streak_gate
+from services.prediction.balance_grow import decide as balance_grow
 from services.prediction.streak_hot import decide as streak_hot
 from services.prediction.tail_rule import judge as tail_judge
 from services.review.memory import decide as flow_memory, lose_streak, streak_response, win_gap_cycles
@@ -184,6 +185,7 @@ class PredictionTracker:
                 self._attach_wave(rec, cards_asc, gids)
                 self._attach_exact(rec, cards_asc, gids)
                 self._attach_flow_exit(rec, cards_asc, gids)
+                self._attach_balance_grow(rec, cards_asc, gids)
                 self._use_final(rec)
             else:
                 rec['grade'] = rec['confidence']['grade']
@@ -203,6 +205,7 @@ class PredictionTracker:
         self._attach_wave(rec, cards_asc, gids)
         self._attach_exact(rec, cards_asc, gids)
         self._attach_flow_exit(rec, cards_asc, gids)
+        self._attach_balance_grow(rec, cards_asc, gids)
         self._use_final(rec)
         return rec
 
@@ -272,6 +275,13 @@ class PredictionTracker:
         window = cards_asc[max(0, i - RECENT_HISTORY):i]
         rec['flow_exit'] = read_flow_exit(window)
 
+    def _attach_balance_grow(self, rec, cards_asc, gids):
+        """늘어나는 색 줄이 이어지면 그 색으로 덮는다. 픽은 _use_final 에서."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - RECENT_HISTORY):i]
+        colors = [None if c.get('joker') else c.get('color') for c in window]
+        rec['balance_grow'] = balance_grow(colors)
+
     def _use_final(self, rec):
         """메인 픽 = 자동 전환 픽. 2연패면 감독이 고른 분석기 색이 다를 때 그 색.
         4연패까지 감독이 색을 바꾸지 못했으면 흐름 기억 픽.
@@ -280,6 +290,7 @@ class PredictionTracker:
         하루 종일 같은 패턴이고 최종 픽이 그 색이면 초강.
         길이까지 같은 그림이 반복되면 그 색이 메인 픽이고 초강.
         퐁당이 방금 긴 줄로 바뀌면 그 진행 중 줄은 지금 색으로 덮는다.
+        15장에서 늘어나는 색 줄이 이어지면 그 색으로 덮는다.
         끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
@@ -388,6 +399,13 @@ class PredictionTracker:
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = False
+        # 늘어나는 색 줄이 이어지면 반대색 픽을 덮어, 기울기를 따라간다.
+        grow = rec.get('balance_grow') or {}
+        if grow.get('pick') in ('RED', 'BLACK'):
+            pick, method = grow['pick'], 'balance_grow'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
@@ -459,7 +477,8 @@ class PredictionTracker:
                           (pending.get('wave') or {}).get('why'),
                           (pending.get('exact') or {}).get('why'),
                           (pending.get('picture_note') or {}).get('why'),
-                          (pending.get('flow_exit') or {}).get('why'))
+                          (pending.get('flow_exit') or {}).get('why'),
+                          (pending.get('balance_grow') or {}).get('why'))
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
                 self._attach_rhythm(pending, cards_asc, gids)
@@ -468,6 +487,7 @@ class PredictionTracker:
                 self._attach_wave(pending, cards_asc, gids)
                 self._attach_exact(pending, cards_asc, gids)
                 self._attach_flow_exit(pending, cards_asc, gids)
+                self._attach_balance_grow(pending, cards_asc, gids)
                 self._use_final(pending)
                 after = (pending.get('pick'), pending.get('method'), pending.get('grade'),
                          (pending.get('recency') or {}).get('why'), pending.get('skip'),
@@ -478,7 +498,8 @@ class PredictionTracker:
                          (pending.get('wave') or {}).get('why'),
                          (pending.get('exact') or {}).get('why'),
                          (pending.get('picture_note') or {}).get('why'),
-                         (pending.get('flow_exit') or {}).get('why'))
+                         (pending.get('flow_exit') or {}).get('why'),
+                         (pending.get('balance_grow') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)
         self._store.save(changed)
