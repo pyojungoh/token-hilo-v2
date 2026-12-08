@@ -153,11 +153,11 @@ function miniJoker(n) {
 function miniPick(n) {
     if (!n?.pick) return '';
     const g = n.grade ? `<span class="pd-grade g-${n.grade} sm">${n.grade}</span>` : '';
-    const iv = n.method === 'supervise' ? '<span class="mini-iv">감독</span>'
-        : n.method === 'research' ? '<span class="mini-iv">연패대응</span>'
-        : n.method === 'intervene' ? '<span class="mini-iv">AI개입</span>'
-        : n.method === 'streak_hot' ? '<span class="mini-iv">잘맞는</span>' : '';
-    const skip = n.skip ? '<span class="mini-skip">쉼</span>' : '';
+    const iv = n.method === 'supervise' ? '<span class="mini-iv" title="연패라 분석기를 바꿨습니다">분석기교체</span>'
+        : n.method === 'research' ? '<span class="mini-iv" title="연패라 다른 색을 골랐습니다">연패대응</span>'
+        : n.method === 'intervene' ? '<span class="mini-iv" title="비슷한 연패 때의 기억을 씁니다">기억픽</span>'
+        : n.method === 'streak_hot' ? '<span class="mini-iv" title="요즘 제일 잘 맞는 분석기를 씁니다">잘맞는기</span>' : '';
+    const skip = n.skip ? '<span class="mini-skip" title="이번 판은 참여하지 않습니다">쉼</span>' : '';
     return `${colorChip(n.pick)}${skip}${g}${iv}${miniJoker(n)}`;
 }
 

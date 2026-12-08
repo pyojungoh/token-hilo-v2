@@ -15,20 +15,23 @@
 </head>
 <body>
     <header class="topbar">
-        <div class="mini" aria-label="이번 회차 요약">
-            <span class="mini-round"><small>다음</small> <b id="mini-round">-</b></span>
-            <span id="mini-count" class="mini-count">-</span>
-            <span id="mini-pick" class="mini-pick"></span>
+        <div class="topbar-main">
+            <div class="mini" aria-label="이번 회차 요약">
+                <span class="mini-round"><small>다음</small> <b id="mini-round">-</b></span>
+                <span id="mini-count" class="mini-count">-</span>
+                <span id="mini-pick" class="mini-pick"></span>
+            </div>
+            <span id="mini-streak" class="mini-streak"></span>
+            <button id="research-top" class="top-btn rs-run" type="button" title="지금 흐름을 AI에게 더 찾아 달라고 합니다">AI 연구</button>
+            <div id="connection" class="connection">
+                <span class="dot"></span><span class="label">연결 중…</span>
+            </div>
         </div>
-        <span class="topbar-break"></span>
-        <span id="mini-streak" class="mini-streak"></span>
-        <div id="ai-live" class="ai-live" aria-live="polite">
-            <b>AI 확인 중</b>
-            <small>3연패면 자리를 다시 앉힙니다. 최근 30판에 반복되면 방법을 빨리 바꿉니다.</small>
-        </div>
-        <button id="research-top" class="top-btn rs-run" type="button" title="AI 에게 지금 패턴 연구 시키기">AI 연구</button>
-        <div id="connection" class="connection">
-            <span class="dot"></span><span class="label">연결 중…</span>
+        <div class="topbar-note">
+            <div id="ai-live" class="ai-live" aria-live="polite">
+                <b>AI 확인 중</b>
+                <small>연속으로 세 번 지면 AI가 분석기 조합을 바꿉니다. 그게 자주 나오면 더 빨리 바꿉니다.</small>
+            </div>
         </div>
         <div id="cards-bar" class="cards cards-bar" aria-label="최근 15장"></div>
         <div id="bet-bar" class="bet-bar" aria-label="최근 50판 승패"></div>

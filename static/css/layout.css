@@ -14,24 +14,28 @@ body {
     -webkit-text-size-adjust: 100%;
 }
 
-/* 상단 고정 바 (스크롤해도 화면 위에 붙어 있음, 모바일 포함) */
-:root { --topbar-h: 78px; }
+/* 상단 고정 바: 위 줄=회차·픽·버튼, 아래 줄=AI 설명 (겹치지 않게) */
+:root { --topbar-h: 96px; }
 body { padding-top: calc(var(--topbar-h) + env(safe-area-inset-top)); }
 html { scroll-padding-top: calc(var(--topbar-h) + 10px); }
 .topbar {
     position: fixed; top: 0; left: 0; right: 0; z-index: 50;
-    height: calc(var(--topbar-h) + env(safe-area-inset-top));
-    display: flex; align-items: center; gap: 14px;
-    padding: env(safe-area-inset-top) 20px 0;
+    height: auto; min-height: calc(var(--topbar-h) + env(safe-area-inset-top));
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    padding: calc(env(safe-area-inset-top) + 8px) 20px 8px;
     background: rgba(15, 18, 24, 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line);
 }
-.mini { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.topbar-main {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    min-width: 0; width: 100%;
+}
+.topbar-note { width: 100%; min-width: 0; }
+.mini { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 12px; min-width: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
 .mini-round small { color: var(--muted); }
 .mini-count { min-width: 52px; text-align: center; font-weight: bold; color: var(--accent); }
 .mini-count.closed { color: var(--red); }
-.mini-pick { display: inline-flex; align-items: center; gap: 4px; }
-.topbar-break { display: none; }
+.mini-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
 .mini-streak { flex: none; font-size: 13px; font-weight: bold; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
 .mini-streak.win { color: #14301a; background: #66bb6a; }
 .mini-streak.lose { color: #fff; background: #c62828; }
@@ -45,12 +49,12 @@ html { scroll-padding-top: calc(var(--topbar-h) + 10px); }
 }
 .mini-joker.warn { background: #3a3320; color: #f0d878; border: 1px solid #8a7340; }
 .mini-joker.high { background: #4a2030; color: #ffb4c0; border: 1px solid #c45a72; }
-.ai-live { flex: none; max-width: 460px; min-width: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.3; }
-.ai-live b { font-size: 12px; color: var(--muted); }
+.ai-live { width: 100%; max-width: none; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; line-height: 1.35; }
+.ai-live b { flex: none; font-size: 12px; color: var(--muted); }
 .ai-live b.on { color: #8fd48f; }
 .ai-live b.busy { color: var(--accent); }
 .ai-live b.off { color: #c46a6a; }
-.ai-live small { color: var(--muted); font-size: 11px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ai-live small { flex: 1 1 12rem; color: var(--muted); font-size: 12px; white-space: normal; }
 
 .top-btn {
     flex: none; padding: 5px 12px; border-radius: 6px; border: 1px solid #2ea05a; background: #145a3c;
@@ -219,30 +223,28 @@ details.fold > summary + * { margin-top: 12px; }
     .ms-box.home-graph { height: 140px; min-height: 140px; }
 }
 
-/* 모바일: 회차·버튼은 첫 줄, AI 설명은 다음 줄. 한 줄에 두면 글이 버튼 위로 겹친다. */
+/* 모바일: 위 줄 아이콘·버튼, 아래 줄 AI 설명·카드. 겹치지 않게 세로로만 쌓는다. */
 @media (max-width: 640px) {
     body { font-size: 13px; }
-    :root { --topbar-h: 112px; }
+    :root { --topbar-h: 120px; }
     .topbar {
-        flex-wrap: wrap; align-content: center; column-gap: 8px; row-gap: 4px;
         padding: calc(env(safe-area-inset-top) + 6px) 10px 6px;
-        overflow: hidden;
+        gap: 4px;
     }
-    .mini { order: 1; flex: 1 1 auto; gap: 6px; font-size: 14px; min-width: 0; overflow: hidden; }
-    .mini-round, .mini-count, .mini-pick { flex: none; white-space: nowrap; }
-    .topbar-break { display: block; order: 4; flex-basis: 100%; height: 0; }
-    .mini-streak { order: 5; }
-    .ai-live { order: 6; flex: 1 1 0; max-width: none; width: auto; min-width: 0; }
-    .ai-live small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-    .top-btn { order: 2; padding: 4px 8px; font-size: 12px; margin-left: 0; }
-    .connection { order: 3; flex: none; }
+    .topbar-main { gap: 6px 8px; }
+    .mini { gap: 6px; font-size: 14px; }
+    .mini-round, .mini-count { flex: none; white-space: nowrap; }
+    .mini-pick { flex: 1 1 auto; }
+    .ai-live small { font-size: 11px; }
+    .top-btn { padding: 4px 8px; font-size: 12px; margin-left: 0; }
+    .connection { flex: none; }
     .connection .label { display: none; }
     .cards.cards-bar {
-        display: grid; order: 10; flex: 1 0 100%; width: 100%;
+        display: grid; width: 100%;
         margin-top: 2px;
     }
     .bet-bar:not(:empty) {
-        display: block; order: 11; flex: 1 0 100%; width: 100%;
+        display: block; width: 100%;
         margin-top: 4px;
     }
     .bet-bar-line { display: flex; gap: 8px; font-size: 12px; line-height: 1; margin-bottom: 3px; }
