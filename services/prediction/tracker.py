@@ -11,7 +11,7 @@ import time
 from config import (
     BALANCE_GROW_HISTORY, COMPARE_OFFSET, CYCLE_NEED, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW,
     PREDICT_MIN_HISTORY, ORCHESTRA_BURST_GAP, ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND,
-    RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
+    PONG_SHORT_WINDOW, RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW, SIMILAR_HISTORY,
     SUPERVISOR_ASK, SUPERVISOR_STREAK,
 )
 from services.analysis.day_rhythm import read_rhythm
@@ -43,6 +43,7 @@ from services.prediction.ride import ride_pick
 from services.prediction import streak_gate
 from services.prediction.balance_grow import decide as balance_grow
 from services.prediction.balance_opp_line import decide as balance_opp_line
+from services.prediction.pong_short_surge import decide as pong_short_surge
 from services.prediction.streak_hot import decide as streak_hot
 from services.prediction.tail_rule import judge as tail_judge
 from services.review.memory import decide as flow_memory, lose_streak, streak_response, win_gap_cycles
@@ -277,12 +278,14 @@ class PredictionTracker:
         rec['flow_exit'] = read_flow_exit(window)
 
     def _attach_balance_grow(self, rec, cards_asc, gids):
-        """늘어나는 색·반대색 줄 버릇. 픽은 _use_final 에서."""
+        """늘어나는 색·반대색 줄 버릇·짧은 퐁당 갑자기 김. 픽은 _use_final 에서."""
         i = bisect.bisect_left(gids, rec['gameID'])
         window = cards_asc[max(0, i - BALANCE_GROW_HISTORY):i]
         colors = [None if c.get('joker') else c.get('color') for c in window]
         rec['balance_grow'] = balance_grow(colors)
         rec['balance_opp_line'] = balance_opp_line(colors)
+        surge_window = cards_asc[max(0, i - PONG_SHORT_WINDOW):i]
+        rec['pong_short_surge'] = pong_short_surge(surge_window)
 
     def _use_final(self, rec):
         """메인 픽 = 자동 전환 픽. 2연패면 감독이 고른 분석기 색이 다를 때 그 색.
@@ -294,6 +297,7 @@ class PredictionTracker:
         퐁당이 방금 긴 줄로 바뀌면 그 진행 중 줄은 지금 색으로 덮는다.
         15장에서 늘어나는 색 줄이 이어지면 그 색으로 덮는다.
         반대색이 줄 버릇인데 막 바뀌었으면 그 줄을 탄다.
+        짧은 퐁당이 갑자기 길어지면 지금 색으로 줄을 끊어 대비한다.
         끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
@@ -416,6 +420,13 @@ class PredictionTracker:
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = False
+        # 짧게 가던 퐁당이 갑자기 길어지면 지금 색으로 줄을 끊어 대비한다.
+        surge = rec.get('pong_short_surge') or {}
+        if surge.get('pick') in ('RED', 'BLACK'):
+            pick, method = surge['pick'], 'pong_short_surge'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
@@ -489,7 +500,8 @@ class PredictionTracker:
                           (pending.get('picture_note') or {}).get('why'),
                           (pending.get('flow_exit') or {}).get('why'),
                           (pending.get('balance_grow') or {}).get('why'),
-                          (pending.get('balance_opp_line') or {}).get('why'))
+                          (pending.get('balance_opp_line') or {}).get('why'),
+                          (pending.get('pong_short_surge') or {}).get('why'))
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
                 self._attach_rhythm(pending, cards_asc, gids)
@@ -511,7 +523,8 @@ class PredictionTracker:
                          (pending.get('picture_note') or {}).get('why'),
                          (pending.get('flow_exit') or {}).get('why'),
                          (pending.get('balance_grow') or {}).get('why'),
-                         (pending.get('balance_opp_line') or {}).get('why'))
+                         (pending.get('balance_opp_line') or {}).get('why'),
+                         (pending.get('pong_short_surge') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)
         self._store.save(changed)
