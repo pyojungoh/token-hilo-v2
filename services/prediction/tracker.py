@@ -308,6 +308,7 @@ class PredictionTracker:
         반대색이 줄 버릇인데 막 바뀌었으면 그 줄을 탄다.
         짧은 퐁당이 갑자기 길어지면 지금 색으로 줄을 끊어 대비한다.
         줄이 이어지는 날인데 지금 줄도 이미 길면 꺾지 않고 지금 색으로 덮는다.
+        장단·같은그림이 지금 줄과 반대 색이면 꺾지 않고 지금 색을 탄다.
         끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
@@ -441,6 +442,13 @@ class PredictionTracker:
         hold = rec.get('line_hold') or {}
         if hold.get('pick') in ('RED', 'BLACK'):
             pick, method = hold['pick'], 'line_hold'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+            ultra = False
+        # 장단·같은그림이 지금 줄을 꺾으면 그 말은 무시하고 지금 색을 탄다.
+        last = rec.get('last_color')
+        if method in ('wave', 'exact') and last in ('RED', 'BLACK') and pick != last:
+            pick = last
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             rec['confidence'] = c
             ultra = False
