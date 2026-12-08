@@ -141,6 +141,15 @@ function heroInfo(n, labels, job) {
     return `<ul class="hero-notes easy">${html}</ul>`;
 }
 
+function miniJoker(n) {
+    const jr = n?.joker_risk;
+    const lv = jr?.level;
+    if (lv !== '주의' && lv !== '높음') return '';
+    const tip = (jr.why || `조커 ${lv}`).replace(/"/g, '&quot;');
+    const mark = lv === '높음' ? '⚠J' : 'J!';
+    return `<span class="mini-joker ${lv === '높음' ? 'high' : 'warn'}" title="${tip}">${mark}</span>`;
+}
+
 function miniPick(n) {
     if (!n?.pick) return '';
     const g = n.grade ? `<span class="pd-grade g-${n.grade} sm">${n.grade}</span>` : '';
@@ -149,7 +158,7 @@ function miniPick(n) {
         : n.method === 'intervene' ? '<span class="mini-iv">AI개입</span>'
         : n.method === 'streak_hot' ? '<span class="mini-iv">잘맞는</span>' : '';
     const skip = n.skip ? '<span class="mini-skip">쉼</span>' : '';
-    return `${colorChip(n.pick)}${skip}${g}${iv}`;
+    return `${colorChip(n.pick)}${skip}${g}${iv}${miniJoker(n)}`;
 }
 
 function statBox(caption, value, cls = '') {
