@@ -27,10 +27,11 @@ def test_long_short_repeat_rides_until_the_long_length():
     assert '3장까지' in got['why']
 
 
-def test_long_short_repeat_flips_when_the_length_is_full():
+def test_long_short_repeat_keeps_riding_when_the_length_is_full():
     cards = _cards([('RED', 3), ('BLACK', 1), ('RED', 3), ('BLACK', 1), ('RED', 3)], 1)
     got = read(cards, NOW)
-    assert got['pick'] == 'BLACK'
+    assert got['pick'] == 'RED'
+    assert '꺾지 않고' in got['why']
 
 
 def test_open_line_rides_until_recent_weighted_break():
@@ -50,11 +51,12 @@ def test_todays_low_chunk_rides_until_two():
     assert '2장까지' in got['why']
 
 
-def test_todays_low_chunk_switches_when_two_is_full():
+def test_todays_low_chunk_keeps_riding_when_two_is_full():
     cards = _cards([('RED', 2), ('BLACK', 2), ('RED', 2), ('BLACK', 2)], 900)
     got = read(cards, NOW)
     assert got['chunk'] is True
-    assert got['pick'] == 'RED'
+    assert got['pick'] == 'BLACK'
+    assert '꺾지 않고' in got['why']
 
 
 def test_yesterdays_low_chunk_is_not_used():
@@ -92,11 +94,12 @@ def test_mixed_day_still_uses_recent_break():
     assert '끊지 않고' not in got['why']
 
 
-def test_line_at_the_recent_break_changes_color():
+def test_line_at_the_recent_break_keeps_riding():
     cards = _cards([('RED', 4), ('BLACK', 1)] * 8 + [('RED', 4)], 1)
     got = read(cards, NOW)
     assert got['break_at'] == 4
-    assert got['pick'] == 'BLACK'
+    assert got['pick'] == 'RED'
+    assert '꺾지 않고' in got['why']
 
 
 if __name__ == '__main__':

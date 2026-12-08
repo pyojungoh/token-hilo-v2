@@ -20,10 +20,6 @@ _SLOT = (24 * 60) // WAVE_READS
 _PLAIN = {'pick': None, 'why': '', 'break_at': None, 'near': [], 'chunk': False}
 
 
-def _opposite(color):
-    return 'BLACK' if color == 'RED' else 'RED'
-
-
 def _slot_start(now):
     local = datetime.fromtimestamp(now, KST)
     minutes = local.hour * 60 + local.minute
@@ -102,16 +98,14 @@ def _holding(done, cur):
 
 
 def _pattern(done, cur):
-    """A-B-A-B 이고 A와 B가 다르면 다음은 A. 지금 길이가 A보다 짧으면 따라가고, A면 바꾼다."""
+    """A-B-A-B 이고 A와 B가 다르면 다음은 A. 그 길이 전·후에도 지금 색을 탄다. 꺾지 않는다."""
     if len(done) < 4:
         return None
     a, b, c, d = [run['length'] for run in done[-4:]]
     if not (a == c and b == d and a != b):
         return None
-    if cur['length'] < a:
+    if cur['length'] <= a:
         return cur['value'], a
-    if cur['length'] == a:
-        return _opposite(cur['value']), a
     return None
 
 
@@ -126,8 +120,8 @@ def read(cards, now):
     break_at = _recent_break(cards)
     near = _near(done)
     if _today_chunk(done, stamps, now) >= WAVE_CHUNK_NEED and cur['length'] <= WAVE_CHUNK:
-        color = cur['value'] if cur['length'] < WAVE_CHUNK else _opposite(cur['value'])
-        why = _chunk_why(cur, color, near)
+        color = cur['value']
+        why = _chunk_why(cur, near)
         return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': True}
     if _holding(done, cur):
         heights = '·'.join(str(n) for n in near) or '-'
@@ -141,20 +135,20 @@ def read(cards, now):
         why = _why(cur, color, near, break_at, length)
         return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': False}
     if cur['length'] >= 2 and break_at:
-        color = cur['value'] if cur['length'] < break_at else _opposite(cur['value'])
+        color = cur['value']
         why = _why(cur, color, near, break_at, None)
         return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': False}
     return {'pick': None, 'why': _why(cur, None, near, break_at, None), 'break_at': break_at, 'near': near, 'chunk': False}
 
 
-def _chunk_why(cur, color, near):
+def _chunk_why(cur, near):
     heights = '·'.join(str(n) for n in near) or '-'
     now = f"지금 {KO.get(cur['value'], '')} {cur['length']}개째"
-    if color == cur['value']:
+    if cur['length'] < WAVE_CHUNK:
         head = f"오늘 2장 덩어리. {now}라 2장까지 따라감"
     else:
-        head = f"오늘 2장 덩어리. {now}라 2장이 차서 다음 색으로 넘어감"
-    return f"{head}. 주변 줄 {heights} → {KO[color]}"
+        head = f"오늘 2장 덩어리. {now}라 2장이 차도 꺾지 않고 따라감"
+    return f"{head}. 주변 줄 {heights} → {KO[cur['value']]}"
 
 
 def _why(cur, color, near, break_at, pattern_len):
@@ -162,14 +156,16 @@ def _why(cur, color, near, break_at, pattern_len):
     now = f"지금 {KO.get(cur['value'], '')} {cur['length']}개째"
     recent = (f"최근 {WAVE_BREAK_WINDOW}판은 {break_at}장에서 많이 끊김"
               if break_at else f'최근 {WAVE_BREAK_WINDOW}판 끊김은 아직 모름')
-    if pattern_len and color == cur['value']:
+    if pattern_len and cur['length'] < pattern_len:
         head = f"길게·짧게 {pattern_len}장 반복. {now}라 {pattern_len}장까지 따라감"
     elif pattern_len:
-        head = f"길게·짧게 {pattern_len}장 반복. {now}라 그 길이가 차서 색을 바꿈"
-    elif color == cur['value']:
+        head = f"길게·짧게 {pattern_len}장 반복. {now}라 그 길이가 차도 꺾지 않고 따라감"
+    elif color and break_at and cur['length'] < break_at:
         head = f"{now}라 {break_at}장이 되기 전에는 줄을 따라감"
+    elif color and break_at:
+        head = f"{now}라 {break_at}장에 닿아도 꺾지 않고 따라감"
     elif color:
-        head = f"{now}라 {break_at}장에 닿아 색을 바꿈"
+        head = f"{now}라 줄을 따라감"
     else:
         head = now
     text = f"{head}. 주변 줄 {heights}. {recent}"
