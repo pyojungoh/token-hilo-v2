@@ -92,7 +92,10 @@
     display: flex; align-items: center; gap: 10px;
     padding: 8px 10px; border-radius: 8px; background: #0c1018; border: 1px solid var(--line);
 }
+.pn-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.pn-item-head { display: flex; align-items: center; gap: 10px; }
 .pn-text { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.pn-why { font-size: 12px; line-height: 1.35; }
 .pn-del, .cl-del {
     margin-left: auto;
     border: 0; background: transparent; color: var(--muted);

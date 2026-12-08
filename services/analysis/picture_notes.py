@@ -25,14 +25,16 @@ def _default_notes():
     return []
 
 
-def _load():
+def _load(force=False):
+    """force=True 이면 메모리 캐시를 버리고 파일에서 다시 읽는다."""
     global _notes
-    if _notes is not None:
+    if _notes is not None and not force:
         return _notes
     try:
         with open(PICTURE_NOTES_FILE, encoding='utf-8') as f:
             data = json.load(f)
-        _notes = list(data.get('notes') or data if isinstance(data, list) else [])
+        raw = data.get('notes') if isinstance(data, dict) else data
+        _notes = list(raw) if isinstance(raw, list) else _default_notes()
     except (OSError, ValueError, TypeError):
         _notes = _default_notes()
     return _notes
@@ -40,15 +42,21 @@ def _load():
 
 def _save():
     os.makedirs(os.path.dirname(PICTURE_NOTES_FILE), exist_ok=True)
+    payload = {'notes': _notes}
     tmp = PICTURE_NOTES_FILE + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'notes': _notes}, f, ensure_ascii=False, indent=2)
+        json.dump(payload, f, ensure_ascii=False, indent=2)
     os.replace(tmp, PICTURE_NOTES_FILE)
+    try:
+        with open(PICTURE_NOTES_FILE + '.bak', 'w', encoding='utf-8') as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
 
 
 def list_notes():
     with _lock:
-        return [dict(n) for n in _load()]
+        return [dict(n) for n in _load(force=True)]
 
 
 def _runs(flow):
@@ -209,7 +217,7 @@ def save_note(text, side, why=''):
         'at': time.time(),
     }
     with _lock:
-        notes = [n for n in _load() if n.get('text') != label]
+        notes = [n for n in _load(force=True) if n.get('text') != label]
         notes.insert(0, entry)
         _notes = notes
         _save()
@@ -221,7 +229,7 @@ def remove_note(text):
     parsed = parse_text(text)
     label = parsed[1] if parsed else str(text or '').strip()
     with _lock:
-        notes = _load()
+        notes = _load(force=True)
         kept = [n for n in notes if n.get('text') != label]
         if len(kept) == len(notes):
             return {'ok': False, 'error': '그 그림 메모가 없습니다', 'notes': [dict(n) for n in notes]}

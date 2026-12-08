@@ -26,8 +26,10 @@ function packHtml(title, pack) {
 function notesHtml(notes) {
     if (!notes?.length) return '<p class="muted small">저장한 그림 없음</p>';
     return `<ul class="pn-list">${notes.map((n) => `<li>
-        <b class="pn-text">${n.text}</b>
-        <span>${sideLabel(n.side)}</span>
+        <div class="pn-item">
+            <div class="pn-item-head"><b class="pn-text">${n.text}</b><span>${sideLabel(n.side)}</span></div>
+            ${n.why ? `<small class="muted pn-why">${n.why}</small>` : ''}
+        </div>
         <button type="button" class="pn-del" data-text="${n.text}">삭제</button>
     </li>`).join('')}</ul>`;
 }
@@ -86,8 +88,7 @@ async function save(side) {
         return;
     }
     localNotes = data.notes || [];
-    const list = document.getElementById('pn-saved');
-    if (list) list.innerHTML = notesHtml(localNotes);
+    paintSaved();
     const label = data.note?.text || text;
     showToast(`${label} · ${sideLabel(side)} 반영 저장됐습니다`);
 }
@@ -100,23 +101,39 @@ async function remove(text) {
         return;
     }
     localNotes = data.notes || [];
-    const list = document.getElementById('pn-saved');
-    if (list) list.innerHTML = notesHtml(localNotes);
+    paintSaved();
     showToast(`${text} 메모를 지웠습니다`);
+}
+
+function paintSaved() {
+    const saved = document.getElementById('pn-saved');
+    if (saved) saved.innerHTML = notesHtml(localNotes);
+}
+
+async function refreshSaved() {
+    try {
+        const res = await fetch('/api/picture-notes');
+        const data = await res.json();
+        if (Array.isArray(data.notes)) {
+            localNotes = data.notes;
+            paintSaved();
+        }
+    } catch (_) { /* 목록은 다음 스냅샷에서 다시 맞춘다 */ }
 }
 
 export function renderPictureNotes(state) {
     const root = document.getElementById('picture-notes');
     if (!root) return;
-    if (state.picture_notes?.notes) localNotes = state.picture_notes.notes;
-    const saved = document.getElementById('pn-saved');
-    if (saved) saved.innerHTML = notesHtml(localNotes);
+    if (Array.isArray(state.picture_notes?.notes)) localNotes = state.picture_notes.notes;
+    paintSaved();
 }
 
 function openModal() {
     const modal = document.getElementById('pn-modal');
     if (!modal) return;
     modal.hidden = false;
+    paintSaved();
+    refreshSaved();
     document.getElementById('pn-input')?.focus();
 }
 

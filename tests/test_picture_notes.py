@@ -65,6 +65,17 @@ class PictureNotesTest(unittest.TestCase):
         self.assertTrue(out['ok'])
         self.assertEqual(out['notes'], [])
 
+    def test_save_reloads_disk_before_write(self):
+        """메모리가 비어 있어도 파일에 있던 그림을 지우지 않는다."""
+        pn.save_note('1112', 'same')
+        pn._notes = []  # 배포·재시작 직후처럼 캐시가 비어 있는 상태
+        out = pn.save_note('2211', 'flip')
+        self.assertTrue(out['ok'])
+        texts = [n['text'] for n in out['notes']]
+        self.assertIn('1112', texts)
+        self.assertIn('2211', texts)
+        self.assertTrue(os.path.exists(pn.PICTURE_NOTES_FILE + '.bak'))
+
 
 if __name__ == '__main__':
     unittest.main()
