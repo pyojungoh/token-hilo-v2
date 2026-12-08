@@ -13,8 +13,12 @@ function gradeNote(n) {
     const c = n.confidence;
     if (!c?.signals) return '';
     const s = c.signals;
-    const top = c.top == null ? '' : `<b>상위 ${Math.max(1, Math.round(c.top * 100))}%</b> · `;
-    return `${top}종합 점수 이 색 쪽 ${pct(s.conf)} · 같은 색 방식 ${s.cands}/6 · 유리한 분석기 ${s.used}개`;
+    const follow = s.follow ? '지금 색 따라감' : '지금 색 꺾음';
+    if (s.method_rate == null) {
+        return `${follow} · 이 방식 최근 기록 부족 (${s.method_n || 0}판)`;
+    }
+    const hits = Math.round(s.method_rate * s.method_n);
+    return `${follow} · 이 방식 최근 ${s.method_n}판 중 ${hits}판 맞춤`;
 }
 
 function heroPick(n) {
@@ -117,6 +121,8 @@ function heroInfo(n, labels, job) {
         lines.push(`<b>쉼</b> · ${why} (위 색은 참고)`);
     }
     lines.push(`<b>방식</b> · ${easyMethod(n, labels)}`);
+    const confTip = gradeNote(n);
+    if (confTip) lines.push(`<b>확신</b> · ${confTip}`);
     const tip = easyWhy(n);
     if (tip) lines.push(tip);
     const lh = n.line_hold;
@@ -216,11 +222,9 @@ function notesHtml(p) {
             <li>참여 적중률 = 쉰 회차 제외 · 조커는 패 · 실시간 예측 ${p.counts.live}회 + 서버가 꺼져 있던 회차 재현 ${p.counts.sim}회 (같은 방식, 그 회차 직전 기록만 사용)</li>
             <li>${skip}</li>
             <li>쉼은 1위와 2위 방식의 최근 점수 차이가 3%p 미만인 판끼리, 3%p 이상인 판끼리 이전 결과만 모아 판단한다. 그 묶음이 80판을 넘고 적중률이 47% 미만일 때만 쉬고, 다음 판에서 47% 이상이면 다시 참여한다. 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.</li>
-            <li>확신 점수 = 세 신호(종합 점수 중 메인 픽 쪽 몫 · 메인 픽과 같은 색을 낸 방식 수 · 유리한 분석기 수)를 직전 300회 안에서 각각 순위로 바꿔 평균 ·
-                직전 기록 중 상위 10% 이내면 강, 35% 이내면 중, 나머지 약 (과거 30회 미만이면 약) ·
-                오늘 하루 같은 끝이 길게 반복되고 최근 50회도 그 색이면 초강 ·
-                오늘 나온 특정 그림(끝난 줄 4개 이상)이 3번 이상이고 한쪽이 75% 이상이면 그 색을 초강으로 씀 ·
-                오늘 21211(왼쪽 = 최신)이 세 번째부터는 쏠림을 기다리지 않고 지금 색을 씀 (초강 아님) ·
+            <li>확신 = 픽이 지금 색을 따르고, 그 픽을 낸 방식이 최근 30판에서 52% 이상 맞으면 높음, 아니면 낮음 (표본 12판 미만이면 낮음) ·
+                오늘 나온 특정 그림(끝난 줄 4개 이상)이 3번 이상이고 한쪽이 75% 이상이면 그 색을 씀 ·
+                오늘 21211(왼쪽 = 최신)이 세 번째부터는 쏠림을 기다리지 않고 지금 색을 씀 ·
                 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄이 되면 그 줄 동안 지금 색을 씀 ·
                 장단은 줄만 이어지는 덩어리에서는 첫 장부터 끊지 않고 지금 색을 씀 ·
                 장단은 끊김 길이에 닿아도 꺾지 않고 지금 색을 씀 ·

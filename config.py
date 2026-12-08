@@ -179,11 +179,15 @@ ENS_MIN_RATE = _float('ENS_MIN_RATE', 0.53)    # 이 승률 이상인 분석기�
 ENS_MIN_N = _int('ENS_MIN_N', 10)              # 유리 판정에 필요한 최소 판단 수
 ENS_PAIR_MIN_RATE = _float('ENS_PAIR_MIN_RATE', 0.58)  # 교집합 보너스 최소 승률
 ENS_PAIR_MIN_N = _int('ENS_PAIR_MIN_N', 10)    # 교집합 보너스 최소 일치 수
-# 확신 등급 = 종합 점수가 직전 기록 안에서 몇 등인지 (상위 비율). 점수 자체는 대부분 60~90% 라 고정 기준이면 강이 너무 많음
-CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)    # '강' = 점수 상위 10%
-CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)          # '중' = 상위 35% 까지
-CONF_MIN_N = _int('CONF_MIN_N', 30)                  # 비교할 과거 점수가 이보다 적으면 '약'
-CONF_WINDOW = _int('CONF_WINDOW', 300)               # 메인 픽 확신: 신호 순위를 매기는 직전 회차 수
+# 확신 = 픽이 지금 색을 따르고, 그 픽을 낸 방식의 최근 적중률이 기준 이상이면 높음
+CONF_METHOD_WINDOW = _int('CONF_METHOD_WINDOW', 30)  # 방식별 최근 몇 판을 볼지
+CONF_METHOD_MIN_N = _int('CONF_METHOD_MIN_N', 12)    # 이보다 적으면 높음으로 올리지 않음
+CONF_METHOD_RATE = _float('CONF_METHOD_RATE', 0.52)  # 따라가기 + 이 적중률 이상 → 높음
+# 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
+CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
+CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)
+CONF_MIN_N = _int('CONF_MIN_N', 30)
+CONF_WINDOW = _int('CONF_WINDOW', 300)
 # 쉬기: 1위·2위 방식 점수차가 SKIP_GAP 미만인 판끼리, 그 이상인 판끼리 이전 적중률만 본다.
 # 그 묶음이 SKIP_MIN_N 판을 넘고 적중률이 SKIP_MAX_RATE 미만일 때만 쉼. 다음 판에서 다시 센다.
 # 50%에 붙으면 좁은 점수차 판이 계속 쉬어 게임이 진행되지 않는다. 47% 미만일 때만 쉰다.

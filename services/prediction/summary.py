@@ -13,7 +13,7 @@ from services.prediction.situation_pick import situation_pick
 from services.prediction.stats import summarize
 from services.prediction.switcher import METHODS
 
-GRADES = ('초강', '강', '중', '약')
+GRADES = ('높음', '낮음')
 
 
 def _method_stats(colored):
