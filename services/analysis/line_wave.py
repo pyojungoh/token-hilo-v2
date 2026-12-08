@@ -1,4 +1,5 @@
-"""길게-짧게 반복, 오늘의 낮은 2장 덩어리, 오늘의 끊김.
+"""길게-짧게 반복, 오늘의 낮은 2장 덩어리, 줄만 이어지는 덩어리, 오늘의 끊김.
+줄만 이어지는 덩어리에서 지금 줄이 이미 길면 끊김을 기다리지 않고 지금 색을 유지한다.
 끝난 줄 4개가 긴 길이와 짧은 길이를 번갈아 내면, 다음 길이까지 그 색을 따라가고 채워지면 바꾼다.
 그 반복이 없으면, 오늘 줄이 보통 끊기는 길이 전에는 줄을 따라가고 그 길이에 닿으면 바꾼다.
 끊기는 길이는 하루 10번, 시간 칸이 바뀔 때만 다시 잡는다.
@@ -7,7 +8,8 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from config import (
-    DEFAULT_ROUND_SEC, KST_OFFSET_HOURS, WAVE_CHUNK, WAVE_CHUNK_NEED, WAVE_MIN_LINE, WAVE_NEAR, WAVE_READS,
+    DEFAULT_ROUND_SEC, KST_OFFSET_HOURS, WAVE_CHUNK, WAVE_CHUNK_NEED, WAVE_HOLD_FROM, WAVE_HOLD_RUNS,
+    WAVE_MIN_LINE, WAVE_NEAR, WAVE_READS,
 )
 from services.analysis.flows import color_flow
 from services.analysis.segments import runs
@@ -92,6 +94,13 @@ def _today_chunk(done, stamps, now):
     return n
 
 
+def _holding(done, cur):
+    """퐁당 없이 줄만 이어지는 덩어리이고, 지금 줄이 이미 길어졌는지."""
+    if len(done) < WAVE_HOLD_RUNS or cur['length'] < WAVE_HOLD_FROM:
+        return False
+    return all(run['length'] >= 2 for run in done[-WAVE_HOLD_RUNS:])
+
+
 def _pattern(done, cur):
     """A-B-A-B 이고 A와 B가 다르면 다음은 A. 지금 길이가 A보다 짧으면 따라가고, A면 바꾼다."""
     if len(done) < 4:
@@ -120,6 +129,11 @@ def read(cards, now):
         color = cur['value'] if cur['length'] < WAVE_CHUNK else _opposite(cur['value'])
         why = _chunk_why(cur, color, near)
         return {'pick': color, 'why': why, 'break_at': break_at, 'near': near, 'chunk': True}
+    if _holding(done, cur):
+        heights = '·'.join(str(n) for n in near) or '-'
+        why = (f"줄만 이어지는 덩어리. 지금 {KO[cur['value']]} {cur['length']}개째라 끊지 않고 따라감. "
+               f"주변 줄 {heights} → {KO[cur['value']]}")
+        return {'pick': cur['value'], 'why': why, 'break_at': break_at, 'near': near, 'chunk': True}
     found = _pattern(done, cur)
     if found:
         color, length = found

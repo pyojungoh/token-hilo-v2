@@ -219,6 +219,8 @@ WAVE_MIN_LINE = _int('WAVE_MIN_LINE', 3)       # 이 길이부터 줄. 한 장�
 WAVE_NEAR = _int('WAVE_NEAR', 6)               # 주변에 보여 줄 끝난 줄 수
 WAVE_CHUNK = _int('WAVE_CHUNK', 2)             # 낮은 덩어리의 줄 길이. 2222 는 이 길이가 이어진 것
 WAVE_CHUNK_NEED = _int('WAVE_CHUNK_NEED', 3)   # 오늘 이 길이 줄이 이만큼 이어지면 그 덩어리를 탄다
+WAVE_HOLD_RUNS = _int('WAVE_HOLD_RUNS', 6)     # 끝난 줄이 이만큼 모두 2장 이상이면 줄만 이어지는 덩어리
+WAVE_HOLD_FROM = _int('WAVE_HOLD_FROM', 4)     # 그 덩어리에서 지금 줄이 이 길이부터는 끊지 않고 지금 색
 # 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄 6줄이 되면, 진행 중인 그 줄은 지금 색.
 FLOW_EXIT_WINDOW = _int('FLOW_EXIT_WINDOW', 6)
 FLOW_EXIT_LONG = _int('FLOW_EXIT_LONG', 3)         # 이 길이 이상이면 긴 줄

@@ -66,6 +66,21 @@ def test_yesterdays_low_chunk_is_not_used():
     assert got['pick'] is None
 
 
+def test_lines_only_chunk_keeps_a_long_line():
+    early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
+    late = _cards([('BLACK', 8), ('RED', 4), ('BLACK', 4), ('RED', 10), ('BLACK', 12), ('RED', 8), ('BLACK', 4)], 900)
+    got = read(early + late, NOW)
+    assert got['pick'] == 'BLACK'
+    assert got['chunk'] is True
+    assert '끊지 않고' in got['why']
+
+
+def test_lines_only_chunk_waits_for_the_line_to_grow():
+    cards = _cards([('BLACK', 8), ('RED', 4), ('BLACK', 4), ('RED', 10), ('BLACK', 12), ('RED', 8), ('BLACK', 3)], 900)
+    got = read(cards, NOW)
+    assert '끊지 않고' not in got['why']
+
+
 def test_line_at_the_frozen_break_changes_color():
     early = _cards([('RED', 4), ('BLACK', 1)] * 4, 1)
     late = _cards([('BLACK', 8), ('RED', 1)] * 5 + [('BLACK', 8), ('RED', 4)], 900)
