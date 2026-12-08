@@ -19,6 +19,7 @@ from services.analysis.similar_change import judge as similar_judge
 from services.analysis.flows import color_flow
 from services.analysis.flow_watch import decide as flow_decide, watch as flow_watch
 from services.analysis.exact_picture import read as read_exact
+from services.analysis.flow_exit import read as read_flow_exit
 from services.analysis.line_wave import read as read_wave
 from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
@@ -179,6 +180,7 @@ class PredictionTracker:
                 self._attach_flow(rec, cards_asc, gids)
                 self._attach_wave(rec, cards_asc, gids)
                 self._attach_exact(rec, cards_asc, gids)
+                self._attach_flow_exit(rec, cards_asc, gids)
                 self._use_final(rec)
             else:
                 rec['grade'] = rec['confidence']['grade']
@@ -197,6 +199,7 @@ class PredictionTracker:
         self._attach_flow(rec, cards_asc, gids)
         self._attach_wave(rec, cards_asc, gids)
         self._attach_exact(rec, cards_asc, gids)
+        self._attach_flow_exit(rec, cards_asc, gids)
         self._use_final(rec)
         return rec
 
@@ -257,13 +260,20 @@ class PredictionTracker:
             now -= max(0, gids[-1] - window[-1]['gameID']) * DEFAULT_ROUND_SEC
         rec['exact'] = read_exact(window, now)
 
+    def _attach_flow_exit(self, rec, cards_asc, gids):
+        """퐁당이 방금 긴 줄로 바뀐 진행 중 줄. 픽을 덮는 것은 _use_final 마지막이다."""
+        i = bisect.bisect_left(gids, rec['gameID'])
+        window = cards_asc[max(0, i - RECENT_HISTORY):i]
+        rec['flow_exit'] = read_flow_exit(window)
+
     def _use_final(self, rec):
         """메인 픽 = 자동 전환 픽. 2연패면 감독이 고른 분석기 색이 다를 때 그 색.
         4연패까지 감독이 색을 바꾸지 못했으면 흐름 기억 픽.
         최근 50·100·오늘·같은 시간대가 다른 색을 가리키면 그쪽으로 당긴다.
         줄이 쏟아지는 구간의 진행 중 줄은 그 색을 따라간다.
         하루 종일 같은 패턴이고 최종 픽이 그 색이면 초강.
-        길이까지 같은 그림이 반복되면 그 색이 메인 픽이고 초강."""
+        길이까지 같은 그림이 반복되면 그 색이 메인 픽이고 초강.
+        퐁당이 방금 긴 줄로 바뀌면 그 진행 중 줄은 지금 색으로 덮는다."""
         c = rec['confidence']
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
         pick = iv['pick'] if iv else rec['final']['pick']
@@ -343,7 +353,12 @@ class PredictionTracker:
             pick, method = exact['pick'], 'exact'
             c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
             ultra = True
-        if ultra:
+        shift = rec.get('flow_exit') or {}
+        if shift.get('pick') in ('RED', 'BLACK'):
+            pick, method = shift['pick'], 'flow_exit'
+            c = main_grade(main_signals(rec, pick), self._past.before(rec['gameID']))
+            rec['confidence'] = c
+        elif ultra:
             c = dict(c, grade='초강')
             rec['confidence'] = c
         rec['skip_info'] = decide_skip(
@@ -414,7 +429,8 @@ class PredictionTracker:
                           (pending.get('similar') or {}).get('why'),
                           (pending.get('flow_watch') or {}).get('why'),
                           (pending.get('wave') or {}).get('why'),
-                          (pending.get('exact') or {}).get('why'))
+                          (pending.get('exact') or {}).get('why'),
+                          (pending.get('flow_exit') or {}).get('why'))
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
                 self._attach_rhythm(pending, cards_asc, gids)
@@ -422,6 +438,7 @@ class PredictionTracker:
                 self._attach_flow(pending, cards_asc, gids)
                 self._attach_wave(pending, cards_asc, gids)
                 self._attach_exact(pending, cards_asc, gids)
+                self._attach_flow_exit(pending, cards_asc, gids)
                 self._use_final(pending)
                 after = (pending.get('pick'), pending.get('method'), pending.get('grade'),
                          (pending.get('recency') or {}).get('why'), pending.get('skip'),
@@ -430,7 +447,8 @@ class PredictionTracker:
                          (pending.get('similar') or {}).get('why'),
                          (pending.get('flow_watch') or {}).get('why'),
                          (pending.get('wave') or {}).get('why'),
-                         (pending.get('exact') or {}).get('why'))
+                         (pending.get('exact') or {}).get('why'),
+                         (pending.get('flow_exit') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)
         self._store.save(changed)

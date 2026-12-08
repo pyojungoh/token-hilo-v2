@@ -219,6 +219,11 @@ WAVE_MIN_LINE = _int('WAVE_MIN_LINE', 3)       # 이 길이부터 줄. 한 장�
 WAVE_NEAR = _int('WAVE_NEAR', 6)               # 주변에 보여 줄 끝난 줄 수
 WAVE_CHUNK = _int('WAVE_CHUNK', 2)             # 낮은 덩어리의 줄 길이. 2222 는 이 길이가 이어진 것
 WAVE_CHUNK_NEED = _int('WAVE_CHUNK_NEED', 3)   # 오늘 이 길이 줄이 이만큼 이어지면 그 덩어리를 탄다
+# 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄 6줄이 되면, 진행 중인 그 줄은 지금 색.
+FLOW_EXIT_WINDOW = _int('FLOW_EXIT_WINDOW', 6)
+FLOW_EXIT_LONG = _int('FLOW_EXIT_LONG', 3)         # 이 길이 이상이면 긴 줄
+FLOW_EXIT_LONG_NEED = _int('FLOW_EXIT_LONG_NEED', 3)  # 최근 6줄 중 긴 줄이 이만큼이고 한 장보다 많으면 긴 줄 흐름
+FLOW_EXIT_CHOP_NEED = _int('FLOW_EXIT_CHOP_NEED', 4)  # 6줄 중 한 장이 이만큼이고 긴 줄보다 많으면 퐁당
 TAIL_MIN_N = _int('TAIL_MIN_N', 4)               # 14·15 같은색 규칙 최소 표본
 TAIL_SHARE = _float('TAIL_SHARE', 0.54)          # 이 비율 이상일 때만 정/꺽 규칙을 쓴다
 # 나올 픽: 최근 50회 > 최근 100회 > 전체. 오늘 > 어제, 같은 오전/오후 > 다른 쪽.
