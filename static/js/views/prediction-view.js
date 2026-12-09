@@ -202,18 +202,12 @@ function confGauge(n) {
 }
 
 function jokerBadge(jr) {
-    if (!jr) return '';
-    const lv = jr.level || '낮음';
-    const cls = lv === '높음' ? 'high' : lv === '주의' ? 'warn' : 'low';
-    const f = (r) => `${((r || 0) * 100).toFixed(1)}%`;
+    // 조커는 매 판 같은 확률(약 1/54). 줄 길이·간격·뭉침 어느 것도 확률을 바꾸지 않아 등급을 두지 않는다.
+    const far = jr?.far_rate;
+    const seen = far ? `최근 800판 ${(far * 100).toFixed(1)}%` : '';
     return `<div class="hi-section hi-inline">
-        <div class="hi-head"><span class="hi-ico">🃏</span>조커 ${chip(lv, 'joker ' + cls)}</div>
-        <div class="hi-joker">
-            <span><small>최근 50</small><b>${f(jr.near_rate)}</b></span>
-            <span><small>150</small><b>${f(jr.mid_rate)}</b></span>
-            <span><small>멀리</small><b>${f(jr.far_rate)}</b></span>
-            ${jr.cluster ? chip('뭉침', 'joker warn') : ''}
-        </div>
+        <div class="hi-head"><span class="hi-ico">🃏</span>조커 ${chip('1/54 고정', 'joker low')}</div>
+        <div class="hi-joker"><small>매 판 1.9% · 언제 나올지는 알 수 없음${seen ? ' · ' + seen : ''}</small></div>
     </div>`;
 }
 
@@ -246,13 +240,8 @@ function heroInfo(n, labels, job) {
     </div>`;
 }
 
-function miniJoker(n) {
-    const jr = n?.joker_risk;
-    const lv = jr?.level;
-    if (lv !== '주의' && lv !== '높음') return '';
-    const tip = (jr.why || `조커 ${lv}`).replace(/"/g, '&quot;');
-    const mark = lv === '높음' ? '⚠J' : 'J!';
-    return `<span class="mini-joker ${lv === '높음' ? 'high' : 'warn'}" title="${tip}">${mark}</span>`;
+function miniJoker() {
+    return '';   // 조커 확률은 고정이라 경고 표시를 하지 않는다
 }
 
 function miniPick(n) {
