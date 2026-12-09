@@ -283,7 +283,7 @@ details.fold > summary + * { margin-top: 12px; }
     .pd-stats { gap: 6px; }
     .pd-stat { padding: 6px 8px; }
     .pd-stat strong, .pd-stat.key strong { font-size: 17px; }
-    .pd-grades { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .pd-grades { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .pd-gcard { padding: 8px; }
     .pd-gcard-head .pd-grade { font-size: 12px; padding: 2px 8px; }
     .pd-gcard-head small { display: none; }

@@ -34,6 +34,7 @@ from services.prediction.ensemble import analyzer_rates, combine
 from services.prediction.final_vote import decide as final_vote_decide
 from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade
+from services.prediction import grade_calib
 from services.prediction.ml_model import predict as ml_predict
 from services.prediction.situation import state_of
 from services.prediction.skip import decide as decide_skip, gap_of
@@ -77,6 +78,8 @@ def _past_entry(rec):
             'conf_signals': (rec.get('confidence') or {}).get('signals'),
             'conf_score': (rec.get('confidence') or {}).get('score'),
             'pick_method': rec.get('method'),
+            'tally': rec.get('tally'),
+            'grade': rec.get('grade'),
             'proposals': [{'name': p.get('name'), 'pick': p.get('pick')}
                           for p in (rec.get('proposals') or [])
                           if p.get('name') and p.get('pick') in ('RED', 'BLACK')],
@@ -477,13 +480,17 @@ class PredictionTracker:
                 _, method, ultra = stamp_ultra(pick, method, recent)
         rec['ultra'] = bool(ultra)
 
+        rec.update(pick=pick, method=method)
         c = main_grade(pick, method, rec.get('last_color'), past)
-        rec['confidence'] = c
+        g = grade_calib.grade(rec, past)
+        rec['confidence'] = dict(c, grade=g['grade'])
+        rec['grade'] = g['grade']
+        rec['prob'] = g['rate']
+        rec['grade_info'] = g
         rec['skip_info'] = decide_skip(
-            rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),
+            rec['votes'], rec['adaptive'], rec['confidence'], self._past.before_all(rec['gameID']),
             (rec.get('final') or {}).get('scores'))
         rec['skip_info'], rec['skip'] = streak_gate.force_skip(rec['skip_info'])
-        rec.update(pick=pick, method=method, grade=c['grade'], prob=c['score'])
 
     def _apply_regime(self, rec, pick, method):
         """4연패 흐름 기억은 그대로 둔다. 그림 색이 있으면 그 색, 연속줄이면 색 줄 분석기 색."""

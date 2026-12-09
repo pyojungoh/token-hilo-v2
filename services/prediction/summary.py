@@ -13,21 +13,18 @@ from services.prediction.situation_pick import situation_pick
 from services.prediction.stats import summarize
 from services.prediction.switcher import METHODS
 
-GRADES = ('높음', '낮음')
-CAL_GRADES = ('초강', '강', '중', '약')
+CAL_GRADES = ('강', '중', '하')
+GRADES = CAL_GRADES
+_OLD_GRADES = ('초강', '약', '높음', '낮음')
 
 
 def _grade_bucket(r):
-    """보정표용 등급. ultra 는 초강, 높음→강, 낮음→약."""
-    if r.get('ultra'):
-        return '초강'
+    """보정표·등급 카드용. 옛 초강/약/높음/낮음은 중으로 접는다."""
     g = r.get('grade') or (r.get('confidence') or {}).get('grade')
     if g in CAL_GRADES:
         return g
-    if g == '높음':
-        return '강'
-    if g == '낮음':
-        return '약'
+    if g in _OLD_GRADES:
+        return '중'
     return None
 
 
@@ -72,7 +69,7 @@ def _method_stats(colored):
         return [r[key] == r['actual'] for r in colored if r.get(key)]
     adaptive = [(r['adaptive'], r['adaptive']['pick'] == r['actual']) for r in colored
                 if (r.get('adaptive') or {}).get('pick')]
-    main = [((r.get('confidence') or {}).get('grade'), r['pick'] == r['actual']) for r in colored if r.get('pick')]
+    main = [(_grade_bucket(r), r['pick'] == r['actual']) for r in colored if r.get('pick')]
     by_grade = [{'grade': g, **summarize([h for gr, h in main if gr == g], PREDICT_STATS_RECENT)} for g in GRADES]
     finals = [r['final'] for r in colored if (r.get('final') or {}).get('pick')]
     switch = [f['pick'] == r['actual'] for r in colored for f in [r.get('final') or {}] if f.get('pick')]
@@ -137,6 +134,7 @@ def _next(nxt):
     if not nxt:
         return None
     out = {k: nxt.get(k) for k in ('gameID', 'pick', 'tally', 'tiebreak', 'votes', 'sim', 'grade', 'prob',
+                                   'grade_info',
                                    'state', 'majority', 'adaptive', 'method', 'final', 'candidates', 'best_single', 'ml', 'llm', 'last_color',
                                    'skip', 'skip_info', 'confidence', 'intervene', 'supervisor', 'flow_ai', 'shape', 'recency', 'orchestra',
                                    'lose_streak', 'supervisor_asked', 'regime', 'rhythm', 'streak_response', 'similar',

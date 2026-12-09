@@ -21,11 +21,20 @@ function gradeNote(n) {
     return `${follow} · 이 방식 최근 ${s.method_n}판 중 ${hits}판 맞춤`;
 }
 
+function gradeChip(n) {
+    if (!n?.grade) return '';
+    const info = n.grade_info || {};
+    const thin = info.rate == null || (info.why || '').includes('표본 부족');
+    const detail = thin
+        ? '표본 부족'
+        : `최근 ${info.n}판 ${(info.rate * 100).toFixed(1)}%`;
+    return `<span class="pd-grade g-${n.grade}">확신 ${n.grade} (${detail})</span>`;
+}
+
 function heroPick(n) {
     if (!n) return '<p class="muted">기록이 더 쌓이면 예측을 시작합니다</p>';
-    const grade = n.grade ? `<span class="pd-grade g-${n.grade}">확신 ${n.grade}</span>` : '';
     return `<span class="caption">메인 픽${n.skip ? ' · 참고용' : ''}</span>
-        <div class="hero-pick-row ${n.skip ? 'skipped' : ''}">${colorChip(n.pick, true)}${grade}</div>`;
+        <div class="hero-pick-row ${n.skip ? 'skipped' : ''}">${colorChip(n.pick, true)}${gradeChip(n)}</div>`;
 }
 
 function interveneHtml(n) {
@@ -336,7 +345,7 @@ function notesHtml(p) {
             <li>참여 적중률 = 쉰 회차 제외 · 조커는 패 · 실시간 예측 ${p.counts.live}회 + 서버가 꺼져 있던 회차 재현 ${p.counts.sim}회 (같은 방식, 그 회차 직전 기록만 사용)</li>
             <li>${skip}</li>
             <li>쉼은 1위와 2위 방식의 최근 점수 차이가 3%p 미만인 판끼리, 3%p 이상인 판끼리 이전 결과만 모아 판단한다. 그 묶음이 80판을 넘고 적중률이 47% 미만일 때만 쉬고, 다음 판에서 47% 이상이면 다시 참여한다. 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.</li>
-            <li>확신 = 픽이 지금 색을 따르고, 그 픽을 낸 방식이 최근 30판에서 52% 이상 맞으면 높음, 아니면 낮음 (표본 12판 미만이면 낮음) ·
+            <li>확신 = 같은 방식·표차 묶음이 최근 300판에서 맞은 비율로 강/중/하 (55%↑ 강, 45%↓ 하, 표본 50판 미만이면 중) ·
                 오늘 나온 특정 그림(끝난 줄 4개 이상)이 3번 이상이고 한쪽이 75% 이상이면 그 색을 씀 ·
                 오늘 21211(왼쪽 = 최신)이 세 번째부터는 쏠림을 기다리지 않고 지금 색을 씀 ·
                 퐁당 6줄이 방금 끝난 줄 하나로 긴 줄이 되면 그 줄 동안 지금 색을 씀 ·

@@ -183,6 +183,12 @@ ENS_PAIR_MIN_N = _int('ENS_PAIR_MIN_N', 10)    # 교집합 보너스 최소 일�
 CONF_METHOD_WINDOW = _int('CONF_METHOD_WINDOW', 30)  # 방식별 최근 몇 판을 볼지
 CONF_METHOD_MIN_N = _int('CONF_METHOD_MIN_N', 12)    # 이보다 적으면 높음으로 올리지 않음
 CONF_METHOD_RATE = _float('CONF_METHOD_RATE', 0.52)  # 따라가기 + 이 적중률 이상 → 높음
+# 화면 등급 = 같은 묶음(방식·표차)의 최근 실적 적중률
+GRADE_WINDOW = _int('GRADE_WINDOW', 300)
+GRADE_MIN_N = _int('GRADE_MIN_N', 50)
+GRADE_STRONG = _float('GRADE_STRONG', 0.55)
+GRADE_WEAK = _float('GRADE_WEAK', 0.45)
+GRADE_HYST = _float('GRADE_HYST', 0.02)
 # 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
 CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)

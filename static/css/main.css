@@ -212,16 +212,14 @@
 .pd-color.v-black { background: #000; border: 1px solid #777; }
 .pd-color.none { color: var(--muted); font-weight: normal; }
 .pd-grade { padding: 4px 10px; border-radius: 12px; font-weight: bold; font-size: 14px; border: 1px solid var(--line); }
-.pd-grade.g-높음 { background: #1f6f3a; border-color: #2ea05a; }
-.pd-grade.g-낮음 { color: var(--muted); }
-.pd-grade.g-초강, .pd-grade.g-강 { background: #1f6f3a; border-color: #2ea05a; }
+.pd-grade.g-강 { background: #1f6f3a; border-color: #2ea05a; }
 .pd-grade.g-중 { background: #6b5a14; border-color: #b0952a; }
-.pd-grade.g-약 { color: var(--muted); }
+.pd-grade.g-하 { color: var(--muted); }
 .pd-used-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .pd-used { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
 .pd-used.pair { border-color: #b0952a; }
 .pd-used.inv { border-style: dashed; border-color: #c07070; }
-.pd-grades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.pd-grades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 4px; }
 .pd-gcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .pd-gcard.now { border-color: #7ee2a0; box-shadow: 0 0 0 1px #7ee2a0 inset; }
 .pd-gcard-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }

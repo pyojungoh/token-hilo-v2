@@ -62,6 +62,13 @@ def pick_record(rec):
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}
                             for p in props if p.get('name') and p.get('pick') in ('RED', 'BLACK')]
+    gi = rec.get('grade_info') or {}
+    if gi.get('key') is not None:
+        out['grade_key'] = gi.get('key')
+    if gi.get('rate') is not None:
+        out['grade_rate'] = gi.get('rate')
+    if gi.get('n') is not None:
+        out['grade_n'] = gi.get('n')
     jr = rec.get('joker_risk') or {}
     if jr.get('level'):
         # 조커 등급이 실제 조커율과 맞는지 나중에 검증하려고 남긴다 (화면에는 안 쓴다)

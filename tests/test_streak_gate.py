@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -15,10 +16,14 @@ class StreakGateTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         streak_gate.GATE_FILE = os.path.join(self._tmp.name, 'streak_gate.json')
         streak_gate._state = None
+        # 실서비스는 긴급 연구를 꺼 두었으므로(STREAK_RESEARCH_AT=99), 문 로직만 4로 시험한다.
+        self._at = mock.patch.object(streak_gate, 'STREAK_RESEARCH_AT', 4)
+        self._at.start()
         streak_gate.force_idle()
 
     def tearDown(self):
         streak_gate.force_idle()
+        self._at.stop()
         self._tmp.cleanup()
 
     def test_opens_research_at_four_losses(self):
