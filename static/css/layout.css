@@ -235,7 +235,24 @@ details.fold > summary + * { margin-top: 12px; }
     .mini { gap: 6px; font-size: 14px; }
     .mini-round, .mini-count { flex: none; white-space: nowrap; }
     .mini-pick { flex: 1 1 auto; }
-    .ai-live small { font-size: 11px; }
+    .ai-live {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        width: 100%;
+    }
+    .ai-live small {
+        font-size: 11px;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: normal;
+        max-width: 100%;
+        line-height: 1.35;
+        max-height: calc(1.35em * 2);
+    }
     .top-btn { padding: 4px 8px; font-size: 12px; margin-left: 0; }
     .connection { flex: none; }
     .connection .label { display: none; }
