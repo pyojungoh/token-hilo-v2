@@ -357,8 +357,8 @@ ORCHESTRA_FILE = os.path.join(DATA_DIR, 'orchestra_roster.json')
 LLM_USAGE_FILE = os.path.join(DATA_DIR, 'llm_usage.json')
 # AI 연구: AI 가 가설(규칙)을 내고 서버가 AI 가 안 본 최근 기록으로 검증 → 통과한 규칙만 분석기로 채택
 RESEARCH_ENABLED = _int('RESEARCH_ENABLED', 1)
-RESEARCH_EVERY_MIN = _int('RESEARCH_EVERY_MIN', 30)          # 연구 세션 간격 (분)
-RESEARCH_DAILY_MAX = _int('RESEARCH_DAILY_MAX', 48)          # 하루 최대 연구 세션 수
+RESEARCH_EVERY_MIN = _int('RESEARCH_EVERY_MIN', 360)         # 연구 세션 간격 (분). 30분마다 85판으로는 새 가설이 안 생겨 6시간으로
+RESEARCH_DAILY_MAX = _int('RESEARCH_DAILY_MAX', 4)           # 하루 최대 연구 세션 수 (정기 4회. 연패 긴급 연구는 streak_gate 가 따로 셈)
 RESEARCH_TIMEOUT = _float('RESEARCH_TIMEOUT', 180)           # 연구 답 대기 (초)
 RESEARCH_MIN_CARDS = _int('RESEARCH_MIN_CARDS', 150)         # 이보다 기록이 적으면 연구 안 함
 RESEARCH_DATA_MAX = _int('RESEARCH_DATA_MAX', 6000)          # 검증에 쓰는 최근 회차 수
@@ -392,7 +392,7 @@ STREAK_HOT_WINDOW = _int('STREAK_HOT_WINDOW', 40)
 STREAK_HOT_MIN_N = _int('STREAK_HOT_MIN_N', 12)
 # 4연패면 30분·하루 한도와 상관없이 연구를 한 번 연다. 연구 중에만 쉼. 끝나면(또는 막히면) 바로 다시 친다.
 # 같은 연패에서는 연구를 다시 열지 않는다. 한 번 이기고 연패가 리셋된 뒤에야 다시 연다.
-STREAK_RESEARCH_AT = _int('STREAK_RESEARCH_AT', 4)
+STREAK_RESEARCH_AT = _int('STREAK_RESEARCH_AT', 99)   # 4연패 긴급 연구는 하루 97회(12/9)나 열려 비용·쉼만 늘려 끔. 다시 켜려면 4
 STREAK_RESEARCH_PICTURES = _int('STREAK_RESEARCH_PICTURES', 50)  # 예전 길이 요약용(호환)
 STREAK_RESEARCH_GRAPH = _int('STREAK_RESEARCH_GRAPH', 30)  # 연패 연구가 먼저 보는 색·정/꺽 칸 수
 STREAK_RESEARCH_MAX_SEC = _float('STREAK_RESEARCH_MAX_SEC', 600)  # 이 시간 넘으면 연구 중 멈춘 것으로 보고 참여 재개
