@@ -74,11 +74,20 @@ export function renderAiLive(state) {
         el.innerHTML = '<b>AI 확인 중</b><small>예측이 오면 상태를 보여 줍니다.</small>';
         return;
     }
-    if (!llm.enabled) {
+    // AI 는 셋으로 나뉜다: 감독(연패 시 분석기 재배치 질문) · 연구(규칙 찾기) · 복기(연패 원인).
+    // 감독만 꺼져 있고 연구·복기가 켜져 있으면 'AI 꺼짐'이 아니다.
+    const researchOn = !!p?.research?.status?.enabled;
+    const reviewOn = !!p?.review?.status?.enabled;
+    if (!llm.enabled && !researchOn && !reviewOn) {
         el.innerHTML = `<b class="off">AI 꺼짐</b><small>${esc(llm.reason || '지금은 AI를 부를 수 없습니다')}</small>`;
         return;
     }
-    const how = mobile ? HOW_SHORT : HOW;
+    const parts = [];
+    if (researchOn) parts.push('연구');
+    if (reviewOn) parts.push('복기');
+    if (llm.enabled) parts.push('감독');
+    const onList = parts.join('·');
+    const how = llm.enabled ? (mobile ? HOW_SHORT : HOW) : (mobile ? `${onList} 켜짐` : `${onList} 켜짐 · 감독 질문은 꺼져 있습니다.`);
     const detail = plan || (sense ? (mobile ? sense : `${sense} ${how}`) : how);
     if (work) {
         const tip = mobile ? work : `${work}. ${detail}`;
