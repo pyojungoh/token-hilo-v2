@@ -112,39 +112,138 @@ function easyWhy(n) {
     return '';
 }
 
+// ── 히어로 아래 설명: 문장 대신 칩·막대·점으로 한눈에 ──
+const WIN_LABEL = { '15': '15', '30': '30', '50': '50' };
+const DOM_KO = { RED: '빨강', BLACK: '검정', '정': '정', '꺽': '꺽', mix: '섞임', none: '-' };
+
+function chip(text, cls = '') {
+    return `<span class="hi-chip ${cls}">${text}</span>`;
+}
+
+// 두 값의 비율 막대. a 는 왼쪽(빨강/정), b 는 오른쪽(검정/꺽). dom = 위주.
+function ratioBar(a, b, clsA, clsB, dom, labelA, labelB) {
+    const t = (a || 0) + (b || 0);
+    const pa = t ? Math.round((a / t) * 100) : 50;
+    const domCls = dom === 'mix' || dom === 'none' ? 'mix' : 'dom';
+    return `<div class="hi-bar ${domCls}" title="${labelA} ${(a || 0).toFixed(1)} : ${labelB} ${(b || 0).toFixed(1)}">
+        <i class="${clsA}" style="width:${pa}%"></i><i class="${clsB}" style="width:${100 - pa}%"></i>
+    </div>`;
+}
+
+function lineRows(cl) {
+    if (!cl || !cl.scores) return '';
+    const rows = [];
+    const colorDom = { '15': cl.near, '30': cl.mid, '50': cl.far };
+    const matchDom = { '15': cl.match_near, '30': cl.match_mid, '50': cl.match_far };
+    for (const w of ['15', '30', '50']) {
+        const c = cl.scores[w] || {};
+        const m = (cl.match_scores || {})[w] || {};
+        rows.push(`<div class="hi-line-row">
+            <span class="hi-win">${WIN_LABEL[w]}장</span>
+            ${ratioBar(c.RED, c.BLACK, 'r', 'k', colorDom[w], '빨강', '검정')}
+            <span class="hi-dom ${colorDom[w] === 'RED' ? 'red' : colorDom[w] === 'BLACK' ? 'black' : ''}">${DOM_KO[colorDom[w]] || '-'}</span>
+            ${ratioBar(m['정'], m['꺽'], 'j', 'g', matchDom[w], '정', '꺽')}
+            <span class="hi-dom ${matchDom[w] === '정' ? 'jung' : matchDom[w] === '꺽' ? 'kkeok' : ''}">${DOM_KO[matchDom[w]] || '-'}</span>
+        </div>`);
+    }
+    const pick = cl.pick ? `<span class="hi-arrow">→ ${colorChip(cl.pick)}</span>` : '';
+    return `<div class="hi-section">
+        <div class="hi-head"><span class="hi-ico">▥</span>색 줄 <small>빨강·검정</small> <span class="hi-sep"></span> 정/꺽 줄 <small>정·꺽</small> ${pick}</div>
+        <div class="hi-line-rows">${rows.join('')}</div>
+    </div>`;
+}
+
+function runDots(run, breakAt, color) {
+    const n = Math.max(run || 0, 0);
+    const cap = Math.max(breakAt || 0, n, 1);
+    const cls = color === 'RED' ? 'r' : color === 'BLACK' ? 'k' : '';
+    let dots = '';
+    for (let i = 1; i <= Math.min(cap, 9); i++) {
+        const on = i <= n;
+        const edge = breakAt && i === breakAt ? ' edge' : '';
+        dots += `<i class="hi-dot ${on ? 'on ' + cls : ''}${edge}"></i>`;
+    }
+    if (cap > 9) dots += '<i class="hi-dot more">…</i>';
+    return dots;
+}
+
+function flowSection(n) {
+    const lh = n.line_hold || {};
+    const hasCounts = lh.line_n != null || lh.pong_n != null;
+    const run = lh.run || 0;
+    const breakAt = n.wave?.break_at;
+    const state = n.state_label ? chip(n.state_label, 'state') : '';
+    if (!hasCounts && !run && !state) return '';
+    const stats = hasCounts ? `
+        <div class="hi-stat"><b>${lh.line_n ?? 0}</b><small>최근 줄</small></div>
+        <div class="hi-stat"><b>${lh.pong_n ?? 0}</b><small>퐁당</small></div>` : '';
+    const runBox = run ? `
+        <div class="hi-run">
+            <div class="hi-dots">${runDots(run, breakAt, n.last_color)}</div>
+            <small>지금 줄 <b>${run}</b>개째${breakAt ? ` · 보통 <b>${breakAt}</b>장에서 끊김` : ''}</small>
+        </div>` : '';
+    return `<div class="hi-section">
+        <div class="hi-head"><span class="hi-ico">〰</span>지금 흐름 ${state}</div>
+        <div class="hi-flow">${stats}${runBox}</div>
+    </div>`;
+}
+
+function confGauge(n) {
+    const s = n.confidence?.signals;
+    if (!s) return '';
+    const follow = s.follow ? chip('지금 색 따라감', 'follow') : chip('지금 색 꺾음', 'flip');
+    if (s.method_rate == null) return `${follow} <small class="muted">기록 부족 (${s.method_n || 0}판)</small>`;
+    const hits = Math.round(s.method_rate * s.method_n);
+    const p = Math.round(s.method_rate * 100);
+    const lvl = p >= 55 ? 'good' : p >= 50 ? 'mid' : 'bad';
+    return `${follow}
+        <span class="hi-gauge ${lvl}" title="이 방식 최근 ${s.method_n}판 중 ${hits}판 맞춤"><i style="width:${p}%"></i></span>
+        <small><b>${hits}</b>/${s.method_n}</small>`;
+}
+
+function jokerBadge(jr) {
+    if (!jr) return '';
+    const lv = jr.level || '낮음';
+    const cls = lv === '높음' ? 'high' : lv === '주의' ? 'warn' : 'low';
+    const f = (r) => `${((r || 0) * 100).toFixed(1)}%`;
+    return `<div class="hi-section hi-inline">
+        <div class="hi-head"><span class="hi-ico">🃏</span>조커 ${chip(lv, 'joker ' + cls)}</div>
+        <div class="hi-joker">
+            <span><small>최근 50</small><b>${f(jr.near_rate)}</b></span>
+            <span><small>150</small><b>${f(jr.mid_rate)}</b></span>
+            <span><small>멀리</small><b>${f(jr.far_rate)}</b></span>
+            ${jr.cluster ? chip('뭉침', 'joker warn') : ''}
+        </div>
+    </div>`;
+}
+
 function heroInfo(n, labels, job) {
     if (!n) return '';
     const streak = n.lose_streak || 0;
-    const lines = [];
+    const top = [];
     if (n.skip) {
         const why = (n.skip_info?.reasons || []).slice(0, 1).join('') || '이번 판은 쉼';
-        lines.push(`<b>쉼</b> · ${why} (위 색은 참고)`);
+        top.push(`<div class="hi-row hi-skip">${chip('쉼', 'skip')} <small>${why} (위 색은 참고)</small></div>`);
     }
-    lines.push(`<b>방식</b> · ${easyMethod(n, labels)}`);
-    const confTip = gradeNote(n);
-    if (confTip) lines.push(`<b>확신</b> · ${confTip}`);
-    const tip = easyWhy(n);
-    if (tip) lines.push(tip);
-    const lh = n.line_hold;
-    if (lh && (lh.line_n != null || lh.pong_n != null)) {
-        const run = lh.run ? ` · 지금 줄 ${lh.run}개째` : '';
-        lines.push(`최근 줄 ${lh.line_n ?? 0} · 퐁당 ${lh.pong_n ?? 0}${run}`);
-    }
-    if (n.wave?.break_at != null) {
-        lines.push(`장단이 최근 50판 끊는 길이 · ${n.wave.break_at}장`);
-    }
-    if (n.wide_flow?.why) lines.push(`넓은 흐름 · ${n.wide_flow.why}`);
-    if (n.color_line?.why) lines.push(`색·정꺽 · ${n.color_line.why}`);
-    if (n.joker_risk?.why) {
-        const lv = n.joker_risk.level || '';
-        const mark = lv === '높음' ? '⚠ ' : (lv === '주의' ? '! ' : '');
-        lines.push(`${mark}<b>조커</b> · ${n.joker_risk.why}`);
-    }
-    if (n.state_label) lines.push(`지금 흐름 · ${n.state_label}`);
-    if (streak >= 2) lines.push(`지금 ${streak}연패`);
-    if (job?.name) lines.push(`명령 · ${job.name}`);
-    const html = lines.filter(Boolean).map((t) => `<li>${t}</li>`).join('');
-    return `<ul class="hero-notes easy">${html}</ul>`;
+    const method = chip(easyMethod(n, labels), 'method');
+    const cmd = job?.name ? chip(`명령 · ${job.name}`, 'cmd') : '';
+    const lose = streak >= 2 ? chip(`${streak}연패`, 'lose') : '';
+    top.push(`<div class="hi-row">
+        <span class="hi-label">방식</span>${method}${lose}
+        <span class="hi-label">확신</span>${confGauge(n)}
+        <span class="hi-spacer"></span>${cmd}
+    </div>`);
+    const why = easyWhy(n);
+    const wide = n.wide_flow?.why ? `<div class="hi-note"><span class="hi-ico">◫</span>${n.wide_flow.why}</div>` : '';
+    const reason = why ? `<div class="hi-note hi-why"><span class="hi-ico">💬</span>${why}</div>` : '';
+    return `<div class="hi">
+        ${top.join('')}
+        ${flowSection(n)}
+        ${lineRows(n.color_line)}
+        ${wide}
+        ${jokerBadge(n.joker_risk)}
+        ${reason}
+    </div>`;
 }
 
 function miniJoker(n) {
