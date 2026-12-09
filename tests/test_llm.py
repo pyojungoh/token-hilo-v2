@@ -3,10 +3,18 @@ import os
 import sys
 import tempfile
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import services.prediction.llm_service as svc  # noqa: E402
 from services.prediction.llm_prompt import build_prompt, parse_answer  # noqa: E402
 from services.prediction.llm_report import report  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _enable_llm(monkeypatch):
+    """기본 설정은 LLM_ENABLED=0 이라, 모듈 단위 테스트만 켠다."""
+    monkeypatch.setattr(svc, 'LLM_ENABLED', 1)
 
 
 class FakeTracker:

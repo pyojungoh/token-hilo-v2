@@ -1,7 +1,7 @@
 """예측 화면용 요약: 메인 픽 성적, 방식 자동 전환·후보 방식별 성적, 종합 픽 vs 다수결, 확신도별 성적, 분석기별 승률(지금 상황 포함), 교집합, 히스토리."""
 from config import (
-    BET_RECENT_N, PREDICT_HISTORY_SEND, PREDICT_RECENT_SEND, PREDICT_STATS_RECENT, SWITCH_LOSE_STREAK, SWITCH_MARGIN, SWITCH_METHODS,
-    SWITCH_RECENT,
+    BET_RECENT_N, FINAL_VOTE_RECENT, PREDICT_HISTORY_SEND, PREDICT_RECENT_SEND, PREDICT_STATS_RECENT,
+    SWITCH_LOSE_STREAK, SWITCH_MARGIN, SWITCH_METHODS, SWITCH_RECENT,
 )
 from services.prediction.agreement import agreement
 from services.prediction.analyzers import ANALYZERS
@@ -14,6 +14,57 @@ from services.prediction.stats import summarize
 from services.prediction.switcher import METHODS
 
 GRADES = ('높음', '낮음')
+CAL_GRADES = ('초강', '강', '중', '약')
+
+
+def _grade_bucket(r):
+    """보정표용 등급. ultra 는 초강, 높음→강, 낮음→약."""
+    if r.get('ultra'):
+        return '초강'
+    g = r.get('grade') or (r.get('confidence') or {}).get('grade')
+    if g in CAL_GRADES:
+        return g
+    if g == '높음':
+        return '강'
+    if g == '낮음':
+        return '약'
+    return None
+
+
+def _hit_pack(hits):
+    n = len(hits)
+    h = sum(1 for x in hits if x)
+    return {'n': n, 'hits': h, 'rate': round(h / n, 4) if n else None}
+
+
+def _calibration(colored):
+    """등급·방식·제안 소스별 최근 적중 (창 = FINAL_VOTE_RECENT*4)."""
+    window = FINAL_VOTE_RECENT * 4
+    recent = colored[-window:] if window else colored
+    by_grade = {}
+    for g in CAL_GRADES:
+        hits = [r['pick'] == r['actual'] for r in recent
+                if r.get('pick') in ('RED', 'BLACK') and _grade_bucket(r) == g]
+        by_grade[g] = _hit_pack(hits)
+    by_method = {}
+    for r in recent:
+        m = r.get('method')
+        if not m or r.get('pick') not in ('RED', 'BLACK'):
+            continue
+        by_method.setdefault(m, []).append(r['pick'] == r['actual'])
+    by_method = {m: _hit_pack(hs) for m, hs in sorted(by_method.items())}
+    by_source = {}
+    for r in recent:
+        actual = r.get('actual')
+        if actual not in ('RED', 'BLACK'):
+            continue
+        for p in r.get('proposals') or ():
+            name, pick = p.get('name'), p.get('pick')
+            if not name or pick not in ('RED', 'BLACK'):
+                continue
+            by_source.setdefault(name, []).append(pick == actual)
+    by_source = {n: _hit_pack(hs) for n, hs in sorted(by_source.items())}
+    return {'by_grade': by_grade, 'by_method': by_method, 'by_source': by_source}
 
 
 def _method_stats(colored):
@@ -91,7 +142,7 @@ def _next(nxt):
                                    'lose_streak', 'supervisor_asked', 'regime', 'rhythm', 'streak_response', 'similar',
                                    'flow_watch', 'wide_flow', 'color_line', 'joker_risk', 'wave', 'exact', 'picture_note',
                                    'flow_exit', 'line_hold', 'streak_hot', 'balance_grow', 'balance_opp_line',
-                                   'pong_short_surge')}
+                                   'pong_short_surge', 'proposals', 'final_vote', 'ultra')}
     out['state_label'] = STATES.get(nxt.get('state'))
     out['method_labels'] = METHODS
     out['situation'] = situation_pick(nxt.get('votes'), nxt.get('state'), nxt.get('pick'))
@@ -131,6 +182,7 @@ def build_payload(recs, nxt, past):
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
         'agreement': agreement(colored, ANALYZERS),
+        'calibration': _calibration(colored),
         'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),
         'recent': [{k: r.get(k) for k in ('gameID', 'pick', 'actual', 'hit', 'sim', 'grade', 'skip')}
                    for r in reversed(resolved[-PREDICT_RECENT_SEND:])],

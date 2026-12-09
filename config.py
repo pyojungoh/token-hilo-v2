@@ -201,7 +201,13 @@ SKIP_WINDOW = _int('SKIP_WINDOW', 20)                    # 화면에 보여줄 �
 CONF_NEIGHBORS = _int('CONF_NEIGHBORS', 60)          # 점수가 가장 가까운 과거 회차 몇 개로 볼지
 CONF_PRIOR = _int('CONF_PRIOR', 10)                  # 표본이 적을수록 50% 쪽으로 당김
 
-ENS_INVERT = _int('ENS_INVERT', 1)             # 1 = 계속 틀리는 분석기(승률 ≤ 1-ENS_MIN_RATE)는 반대 색으로 사용
+ENS_INVERT = _int('ENS_INVERT', 0)             # 1 = 계속 틀리는 분석기(승률 ≤ 1-ENS_MIN_RATE)는 반대 색으로 사용
+ENS_PAIR_BONUS = _int('ENS_PAIR_BONUS', 0)     # 1 = 교집합 보너스 사용
+# 메인 픽 가중 투표 (덮어쓰기 사슬 대신)
+FINAL_VOTE_RECENT = _int('FINAL_VOTE_RECENT', 60)
+FINAL_VOTE_DECAY = _float('FINAL_VOTE_DECAY', 0.97)
+FINAL_VOTE_PRIOR = _float('FINAL_VOTE_PRIOR', 8)
+FINAL_VOTE_MIN_N = _int('FINAL_VOTE_MIN_N', 20)
 
 # 방식 자동 전환 (틀리면 최근 잘 맞는 방식으로 바꿈)
 SWITCH_RECENT = _int('SWITCH_RECENT', 20)          # 방식별 최근 성적에 쓰는 회차 수
@@ -272,8 +278,8 @@ LINE_HOLD_RUN = _int('LINE_HOLD_RUN', 3)           # 진행 중 줄이 이만큼
 LINE_HOLD_LOOK = _int('LINE_HOLD_LOOK', 6)         # 최근 끝난 줄 몇 개를 볼지
 LINE_HOLD_MIN_DONE = _int('LINE_HOLD_MIN_DONE', 3)  # 끝난 줄이 이만큼은 있어야 함
 LINE_HOLD_NEED = _int('LINE_HOLD_NEED', 3)         # 그중 2장 이상 줄이 이만큼이면 줄 국면
-TAIL_MIN_N = _int('TAIL_MIN_N', 4)               # 14·15 같은색 규칙 최소 표본
-TAIL_SHARE = _float('TAIL_SHARE', 0.54)          # 이 비율 이상일 때만 정/꺽 규칙을 쓴다
+TAIL_MIN_N = _int('TAIL_MIN_N', 20)              # 14·15 같은색 규칙 최소 표본
+TAIL_SHARE = _float('TAIL_SHARE', 0.60)          # 이 비율 이상일 때만 정/꺽 규칙을 쓴다
 # 나올 픽: 최근 50회 > 최근 100회 > 전체. 오늘 > 어제, 같은 오전/오후 > 다른 쪽.
 RECENT_NEAR = _int('RECENT_NEAR', 50)
 RECENT_MID = _int('RECENT_MID', 100)
@@ -305,7 +311,7 @@ DAY_SHARE = _float('DAY_SHARE', 0.62)
 DAY_MIN_HOURS = _float('DAY_MIN_HOURS', 4.0)     # 이 시간 이상 벌어져 있거나 오전·오후 둘 다
 KST_OFFSET_HOURS = _int('KST_OFFSET_HOURS', 9)
 # 메인 픽으로 고를 수 있는 방식 (다수결·다수결 반대는 비교 표에만 표시)
-SWITCH_METHODS = tuple(os.environ.get('SWITCH_METHODS', 'adaptive,adaptive_rev,best_single,follow,flip,ml').split(','))
+SWITCH_METHODS = tuple(os.environ.get('SWITCH_METHODS', 'adaptive,best_single,ml').split(','))
 
 # AI 모델 (로지스틱 회귀, 회차마다 직전 기록으로 다시 학습)
 ML_WINDOW = _int('ML_WINDOW', 300)          # 학습에 쓰는 최근 회차 수
@@ -318,7 +324,7 @@ ML_TOP_FEATURES = _int('ML_TOP_FEATURES', 5)  # 화면에 보여줄 영향 큰 �
 # Cursor AI 감독. 색을 따로 묻지 않는다. 메인 픽이 SUPERVISOR_STREAK 연패면
 # 최근에 잘 맞는 분석기를 골라 다음 판 색을 바꾸고, AI 에게는 그 분석기 이름만 묻는다.
 CURSOR_API_KEY = os.getenv('CURSOR_API_KEY', '').strip()
-LLM_ENABLED = _int('LLM_ENABLED', 1)              # 0 = 감독 질문 끄기 (승률 표로 고르는 즉시 교체는 유지)
+LLM_ENABLED = _int('LLM_ENABLED', 0)              # 0 = 감독 질문 끄기 (승률 표로 고르는 즉시 교체는 유지)
 LLM_MODEL = os.getenv('LLM_MODEL', 'composer-2.5')
 LLM_EVERY = _int('LLM_EVERY', 3)                  # 예전 주기 픽용. 지금은 쓰지 않는다
 LLM_DAILY_MAX = _int('LLM_DAILY_MAX', 0)          # 0 = 질문 횟수 제한 없음
@@ -381,7 +387,7 @@ LLM_SANDBOX_DIR = os.path.join(DATA_DIR, 'llm_sandbox')   # Cursor AI 작업 폴
 # 연패가 이어지는 동안 메인 픽을 '흐름 기억 픽'(같은 모양 다음에 실제로 나온 쪽)으로 바꾼다
 REVIEW_STREAK = _int('REVIEW_STREAK', 4)
 # 3연패부터는 최근 창에서 제일 잘 맞춘 분석기 색으로 마지막에 덮는다 (종합만 끼우면 더 짐).
-STREAK_HOT_AT = _int('STREAK_HOT_AT', 3)
+STREAK_HOT_AT = _int('STREAK_HOT_AT', 99)
 STREAK_HOT_WINDOW = _int('STREAK_HOT_WINDOW', 40)
 STREAK_HOT_MIN_N = _int('STREAK_HOT_MIN_N', 12)
 # 4연패면 30분·하루 한도와 상관없이 연구를 한 번 연다. 연구 중에만 쉼. 끝나면(또는 막히면) 바로 다시 친다.

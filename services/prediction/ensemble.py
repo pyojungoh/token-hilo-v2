@@ -9,7 +9,7 @@ past 항목: {'state', 'actual', 'votes': {분석기: 색}} (대상 회차 이�
 import math
 
 from config import (
-    ENS_INVERT, ENS_RECENT, ENS_LOOKBACK, ENS_DECAY, ENS_PRIOR, ENS_MIN_RATE, ENS_MIN_N,
+    ENS_INVERT, ENS_PAIR_BONUS, ENS_RECENT, ENS_LOOKBACK, ENS_DECAY, ENS_PRIOR, ENS_MIN_RATE, ENS_MIN_N,
     ENS_PAIR_MIN_RATE, ENS_PAIR_MIN_N,
 )
 from services.prediction.context import opposite
@@ -105,7 +105,7 @@ def combine(votes, state, past, fallback_pick, rates=None):
                      'weight': round(_logit(p), 4), 'inverted': inverted})
     if not used:
         return {'pick': fallback_pick, 'prob': 0.5, 'score': 0.0, 'used': [], 'pair': None, 'fallback': True}
-    pair = _pair_bonus(past, [u for u in used if not u['inverted']])
+    pair = _pair_bonus(past, [u for u in used if not u['inverted']]) if ENS_PAIR_BONUS else None
     score = sum(u['weight'] * SIGN[u['color']] for u in used)
     if pair:
         score += pair['bonus'] * SIGN[pair['color']]

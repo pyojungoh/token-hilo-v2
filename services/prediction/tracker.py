@@ -31,6 +31,7 @@ from services.analysis.regime import sense as sense_regime
 from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
 from services.prediction.confidence import calibrate
 from services.prediction.ensemble import analyzer_rates, combine
+from services.prediction.final_vote import decide as final_vote_decide
 from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade
 from services.prediction.ml_model import predict as ml_predict
@@ -43,7 +44,7 @@ from services.prediction.vote import decide
 from services.prediction.orchestra import (
     load_roster, loss_bursts, play as orchestra_play, played_rate, save_roster, should_ask, weak_roster,
 )
-from services.prediction.recency import judge as recency_judge, pull as recency_pull, stamp_ultra
+from services.prediction.recency import judge as recency_judge, stamp_ultra
 from services.prediction.ride import ride_pick
 from services.prediction import streak_gate
 from services.prediction.balance_grow import decide as balance_grow
@@ -56,11 +57,16 @@ from services.review.shape import direction, shape_of
 from services.storage import prediction_log
 
 NAMES = [name for name, _, _ in ANALYZERS]
-CALC_VERSION = 9   # 종합·전환 계산 방식을 바꾸면 올린다 → 기존 회차의 비교값을 다시 계산
+CALC_VERSION = 10   # 메인 픽을 덮어쓰기 사슬 → 가중 투표로 바꿈
 
 
 def _actual(card):
     return card['color'] if card.get('color') in ('RED', 'BLACK') else 'JOKER'
+
+
+def _propose(out, name, pick, why=''):
+    if pick in ('RED', 'BLACK'):
+        out.append({'name': name, 'pick': pick, 'why': why or ''})
 
 
 def _past_entry(rec):
@@ -71,6 +77,9 @@ def _past_entry(rec):
             'conf_signals': (rec.get('confidence') or {}).get('signals'),
             'conf_score': (rec.get('confidence') or {}).get('score'),
             'pick_method': rec.get('method'),
+            'proposals': [{'name': p.get('name'), 'pick': p.get('pick')}
+                          for p in (rec.get('proposals') or [])
+                          if p.get('name') and p.get('pick') in ('RED', 'BLACK')],
             'last_color': rec.get('last_color'), 'hit': rec.get('hit'),
             'shape_key': (rec.get('shape') or {}).get('key'),
             'method_gap': gap_of((rec.get('final') or {}).get('scores')),
@@ -114,12 +123,17 @@ class PredictionTracker:
         self._latest = None
         self._past = _Past([])
         self._roster = None
+        self._complete = set()  # calc==CALC_VERSION 이고 분석기 빠진 것 없는 회차
 
     def load(self):
         with self._lock:
             self._records = self._store.load()
             self._past = _Past(self._records.values())
             self._roster = load_roster()
+            self._complete = {
+                g for g, r in self._records.items()
+                if r.get('calc') == CALC_VERSION and not (set(NAMES) - {v['name'] for v in r.get('votes') or []})
+            }
 
     @staticmethod
     def _context(target, cards_asc, gids, by_gid):
@@ -169,13 +183,19 @@ class PredictionTracker:
 
     def _fill_missing(self, cards_asc, gids, by_gid):
         """새 분석기 투표나 바뀐 계산 방식이 반영 안 된 기존 회차를 다시 계산 (오래된 회차부터, 직전 기록만 사용).
-        이미 결과가 나온 회차의 메인 픽은 그대로 두고, 결과 전인 회차만 메인 픽을 새로 정한다."""
+        이미 결과가 나온 회차의 메인 픽은 그대로 두고, 결과 전인 회차만 메인 픽을 새로 정한다.
+        calc 이 맞고 분석기가 빠진 게 없는 회차는 _complete 에 넣어 다음부터 건너뛴다."""
         first = gids[0] + PREDICT_MIN_HISTORY
         changed = []
         for g in sorted(self._records):
+            if g in self._complete:
+                continue
             rec = self._records[g]
             missing = set(NAMES) - {v['name'] for v in rec['votes']}
-            if (not missing and rec.get('calc') == CALC_VERSION) or g < first or g > gids[-1] + 1:
+            if not missing and rec.get('calc') == CALC_VERSION:
+                self._complete.add(g)
+                continue
+            if g < first or g > gids[-1] + 1:
                 continue
             ctx = self._context(g, cards_asc, gids, by_gid)
             if missing:
@@ -202,6 +222,8 @@ class PredictionTracker:
                 self._use_final(rec)
             else:
                 rec['grade'] = rec['confidence']['grade']
+            if not (set(NAMES) - {v['name'] for v in rec['votes']}) and rec.get('calc') == CALC_VERSION:
+                self._complete.add(g)
             self._past.add(rec)
             changed.append(rec)
         return changed
@@ -327,126 +349,115 @@ class PredictionTracker:
         rec['pong_short_surge'] = pong_short_surge(surge_window)
 
     def _use_final(self, rec):
-        """메인 픽 = 자동 전환 픽. 2연패면 감독이 고른 분석기 색이 다를 때 그 색.
-        4연패까지 감독이 색을 바꾸지 못했으면 흐름 기억 픽.
-        최근 50·100·오늘·같은 시간대가 다른 색을 가리키면 그쪽으로 당긴다.
-        줄이 쏟아지는 구간의 진행 중 줄은 그 색을 따라간다.
-        하루 종일 같은 패턴이면 그 색을 당긴다.
-        길이까지 같은 그림이 반복되면 그 색이 메인 픽이 된다.
-        퐁당이 방금 긴 줄로 바뀌면 그 진행 중 줄은 지금 색으로 덮는다.
-        15장에서 늘어나는 색 줄이 이어지면 그 색으로 덮는다.
-        반대색이 줄 버릇인데 막 바뀌었으면 그 줄을 탄다.
-        짧은 퐁당이 갑자기 길어지면 지금 색으로 줄을 끊어 대비한다.
-        줄이 이어지는 날인데 지금 줄도 이미 길면 꺾지 않고 지금 색으로 덮는다.
-        장단·같은그림이 지금 줄과 반대 색이면 꺾지 않고 지금 색을 탄다.
-        30장으로 넓혀 예전은 긴 줄인데 최근 15장이 짧은 줄·퐁당이면 지금 색을 탄다.
-        색 줄·정/꺽 줄을 15·30·50으로 보고, 둘이 같으면 그 색, 한쪽만 말하면 그쪽, 다르면 색 줄을 탄다.
-        끝규칙(15장 끝 2·3장)은 장단·같은그림·흐름전환 뒤에 남겨 덮이지 않게 한다."""
-        c = rec['confidence']
+        """메인 픽 = 소스별 제안의 가중 투표. 덮어쓰기 사슬은 쓰지 않는다."""
+        proposals = []
+        past = self._past.before(rec['gameID'])
+        fin = rec.get('final') or {}
+        fallback = fin.get('pick')
+        _propose(proposals, 'switch', fallback, fin.get('reason') or '')
+
         iv = rec.get('intervene') if REVIEW_INTERVENE else None
-        pick = iv['pick'] if iv else rec['final']['pick']
-        method = 'intervene' if iv else 'switch'
         if not rec.get('sim'):
             ai = rec.get('supervisor_ai') or {}
-            sup = supervise(rec, self._past.before(rec['gameID']), NAMES, ai.get('analyzers'))
+            sup = supervise(rec, past, NAMES, ai.get('analyzers'))
             if sup and ai.get('reason') and ai.get('analyzers'):
                 sup['reason'] = f"{sup['reason']} — {ai['reason']}"
             rec['supervisor'] = sup
-            if sup and sup['changed']:
-                pick, method = sup['pick'], 'supervise'
-        orch = orchestra_play(rec.get('votes') or [], self._past.before(rec['gameID']),
+            if sup and sup.get('changed'):
+                _propose(proposals, 'supervise', sup.get('pick'), (sup.get('reason') or ''))
+        orch = orchestra_play(rec.get('votes') or [], past,
                               None if rec.get('sim') else self._roster, LABELS)
         rec['orchestra'] = orch
         if orch and orch.get('pick') in ('RED', 'BLACK'):
-            pick, method = orch['pick'], 'orchestra'
-        if iv and (rec.get('lose_streak') or 0) >= REVIEW_STREAK:
-            pick, method = iv['pick'], 'intervene'
-        pick, method = recency_pull(pick, method, rec.get('recency'))
-        pick, method = self._apply_regime(rec, pick, method)
-        ridden = ride_pick(rec.get('shape'), rec.get('last_color'), pick)
+            _propose(proposals, 'orchestra', orch['pick'], orch.get('why') or '')
+        if iv and iv.get('pick') in ('RED', 'BLACK'):
+            _propose(proposals, 'intervene', iv['pick'], iv.get('reason') or '')
+
+        recent = rec.get('recency') or {}
+        if recent.get('pick') in ('RED', 'BLACK'):
+            _propose(proposals, 'recent', recent['pick'], recent.get('why') or '')
+
+        reg_pick, regime_method = self._apply_regime(rec, fallback, 'switch')
+        if regime_method in ('picture', 'run'):
+            _propose(proposals, regime_method, reg_pick, (rec.get('regime') or {}).get('why') or '')
+
+        ridden = ride_pick(rec.get('shape'), rec.get('last_color'), fallback if fallback in ('RED', 'BLACK') else 'RED')
         if ridden:
-            pick, method = ridden['pick'], 'ride'
             rec['ride'] = ridden
-        pick, method = self._apply_rhythm(rec, pick, method)
+            _propose(proposals, 'ride', ridden.get('pick'), ridden.get('reason') or '')
+
+        rhythm_pick, rhythm_method = self._apply_rhythm(rec, fallback, 'switch')
+        if rhythm_method == 'rhythm':
+            _propose(proposals, 'rhythm', rhythm_pick, (rec.get('rhythm') or {}).get('why') or '')
+
         research_color = next((v.get('color') for v in rec.get('votes') or []
                                 if v.get('name') == 'ai_research' and v.get('color') in ('RED', 'BLACK')), None)
         resp = streak_response(rec.get('lose_streak') or 0, research_color, iv)
         if resp:
-            pick, method = resp['pick'], resp['method']
             rec['streak_response'] = resp
+            _propose(proposals, resp.get('method') or 'research', resp.get('pick'), resp.get('reason') or '')
+
         similar = rec.get('similar') or {}
-        if similar.get('pick') in ('RED', 'BLACK'):
-            pick, method = similar['pick'], 'similar'
+        _propose(proposals, 'similar', similar.get('pick'), similar.get('why') or '')
+
         flow = flow_decide(rec.get('flow_watch'), rec.get('votes'), LABELS)
         rec['flow_watch'] = flow
-        if flow.get('use') and flow.get('pick') in ('RED', 'BLACK'):
-            pick, method = flow['pick'], 'flow'
+        if flow.get('use'):
+            _propose(proposals, 'flow', flow.get('pick'), flow.get('why') or '')
+
         wave = rec.get('wave') or {}
-        if wave.get('pick') in ('RED', 'BLACK'):
-            pick, method = wave['pick'], 'wave'
-        pick, method, ultra = stamp_ultra(pick, method, rec.get('recency'))
+        _propose(proposals, 'wave', wave.get('pick'), wave.get('why') or '')
+
         exact = rec.get('exact') or {}
-        chunk = (rec.get('wave') or {}).get('chunk') and pick in ('RED', 'BLACK')
-        if exact.get('pick') in ('RED', 'BLACK') and not (chunk and exact['pick'] != pick):
-            kept = ultra and exact['pick'] == pick
-            pick, method = exact['pick'], 'exact'
-            ultra = exact.get('ultra', True) or kept
-        # 내가 적은 그림은 같은그림 뒤에 덮는다 (직접 확인한 메모).
+        _propose(proposals, 'exact', exact.get('pick'), exact.get('why') or '')
+
         note = rec.get('picture_note') or {}
-        if note.get('pick') in ('RED', 'BLACK'):
-            pick, method = note['pick'], 'picture_note'
-            ultra = False
+        _propose(proposals, 'picture_note', note.get('pick'), note.get('why') or '')
+
         shift = rec.get('flow_exit') or {}
-        if shift.get('pick') in ('RED', 'BLACK'):
-            pick, method = shift['pick'], 'flow_exit'
-        # 끝규칙(2·3장)은 장단·같은그림·흐름전환 뒤에 남겨, 말한 색이 덮이지 않게 한다.
+        _propose(proposals, 'flow_exit', shift.get('pick'), shift.get('why') or '')
+
         tail = rec.get('tail') or {}
-        if tail.get('pick') in ('RED', 'BLACK'):
-            pick, method = tail['pick'], 'tail'
-            ultra = False
-        # 3연패부터는 최근 잘 맞춘 분석기 색으로 마지막에 덮어, 꺾기만 이어지지 않게 한다.
-        hot = streak_hot(rec.get('lose_streak') or 0, rec.get('votes') or [],
-                         self._past.before(rec['gameID']), LABELS)
+        _propose(proposals, 'tail', tail.get('pick'), tail.get('reason') or '')
+
+        hot = streak_hot(rec.get('lose_streak') or 0, rec.get('votes') or [], past, LABELS)
         rec['streak_hot'] = hot
-        if hot and hot.get('pick') in ('RED', 'BLACK'):
-            pick, method = hot['pick'], 'streak_hot'
-            ultra = False
-        # 늘어나는 색 줄이 이어지면 반대색 픽을 덮어, 기울기를 따라간다.
+        if hot:
+            _propose(proposals, 'streak_hot', hot.get('pick'), hot.get('why') or '')
+
         grow = rec.get('balance_grow') or {}
-        if grow.get('pick') in ('RED', 'BLACK'):
-            pick, method = grow['pick'], 'balance_grow'
-            ultra = False
-        # 반대색이 줄 버릇인데 막 바뀌었으면 한 장만 보고 되돌리지 않고 그 줄을 탄다.
+        _propose(proposals, 'balance_grow', grow.get('pick'), grow.get('why') or '')
         opp = rec.get('balance_opp_line') or {}
-        if opp.get('pick') in ('RED', 'BLACK'):
-            pick, method = opp['pick'], 'balance_opp_line'
-            ultra = False
-        # 짧게 가던 퐁당이 갑자기 길어지면 지금 색으로 줄을 끊어 대비한다.
+        _propose(proposals, 'balance_opp_line', opp.get('pick'), opp.get('why') or '')
         surge = rec.get('pong_short_surge') or {}
-        if surge.get('pick') in ('RED', 'BLACK'):
-            pick, method = surge['pick'], 'pong_short_surge'
-            ultra = False
-        # 줄이 이어지는 날인데 지금 줄도 이미 길면, 꺾는 픽을 지금 색으로 덮는다.
+        _propose(proposals, 'pong_short_surge', surge.get('pick'), surge.get('why') or '')
         hold = rec.get('line_hold') or {}
-        if hold.get('pick') in ('RED', 'BLACK'):
-            pick, method = hold['pick'], 'line_hold'
-            ultra = False
-        # 장단·같은그림이 지금 줄을 꺾으면 그 말은 무시하고 지금 색을 탄다.
-        last = rec.get('last_color')
-        if method in ('wave', 'exact') and last in ('RED', 'BLACK') and pick != last:
-            pick = last
-            ultra = False
-        # 예전 15장은 긴 줄인데 최근 15장이 짧은 줄·퐁당이면 지금 색을 탄다.
+        _propose(proposals, 'line_hold', hold.get('pick'), hold.get('why') or '')
         wide = rec.get('wide_flow') or {}
-        if wide.get('pick') in ('RED', 'BLACK'):
-            pick, method = wide['pick'], 'wide_flow'
-            ultra = False
-        # 색 줄·정/꺽 줄 위주를 조합해 탄다.
+        _propose(proposals, 'wide_flow', wide.get('pick'), wide.get('why') or '')
         lines = rec.get('color_line') or {}
-        if lines.get('pick') in ('RED', 'BLACK'):
-            pick, method = lines['pick'], 'color_line'
-            ultra = False
-        c = main_grade(pick, method, rec.get('last_color'), self._past.before(rec['gameID']))
+        _propose(proposals, 'color_line', lines.get('pick'), lines.get('why') or '')
+
+        rec['proposals'] = proposals
+        voted = final_vote_decide(proposals, past, fallback)
+        pick, method = voted.get('pick'), voted.get('method') or 'switch'
+        rec['final_vote'] = {
+            'weights': voted.get('weights') or {},
+            'score': voted.get('score'),
+            'used': voted.get('used') or [],
+        }
+
+        # ultra: exact·recency(day) 가 최종 method 일 때만
+        ultra = False
+        if method == 'exact' and exact.get('ultra') and exact.get('pick') == pick:
+            ultra = True
+        elif method in ('recent', 'day') and recent.get('ultra') and recent.get('pick') == pick:
+            ultra = True
+            if method == 'recent':
+                _, method, ultra = stamp_ultra(pick, method, recent)
+        rec['ultra'] = bool(ultra)
+
+        c = main_grade(pick, method, rec.get('last_color'), past)
         rec['confidence'] = c
         rec['skip_info'] = decide_skip(
             rec['votes'], rec['adaptive'], c, self._past.before_all(rec['gameID']),

@@ -23,13 +23,17 @@ def test_keeps_method_when_winning():
     assert f['method'] == 'adaptive' and '유지' in f['reason']
 
 
-def test_switches_after_lose_streak():
+def test_switches_after_lose_streak(monkeypatch):
+    import services.prediction.switcher as sw
+    monkeypatch.setattr(sw, 'SWITCH_METHODS', ('adaptive', 'best_single', 'follow', 'ml'))
     f = choose(candidates('RED', 'BLACK', None, 'RED'), _past([True] * 5 + [False] * 3))
     assert f['method'] != 'adaptive' and '연패' in f['reason']
 
 
-def test_does_not_switch_to_own_opposite():
+def test_does_not_switch_to_own_opposite(monkeypatch):
     # 종합이 3연패라 종합반대가 더 맞아 보여도, 그 반대로는 갈아타지 않는다.
+    import services.prediction.switcher as sw
+    monkeypatch.setattr(sw, 'SWITCH_METHODS', ('adaptive', 'adaptive_rev', 'best_single', 'ml'))
     past = []
     for _ in range(3):
         cands = candidates('BLACK', 'BLACK', 'BLACK', 'BLACK')
@@ -46,7 +50,9 @@ def test_majority_never_chosen():
     assert f['scores']['majority']['p'] > 0.7     # 성적은 계속 계산
 
 
-def test_inverts_always_wrong_analyzer():
+def test_inverts_always_wrong_analyzer(monkeypatch):
+    import services.prediction.ensemble as ens
+    monkeypatch.setattr(ens, 'ENS_INVERT', 1)
     past = [{'state': 'pong', 'actual': 'RED', 'votes': {'w': 'BLACK'}} for _ in range(40)]
     r = combine([{'name': 'w', 'color': 'BLACK'}], 'pong', past, 'BLACK')
     assert r['pick'] == 'RED' and r['used'][0]['inverted'] is True

@@ -12,13 +12,19 @@ def _episode(start, outcome):
 
 
 def test_same_tail_color_repeats_as_kkeok_kkeok():
-    seq = []
-    for k in range(6):
-        seq += _episode(1000 + k * 40, True)
-    seq += _episode(1000 + 6 * 40, False)
-    got = judge(seq)
-    assert got['pair'] == '꺽꺽' and got['pick'] == 'BLACK'
-    assert '15장 끝 같은색 2장' in got['reason']
+    import services.prediction.tail_rule as tr
+    old_n, old_s = tr.TAIL_MIN_N, tr.TAIL_SHARE
+    tr.TAIL_MIN_N, tr.TAIL_SHARE = 4, 0.54
+    try:
+        seq = []
+        for k in range(6):
+            seq += _episode(1000 + k * 40, True)
+        seq += _episode(1000 + 6 * 40, False)
+        got = judge(seq)
+        assert got['pair'] == '꺽꺽' and got['pick'] == 'BLACK'
+        assert '15장 끝 같은색 2장' in got['reason']
+    finally:
+        tr.TAIL_MIN_N, tr.TAIL_SHARE = old_n, old_s
 
 
 def test_no_rule_without_a_two_or_three_tail():

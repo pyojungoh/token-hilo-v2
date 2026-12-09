@@ -24,19 +24,23 @@ class StreakHotTest(unittest.TestCase):
         self.assertIsNone(decide(2, [{'name': 'a', 'color': 'RED'}], past_hits('a', [True] * 20)))
 
     def test_picks_hottest(self):
-        past = past_hits('good', [True] * 16) + past_hits('bad', [False] * 16)
-        # interleave so both have history; rebuild properly
-        past = []
-        for i in range(20):
-            past.append({
-                'actual': 'RED',
-                'votes': {'good': 'RED', 'bad': 'BLACK'},
-            })
-        votes = [{'name': 'good', 'color': 'BLACK'}, {'name': 'bad', 'color': 'RED'}]
-        got = decide(3, votes, past, {'good': '좋은애', 'bad': '나쁜애'})
-        self.assertEqual(got['pick'], 'BLACK')
-        self.assertEqual(got['name'], 'good')
-        self.assertIn('연패', got['why'])
+        import services.prediction.streak_hot as sh
+        old = sh.STREAK_HOT_AT
+        sh.STREAK_HOT_AT = 3
+        try:
+            past = []
+            for i in range(20):
+                past.append({
+                    'actual': 'RED',
+                    'votes': {'good': 'RED', 'bad': 'BLACK'},
+                })
+            votes = [{'name': 'good', 'color': 'BLACK'}, {'name': 'bad', 'color': 'RED'}]
+            got = decide(3, votes, past, {'good': '좋은애', 'bad': '나쁜애'})
+            self.assertEqual(got['pick'], 'BLACK')
+            self.assertEqual(got['name'], 'good')
+            self.assertIn('연패', got['why'])
+        finally:
+            sh.STREAK_HOT_AT = old
 
 
 if __name__ == '__main__':

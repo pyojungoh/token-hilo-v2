@@ -202,6 +202,32 @@ function gradesHtml(m, n) {
     return `<div class="caption">확신 등급별 적중률</div><div class="pd-grades">${cards}</div>`;
 }
 
+function calRateClass(rate) {
+    if (rate == null) return '';
+    if (rate < 0.5) return 'cal-low';
+    if (rate >= 0.55) return 'cal-high';
+    return '';
+}
+
+function calibrationHtml(cal) {
+    if (!cal) return '';
+    const rows = [];
+    const push = (kind, name, pack) => {
+        if (!pack || !pack.n) return;
+        const cls = calRateClass(pack.rate);
+        rows.push(`<tr class="${cls}"><td>${kind}</td><td>${name}</td><td>${pack.hits}/${pack.n}</td><td>${pct(pack.rate)}</td></tr>`);
+    };
+    for (const [g, pack] of Object.entries(cal.by_grade || {})) push('등급', g, pack);
+    for (const [m, pack] of Object.entries(cal.by_method || {})) push('방식', m, pack);
+    for (const [s, pack] of Object.entries(cal.by_source || {})) push('제안', s, pack);
+    if (!rows.length) return '';
+    return `<div class="caption">보정표 <small class="muted">최근 구간 적중 · 50% 미만 회색 · 55% 이상 굵게</small></div>
+        <div class="cal-wrap"><table class="cal-table">
+            <thead><tr><th>구분</th><th>이름</th><th>맞힌 수</th><th>비율</th></tr></thead>
+            <tbody>${rows.join('')}</tbody>
+        </table></div>`;
+}
+
 function recentHtml(recent) {
     return recent.map((r) => {
         const mark = r.skip ? '쉼' : r.hit == null ? '-' : r.hit ? 'O' : 'X';
@@ -252,6 +278,7 @@ export function renderPrediction(state) {
         streakEl.className = `mini-streak${cur?.kind === 'win' ? ' win' : cur?.kind === 'lose' ? ' lose' : ''}`;
     }
     document.getElementById('pd-stats').innerHTML = `${statsHtml(p.final, p.live, p.skipped)}
+        ${calibrationHtml(p.calibration)}
         <div class="caption">최근 결과 <small class="muted">왼쪽 = 최신</small></div>
         <div class="pd-recent">${recentHtml(p.recent)}</div>
         ${gradesHtml(p.methods, p.next)}

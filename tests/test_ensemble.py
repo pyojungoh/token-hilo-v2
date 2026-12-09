@@ -19,7 +19,9 @@ def _past(n, state='pong'):
     return out
 
 
-def test_uses_only_favorable_analyzers():
+def test_uses_only_favorable_analyzers(monkeypatch):
+    import services.prediction.ensemble as ens
+    monkeypatch.setattr(ens, 'ENS_INVERT', 1)
     votes = [{'name': 'a', 'color': 'RED'}, {'name': 'b', 'color': 'BLACK'}, {'name': 'c', 'color': 'BLACK'}]
     r = combine(votes, 'pong', _past(40), 'BLACK')
     assert r['pick'] == 'RED'                     # 다수결이면 블랙이지만 유리한 a + 뒤집은 b 사용, 반반인 c 제외

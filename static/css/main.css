@@ -346,3 +346,11 @@
 .sources .ok { color: var(--jung); }
 .sources .bad { color: var(--red); }
 .sources .off { color: var(--muted); }
+
+/* 보정표 */
+.cal-wrap { overflow-x: auto; margin: 6px 0 12px; border: 1px solid var(--line); border-radius: 6px; }
+.cal-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cal-table th, .cal-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.cal-table thead th { color: var(--muted); font-weight: normal; background: var(--panel-2, #131821); }
+.cal-table tr.cal-low td { color: var(--muted); }
+.cal-table tr.cal-high td { font-weight: bold; }
