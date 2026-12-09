@@ -35,5 +35,18 @@ export function fillStrip(el, items, style) {
     }
     const cols = columns(items);
     el.innerHTML = `<div class="jk-inner">${cols.map((c, i) => colHtml(c, i, style)).join('')}</div>`;
+    anchorBottomLeft(el);
     return cols.filter((c) => !c.gap).length;
+}
+
+// 그릴 때마다 맨 왼쪽(최신)·맨 아래(열 밑 개수)가 먼저 보이게 스크롤을 맞춘다.
+// 긴 줄이 상자보다 높으면 위가 아니라 바닥이 보여야 흐름을 읽기 쉽다.
+export function anchorBottomLeft(el) {
+    if (!el) return;
+    const go = () => {
+        el.scrollLeft = 0;
+        el.scrollTop = el.scrollHeight;
+    };
+    go();
+    requestAnimationFrame(go);
 }
