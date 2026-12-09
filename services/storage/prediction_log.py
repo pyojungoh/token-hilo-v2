@@ -104,27 +104,12 @@ def load():
     with _lock:
         picks, pick_lines = _read_last_by_gid(PREDICTION_LOG_FILE)
         votes, vote_lines = _read_last_by_gid(ANALYZER_VOTES_FILE)
+        # compaction은 중복 줄만 제거하고 레코드 내용은 그대로 둔다.
+        # 슬림 저장은 새로 append 하는 줄(vote_record)에만 적용한다.
         if pick_lines > len(picks) and picks:
             _rewrite(PREDICTION_LOG_FILE, picks)
         if vote_lines > len(votes) and votes:
-            # 예전 두꺼운 줄도 읽은 뒤, 저장 형식으로 다시 써 줄인다
-            slim = {}
-            for gid, vr in votes.items():
-                late = set(vr.get('late') or [])
-                fake = {
-                    'gameID': gid,
-                    'actual': vr.get('actual'),
-                    'votes': [{'name': n, 'color': c, 'late': n in late}
-                              for n, c in (vr.get('votes') or {}).items()],
-                    'calc': vr.get('calc'),
-                    'last_color': vr.get('last_color'),
-                    'candidates': vr.get('candidates'),
-                    'final': vr.get('final'),
-                    'proposals': vr.get('proposals'),
-                }
-                slim[gid] = vote_record(fake)
-            _rewrite(ANALYZER_VOTES_FILE, slim)
-            votes = slim
+            _rewrite(ANALYZER_VOTES_FILE, votes)
     out = {}
     for gid, p in picks.items():
         vr = votes.get(gid, {})

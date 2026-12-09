@@ -5,7 +5,7 @@
 import threading
 import time
 
-from config import PREDICT_HISTORY_MAX, PREDICT_HISTORY_SEND
+from config import PREDICT_BACKFILL, PREDICT_HISTORY_MAX, PREDICT_HISTORY_SEND
 from core.realtime import socketio
 from services.orchestra.jobs import from_context
 from services.prediction.llm_report import report
@@ -22,6 +22,7 @@ review = ReviewService(judge=research.judge)
 _state = None
 _wake = threading.Event()
 _worker_started = False
+_backfill_started = False
 
 
 def _llm_report():
@@ -125,19 +126,49 @@ def _worker():
             continue
 
 
+def _backfill_old(cards_snapshot):
+    """시작 직후 가벼운 sync 다음에, 과거 회차 보정을 200개씩 백그라운드로 돌린다."""
+    started = time.time()
+    filled = 0
+    while True:
+        cards = _state.cards_ascending() if _state else cards_snapshot
+        if not cards:
+            break
+        try:
+            n = tracker.sync(cards, fill_limit=200)
+            filled += n
+        except Exception as e:
+            print(f'[prediction] 과거 회차 보정 오류: {e}', flush=True)
+            break
+        if not tracker.fill_more():
+            break
+        time.sleep(0)
+    print(f'[prediction] 과거 회차 보정 완료 ({filled}회차, {time.time() - started:.1f}초)',
+          flush=True)
+
+
 def attach(state):
-    global _state, _worker_started
+    global _state, _worker_started, _backfill_started
     _state = state
     tracker.load()
     llm.seed(tracker.llm_answers())
     # 재시작 때 연구 문에 묶여 있으면 바로 풀어 배팅부터 한다.
     streak_gate.force_idle()
     started = time.time()
-    tracker.sync(state.cards_ascending())
-    review.refresh(tracker.review_records(), state.cards_ascending(), on_update=_emit)
-    print(f'[prediction] 준비 완료 ({time.time() - started:.1f}초)')
+    cards = state.cards_ascending()
+    # 첫 sync: 전체 카드로 옛 calc 스탬프 + 다음 픽만. 무거운 재계산(fill_limit=0)은 안 한다.
+    # 최근 PREDICT_BACKFILL 창의 재계산은 아래 백그라운드가 200개씩 한다.
+    tracker.sync(cards, fill_limit=0)
+    review.refresh(tracker.review_records(), cards, on_update=_emit)
+    print(f'[prediction] 준비 완료 ({time.time() - started:.1f}초)', flush=True)
     status = llm.status()
-    print(f"[prediction] Cursor AI: {'켜짐' if status['enabled'] else '꺼짐 (' + status['reason'] + ')'}")
+    print(f"[prediction] Cursor AI: {'켜짐' if status['enabled'] else '꺼짐 (' + status['reason'] + ')'}",
+          flush=True)
+
+    if not _backfill_started and cards:
+        _backfill_started = True
+        threading.Thread(target=_backfill_old, args=(list(cards),),
+                         name='prediction-backfill', daemon=True).start()
 
     if not _worker_started:
         _worker_started = True

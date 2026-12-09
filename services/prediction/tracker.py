@@ -124,6 +124,11 @@ class PredictionTracker:
         self._past = _Past([])
         self._roster = None
         self._complete = set()  # calc==CALC_VERSION 이고 분석기 빠진 것 없는 회차
+        self._last_fill_more = False
+
+    def fill_more(self):
+        """직전 sync 의 _fill_missing 이 더 남았으면 True."""
+        return bool(self._last_fill_more)
 
     def load(self):
         with self._lock:
@@ -134,6 +139,7 @@ class PredictionTracker:
                 g for g, r in self._records.items()
                 if r.get('calc') == CALC_VERSION and not (set(NAMES) - {v['name'] for v in r.get('votes') or []})
             }
+            self._last_fill_more = False
 
     @staticmethod
     def _context(target, cards_asc, gids, by_gid):
@@ -181,22 +187,35 @@ class PredictionTracker:
         rec['skip_info'], rec['skip'] = streak_gate.force_skip(rec['skip_info'])
         rec['calc'] = CALC_VERSION
 
-    def _fill_missing(self, cards_asc, gids, by_gid):
-        """새 분석기 투표나 바뀐 계산 방식이 반영 안 된 기존 회차를 다시 계산 (오래된 회차부터, 직전 기록만 사용).
+    def _fill_missing(self, cards_asc, gids, by_gid, limit=None):
+        """새 분석기 투표나 바뀐 계산 방식이 반영 안 된 기존 회차를 다시 계산.
         이미 결과가 나온 회차의 메인 픽은 그대로 두고, 결과 전인 회차만 메인 픽을 새로 정한다.
-        calc 이 맞고 분석기가 빠진 게 없는 회차는 _complete 에 넣어 다음부터 건너뛴다."""
+        분석기가 빠지지 않았는데 calc 만 오래된 회차는, 최근 PREDICT_BACKFILL 밖이면
+        재계산 없이 calc 표시만 올리고 건너뛴다.
+        limit 이 있으면 무거운 재계산을 그 개수만큼만 하고 (changed, more) 를 돌려준다."""
         first = gids[0] + PREDICT_MIN_HISTORY
+        recent_from = gids[-1] - PREDICT_BACKFILL
         changed = []
+        heavy = 0
+        more = False
         for g in sorted(self._records):
             if g in self._complete:
                 continue
             rec = self._records[g]
-            missing = set(NAMES) - {v['name'] for v in rec['votes']}
+            missing = set(NAMES) - {v['name'] for v in (rec.get('votes') or [])}
             if not missing and rec.get('calc') == CALC_VERSION:
                 self._complete.add(g)
                 continue
             if g < first or g > gids[-1] + 1:
                 continue
+            # 투표는 있는데 calc 만 구버전이면, 오래된 회차는 표시만 맞춘다.
+            if not missing and rec.get('calc') != CALC_VERSION and g < recent_from:
+                rec['calc'] = CALC_VERSION
+                self._complete.add(g)
+                continue
+            if limit is not None and heavy >= limit:
+                more = True
+                break
             ctx = self._context(g, cards_asc, gids, by_gid)
             if missing:
                 rec['votes'] = rec['votes'] + [dict(v, late=True) for v in run_all(ctx, missing)]
@@ -221,12 +240,13 @@ class PredictionTracker:
                 self._attach_balance_grow(rec, cards_asc, gids)
                 self._use_final(rec)
             else:
-                rec['grade'] = rec['confidence']['grade']
+                rec['grade'] = (rec.get('confidence') or {}).get('grade') or rec.get('grade')
             if not (set(NAMES) - {v['name'] for v in rec['votes']}) and rec.get('calc') == CALC_VERSION:
                 self._complete.add(g)
             self._past.add(rec)
             changed.append(rec)
-        return changed
+            heavy += 1
+        return changed, more
 
     def _make(self, target, cards_asc, gids, by_gid, sim):
         ctx = self._context(target, cards_asc, gids, by_gid)
@@ -499,16 +519,23 @@ class PredictionTracker:
         self._past.add(rec)
         streak_gate.on_resolved(rec.get('hit'), rec.get('skip'))
 
-    def sync(self, cards_asc):
-        """빠진 값 채우기 → 판정 대기 중인 예측 판정 → 예측 없는 최근 회차 재현 → 다음 회차 예측."""
+    def sync(self, cards_asc, fill_limit=None):
+        """빠진 값 채우기 → 판정 대기 중인 예측 판정 → 예측 없는 최근 회차 재현 → 다음 회차 예측.
+        fill_limit 이 있으면 _fill_missing 무거운 재계산만 그 개수만큼 한다."""
         if not cards_asc:
+            self._last_fill_more = False
             return 0
         gids = [c['gameID'] for c in cards_asc]
         by_gid = {c['gameID']: c for c in cards_asc}
         with self._lock:
             # 연패 연구가 자리를 바꾸면 파일을 다시 읽어 지휘에 바로 쓴다.
             self._roster = load_roster() or self._roster
-            changed = self._fill_missing(cards_asc, gids, by_gid) if len(gids) > PREDICT_MIN_HISTORY else []
+            if len(gids) > PREDICT_MIN_HISTORY:
+                filled, more = self._fill_missing(cards_asc, gids, by_gid, limit=fill_limit)
+                self._last_fill_more = more
+            else:
+                filled, self._last_fill_more = [], False
+            changed = list(filled)
             for g, rec in self._records.items():
                 if rec.get('actual') is None and g in by_gid:
                     self._resolve(rec, by_gid[g])
@@ -545,6 +572,11 @@ class PredictionTracker:
                           (pending.get('balance_grow') or {}).get('why'),
                           (pending.get('balance_opp_line') or {}).get('why'),
                           (pending.get('pong_short_surge') or {}).get('why'))
+                # 디스크에서 불러온 다음 픽에는 adaptive 등이 없을 수 있다. 다시 채운 뒤 덮는다.
+                ctx = self._context(nxt, cards_asc, gids, by_gid)
+                if not pending.get('votes'):
+                    pending['votes'] = run_all(ctx)
+                self._decisions(pending, ctx)
                 self._attach_recency(pending, cards_asc, gids)
                 self._attach_regime(pending, cards_asc, gids)
                 self._attach_rhythm(pending, cards_asc, gids)
