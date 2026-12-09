@@ -1,17 +1,21 @@
-"""규칙 검증: 기록을 학습 구간(AI 가 본 앞부분)과 검증 구간(AI 가 안 본 최근 부분)으로 나눠 적중률을 잰다.
-통과 = 학습·검증 모두 적용 횟수와 적중률이 기준 이상이고, 검증 구간 결과가 우연일 확률(p)이 낮을 때."""
+"""규칙 검증: 기록을 학습 구간과 검증 A·B(시간 순 절반)로 나눠 적중률을 잰다.
+통과 = 학습·검증 A·B 모두 기준 이상이고, A·B 차이가 크지 않으며, 합산 p(가설 수 보정)가 낮을 때."""
 from math import comb
 
 from config import (
-    RESEARCH_MAX_P, RESEARCH_MIN_TEST_N, RESEARCH_MIN_TEST_RATE, RESEARCH_MIN_TRAIN_N, RESEARCH_MIN_TRAIN_RATE,
-    RESEARCH_TEST_SHARE,
+    RESEARCH_MAX_P, RESEARCH_MAX_TEST_GAP, RESEARCH_MIN_TEST_N_HALF, RESEARCH_MIN_TEST_RATE,
+    RESEARCH_MIN_TRAIN_N, RESEARCH_MIN_TRAIN_RATE, RESEARCH_TEST_SHARE,
 )
 from services.research.rules import describe, matches, normalize, predict
 
 
 def split(rows):
+    """학습 / 검증A / 검증B. 검증 구간을 시간 순으로 앞·뒤 절반."""
     cut = int(len(rows) * (1 - RESEARCH_TEST_SHARE))
-    return rows[:cut], rows[cut:]
+    train = rows[:cut]
+    test = rows[cut:]
+    mid = len(test) // 2
+    return train, test[:mid], test[mid:]
 
 
 def score(rule, rows):
@@ -34,18 +38,36 @@ def p_value(hits, n):
     return round(sum(comb(n, k) for k in range(hits, n + 1)) / 2 ** n, 4)
 
 
-def verdict(train, test, p):
+def _merge(a, b):
+    n = a['n'] + b['n']
+    hits = a['hits'] + b['hits']
+    return {'n': n, 'hits': hits, 'rate': round(hits / n, 4) if n else None}
+
+
+def verdict(train, test_a, test_b, test, p, n_hyp=1):
     if train['n'] < RESEARCH_MIN_TRAIN_N:
         return False, f"학습 구간 적용 {train['n']}회 — {RESEARCH_MIN_TRAIN_N}회 미만"
-    if train['rate'] < RESEARCH_MIN_TRAIN_RATE:
+    if (train['rate'] or 0) < RESEARCH_MIN_TRAIN_RATE:
         return False, f"학습 구간 적중률 {train['rate']:.1%} — 기준 {RESEARCH_MIN_TRAIN_RATE:.0%} 미달"
-    if test['n'] < RESEARCH_MIN_TEST_N:
-        return False, f"검증 구간 적용 {test['n']}회 — {RESEARCH_MIN_TEST_N}회 미만"
-    if test['rate'] < RESEARCH_MIN_TEST_RATE:
-        return False, f"검증 구간 적중률 {test['rate']:.1%} — 기준 {RESEARCH_MIN_TEST_RATE:.0%} 미달 (AI 가 안 본 기록에서 재현 안 됨)"
-    if p > RESEARCH_MAX_P:
-        return False, f"검증 구간 우연일 확률 {p:.0%} — 기준 {RESEARCH_MAX_P:.0%} 초과"
-    return True, '통과 — 채택'
+    if test_a['n'] < RESEARCH_MIN_TEST_N_HALF:
+        return False, f"검증 A 적용 {test_a['n']}회 — {RESEARCH_MIN_TEST_N_HALF}회 미만"
+    if (test_a['rate'] or 0) < RESEARCH_MIN_TEST_RATE:
+        return False, f"검증 A 적중률 {test_a['rate']:.1%} — 기준 {RESEARCH_MIN_TEST_RATE:.0%} 미달"
+    if test_b['n'] < RESEARCH_MIN_TEST_N_HALF:
+        return False, f"검증 B 적용 {test_b['n']}회 — {RESEARCH_MIN_TEST_N_HALF}회 미만"
+    if (test_b['rate'] or 0) < RESEARCH_MIN_TEST_RATE:
+        return False, f"검증 B 적중률 {test_b['rate']:.1%} — 기준 {RESEARCH_MIN_TEST_RATE:.0%} 미달"
+    gap = abs((test_a['rate'] or 0) - (test_b['rate'] or 0))
+    if gap > RESEARCH_MAX_TEST_GAP:
+        return False, f"검증 A·B 적중률 차이 {gap:.0%} — 기준 {RESEARCH_MAX_TEST_GAP:.0%} 초과 (한쪽 구간에서만 맞음)"
+    hyp = max(1, int(n_hyp or 1))
+    raw_p = 1.0 if p is None else float(p)
+    p_adj = min(1.0, raw_p * hyp)
+    if p_adj > RESEARCH_MAX_P:
+        return False, (
+            f"검증 합산 우연일 확률(가설 {hyp}개 보정) {p_adj:.0%} — 기준 {RESEARCH_MAX_P:.0%} 초과"
+        )
+    return True, '통과 — 채택(그림자)'
 
 
 def probe(raw, train_rows):
@@ -60,9 +82,26 @@ def probe(raw, train_rows):
             'early': score(rule, train_rows[:half]), 'late': score(rule, train_rows[half:])}
 
 
-def evaluate(rule, rows):
-    train_rows, test_rows = split(rows)
-    train, test = score(rule, train_rows), score(rule, test_rows)
+def evaluate(rule, rows, n_hyp=1):
+    train_rows, a_rows, b_rows = split(rows)
+    train = score(rule, train_rows)
+    test_a = score(rule, a_rows)
+    test_b = score(rule, b_rows)
+    test = _merge(test_a, test_b)
     p = p_value(test['hits'], test['n'])
-    ok, why = verdict(train, test, p)
-    return {'train': train, 'test': test, 'p': p, 'passed': ok, 'verdict': why}
+    hyp = max(1, int(n_hyp or 1))
+    p_adj = round(min(1.0, (1.0 if p is None else float(p)) * hyp), 4)
+    ok, why = verdict(train, test_a, test_b, test, p, n_hyp=hyp)
+    return {
+        'train': train,
+        'test_a': test_a,
+        'test_b': test_b,
+        'test': test,
+        'p': p,
+        'p_a': p_value(test_a['hits'], test_a['n']),
+        'p_b': p_value(test_b['hits'], test_b['n']),
+        'p_adj': p_adj,
+        'n_hyp': hyp,
+        'passed': ok,
+        'verdict': why,
+    }

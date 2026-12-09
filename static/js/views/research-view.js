@@ -9,16 +9,27 @@ function statusHtml(st, total) {
     const next = st.busy ? '<b>지금 연구 중… (2단계, 1~3분)</b>' : `다음 자동 연구 ${timeText(st.next_at)}`;
     const err = st.error ? ` · <span class="pd-lose">${esc(st.error)}</span>` : '';
     return `<p class="small">상태 <b class="pd-win">켜짐</b> · ${next} · ${st.every_min}분마다 · 오늘 ${st.used_today}/${st.daily_max}회 · 누적 ${total}회${err}
-        <button type="button" class="rs-run" ${st.busy ? 'disabled' : ''}>지금 연구 시키기</button></p>`;
+        <button type="button" class="rs-run" ${st.busy ? 'disabled' : ''}>지금 연구 시키기</button></p>
+        <p class="muted small">검증: A·B 두 구간 각 60%+, p≤0.01(가설 수 보정), 그림자 60판 55%+ 후 투표</p>`;
+}
+
+function ruleStatus(r) {
+    const st = r.status || 'shadow';
+    if (st === 'active') return '<span class="pd-win">활성</span>';
+    const live = r.live || {};
+    const n = live.n || 0;
+    const rate = live.rate == null ? '-' : pct(live.rate);
+    return `<span class="muted">그림자 (${n}/60, ${rate})</span>`;
 }
 
 function activeHtml(active, retired) {
     const rows = active.map((r) => `<tr><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.idea)}</div></td>
-        <td class="small">${esc(r.desc)}</td><td>${score(r.test)}</td><td>${score(r.live)}</td><td class="small">${timeText(r.adopted_at)}</td></tr>`).join('');
-    const table = active.length ? `<table class="ll-table"><thead><tr><th>채택 규칙</th><th>조건 → 예측</th><th>검증 구간</th><th>채택 후 실전</th><th>채택 시각</th></tr></thead>
+        <td class="small">${esc(r.desc)}</td><td class="small">${ruleStatus(r)}</td>
+        <td>${score(r.test)}</td><td>${score(r.live)}</td><td class="small">${timeText(r.adopted_at)}</td></tr>`).join('');
+    const table = active.length ? `<table class="ll-table"><thead><tr><th>채택 규칙</th><th>조건 → 예측</th><th>상태</th><th>검증 구간</th><th>채택 후 실전</th><th>채택 시각</th></tr></thead>
         <tbody>${rows}</tbody></table>` : '<p class="muted small">채택된 규칙 없음 — 검증을 통과한 가설이 아직 없습니다</p>';
     const gone = retired.length ? `<details><summary class="muted small">퇴출된 규칙 ${retired.length}개</summary>
-        ${retired.map((r) => `<p class="small">${esc(r.name)}: ${esc(r.desc)} — <span class="pd-lose">${esc(r.retired_why)}</span></p>`).join('')}</details>` : '';
+        ${retired.map((r) => `<p class="small">${esc(r.name)}: ${esc(r.desc)} — <span class="pd-lose">퇴출 · ${esc(r.retired_why)}</span></p>`).join('')}</details>` : '';
     return table + gone;
 }
 
@@ -28,7 +39,8 @@ function hypHtml(h) {
     const badge = h.adopted ? '<span class="ll-status ok">채택</span>' : '<span class="ll-status bad">탈락</span>';
     return `<li class="small">${badge} <b>${esc(h.rule.name)}</b> — ${esc(h.desc)}
         <div class="muted">${esc(h.rule.idea)}</div>
-        <div>학습 구간 ${score(r.train)} · 검증 구간 ${score(r.test)} · 우연일 확률 ${pct(r.p)} → ${esc(r.verdict)}</div></li>`;
+        <div>학습 ${score(r.train)} · 검증A ${score(r.test_a || r.test)} · 검증B ${score(r.test_b || r.test)}
+            · p ${pct(r.p)}${r.p_adj != null ? ` (보정 ${pct(r.p_adj)})` : ''} → ${esc(r.verdict)}</div></li>`;
 }
 
 function probesHtml(s) {
@@ -105,7 +117,7 @@ export function renderResearch(state) {
     el.innerHTML = `${statusHtml(r.status, r.total_sessions)}
         <p class="muted small">1단계: AI 가 오래된 기록(학습 구간)을 보고 세어 볼 조건을 요청하면 서버가 학습 구간에서만 세어 돌려줍니다.
             2단계: AI 가 그 결과로 최종 규칙을 내면, 서버가 AI 가 못 본 최근 기록(검증 구간)으로 채점합니다.
-            검증에서도 맞아야 채택되고, 채택 이후 회차부터 'AI 연구 규칙' 분석기로 투표합니다. 실전 성적이 50% 아래로 떨어지면 지금은 빼지만, 나중에 같은 조건이 다시 통과하면 다시 넣습니다.
+            검증 A·B 두 구간에서 각각 맞아야 채택되고, 채택 뒤 60판 그림자(55%+)를 통과한 뒤에만 투표합니다. 승격 후 실전이 50% 아래로 떨어지면 뺍니다.
             줄·퐁당·모양 반복을 한 종류로 몰지 않습니다.</p>
         <div class="caption">채택된 규칙</div>${activeHtml(r.active, r.retired)}
         <div class="caption">연구 기록</div>

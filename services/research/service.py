@@ -12,8 +12,9 @@ from datetime import date
 
 from config import (
     RESEARCH_DAILY_MAX, RESEARCH_DATA_MAX, RESEARCH_ENABLED, RESEARCH_EVERY_MIN, RESEARCH_FEATURE_CARDS,
-    RESEARCH_JOURNAL_SEND, RESEARCH_LIVE_CHECK_N, RESEARCH_LIVE_MIN_RATE, RESEARCH_LOG_FILE, RESEARCH_MIN_CARDS,
-    RESEARCH_TIMEOUT, RESEARCH_USAGE_FILE,
+    RESEARCH_JOURNAL_SEND, RESEARCH_LIVE_CHECK_N, RESEARCH_LIVE_MIN_RATE, RESEARCH_LOG_FILE, RESEARCH_MAX_PROBES,
+    RESEARCH_MAX_RULES, RESEARCH_MIN_CARDS, RESEARCH_SHADOW_MIN_RATE, RESEARCH_SHADOW_N, RESEARCH_TIMEOUT,
+    RESEARCH_USAGE_FILE,
 )
 from services.prediction import llm_client
 from services.research.backtest import evaluate, probe, score, split
@@ -77,7 +78,7 @@ class ResearchService:
                 'error': self._error}
 
     def refresh_live(self, cards_asc):
-        """채택 규칙의 실전(채택 회차 이후) 성적 갱신 + 기준 미달 퇴출."""
+        """그림자 성적 → 승격/퇴출, 승격 뒤 실전 성적 → 퇴출."""
         active = self._registry.active()
         if not active or not cards_asc:
             return {}
@@ -85,13 +86,27 @@ class ResearchService:
         gids = [c['gameID'] for c in cards_asc]
         idx = next((i for i, g in enumerate(gids) if g > first), len(gids))
         rows = build_rows(cards_asc[max(0, idx - RESEARCH_FEATURE_CARDS):])
-        live, retire = {}, {}
+        latest = cards_asc[-1]['gameID']
+        live, retire, promote = {}, {}, {}
         for r in active:
-            s = score(r, [x for x in rows if x['gameID'] > r['adopted_gid']])
+            status = r.get('status') or 'shadow'
+            if status == 'shadow':
+                s = score(r, [x for x in rows if x['gameID'] > r['adopted_gid']])
+                live[r['id']] = s
+                if s['n'] >= RESEARCH_SHADOW_N:
+                    if s['rate'] is not None and s['rate'] >= RESEARCH_SHADOW_MIN_RATE:
+                        promote[r['id']] = {'live': s, 'promoted_gid': latest}
+                    else:
+                        retire[r['id']] = '그림자 60판 55% 미달'
+                continue
+            start = r.get('promoted_gid') or r['adopted_gid']
+            s = score(r, [x for x in rows if x['gameID'] > start])
             live[r['id']] = s
-            if s['n'] >= RESEARCH_LIVE_CHECK_N and s['rate'] < RESEARCH_LIVE_MIN_RATE:
-                retire[r['id']] = f"실전 {s['hits']}/{s['n']} ({s['rate']:.0%}) — 기준 {RESEARCH_LIVE_MIN_RATE:.0%} 미달"
-        self._registry.update_live(live, retire)
+            if s['n'] >= RESEARCH_LIVE_CHECK_N and (s['rate'] or 0) < RESEARCH_LIVE_MIN_RATE:
+                retire[r['id']] = (
+                    f"실전 {s['hits']}/{s['n']} ({s['rate']:.0%}) — 기준 {RESEARCH_LIVE_MIN_RATE:.0%} 미달"
+                )
+        self._registry.update_live(live, retire, promote)
         if retire:
             self._just_retired = retire
         return retire
@@ -149,20 +164,36 @@ class ResearchService:
         cards = list(cards_asc[-RESEARCH_DATA_MAX:])
         rows = build_rows(cards)
         started = time.time()
-        return [self._judge(raw, i, rows, started, cards[-1]['gameID'], prefix) for i, raw in enumerate(raws)]
+        n_hyp = max(RESEARCH_MAX_PROBES + RESEARCH_MAX_RULES, len(raws))
+        return [self._judge(raw, i, rows, started, cards[-1]['gameID'], prefix, n_hyp=n_hyp)
+                for i, raw in enumerate(raws)]
 
-    def _judge(self, raw, i, rows, started, latest_gid, prefix='r'):
+    def _judge(self, raw, i, rows, started, latest_gid, prefix='r', n_hyp=None):
         try:
             rule = normalize(raw)
         except ValueError as e:
             return {'raw': raw, 'error': str(e)}
-        res = evaluate(rule, rows)
+        hyp_n = n_hyp if n_hyp is not None else (RESEARCH_MAX_PROBES + RESEARCH_MAX_RULES)
+        res = evaluate(rule, rows, n_hyp=hyp_n)
         hyp = {'rule': rule, 'desc': describe(rule), 'result': res, 'adopted': False}
         if self._tested(rule):
             res.update(passed=False, verdict='이미 켜져 있는 규칙 — 같은 조건을 또 넣지 않음')
         elif res['passed']:
-            self._registry.adopt(dict(rule, id=f'{prefix}{int(started)}_{i}', adopted_gid=latest_gid, adopted_at=time.time(),
-                                      train=res['train'], test=res['test'], p=res['p'], live={'n': 0, 'hits': 0, 'rate': None}))
+            self._registry.adopt(dict(
+                rule,
+                id=f'{prefix}{int(started)}_{i}',
+                adopted_gid=latest_gid,
+                adopted_at=time.time(),
+                status='shadow',
+                train=res['train'],
+                test=res['test'],
+                test_a=res.get('test_a'),
+                test_b=res.get('test_b'),
+                p=res['p'],
+                p_adj=res.get('p_adj'),
+                n_hyp=res.get('n_hyp'),
+                live={'n': 0, 'hits': 0, 'rate': None},
+            ))
             hyp['adopted'] = True
         return hyp
 
@@ -230,9 +261,11 @@ class ResearchService:
         entry = {'at': started, 'latest_gid': cards[-1]['gameID'], 'urgent': bool(urgent)}
         try:
             rows = build_rows(cards)
-            train, test = split(rows)
-            entry.update(train_n=len(train), test_n=len(test),
-                         test_from=test[0]['gameID'] if test else None, test_to=test[-1]['gameID'] if test else None)
+            train, test_a, test_b = split(rows)
+            test_n = len(test_a) + len(test_b)
+            entry.update(train_n=len(train), test_n=test_n,
+                         test_from=test_a[0]['gameID'] if test_a else (test_b[0]['gameID'] if test_b else None),
+                         test_to=(test_b[-1]['gameID'] if test_b else (test_a[-1]['gameID'] if test_a else None)))
             ctx = (summarize(train), list(self._sessions)[-RESEARCH_JOURNAL_SEND:], self._registry.active(),
                    self._rates_text())
             prompt1 = build_probe_prompt(*ctx, brief)
@@ -245,9 +278,12 @@ class ResearchService:
             text2, ms2 = self._ask(prompt2)
             entry.update(prompt=prompt2, answer=(text2 or '')[:3000], ms=(ms1 or 0) + (ms2 or 0))
             observation, next_idea, raws, strategy, raw_seats = parse(text2)
+            n_hyp = max(RESEARCH_MAX_PROBES + RESEARCH_MAX_RULES, len(probes) + len(raws))
+            entry['n_hyp'] = n_hyp
             entry.update(status='ok', observation=observation, next_idea=next_idea, plain=parse_plain(text2),
                          strategy=strategy,
-                         hypotheses=[self._judge(raw, i, rows, started, cards[-1]['gameID']) for i, raw in enumerate(raws)])
+                         hypotheses=[self._judge(raw, i, rows, started, cards[-1]['gameID'], n_hyp=n_hyp)
+                                     for i, raw in enumerate(raws)])
             if urgent:
                 self._apply_urgent_seats(raw_seats, strategy, cards[-1]['gameID'], entry, cards=cards)
             self._error = None

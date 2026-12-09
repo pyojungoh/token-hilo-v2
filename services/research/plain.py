@@ -1,6 +1,6 @@
 """AI 연구 결과를 쉬운 말로: 규칙 조건(기호·약어 없이, 순서는 옛날 → 최근)과 판정 결과를 한 문장씩."""
 from config import (
-    RESEARCH_MAX_P, RESEARCH_MIN_TEST_N, RESEARCH_MIN_TEST_RATE, RESEARCH_MIN_TRAIN_N, RESEARCH_MIN_TRAIN_RATE,
+    RESEARCH_MAX_P, RESEARCH_MIN_TEST_N_HALF, RESEARCH_MIN_TEST_RATE, RESEARCH_MIN_TRAIN_N, RESEARCH_MIN_TRAIN_RATE,
 )
 from services.research.rules import PHASE_TEXT
 
@@ -80,19 +80,21 @@ def result_text(h):
         return 'AI 가 규칙 형식을 잘못 써서 시험하지 못함'
     r = h['result']
     tr, te = r['train'], r['test']
+    ta, tb = r.get('test_a') or te, r.get('test_b') or te
     if h.get('adopted'):
-        return f"통과 — AI 가 못 본 최근 기록에서도 {_pct(te['rate'])} 맞아서 지금부터 예측에 사용"
+        return f"통과 — AI 가 못 본 최근 기록에서도 {_pct(te['rate'])} 맞아서 그림자로 60판 지켜본 뒤 예측에 사용"
     if '이미 켜져' in r['verdict']:
         return '지금 켜져 있는 규칙과 같은 조건이라 또 넣지 않음'
     if tr['n'] < RESEARCH_MIN_TRAIN_N:
         return f"과거 기록에 이런 경우가 {tr['n']}번뿐이라 판단할 수 없음 ({RESEARCH_MIN_TRAIN_N}번 이상 필요)"
-    if tr['rate'] < RESEARCH_MIN_TRAIN_RATE:
+    if (tr['rate'] or 0) < RESEARCH_MIN_TRAIN_RATE:
         return f"과거 기록에서 {_pct(tr['rate'])}만 맞음 — 반반(50%)과 별 차이 없음 ({RESEARCH_MIN_TRAIN_RATE:.0%} 이상 필요)"
-    if te['n'] < RESEARCH_MIN_TEST_N:
-        return f"과거엔 {_pct(tr['rate'])} 맞았지만, AI 가 못 본 최근 기록엔 이런 경우가 {te['n']}번뿐이라 확인 못 함"
-    if te['rate'] < RESEARCH_MIN_TEST_RATE:
+    if ta['n'] < RESEARCH_MIN_TEST_N_HALF or tb['n'] < RESEARCH_MIN_TEST_N_HALF:
+        return f"과거엔 {_pct(tr['rate'])} 맞았지만, AI 가 못 본 최근 기록(앞·뒤)에 이런 경우가 적어 확인 못 함"
+    if (ta['rate'] or 0) < RESEARCH_MIN_TEST_RATE or (tb['rate'] or 0) < RESEARCH_MIN_TEST_RATE:
         return f"과거엔 {_pct(tr['rate'])} 맞았지만 AI 가 못 본 최근 기록에선 {_pct(te['rate'])} — 우연이었던 것으로 판단"
-    if r['p'] > RESEARCH_MAX_P:
+    p_use = r.get('p_adj', r.get('p', 1))
+    if p_use > RESEARCH_MAX_P:
         return f"최근 기록에서 {_pct(te['rate'])} 맞았지만 횟수({te['n']}번)가 적어 우연일 수 있음"
     return r['verdict']
 
