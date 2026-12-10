@@ -2,6 +2,7 @@
 규칙(표차·확률 임계)이 아니라 실적으로만 강/중/하를 붙인다.
 묶음 = 방식 · 투표 표차 · 퐁당 구간."""
 from config import (
+    DEEP_COLD_MAX, DEEP_COLD_WIN,
     GRADE_HYST, GRADE_MIN_N, GRADE_PONG_HIGH, GRADE_PONG_LOW, GRADE_REBOUND_STRONG, GRADE_STRONG, GRADE_WEAK, GRADE_WINDOW,
 )
 from services.analysis.segments import runs
@@ -134,6 +135,20 @@ def _why(rate, n, method, margin, pong, level):
     return f'{name} · 표차 {margin} · {pong_ko} 묶음, 최근 {n}판 {pct}'
 
 
+def _recent_winrate(past, n):
+    """최근 n판 메인픽 승률. 표본 부족이면 None."""
+    hits = []
+    for p in reversed(past or ()):
+        if not _eligible(p):
+            continue
+        hits.append(1 if p.get('hit') else 0)
+        if len(hits) >= n:
+            break
+    if len(hits) < n:
+        return None
+    return sum(hits) / len(hits)
+
+
 def _in_rebound(rec):
     """3·4연패 중인 판. 과거 데이터상 다음 적중이 54~55%로 반등하는 구간(전·후반 검증됨)."""
     return (rec.get('lose_streak') or 0) in (3, 4)
@@ -154,6 +169,12 @@ def grade(rec, past):
             g = '강' if r_s >= GRADE_REBOUND_STRONG else '중'
             return {'grade': g, 'rate': round(r_s, 4), 'n': n_s, 'key': 'rebound34',
                     'why': f'{rec.get("lose_streak")}연패 반등 묶음, 최근 {n_s}판 {r_s * 100:.1f}%'}
+
+    # 깊은 바닥 반등: 최근 DEEP_COLD_WIN판 승률이 바닥이면 다음 픽이 ~53%로 반등 (전·후반 검증)
+    wr = _recent_winrate(past, DEEP_COLD_WIN)
+    if wr is not None and wr < DEEP_COLD_MAX:
+        return {'grade': '강', 'rate': round(wr, 4), 'n': DEEP_COLD_WIN, 'key': 'deepcold',
+                'why': f'최근 {DEEP_COLD_WIN}판 {wr * 100:.0f}% 바닥 — 반등 자리 (과거 ~53%)'}
 
     rate, n = _collect(past, lambda p: bucket_key(p) == full, GRADE_WINDOW)
     used_key, level = full, 'full'
