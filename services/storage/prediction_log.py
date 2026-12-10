@@ -64,6 +64,12 @@ def pick_record(rec):
     if pw.get('alt') is not None:
         out['pong_alt'] = pw.get('alt')
         out['pong_pick'] = pw.get('pick')
+    fw = rec.get('flow_watch_sim') or {}
+    if fw.get('fp'):
+        out['flow_fp'] = fw.get('fp')
+        out['flow_n'] = fw.get('n')
+        out['flow_share'] = fw.get('share')
+        out['flow_pick'] = fw.get('pick')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}

@@ -192,6 +192,13 @@ GRADE_HYST = _float('GRADE_HYST', 0.02)
 GRADE_PONG_HIGH = _float('GRADE_PONG_HIGH', 0.6)  # 직전 20장 끝난 구간 중 1짜리(퐁당) 비율
 GRADE_PONG_LOW = _float('GRADE_PONG_LOW', 0.3)
 PONG_WATCH_MIN = _int('PONG_WATCH_MIN', 6)   # 긴 퐁당 감시(시험용): 번갈아 이만큼 나오면 꺾기를 기록만 한다
+# 지문 대비 감시(시험용, 기록만). 최근 끝난 줄 K개+현재 줄이 최근 LOOKBACK 안에서 MIN_N번 이상 나오고 SHARE 이상 쏠리면 그쪽
+FLOW_K = _int('FLOW_K', 4)
+FLOW_CAP = _int('FLOW_CAP', 5)
+FLOW_WIN = _int('FLOW_WIN', 60)
+FLOW_LOOKBACK = _int('FLOW_LOOKBACK', 300)
+FLOW_MIN_N = _int('FLOW_MIN_N', 5)
+FLOW_SHARE = _float('FLOW_SHARE', 0.75)
 # 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
 CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)

@@ -85,6 +85,10 @@ def build_rows(records_asc):
         pong_alt = pw.get('alt', r.get('pong_alt'))
         pong_pick = pw.get('pick', r.get('pong_pick'))
         pong_hit = (pong_pick == r.get('actual')) if (pong_pick and r.get('actual') in ('RED', 'BLACK')) else None
+        fw = r.get('flow_watch_sim') or {}
+        flow_pick = fw.get('pick', r.get('flow_pick'))
+        flow_n = fw.get('n', r.get('flow_n'))
+        flow_hit = (flow_pick == r.get('actual')) if (flow_pick and r.get('actual') in ('RED', 'BLACK')) else None
         rows.append({
             'gameID': r['gameID'],
             'pick': r.get('pick'),
@@ -110,6 +114,9 @@ def build_rows(records_asc):
             'pong_alt': pong_alt,
             'pong_pick': pong_pick,
             'pong_hit': pong_hit,
+            'flow_pick': flow_pick,
+            'flow_n': flow_n,
+            'flow_hit': flow_hit,
             'votes': _vote_cells(r),
         })
     rows.reverse()

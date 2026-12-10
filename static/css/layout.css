@@ -385,8 +385,8 @@ details.fold > summary + * { margin-top: 12px; }
 @media (max-width: 640px) {
     .ph-wrap:not(.full) .ph-sec { display: none; }
     .ph-wrap:not(.full) .ph-table { font-size: 11px; }
-    .ph-wrap:not(.full) .ph-table th, .ph-wrap:not(.full) .ph-table td { padding: 4px 3px; }
-    .ph-wrap:not(.full) .ph-c { padding: 1px 4px; }
+    .ph-wrap:not(.full) .ph-table th, .ph-wrap:not(.full) .ph-table td { padding: 3px 2px; }
+    .ph-wrap:not(.full) .ph-c { padding: 1px 3px; }
     .ph-wrap:not(.full) .ph-ox { margin-left: 1px; }
     .ph-wrap:not(.full) .gid-full { display: none; }
     .ph-wrap:not(.full) .gid-short { display: inline; }
