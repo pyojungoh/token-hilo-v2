@@ -14,9 +14,10 @@ def _fixed_thresholds(monkeypatch):
     monkeypatch.setattr(_gc, 'GRADE_MIN_N', 50)
     monkeypatch.setattr(_gc, 'GRADE_STRONG', 0.55)
     monkeypatch.setattr(_gc, 'GRADE_WEAK', 0.45)
+    monkeypatch.setattr(_gc, 'GRADE_REBOUND_STRONG', 0.53)
 
 
-def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_prev=None, pong20=None):
+def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_prev=None, pong20=None, lose_streak=None):
     return {
         'method': method,
         'pick_method': method,
@@ -25,6 +26,7 @@ def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_pre
         'actual': actual,
         'grade': grade_prev,
         'pong20': pong20,
+        'lose_streak': lose_streak,
     }
 
 
@@ -56,14 +58,14 @@ def test_pong_fallback_before_method_only():
     got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}, 'pong20': 0.7}, past)
     assert got['key'] == 'color_line|P'
     assert got['n'] == 60
-    assert got['grade'] == '강'
+    assert got['grade'] == '중'
     assert '퐁당많음' in got['why']
 
 
 def test_strong_when_bucket_hot():
     past = [_row(hit=False) for _ in range(130)] + [_row(hit=True) for _ in range(170)]
     got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past)
-    assert got['grade'] == '강'
+    assert got['grade'] == '중'
     assert got['n'] == 300
     assert got['rate'] == round(170 / 300, 4)
 
@@ -71,7 +73,7 @@ def test_strong_when_bucket_hot():
 def test_weak_when_bucket_cold():
     past = [_row(hit=True) for _ in range(130)] + [_row(hit=False) for _ in range(170)]
     got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past)
-    assert got['grade'] == '하'
+    assert got['grade'] == '중'
     assert got['rate'] == round(130 / 300, 4)
 
 
@@ -92,24 +94,24 @@ def test_method_fallback():
     )
     past = sparse + wide
     got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}, 'pong20': 0.7}, past)
-    assert got['grade'] == '강'
+    assert got['grade'] == '중'
     assert got['n'] == 60
     assert got['key'] == 'color_line'
     assert got['rate'] == round(35 / 60, 4)
 
 
-def test_hysteresis():
-    past_keep = [_row(hit=False) for _ in range(138)] + [_row(hit=True) for _ in range(162)]
-    past_keep[-1]['grade'] = '강'
-    keep = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past_keep)
-    assert abs(keep['rate'] - 0.54) < 1e-9
-    assert keep['grade'] == '강'
+def test_rebound_grade():
+    # 3·4연패 반등 자리에서만 강: 과거 반등 승률 54%(>=0.53) → 강, 50% → 중
+    rec = {'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}, 'lose_streak': 4}
+    hot = [_row(hit=True, lose_streak=3) for _ in range(162)] + [_row(hit=False, lose_streak=3) for _ in range(138)]
+    got = grade(rec, hot)
+    assert got['key'] == 'rebound34'
+    assert got['grade'] == '강'
 
-    past_drop = [_row(hit=False) for _ in range(144)] + [_row(hit=True) for _ in range(156)]
-    past_drop[-1]['grade'] = '강'
-    drop = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past_drop)
-    assert abs(drop['rate'] - 0.52) < 1e-9
-    assert drop['grade'] == '중'
+    coin = [_row(hit=True, lose_streak=4) for _ in range(150)] + [_row(hit=False, lose_streak=4) for _ in range(150)]
+    got2 = grade(rec, coin)
+    assert got2['key'] == 'rebound34'
+    assert got2['grade'] == '중'
 
 
 def test_joker_excluded():

@@ -188,6 +188,7 @@ GRADE_WINDOW = _int('GRADE_WINDOW', 300)
 GRADE_MIN_N = _int('GRADE_MIN_N', 120)   # 강/하 판정에 필요한 최소 표본. 적으면 우연이라 중 유지 → 강 남발 방지
 GRADE_STRONG = _float('GRADE_STRONG', 0.56)
 GRADE_WEAK = _float('GRADE_WEAK', 0.45)
+GRADE_REBOUND_STRONG = _float('GRADE_REBOUND_STRONG', 0.53)  # 3·4연패 반등 자리에서만 강 (검증된 엣지 ~54%)
 GRADE_HYST = _float('GRADE_HYST', 0.02)
 GRADE_PONG_HIGH = _float('GRADE_PONG_HIGH', 0.6)  # 직전 20장 끝난 구간 중 1짜리(퐁당) 비율
 GRADE_PONG_LOW = _float('GRADE_PONG_LOW', 0.3)

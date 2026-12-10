@@ -2,7 +2,7 @@
 규칙(표차·확률 임계)이 아니라 실적으로만 강/중/하를 붙인다.
 묶음 = 방식 · 투표 표차 · 퐁당 구간."""
 from config import (
-    GRADE_HYST, GRADE_MIN_N, GRADE_PONG_HIGH, GRADE_PONG_LOW, GRADE_STRONG, GRADE_WEAK, GRADE_WINDOW,
+    GRADE_HYST, GRADE_MIN_N, GRADE_PONG_HIGH, GRADE_PONG_LOW, GRADE_REBOUND_STRONG, GRADE_STRONG, GRADE_WEAK, GRADE_WINDOW,
 )
 from services.analysis.segments import runs
 
@@ -151,9 +151,7 @@ def grade(rec, past):
     if _in_rebound(rec):
         r_s, n_s = _collect(past, lambda p: (p.get('lose_streak') or 0) in (3, 4), GRADE_WINDOW)
         if n_s >= GRADE_MIN_N and r_s is not None:
-            prev = (past[-1].get('grade') if past else None)
-            g = '강' if r_s >= GRADE_STRONG else ('하' if r_s <= GRADE_WEAK else '중')
-            g = _apply_hyst(g, r_s, prev)
+            g = '강' if r_s >= GRADE_REBOUND_STRONG else '중'
             return {'grade': g, 'rate': round(r_s, 4), 'n': n_s, 'key': 'rebound34',
                     'why': f'{rec.get("lose_streak")}연패 반등 묶음, 최근 {n_s}판 {r_s * 100:.1f}%'}
 
@@ -166,8 +164,9 @@ def grade(rec, past):
         rate, n = _collect(past, lambda p: _method(p) == method, GRADE_WINDOW)
         used_key, level = method, 'method'
 
-    prev = (past[-1].get('grade') if past else None)
-
+    # 정직한 등급: 3·4연패 반등(검증된 엣지) 밖에서는 강/하를 주지 않는다.
+    # 버킷 최근 승률이 0.56을 넘어도 그 우위가 미래로 안 이어지므로(동전→50% 회귀),
+    # 강을 주면 실제 적중 50%인데 확신만 높아진다. 그래서 반등 밖은 항상 중.
     if n < GRADE_MIN_N or rate is None:
         return {
             'grade': '중',
@@ -176,18 +175,10 @@ def grade(rec, past):
             'key': used_key,
             'why': f'표본 부족 ({n}판)',
         }
-
-    if rate >= GRADE_STRONG:
-        g = '강'
-    elif rate <= GRADE_WEAK:
-        g = '하'
-    else:
-        g = '중'
-    g = _apply_hyst(g, rate, prev)
     return {
-        'grade': g,
+        'grade': '중',
         'rate': round(rate, 4),
         'n': n,
         'key': used_key,
-        'why': _why(rate, n, method, margin, pong, level),
+        'why': _why(rate, n, method, margin, pong, level) + ' · 검증된 엣지 아님 → 중',
     }
