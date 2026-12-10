@@ -231,14 +231,24 @@ function jokerBadge(jr) {
 function shapeSection(n) {
     const s = n.shape_read;
     if (!s || !s.label) return '';
-    const totalStr = (s.total > s.n) ? ` <small class="muted">(총 ${s.total}번)</small>` : '';
-    const hist = (s.same != null)
-        ? `최근 <b>${s.n}</b>번${totalStr} → 이어짐 <b>${s.same}%</b> · 꺾임 <b>${s.flip}%</b>`
-        : `최근 표본 부족 (총 ${s.total || 0}번 — 기록 쌓이면 표시)`;
+    const listStr = (s.recent_list || []).map((x) => (x ? '이어짐' : '꺾임')).join(' · ');
+    let hist;
+    if (s.same != null) {
+        const totalStr = (s.total > s.n) ? ` <small class="muted">(총 ${s.total}번)</small>` : '';
+        hist = `최근 <b>${s.n}</b>번${totalStr} → 이어짐 <b>${s.same}%</b> · 꺾임 <b>${s.flip}%</b>`;
+    } else if (s.total >= 1) {
+        hist = `과거 <b>${s.total}</b>번 나옴 <small class="muted">(통계 내긴 적음)</small>`;
+    } else {
+        hist = '처음 보는 모양';
+    }
+    const listLine = listStr
+        ? `<div class="hi-note"><span class="hi-ico">📚</span>최근 나온 뒤 다음(최신순): <b>${listStr}</b></div>`
+        : '';
     return `<div class="hi-section">
         <div class="hi-head"><span class="hi-ico">🧩</span>현재 모양 <small class="muted">기억 도구 · 예측 아님</small></div>
         <div class="hi-note"><b>${esc(s.label)}</b></div>
-        <div class="hi-note"><span class="hi-ico">📚</span>${hist}</div>
+        <div class="hi-note"><span class="hi-ico">📊</span>${hist}</div>
+        ${listLine}
     </div>`;
 }
 

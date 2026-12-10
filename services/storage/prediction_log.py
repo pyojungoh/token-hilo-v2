@@ -90,6 +90,7 @@ def pick_record(rec):
         out['shape_same'] = sr.get('same')
         out['shape_flip'] = sr.get('flip')
         out['shape_total'] = sr.get('total')
+        out['shape_recent'] = sr.get('recent_list')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}
@@ -132,6 +133,12 @@ def vote_record(rec):
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}
                             for p in props if p.get('name') and p.get('pick') in ('RED', 'BLACK')]
+    # 종합(adaptive)·다수결(majority)도 저장 → 재시작 후에도 히스토리에서 안 끊기게
+    if rec.get('majority') in ('RED', 'BLACK'):
+        out['majority'] = rec.get('majority')
+    ada = rec.get('adaptive')
+    if isinstance(ada, dict) and ada.get('pick') in ('RED', 'BLACK'):
+        out['adaptive'] = {'pick': ada.get('pick'), 'grade': ada.get('grade')}
     return out
 
 

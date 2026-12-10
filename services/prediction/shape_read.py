@@ -30,7 +30,7 @@ def read(color_flow):
     """→ {'label','fp','n','total','same'%,'flip'%,'lean' 색,'dir' '이어짐'|'꺾임'|'반반'}."""
     colors = [c for _, c in (color_flow or [])]
     label = _label(color_flow)
-    none = {'label': label, 'fp': None, 'n': 0, 'total': 0, 'same': None, 'flip': None, 'lean': None, 'dir': None}
+    none = {'label': label, 'fp': None, 'n': 0, 'total': 0, 'same': None, 'flip': None, 'lean': None, 'dir': None, 'recent_list': []}
     if len(colors) < SHAPE_K + 2:
         return none
     # 현재(맨 끝) 지문
@@ -60,6 +60,7 @@ def read(color_flow):
             if _fp(done, cl, cur) == cur_fp:
                 outcomes.append(1 if colors[i + 1] == c else 0)
     total = len(outcomes)
+    recent_list = list(reversed(outcomes[-8:]))   # 최신순: 1=이어짐 0=꺾임
     recent = outcomes[-SHAPE_RECENT:]
     same = sum(recent)
     flip = len(recent) - same
@@ -68,7 +69,7 @@ def read(color_flow):
     fp_str = color_prefix + '-'.join(str(x) for x in cur_fp[0]) + f'|{cur_fp[1]}'
     if n < SHAPE_MIN_N:
         return {'label': label, 'fp': fp_str, 'n': n, 'total': total,
-                'same': None, 'flip': None, 'lean': None, 'dir': None}
+                'same': None, 'flip': None, 'lean': None, 'dir': None, 'recent_list': recent_list}
     cur_color = colors[-1]
     if same > flip:
         lean, d = cur_color, '이어짐'
@@ -77,4 +78,4 @@ def read(color_flow):
     else:
         lean, d = None, '반반'
     return {'label': label, 'fp': fp_str, 'n': n, 'total': total,
-            'same': round(same / n * 100), 'flip': round(flip / n * 100), 'lean': lean, 'dir': d}
+            'same': round(same / n * 100), 'flip': round(flip / n * 100), 'lean': lean, 'dir': d, 'recent_list': recent_list}
