@@ -211,6 +211,11 @@ COPY_SHARE = _float('COPY_SHARE', 0.70)
 # 줄높이배열 감시(시험용, 기록만): 끝난 줄 HSEQ_K개가 등차수열이면 다음 줄 예상높이로 지금 줄 미만이면 따라가기 이상이면 꺾기
 HSEQ_K = _int('HSEQ_K', 3)
 HSEQ_MAX = _int('HSEQ_MAX', 8)
+# 현재 모양 읽기+과거 기억(예측 아님, 표시용): 최근 SHAPE_K개 끝난 줄+현재 줄 지문이 과거에 몇 번 나왔고 다음이 이어짐/꺾임이었는지
+SHAPE_K = _int('SHAPE_K', 3)
+SHAPE_CAP = _int('SHAPE_CAP', 5)
+SHAPE_LOOKBACK = _int('SHAPE_LOOKBACK', 3000)
+SHAPE_MIN_N = _int('SHAPE_MIN_N', 8)
 # 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
 CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)

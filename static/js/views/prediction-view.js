@@ -1,5 +1,5 @@
 // 다음 회차 메인 픽(맨 위 히어로) + 메인 픽 성적 요약 (서버 계산). 최근 결과는 왼쪽 = 최신.
-import { COLOR_CLASS, COLOR_TEXT, analyzerLabels, colorChip, pct, streakText } from './pred-common.js';
+import { COLOR_CLASS, COLOR_TEXT, analyzerLabels, colorChip, esc, pct, streakText } from './pred-common.js';
 
 function skipHtml(s) {
     if (!s) return '';
@@ -228,6 +228,19 @@ function jokerBadge(jr) {
     </div>`;
 }
 
+function shapeSection(n) {
+    const s = n.shape_read;
+    if (!s || !s.label) return '';
+    const hist = (s.same != null)
+        ? `과거 <b>${s.n}</b>번 → 이어짐 <b>${s.same}%</b> · 꺾임 <b>${s.flip}%</b>`
+        : `과거 표본 부족 (${s.n}번 — 기록 쌓이면 표시)`;
+    return `<div class="hi-section">
+        <div class="hi-head"><span class="hi-ico">🧩</span>현재 모양 <small class="muted">기억 도구 · 예측 아님</small></div>
+        <div class="hi-note"><b>${esc(s.label)}</b></div>
+        <div class="hi-note"><span class="hi-ico">📚</span>${hist}</div>
+    </div>`;
+}
+
 function heroInfo(n, labels, job) {
     if (!n) return '';
     const streak = n.lose_streak || 0;
@@ -250,6 +263,7 @@ function heroInfo(n, labels, job) {
     return `<div class="hi">
         ${top.join('')}
         ${flowSection(n)}
+        ${shapeSection(n)}
         ${lineRows(n.color_line)}
         ${wide}
         ${jokerBadge(n.joker_risk)}

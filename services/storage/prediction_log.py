@@ -82,6 +82,13 @@ def pick_record(rec):
         out['hseq_exp'] = hs.get('exp')
         out['hseq_cur'] = hs.get('cur')
         out['hseq_pick'] = hs.get('pick')
+    sr = rec.get('shape_read') or {}
+    if sr.get('label'):
+        out['shape_label'] = sr.get('label')
+        out['shape_fp'] = sr.get('fp')
+        out['shape_n'] = sr.get('n')
+        out['shape_same'] = sr.get('same')
+        out['shape_flip'] = sr.get('flip')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}
