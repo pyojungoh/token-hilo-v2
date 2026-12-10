@@ -200,7 +200,7 @@ CONF_WINDOW = _int('CONF_WINDOW', 300)
 # 그 묶음이 SKIP_MIN_N 판을 넘고 적중률이 SKIP_MAX_RATE 미만일 때만 쉼. 다음 판에서 다시 센다.
 # 50%에 붙으면 좁은 점수차 판이 계속 쉬어 게임이 진행되지 않는다. 47% 미만일 때만 쉰다.
 # 연패 횟수, 확신 등급, 보류 비율로는 쉬지 않는다.
-SKIP_ENABLED = _int('SKIP_ENABLED', 1)
+SKIP_ENABLED = _int('SKIP_ENABLED', 0)   # 쉼은 적중률을 못 올리고 판만 줄여 끔(쉰 판도 50%). 다시 켜려면 1
 SKIP_GAP = _float('SKIP_GAP', 0.03)
 SKIP_MIN_N = _int('SKIP_MIN_N', 80)
 SKIP_MAX_RATE = _float('SKIP_MAX_RATE', 0.47)
