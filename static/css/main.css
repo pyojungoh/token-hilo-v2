@@ -353,3 +353,4 @@
 .cal-table tr.cal-low td { color: var(--muted); }
 .cal-table tr.cal-high td { font-weight: bold; }
 .ph-pong { font-weight: bold; }
+.gid-short { display: none; }
