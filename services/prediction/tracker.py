@@ -469,6 +469,14 @@ class PredictionTracker:
         lines = rec.get('color_line') or {}
         _propose(proposals, 'color_line', lines.get('pick'), lines.get('why') or '')
 
+        # 퐁당 구간이면 꺾기(직전 반대)를 제안. final_vote 가 최근 성적만큼만 가중한다(약 51%).
+        last = rec.get('last_color')
+        if rec.get('state') == 'pong' and last in ('RED', 'BLACK'):
+            _propose(proposals, 'pong_flip', 'BLACK' if last == 'RED' else 'RED', '퐁당 → 꺾기')
+        # 지문 대비 감시 픽도 제안. 같은 상황 과거 쏠림이 유지되는 만큼만 가중된다.
+        fsim = rec.get('flow_watch_sim') or {}
+        _propose(proposals, 'flow_sim', fsim.get('pick'), '지문 대비')
+
         rec['proposals'] = proposals
         voted = final_vote_decide(proposals, past, fallback)
         pick, method = voted.get('pick'), voted.get('method') or 'switch'
