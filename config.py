@@ -189,6 +189,8 @@ GRADE_MIN_N = _int('GRADE_MIN_N', 50)
 GRADE_STRONG = _float('GRADE_STRONG', 0.55)
 GRADE_WEAK = _float('GRADE_WEAK', 0.45)
 GRADE_HYST = _float('GRADE_HYST', 0.02)
+GRADE_PONG_HIGH = _float('GRADE_PONG_HIGH', 0.6)  # 직전 20장 끝난 구간 중 1짜리(퐁당) 비율
+GRADE_PONG_LOW = _float('GRADE_PONG_LOW', 0.3)
 # 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
 CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)

@@ -324,6 +324,9 @@ details.fold > summary + * { margin-top: 12px; }
 .hi-chip.joker.low { background: var(--line); color: var(--muted); }
 .hi-chip.joker.warn { background: #6b5a14; color: #ffe9a0; }
 .hi-chip.joker.high { background: #7a1f1f; color: #ffd0d0; }
+.hi-chip.pong { background: var(--panel); border: 1px solid var(--line); font-weight: normal; }
+.hi-chip.pong.high { background: #5a3414; color: #ffd9b3; border-color: #a86b3b; font-weight: bold; }
+.hi-chip.pong.low { background: var(--line); color: var(--muted); }
 .hi-gauge { display: inline-block; width: 90px; height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; vertical-align: middle; }
 .hi-gauge i { display: block; height: 100%; border-radius: 999px; background: var(--muted); }
 .hi-gauge.good i { background: #2ea05a; }

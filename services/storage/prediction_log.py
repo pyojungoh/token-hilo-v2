@@ -58,6 +58,8 @@ def _append(path, recs):
 def pick_record(rec):
     out = {k: rec.get(k) for k in ('gameID', 'pick', 'method', 'grade', 'prob', 'state', 'tally', 'actual', 'hit',
                                    'skip', 'sim', 'tiebreak', 'at')}
+    if rec.get('pong20') is not None:
+        out['pong20'] = rec.get('pong20')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}

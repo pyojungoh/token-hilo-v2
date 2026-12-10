@@ -3,10 +3,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from services.prediction.grade_calib import bucket_key, grade  # noqa: E402
+from services.prediction.grade_calib import bucket_key, grade, pong20_ratio  # noqa: E402
 
 
-def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_prev=None):
+def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_prev=None, pong20=None):
     return {
         'method': method,
         'pick_method': method,
@@ -14,18 +14,43 @@ def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_pre
         'hit': hit,
         'actual': actual,
         'grade': grade_prev,
+        'pong20': pong20,
     }
 
 
 def test_bucket_key_margin_bands():
-    assert bucket_key({'method': 'wave', 'tally': {'RED': 5, 'BLACK': 5}}) == 'wave|0'
-    assert bucket_key({'method': 'wave', 'tally': {'RED': 6, 'BLACK': 4}}) == 'wave|1-2'
-    assert bucket_key({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}) == 'color_line|3-5'
-    assert bucket_key({'method': 'wave', 'tally': {'RED': 12, 'BLACK': 4}}) == 'wave|6+'
+    assert bucket_key({'method': 'wave', 'tally': {'RED': 5, 'BLACK': 5}}) == 'wave|0|-'
+    assert bucket_key({'method': 'wave', 'tally': {'RED': 6, 'BLACK': 4}}) == 'wave|1-2|-'
+    assert bucket_key({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}) == 'color_line|3-5|-'
+    assert bucket_key({'method': 'wave', 'tally': {'RED': 12, 'BLACK': 4}}) == 'wave|6+|-'
+
+
+def test_pong_band_splits_bucket_key():
+    base = {'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}
+    assert bucket_key({**base, 'pong20': 0.7}) != bucket_key({**base, 'pong20': 0.2})
+    assert bucket_key({**base, 'pong20': 0.7}).endswith('|P')
+    assert bucket_key({**base, 'pong20': 0.2}).endswith('|p')
+
+
+def test_pong_fallback_before_method_only():
+    # 풀 키(표차 3-5·퐁당많음)는 10판뿐.
+    # 방식|퐁당(P) 은 60판 58% → 방식만 폴백보다 먼저 쓰여야 한다.
+    sparse = [_row(red=10, black=6, hit=True, pong20=0.7) for _ in range(10)]
+    same_pong = (
+        [_row(red=5, black=5, hit=False, pong20=0.7) for _ in range(25)]
+        + [_row(red=5, black=5, hit=True, pong20=0.7) for _ in range(25)]
+    )
+    # 방식만 보면 더 많지만 퐁당 다른 판 — 방식|퐁당이 먼저면 key 는 color_line|P
+    other = [_row(red=8, black=2, hit=True, pong20=0.1) for _ in range(80)]
+    past = sparse + same_pong + other
+    got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}, 'pong20': 0.7}, past)
+    assert got['key'] == 'color_line|P'
+    assert got['n'] == 60
+    assert got['grade'] == '강'
+    assert '퐁당많음' in got['why']
 
 
 def test_strong_when_bucket_hot():
-    # reversed 기준 최근 300 = 리스트 끝 → 맞은 170을 뒤에
     past = [_row(hit=False) for _ in range(130)] + [_row(hit=True) for _ in range(170)]
     got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past)
     assert got['grade'] == '강'
@@ -49,11 +74,14 @@ def test_mid_when_too_few():
 
 
 def test_method_fallback():
-    # 표차 3-5 키는 10판뿐, 같은 method 만으로 60판 58.3%
-    sparse = [_row(red=10, black=6, hit=True) for _ in range(10)]
-    wide = [_row(red=5, black=5, hit=False) for _ in range(25)] + [_row(red=5, black=5, hit=True) for _ in range(25)]
+    # 표차·퐁당 풀 키와 방식|퐁당 모두 부족 → 방식만
+    sparse = [_row(red=10, black=6, hit=True, pong20=0.7) for _ in range(10)]
+    wide = (
+        [_row(red=5, black=5, hit=False, pong20=0.2) for _ in range(25)]
+        + [_row(red=5, black=5, hit=True, pong20=0.2) for _ in range(25)]
+    )
     past = sparse + wide
-    got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past)
+    got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}, 'pong20': 0.7}, past)
     assert got['grade'] == '강'
     assert got['n'] == 60
     assert got['key'] == 'color_line'
@@ -61,14 +89,12 @@ def test_method_fallback():
 
 
 def test_hysteresis():
-    # 최근 300 적중 162 → 54%, 직전 등급 강 → 강 유지
     past_keep = [_row(hit=False) for _ in range(138)] + [_row(hit=True) for _ in range(162)]
     past_keep[-1]['grade'] = '강'
     keep = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past_keep)
     assert abs(keep['rate'] - 0.54) < 1e-9
     assert keep['grade'] == '강'
 
-    # 156/300 = 52% → 중
     past_drop = [_row(hit=False) for _ in range(144)] + [_row(hit=True) for _ in range(156)]
     past_drop[-1]['grade'] = '강'
     drop = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past_drop)
@@ -83,3 +109,9 @@ def test_joker_excluded():
     got = grade({'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}, past)
     assert got['n'] == 50
     assert got['rate'] == 1.0
+
+
+def test_pong20_ratio_skips_open_run():
+    # R B R B RR → 끝난 구간 1,1,1,1 과 열린 2. 퐁당 비율 4/4=1
+    flow = [(i, c) for i, c in enumerate(['RED', 'BLACK', 'RED', 'BLACK', 'RED', 'RED'])]
+    assert pong20_ratio(flow) == 1.0

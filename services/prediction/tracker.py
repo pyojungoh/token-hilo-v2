@@ -32,6 +32,7 @@ from services.prediction.analyzers import ANALYZERS, LABELS, Context, run_all
 from services.prediction.confidence import calibrate
 from services.prediction.ensemble import analyzer_rates, combine
 from services.prediction.final_vote import decide as final_vote_decide
+from services.prediction.grade_calib import pong20_ratio
 from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade
 from services.prediction import grade_calib
@@ -80,6 +81,7 @@ def _past_entry(rec):
             'pick_method': rec.get('method'),
             'tally': rec.get('tally'),
             'grade': rec.get('grade'),
+            'pong20': rec.get('pong20'),
             'proposals': [{'name': p.get('name'), 'pick': p.get('pick')}
                           for p in (rec.get('proposals') or [])
                           if p.get('name') and p.get('pick') in ('RED', 'BLACK')],
@@ -154,6 +156,7 @@ class PredictionTracker:
         """다수결(당시 투표한 분석기만)과 종합 픽을 계산해 rec 에 넣는다."""
         past = self._past.before(rec['gameID'])
         rec['state'] = rec.get('state') or state_of(ctx.color_flow)
+        rec['pong20'] = pong20_ratio(ctx.color_flow, 20)
         rates = analyzer_rates(past, rec['state'], NAMES)
         on_time = [v for v in rec['votes'] if not v.get('late')]
         majority, tally, tiebreak = decide(on_time, {n: r['p_global'] for n, r in rates.items()}, ctx.last_color)

@@ -1,6 +1,10 @@
 """확신 등급 = 같은 묶음이 최근에 실제로 맞은 비율.
-규칙(표차·확률 임계)이 아니라 실적으로만 강/중/하를 붙인다."""
-from config import GRADE_HYST, GRADE_MIN_N, GRADE_STRONG, GRADE_WEAK, GRADE_WINDOW
+규칙(표차·확률 임계)이 아니라 실적으로만 강/중/하를 붙인다.
+묶음 = 방식 · 투표 표차 · 퐁당 구간."""
+from config import (
+    GRADE_HYST, GRADE_MIN_N, GRADE_PONG_HIGH, GRADE_PONG_LOW, GRADE_STRONG, GRADE_WEAK, GRADE_WINDOW,
+)
+from services.analysis.segments import runs
 
 # 최종 method 이름을 짧은 한글 설명으로 (why 문장용)
 METHOD_KO = {
@@ -31,6 +35,19 @@ METHOD_KO = {
     'switch': '자동 전환',
 }
 
+PONG_KO = {'P': '퐁당많음', 'p': '퐁당적음', '-': '퐁당보통'}
+
+
+def pong20_ratio(color_flow, n=20):
+    """직전 n장 색 줄에서, 진행 중 구간을 뺀 끝난 구간 중 길이 1(퐁당) 비율."""
+    flow = list(color_flow or [])[-n:]
+    rs = runs(flow)
+    finished = rs[:-1] if len(rs) > 1 else []
+    if not finished:
+        return None
+    ones = sum(1 for r in finished if r['length'] == 1)
+    return round(ones / len(finished), 4)
+
 
 def _method(rec):
     return rec.get('method') or rec.get('pick_method') or 'switch'
@@ -49,9 +66,28 @@ def _margin_band(tally):
     return '6+'
 
 
+def _pong_band(rec):
+    v = rec.get('pong20')
+    if v is None:
+        return '-'
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return '-'
+    if x >= GRADE_PONG_HIGH:
+        return 'P'
+    if x <= GRADE_PONG_LOW:
+        return 'p'
+    return '-'
+
+
 def bucket_key(rec):
-    """방식 + 투표 표차 단계. 예: color_line|3-5"""
-    return f"{_method(rec)}|{_margin_band(rec.get('tally'))}"
+    """방식|표차|퐁당. 예: color_line|3-5|P"""
+    return f"{_method(rec)}|{_margin_band(rec.get('tally'))}|{_pong_band(rec)}"
+
+
+def _method_pong_key(rec):
+    return f"{_method(rec)}|{_pong_band(rec)}"
 
 
 def _eligible(p):
@@ -86,26 +122,35 @@ def _apply_hyst(grade, rate, prev):
     return grade
 
 
-def _label_rate(rate, n, method, band, fallback):
+def _why(rate, n, method, margin, pong, level):
+    """level: full | method_pong | method"""
     name = METHOD_KO.get(method, method)
+    pong_ko = PONG_KO.get(pong, '퐁당보통')
     pct = f'{rate * 100:.1f}%'
-    if fallback:
+    if level == 'method':
         return f'{name} 묶음, 최근 {n}판 {pct}'
-    return f'{name} · 표차 {band} 묶음, 최근 {n}판 {pct}'
+    if level == 'method_pong':
+        return f'{name} · {pong_ko} 묶음, 최근 {n}판 {pct}'
+    return f'{name} · 표차 {margin} · {pong_ko} 묶음, 최근 {n}판 {pct}'
 
 
 def grade(rec, past):
-    """실적 묶음으로 강/중/하. past = 대상 회차 이전 판정분."""
-    key = bucket_key(rec)
+    """실적 묶음으로 강/중/하. 폴백: 방식|표차|퐁당 → 방식|퐁당 → 방식 → 중."""
     method = _method(rec)
-    band = _margin_band(rec.get('tally'))
-    rate, n = _collect(past, lambda p: bucket_key(p) == key, GRADE_WINDOW)
-    used_key = key
-    fallback = False
+    margin = _margin_band(rec.get('tally'))
+    pong = _pong_band(rec)
+    full = bucket_key(rec)
+    mp = _method_pong_key(rec)
+
+    rate, n = _collect(past, lambda p: bucket_key(p) == full, GRADE_WINDOW)
+    used_key, level = full, 'full'
+    if n < GRADE_MIN_N:
+        rate, n = _collect(past, lambda p: _method_pong_key(p) == mp, GRADE_WINDOW)
+        used_key, level = mp, 'method_pong'
     if n < GRADE_MIN_N:
         rate, n = _collect(past, lambda p: _method(p) == method, GRADE_WINDOW)
-        used_key = method
-        fallback = True
+        used_key, level = method, 'method'
+
     prev = (past[-1].get('grade') if past else None)
 
     if n < GRADE_MIN_N or rate is None:
@@ -129,5 +174,5 @@ def grade(rec, past):
         'rate': round(rate, 4),
         'n': n,
         'key': used_key,
-        'why': _label_rate(rate, n, method, band, fallback),
+        'why': _why(rate, n, method, margin, pong, level),
     }

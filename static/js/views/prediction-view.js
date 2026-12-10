@@ -176,13 +176,21 @@ function runDots(run, breakAt, color) {
     return dots;
 }
 
+function pongChip(n) {
+    if (n.pong20 == null) return '';
+    const p = Math.round(n.pong20 * 100);
+    const cls = n.pong20 >= 0.6 ? 'pong high' : n.pong20 <= 0.3 ? 'pong low' : 'pong';
+    return chip(`퐁당 ${p}%`, cls);
+}
+
 function flowSection(n) {
     const lh = n.line_hold || {};
     const hasCounts = lh.line_n != null || lh.pong_n != null;
     const run = lh.run || 0;
     const breakAt = n.wave?.break_at;
     const state = n.state_label ? chip(n.state_label, 'state') : '';
-    if (!hasCounts && !run && !state) return '';
+    const pong = pongChip(n);
+    if (!hasCounts && !run && !state && !pong) return '';
     const stats = hasCounts ? `
         <div class="hi-stat"><b>${lh.line_n ?? 0}</b><small>최근 줄</small></div>
         <div class="hi-stat"><b>${lh.pong_n ?? 0}</b><small>퐁당</small></div>` : '';
@@ -192,7 +200,7 @@ function flowSection(n) {
             <small>지금 줄 <b>${run}</b>개째${breakAt ? ` · 보통 <b>${breakAt}</b>장에서 끊김` : ''}</small>
         </div>` : '';
     return `<div class="hi-section">
-        <div class="hi-head"><span class="hi-ico">〰</span>지금 흐름 ${state}</div>
+        <div class="hi-head"><span class="hi-ico">〰</span>지금 흐름 ${state}${pong}</div>
         <div class="hi-flow">${stats}${runBox}</div>
     </div>`;
 }

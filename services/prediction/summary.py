@@ -134,7 +134,7 @@ def _next(nxt):
     if not nxt:
         return None
     out = {k: nxt.get(k) for k in ('gameID', 'pick', 'tally', 'tiebreak', 'votes', 'sim', 'grade', 'prob',
-                                   'grade_info',
+                                   'grade_info', 'pong20',
                                    'state', 'majority', 'adaptive', 'method', 'final', 'candidates', 'best_single', 'ml', 'llm', 'last_color',
                                    'skip', 'skip_info', 'confidence', 'intervene', 'supervisor', 'flow_ai', 'shape', 'recency', 'orchestra',
                                    'lose_streak', 'supervisor_asked', 'regime', 'rhythm', 'streak_response', 'similar',
