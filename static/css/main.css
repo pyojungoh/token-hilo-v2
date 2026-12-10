@@ -352,3 +352,4 @@
 .cal-table thead th { color: var(--muted); font-weight: normal; background: var(--panel-2, #131821); }
 .cal-table tr.cal-low td { color: var(--muted); }
 .cal-table tr.cal-high td { font-weight: bold; }
+.ph-pong { font-weight: bold; }

@@ -81,6 +81,10 @@ def build_rows(records_asc):
             length = length + 1 if k == kind else 1
             kind = k
         situation = situation_pick(r.get('votes'), r.get('state'), r.get('pick'))
+        pw = r.get('pong_watch') or {}
+        pong_alt = pw.get('alt', r.get('pong_alt'))
+        pong_pick = pw.get('pick', r.get('pong_pick'))
+        pong_hit = (pong_pick == r.get('actual')) if (pong_pick and r.get('actual') in ('RED', 'BLACK')) else None
         rows.append({
             'gameID': r['gameID'],
             'pick': r.get('pick'),
@@ -103,6 +107,9 @@ def build_rows(records_asc):
             'skip': skip,
             'skip_reasons': (r.get('skip_info') or {}).get('reasons') if skip else None,
             'streak': {'kind': kind, 'length': length} if hit is not None and not skip else None,
+            'pong_alt': pong_alt,
+            'pong_pick': pong_pick,
+            'pong_hit': pong_hit,
             'votes': _vote_cells(r),
         })
     rows.reverse()

@@ -380,3 +380,10 @@ details.fold > summary + * { margin-top: 12px; }
     .hi-gauge { width: 70px; }
     .hi-stat b { font-size: 18px; }
 }
+
+/* 모바일 예측 히스토리: '분석기 칸까지 보기' 안 켜면 핵심 5열(회차·예측·실제·결과·퐁당)만 → 좌우 스크롤 없음 */
+@media (max-width: 640px) {
+    .ph-wrap:not(.full) .ph-sec { display: none; }
+    .ph-wrap:not(.full) .ph-table { font-size: 11px; }
+    .ph-wrap:not(.full) .ph-table th, .ph-wrap:not(.full) .ph-table td { padding: 4px 4px; }
+}
