@@ -70,6 +70,18 @@ def pick_record(rec):
         out['flow_n'] = fw.get('n')
         out['flow_share'] = fw.get('share')
         out['flow_pick'] = fw.get('pick')
+    cs = rec.get('copy_section') or {}
+    if cs.get('key'):
+        out['copy_key'] = cs.get('key')
+        out['copy_n'] = cs.get('n')
+        out['copy_share'] = cs.get('share')
+        out['copy_pick'] = cs.get('pick')
+    hs = rec.get('height_seq') or {}
+    if hs.get('seq'):
+        out['hseq'] = hs.get('seq')
+        out['hseq_exp'] = hs.get('exp')
+        out['hseq_cur'] = hs.get('cur')
+        out['hseq_pick'] = hs.get('pick')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}

@@ -203,6 +203,14 @@ FLOW_SHARE = _float('FLOW_SHARE', 0.75)
 # 동적 꺾기 기준(시험용): 최근 N개 끝난 줄 평균 길이를 기준으로, 지금 줄이 미만이면 따라가기 이상이면 꺾기
 DYN_CUT_WINDOW = _int('DYN_CUT_WINDOW', 30)
 DYN_CUT_MIN_RUNS = _int('DYN_CUT_MIN_RUNS', 8)
+# 복사구간 감시(시험용, 기록만): 최근 COPY_LEN장 색배열이 최근 COPY_LOOKBACK장에서 COPY_MIN_N번 이상 똑같이 나오고 COPY_SHARE 이상 쏠리면 그 다음 색
+COPY_LEN = _int('COPY_LEN', 6)
+COPY_LOOKBACK = _int('COPY_LOOKBACK', 400)
+COPY_MIN_N = _int('COPY_MIN_N', 4)
+COPY_SHARE = _float('COPY_SHARE', 0.70)
+# 줄높이배열 감시(시험용, 기록만): 끝난 줄 HSEQ_K개가 등차수열이면 다음 줄 예상높이로 지금 줄 미만이면 따라가기 이상이면 꺾기
+HSEQ_K = _int('HSEQ_K', 3)
+HSEQ_MAX = _int('HSEQ_MAX', 8)
 # 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
 CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)

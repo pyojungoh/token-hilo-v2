@@ -36,6 +36,8 @@ from services.prediction.grade_calib import pong20_ratio
 from services.prediction.pong_watch import read as read_pong_watch
 from services.prediction.flow_watch_sim import read as read_flow_watch
 from services.prediction.dyn_cut import read as read_dyn_cut
+from services.prediction.copy_section import read as read_copy_section
+from services.prediction.height_seq import read as read_height_seq
 from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade
 from services.prediction import grade_calib
@@ -164,6 +166,8 @@ class PredictionTracker:
         rec['pong_watch'] = read_pong_watch(ctx.color_flow)   # 시험용 기록. 메인 픽에는 안 쓴다
         rec['flow_watch_sim'] = read_flow_watch(ctx.color_flow)   # 지문 대비 감시(시험용). 메인 픽에는 안 쓴다
         rec['dyn_cut'] = read_dyn_cut(ctx.color_flow)   # 최근 30열 동적 꺾기 기준(시험용)
+        rec['copy_section'] = read_copy_section(ctx.color_flow)   # 복사구간 감시(시험용). 메인 픽에는 안 쓴다
+        rec['height_seq'] = read_height_seq(ctx.color_flow)   # 줄높이배열 감시(시험용). 메인 픽에는 안 쓴다
         rates = analyzer_rates(past, rec['state'], NAMES)
         on_time = [v for v in rec['votes'] if not v.get('late')]
         majority, tally, tiebreak = decide(on_time, {n: r['p_global'] for n, r in rates.items()}, ctx.last_color)
