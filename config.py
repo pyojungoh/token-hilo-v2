@@ -217,6 +217,7 @@ SHAPE_CAP = _int('SHAPE_CAP', 5)
 SHAPE_LOOKBACK = _int('SHAPE_LOOKBACK', 3000)
 SHAPE_MIN_N = _int('SHAPE_MIN_N', 8)
 SHAPE_RECENT = _int('SHAPE_RECENT', 30)   # 같은 모양의 '가장 최근' 발생분만 이만큼 써서 통계 (패턴이 바뀌므로 최근 위주)
+SHAPE_COLOR = _int('SHAPE_COLOR', 1)   # 1=줄 색깔도 구분(빨강 줄/검정 줄 따로), 0=색 무시하고 길이만
 # 예전 순위형 확신(참고·보정용 상수 — 메인 픽 확신에는 안 씀)
 CONF_STRONG_TOP = _float('CONF_STRONG_TOP', 0.10)
 CONF_MID_TOP = _float('CONF_MID_TOP', 0.35)
