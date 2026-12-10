@@ -4,6 +4,15 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from services.analysis.regime import sense  # noqa: E402
+import pytest  # noqa: E402
+from services.analysis import regime as _rg  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _rule_thresholds(monkeypatch):
+    """규칙·색전환 문턱을 예전 값으로 고정해 로직만 검증한다(기본 설정과 분리)."""
+    monkeypatch.setattr(_rg, 'REGIME_RULE_PAST', 2)
+    monkeypatch.setattr(_rg, 'REGIME_USE_N', 2)
 
 
 def _flow(spec):

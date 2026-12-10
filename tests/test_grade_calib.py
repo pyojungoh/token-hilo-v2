@@ -4,6 +4,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from services.prediction.grade_calib import bucket_key, grade, pong20_ratio  # noqa: E402
+import pytest  # noqa: E402
+from services.prediction import grade_calib as _gc  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fixed_thresholds(monkeypatch):
+    """로직만 검증하도록 등급 문턱을 예전 값(표본 50·강 0.55)으로 고정한다. 기본 설정과 분리."""
+    monkeypatch.setattr(_gc, 'GRADE_MIN_N', 50)
+    monkeypatch.setattr(_gc, 'GRADE_STRONG', 0.55)
+    monkeypatch.setattr(_gc, 'GRADE_WEAK', 0.45)
 
 
 def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_prev=None, pong20=None):
