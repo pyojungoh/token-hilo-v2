@@ -209,6 +209,7 @@ details.fold > summary + * { margin-top: 12px; }
 
 /* 예측 히스토리: 기본은 핵심 칸만 */
 .ph-wrap:not(.full) .ph-opt { display: none; }
+.ph-wrap { overflow-x: auto; }
 .ph-legend { display: none; }
 .ph-legend.show { display: block; }
 
@@ -381,7 +382,7 @@ details.fold > summary + * { margin-top: 12px; }
     .hi-stat b { font-size: 18px; }
 }
 
-/* 모바일 예측 히스토리: '분석기 칸까지 보기' 안 켜면 핵심 5열(회차·예측·실제·결과·퐁당)만 → 좌우 스크롤 없음 */
+/* 모바일 예측 히스토리: 기본으로 회차·예측·실제·결과·퐁당·지문·종합·상황·다수결 표시(넘치면 좌우 스크롤). 방식·확신·감독·연승연패·분석기 칸은 '분석기 칸까지 보기'로 */
 @media (max-width: 640px) {
     .ph-wrap:not(.full) .ph-sec { display: none; }
     .ph-wrap:not(.full) .ph-table { font-size: 11px; }
