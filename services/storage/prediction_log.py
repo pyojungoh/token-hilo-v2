@@ -60,6 +60,10 @@ def pick_record(rec):
                                    'skip', 'sim', 'tiebreak', 'at')}
     if rec.get('pong20') is not None:
         out['pong20'] = rec.get('pong20')
+    pw = rec.get('pong_watch') or {}
+    if pw.get('alt') is not None:
+        out['pong_alt'] = pw.get('alt')
+        out['pong_pick'] = pw.get('pick')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}

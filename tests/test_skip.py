@@ -4,6 +4,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from services.prediction.skip import bucket_of, decide, gap_of  # noqa: E402
+import pytest  # noqa: E402
+from services.prediction import skip as skip_module  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _skip_on(monkeypatch):
+    """기본 설정은 쉼을 끈다. 여기서는 쉼 판단 로직만 시험하려고 켠다."""
+    monkeypatch.setattr(skip_module, 'SKIP_ENABLED', 1)
 
 VOTES = [{'name': str(i), 'color': 'RED'} for i in range(10)]
 ABSTAIN = [{'name': str(i), 'color': None if i < 6 else 'RED'} for i in range(10)]

@@ -33,6 +33,7 @@ from services.prediction.confidence import calibrate
 from services.prediction.ensemble import analyzer_rates, combine
 from services.prediction.final_vote import decide as final_vote_decide
 from services.prediction.grade_calib import pong20_ratio
+from services.prediction.pong_watch import read as read_pong_watch
 from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade
 from services.prediction import grade_calib
@@ -157,6 +158,7 @@ class PredictionTracker:
         past = self._past.before(rec['gameID'])
         rec['state'] = rec.get('state') or state_of(ctx.color_flow)
         rec['pong20'] = pong20_ratio(ctx.color_flow, 20)
+        rec['pong_watch'] = read_pong_watch(ctx.color_flow)   # 시험용 기록. 메인 픽에는 안 쓴다
         rates = analyzer_rates(past, rec['state'], NAMES)
         on_time = [v for v in rec['votes'] if not v.get('late')]
         majority, tally, tiebreak = decide(on_time, {n: r['p_global'] for n, r in rates.items()}, ctx.last_color)
