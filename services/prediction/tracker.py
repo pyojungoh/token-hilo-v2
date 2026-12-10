@@ -11,7 +11,7 @@ import time
 from config import (
     BALANCE_GROW_HISTORY, COMPARE_OFFSET, CYCLE_NEED, DEFAULT_ROUND_SEC, ENS_LOOKBACK, ENS_MIN_N, PREDICT_WINDOW,
     PREDICT_MIN_HISTORY, ORCHESTRA_BURST_GAP, ORCHESTRA_GAP, ORCHESTRA_WATCH, PREDICT_BACKFILL, PREDICT_HISTORY_SEND,
-    JOKER_FAR, PONG_SHORT_WINDOW, RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW,
+    JOKER_FAR, PONG_SHORT_WINDOW, PONG_WATCH_MIN, RECENT_HISTORY, PICTURE_WINDOW, REVIEW_INTERVENE, REVIEW_STREAK, SHAPE_WINDOW,
     SIMILAR_HISTORY,
     SUPERVISOR_ASK, SUPERVISOR_STREAK,
 )
@@ -35,6 +35,7 @@ from services.prediction.final_vote import decide as final_vote_decide
 from services.prediction.grade_calib import pong20_ratio
 from services.prediction.pong_watch import read as read_pong_watch
 from services.prediction.flow_watch_sim import read as read_flow_watch
+from services.prediction.dyn_cut import read as read_dyn_cut
 from services.prediction.history import build_rows, page
 from services.prediction.main_confidence import grade as main_grade
 from services.prediction import grade_calib
@@ -162,6 +163,7 @@ class PredictionTracker:
         rec['pong20'] = pong20_ratio(ctx.color_flow, 20)
         rec['pong_watch'] = read_pong_watch(ctx.color_flow)   # 시험용 기록. 메인 픽에는 안 쓴다
         rec['flow_watch_sim'] = read_flow_watch(ctx.color_flow)   # 지문 대비 감시(시험용). 메인 픽에는 안 쓴다
+        rec['dyn_cut'] = read_dyn_cut(ctx.color_flow)   # 최근 30열 동적 꺾기 기준(시험용)
         rates = analyzer_rates(past, rec['state'], NAMES)
         on_time = [v for v in rec['votes'] if not v.get('late')]
         majority, tally, tiebreak = decide(on_time, {n: r['p_global'] for n, r in rates.items()}, ctx.last_color)
@@ -473,9 +475,23 @@ class PredictionTracker:
         last = rec.get('last_color')
         if rec.get('state') == 'pong' and last in ('RED', 'BLACK'):
             _propose(proposals, 'pong_flip', 'BLACK' if last == 'RED' else 'RED', '퐁당 → 꺾기')
+        # 긴 퐁당(번갈이 6+)만 꺾기 — 짧은 퐁당은 빼고 긴 것만 골라 거는 변형(어제 54.5% 쪽).
+        pw = rec.get('pong_watch') or {}
+        _propose(proposals, 'pong_long', pw.get('pick'), '긴 퐁당 → 꺾기')
         # 지문 대비 감시 픽도 제안. 같은 상황 과거 쏠림이 유지되는 만큼만 가중된다.
         fsim = rec.get('flow_watch_sim') or {}
         _propose(proposals, 'flow_sim', fsim.get('pick'), '지문 대비')
+        # 최근 30열 동적 꺾기 기준 제안. 흐름에 맞춰 기준이 바뀐다.
+        dc = rec.get('dyn_cut') or {}
+        _propose(proposals, 'dyn_cut', dc.get('pick'), '최근30열 동적기준')
+
+        # 긴 퐁당 구간에서는 '따라가기(직전 색과 같은)' 제안을 뺀다.
+        # 긴 퐁당은 꺾기가 54.6%, 따라가기가 45.4% 라 따라가기 소스가 연패를 만든다.
+        pw_alt = (rec.get('pong_watch') or {}).get('alt') or 0
+        if pw_alt >= PONG_WATCH_MIN and last in ('RED', 'BLACK'):
+            kept = [p for p in proposals if p.get('pick') != last or p.get('name') in ('pong_flip', 'pong_long')]
+            if any(p.get('pick') != last for p in kept):   # 꺾기 제안이 하나라도 남을 때만
+                proposals = kept
 
         rec['proposals'] = proposals
         voted = final_vote_decide(proposals, past, fallback)
