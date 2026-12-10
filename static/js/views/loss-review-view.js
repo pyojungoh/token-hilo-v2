@@ -13,6 +13,30 @@ function rate(s) {
     return s?.total ? `${pct(s.rate)} <small>${s.wins}/${s.total}</small>` : '-';
 }
 
+function winrateHtml(wr) {
+    if (!wr || !wr.windows) return '';
+    const w = wr.windows;
+    const cell = (n) => (w[n] && w[n].rate != null)
+        ? `<div class="pd-stat"><span class="caption">최근 ${n}판</span><strong>${pct(w[n].rate)}</strong>`
+            + ` <small class="muted">${Math.round(w[n].lo * 100)}~${Math.round(w[n].hi * 100)}</small></div>`
+        : '';
+    const badge = wr.verdict === 'bad' ? '<b class="pd-lose">진짜 저하</b>'
+        : wr.verdict === 'warming' ? '<span class="muted">데이터 모으는 중</span>'
+        : '<b class="pd-win">정상</b>';
+    const logs = (wr.log || []).slice(0, 6).map((e) => {
+        const t = new Date((e.at || 0) * 1000);
+        const hh = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+        const act = e.action ? `<br><small class="muted">↳ ${esc(e.action)}</small>` : '';
+        return `<li><small class="muted">${hh}</small> ${esc(e.msg || '')}${act}</li>`;
+    }).join('');
+    return `<div class="rv-ai wr-health">
+        <div class="rv-head"><b>승률 건강검진</b> ${badge}</div>
+        <div class="pd-stats">${cell(50)}${cell(100)}${cell(300)}</div>
+        <p class="desc">50판은 ±14%p라 그 자체로는 판단하지 않음. 큰 창(300판) 상한선이 48.5% 밑일 때만 '진짜 저하'로 보고 원인(어느 방식·구간이 까먹나)을 일지에 남긴다.</p>
+        ${logs ? `<div class="caption">작업 일지 <small class="muted">(상태 바뀔 때만)</small></div><ul class="rs-hyps">${logs}</ul>` : ''}
+    </div>`;
+}
+
 function statsHtml(iv, review, next) {
     const responding = next?.method === 'research' || next?.method === 'intervene';
     const now = responding
@@ -84,7 +108,7 @@ export function renderLossReview(state) {
     const list = r?.incidents?.length
         ? r.incidents.map((inc, i) => incidentHtml(inc, i, r.status?.busy)).join('')
         : '<p class="muted">아직 5연패 이상 구간 없음</p>';
-    el.innerHTML = `${statsHtml(p.intervene, r, p.next)}
+    el.innerHTML = `${winrateHtml(p.winrate)}${statsHtml(p.intervene, r, p.next)}
         <div class="caption">연패 구간 ${r?.total ?? 0}개 <small class="muted">(최근 ${r?.incidents?.length ?? 0}개 표시)</small></div>${list}`;
     const hint = document.getElementById('loss-review-hint');
     if (hint) hint.textContent = p.next?.method === 'intervene' ? `개입 중 · ${p.next.intervene.streak}연패` : `${r?.total ?? 0}개 구간 저장`;

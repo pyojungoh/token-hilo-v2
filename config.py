@@ -439,6 +439,11 @@ REVIEW_TIMEOUT = _float('REVIEW_TIMEOUT', 180)
 REVIEW_DAILY_MAX = _int('REVIEW_DAILY_MAX', 20)
 REVIEW_SEND = _int('REVIEW_SEND', 8)                         # 화면에 보낼 최근 연패 구간 수
 REVIEW_FILE = os.path.join(DATA_DIR, 'loss_reviews.json')
+# 승률 건강검진 + 작업 일지: 큰 창(WINRATE_BIG판) 상한선이 WINRATE_BAD 미만이면 '진짜 저하'로 보고 원인 진단을 일지에 남긴다
+WINRATE_BIG = _int('WINRATE_BIG', 300)
+WINRATE_BAD = _float('WINRATE_BAD', 0.485)
+WINRATE_LOG_MAX = _int('WINRATE_LOG_MAX', 100)
+WINRATE_LOG = os.path.join(DATA_DIR, 'winrate_log.json')
 
 # 분석기 교집합 (두 분석기가 같은 색을 낼 때)
 AGREE_MIN_SAMPLES = _int('AGREE_MIN_SAMPLES', 8)  # 화면에 보여줄 최소 일치 횟수

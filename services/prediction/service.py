@@ -14,11 +14,13 @@ from services.prediction import streak_gate
 from services.prediction.tracker import PredictionTracker
 from services.research.service import ResearchService
 from services.review.service import ReviewService
+from services.prediction.winrate_monitor import WinrateMonitor
 
 tracker = PredictionTracker()
 llm = LlmService(tracker)
 research = ResearchService(rates_text=tracker.rates_text)
 review = ReviewService(judge=research.judge)
+winrate = WinrateMonitor()
 _state = None
 _wake = threading.Event()
 _worker_started = False
@@ -41,6 +43,7 @@ def payload():
     return dict(tracker.payload(), llm_status=llm.status(), llm_log=_llm_report(),
                 research=research.report(cards=cards),
                 review=review.report(), job=_job(n_cards), streak_gate=streak_gate.status(),
+                winrate=winrate.report(),
                 server_time=time.time())
 
 
@@ -109,6 +112,10 @@ def _run(state):
         brief = job['why'] if job['name'] == '연구' else ''
         research.maybe_run(cards, on_update=_emit, brief=brief)
     review.refresh(tracker.review_records(), cards, on_update=_emit)
+    try:
+        winrate.check(tracker.review_records())
+    except Exception as e:
+        print(f'[prediction] 승률 감시 오류: {e}')
 
 
 def _worker():
