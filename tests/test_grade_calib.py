@@ -15,7 +15,6 @@ def _fixed_thresholds(monkeypatch):
     monkeypatch.setattr(_gc, 'GRADE_STRONG', 0.55)
     monkeypatch.setattr(_gc, 'GRADE_WEAK', 0.45)
     monkeypatch.setattr(_gc, 'GRADE_REBOUND_STRONG', 0.53)
-    monkeypatch.setattr(_gc, 'DEEP_COLD_MAX', 0.0)   # 버킷 테스트엔 깊은바닥 끔
 
 
 def _row(method='color_line', red=10, black=6, hit=True, actual='RED', grade_prev=None, pong20=None, lose_streak=None):
@@ -99,20 +98,6 @@ def test_method_fallback():
     assert got['n'] == 60
     assert got['key'] == 'color_line'
     assert got['rate'] == round(35 / 60, 4)
-
-
-def test_deepcold_grade(monkeypatch):
-    # 최근 25판 승률 바닥(32% < 36%) → 강(deepcold)
-    monkeypatch.setattr(_gc, 'DEEP_COLD_MAX', 0.36)
-    monkeypatch.setattr(_gc, 'DEEP_COLD_WIN', 25)
-    rec = {'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}}
-    cold = [_row(hit=False) for _ in range(17)] + [_row(hit=True) for _ in range(8)]
-    got = grade(rec, cold)
-    assert got['key'] == 'deepcold'
-    assert got['grade'] == '강'
-    warm = [_row(hit=(i % 2 == 0)) for i in range(25)]
-    got2 = grade(rec, warm)
-    assert got2['key'] != 'deepcold'
 
 
 def test_rebound_grade():
