@@ -231,9 +231,10 @@ function jokerBadge(jr) {
 function shapeSection(n) {
     const s = n.shape_read;
     if (!s || !s.label) return '';
+    const totalStr = (s.total > s.n) ? ` <small class="muted">(총 ${s.total}번)</small>` : '';
     const hist = (s.same != null)
-        ? `과거 <b>${s.n}</b>번 → 이어짐 <b>${s.same}%</b> · 꺾임 <b>${s.flip}%</b>`
-        : `과거 표본 부족 (${s.n}번 — 기록 쌓이면 표시)`;
+        ? `최근 <b>${s.n}</b>번${totalStr} → 이어짐 <b>${s.same}%</b> · 꺾임 <b>${s.flip}%</b>`
+        : `최근 표본 부족 (총 ${s.total || 0}번 — 기록 쌓이면 표시)`;
     return `<div class="hi-section">
         <div class="hi-head"><span class="hi-ico">🧩</span>현재 모양 <small class="muted">기억 도구 · 예측 아님</small></div>
         <div class="hi-note"><b>${esc(s.label)}</b></div>

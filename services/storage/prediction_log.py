@@ -89,6 +89,7 @@ def pick_record(rec):
         out['shape_n'] = sr.get('n')
         out['shape_same'] = sr.get('same')
         out['shape_flip'] = sr.get('flip')
+        out['shape_total'] = sr.get('total')
     props = rec.get('proposals') or []
     if props:
         out['proposals'] = [{'name': p.get('name'), 'pick': p.get('pick')}
