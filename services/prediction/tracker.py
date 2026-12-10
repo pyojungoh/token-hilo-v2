@@ -84,6 +84,7 @@ def _past_entry(rec):
             'tally': rec.get('tally'),
             'grade': rec.get('grade'),
             'pong20': rec.get('pong20'),
+            'lose_streak': rec.get('lose_streak'),
             'proposals': [{'name': p.get('name'), 'pick': p.get('pick')}
                           for p in (rec.get('proposals') or [])
                           if p.get('name') and p.get('pick') in ('RED', 'BLACK')],

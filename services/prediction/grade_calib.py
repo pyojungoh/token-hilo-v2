@@ -134,13 +134,28 @@ def _why(rate, n, method, margin, pong, level):
     return f'{name} · 표차 {margin} · {pong_ko} 묶음, 최근 {n}판 {pct}'
 
 
+def _in_rebound(rec):
+    """3·4연패 중인 판. 과거 데이터상 다음 적중이 54~55%로 반등하는 구간(전·후반 검증됨)."""
+    return (rec.get('lose_streak') or 0) in (3, 4)
+
+
 def grade(rec, past):
-    """실적 묶음으로 강/중/하. 폴백: 방식|표차|퐁당 → 방식|퐁당 → 방식 → 중."""
+    """실적 묶음으로 강/중/하. 3·4연패 반등이 최우선, 이후 방식|표차|퐁당 → 방식|퐁당 → 방식 → 중."""
     method = _method(rec)
     margin = _margin_band(rec.get('tally'))
     pong = _pong_band(rec)
     full = bucket_key(rec)
     mp = _method_pong_key(rec)
+
+    # 3·4연패 반등: 같은 상태의 과거 적중률(방식 무관)로 먼저 판단. 실제로 유지되는 동안만 강이 뜬다.
+    if _in_rebound(rec):
+        r_s, n_s = _collect(past, lambda p: (p.get('lose_streak') or 0) in (3, 4), GRADE_WINDOW)
+        if n_s >= GRADE_MIN_N and r_s is not None:
+            prev = (past[-1].get('grade') if past else None)
+            g = '강' if r_s >= GRADE_STRONG else ('하' if r_s <= GRADE_WEAK else '중')
+            g = _apply_hyst(g, r_s, prev)
+            return {'grade': g, 'rate': round(r_s, 4), 'n': n_s, 'key': 'rebound34',
+                    'why': f'{rec.get("lose_streak")}연패 반등 묶음, 최근 {n_s}판 {r_s * 100:.1f}%'}
 
     rate, n = _collect(past, lambda p: bucket_key(p) == full, GRADE_WINDOW)
     used_key, level = full, 'full'
