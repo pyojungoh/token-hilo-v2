@@ -310,7 +310,6 @@
 .ph-c.v-black { background: #000; border: 1px solid #777; }
 .ph-c.v-joker { background: #ab47bc; }
 .ph-c.none { color: var(--muted); }
-.ph-c15 .ph-c { padding: 1px 4px; margin: 0 1px; font-size: 11px; }
 .ph-ox { margin-left: 3px; font-size: 11px; }
 .ph-ox.win { color: #7ee2a0; }
 .ph-ox.lose { color: #ff8d8d; }

@@ -31,9 +31,10 @@ function marked(color, actual) {
     return `${colorChip(color)}<b class="ph-ox ${ok ? 'win' : 'lose'}">(${ok ? 'O' : 'X'})</b>`;
 }
 
-function color15Cell(c) {
-    if (!c || (c.red + c.black) === 0) return '<td class="muted ph-sec">-</td>';
-    return `<td class="ph-sec ph-c15"><span class="ph-c v-red">${c.red}</span><span class="ph-c v-black">${c.black}</span></td>`;
+function balanceColorCell(v) {
+    if (!v || !v.color) return '<td class="muted" title="15장 색 밸런스 분석기 — 보류">보류</td>';
+    const mk = v.hit == null ? '' : `<b class="ph-ox ${v.hit ? 'win' : 'lose'}">(${v.hit ? 'O' : 'X'})</b>`;
+    return `<td title="15장 색 밸런스 분석기 픽">${colorChip(v.color)}${mk}</td>`;
 }
 
 function resultCell(r) {
@@ -88,16 +89,16 @@ function rowHtml(r, names) {
         <td><span class="gid-full">${r.gameID}</span><span class="gid-short">${String(r.gameID).slice(-3)}</span>${r.sim ? ' <small class="muted">재현</small>' : ''}</td>
         <td>${colorChip(r.pick)}${r.method === 'majority' ? ' <small class="muted">다수결</small>' : ''}</td>
         <td>${colorChip(r.actual)}</td>${resultCell(r)}
-        ${pongCell(r)}
-        ${flowCell(r)}
+        ${balanceColorCell(byName['balance_color'])}
         <td class="small ph-sec${['intervene','supervise','ride','tail','recent','day','orchestra','research','similar','flow','wave','exact','flow_exit','wide_flow','color_line','line_hold','streak_hot','picture_note','balance_grow','balance_opp_line','pong_short_surge'].includes(r.method) ? ' ph-iv' : ''}" title="${r.final_reason || ''}">${METHOD_SHORT[r.method] || METHOD_SHORT[r.final_method] || '-'}</td>
         <td class="ph-sec">${r.grade || r.adaptive_grade || '-'}</td>
         <td>${marked(r.adaptive, r.actual)}</td>
         <td title="${r.situation_why || ''}">${marked(r.situation, r.actual)}</td>
         <td>${marked(r.majority, r.actual)}</td>
-        ${color15Cell(r.color15)}
         <td class="ph-opt muted">${tally}${r.tiebreak ? '*' : ''}</td>${streakCell(r)}
         ${names.map((n) => voteCell(byName[n])).join('')}
+        ${pongCell(r)}
+        ${flowCell(r)}
     </tr>`;
 }
 
@@ -108,7 +109,7 @@ function render() {
         el.innerHTML = '<p class="muted">예측 불러오는 중</p>';
         return;
     }
-    const analyzers = p.analyzers;
+    const analyzers = p.analyzers.filter((a) => a.name !== 'balance_color');
     const names = analyzers.map((a) => a.name);
     const recent = p.history.rows.filter((r) => !liveOnly || !r.sim);
     const seen = new Set(recent.map((r) => r.gameID));
@@ -117,8 +118,8 @@ function render() {
     shownRows = rows;
     el.querySelector('tbody').innerHTML = rows.map((r) => rowHtml(r, names)).join('')
         || `<tr><td colspan="${14 + names.length}" class="muted">기록 없음</td></tr>`;
-    el.querySelector('thead').innerHTML = `<tr><th>회차</th><th>예측</th><th>실제</th><th>결과</th><th title="긴 퐁당 감시 (시험용). 번갈아 여러 번이면 꺾기를 적어 O/X 로 본다. 메인 픽에는 안 씀">퐁당</th><th title="지문 대비 감시 (시험용). 같은 상황이 최근 여러 번 나와 한쪽으로 쏠렸으면 그 색. 메인 픽에는 안 씀">지문</th><th class="ph-sec" title="그 회차 자동 전환이 고른 방식 (마우스를 올리면 이유)">방식</th><th class="ph-sec">확신</th><th>종합</th><th title="퐁당에서 두 분석기가 같은 색일 때, 줄 3개 이상은 흐름 로테이션(색), 줄 2개째는 정/꺽 줄 이어짐. 나머지는 메인 픽">상황</th><th>다수결</th><th class="ph-sec" title="직전 15장의 빨:검 밸런스">15색</th><th class="ph-opt">표 R:B</th><th class="ph-sec">연승/연패</th>
-        ${analyzers.map((a) => `<th class="ph-opt ph-an" title="${a.label}">${a.label}</th>`).join('')}</tr>`;
+    el.querySelector('thead').innerHTML = `<tr><th>회차</th><th>예측</th><th>실제</th><th>결과</th><th title="15장 색 밸런스 분석기 픽 — O/X로 적중 표시">15색</th><th class="ph-sec" title="그 회차 자동 전환이 고른 방식 (마우스를 올리면 이유)">방식</th><th class="ph-sec">확신</th><th>종합</th><th title="퐁당에서 두 분석기가 같은 색일 때, 줄 3개 이상은 흐름 로테이션(색), 줄 2개째는 정/꺽 줄 이어짐. 나머지는 메인 픽">상황</th><th>다수결</th><th class="ph-opt">표 R:B</th><th class="ph-sec">연승/연패</th>
+        ${analyzers.map((a) => `<th class="ph-opt ph-an" title="${a.label}">${a.label}</th>`).join('')}<th title="긴 퐁당 감시 (시험용). 번갈아 여러 번이면 꺾기를 적어 O/X 로 본다. 메인 픽에는 안 씀">퐁당</th><th title="지문 대비 감시 (시험용). 같은 상황이 최근 여러 번 나와 한쪽으로 쏠렸으면 그 색. 메인 픽에는 안 씀">지문</th></tr>`;
     el.querySelector('.ph-more').hidden = !hasMore;
     el.querySelector('.ph-count').textContent = `${rows.length}행 표시`;
 }
