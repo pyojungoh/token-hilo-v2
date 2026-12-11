@@ -52,10 +52,12 @@ export function renderAnalyzer15(state) {
         el.innerHTML = '<p class="muted">예측 불러오는 중</p>';
         return;
     }
-    const rows = [...list].sort((a, b) => (b.rate15 ?? -1) - (a.rate15 ?? -1)).map((a, i) => {
-        const next = a.next?.color
-            ? `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`
-            : '<span class="pd-color none">보류</span>';
+    const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
+    const rows = [...list]
+        .filter((a) => a.next?.color)
+        .sort((a, b) => loseLen(b) - loseLen(a) || (b.rate15 ?? -1) - (a.rate15 ?? -1))
+        .map((a, i) => {
+        const next = `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`;
         const res = a.current.kind
             ? `<td class="${a.current.kind === 'win' ? 'pd-win' : 'pd-lose'}">${a.current.kind === 'win' ? 'O' : 'X'}</td>`
             : '<td class="muted">-</td>';
@@ -71,5 +73,5 @@ export function renderAnalyzer15(state) {
             <th title="최근 15회 중 보류 빼고 판단한 회차 수">회차</th>
             <th>다음 픽</th><th>최근 결과</th>
             <th title="최근 15회 승률 (보류 제외)">15회 승률</th><th>연패/연승</th></tr></thead>
-        <tbody>${rows}</tbody></table>`;
+        <tbody>${rows || '<tr><td colspan="7" class="muted">지금 픽을 낸 예측기가 없어요</td></tr>'}</tbody></table>`;
 }
