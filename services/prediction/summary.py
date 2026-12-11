@@ -126,6 +126,8 @@ def _analyzer_rows(colored, nxt, past):
         vote = next((x for x in nxt['votes'] if x['name'] == name), None) if nxt else None
         rows.append({'name': name, 'label': label, 'abstain': abstain, 'next': vote, 'used': name in used,
                      'trend_rate': rates[name]['p_global'], 'state_rate': rates[name]['p_state'],
+                     'rate15': round(sum(outcomes[-15:]) / len(outcomes[-15:]), 4) if outcomes[-15:] else None,
+                     'n15': len(outcomes[-15:]),
                      'state_n': rates[name]['n_state'], **summarize(outcomes, PREDICT_STATS_RECENT)})
     return rows
 

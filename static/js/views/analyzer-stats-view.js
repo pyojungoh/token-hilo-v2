@@ -41,3 +41,35 @@ export function renderAnalyzerStats(state) {
             <th>적중/판단</th><th>현재</th><th>최대 연승</th><th>최대 연패</th><th>보류</th></tr></thead>
         <tbody>${rows}</tbody></table>`;
 }
+
+
+// 예측기별 최근 15회 승률 순위 (별도 박스). 회차=최근 15회 중 판단 수.
+export function renderAnalyzer15(state) {
+    const el = document.getElementById('analyzer-15');
+    if (!el) return;
+    const list = state.prediction?.analyzers;
+    if (!list) {
+        el.innerHTML = '<p class="muted">예측 불러오는 중</p>';
+        return;
+    }
+    const rows = [...list].sort((a, b) => (b.rate15 ?? -1) - (a.rate15 ?? -1)).map((a, i) => {
+        const next = a.next?.color
+            ? `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`
+            : '<span class="pd-color none">보류</span>';
+        const res = a.current.kind
+            ? `<td class="${a.current.kind === 'win' ? 'pd-win' : 'pd-lose'}">${a.current.kind === 'win' ? 'O' : 'X'}</td>`
+            : '<td class="muted">-</td>';
+        const cur = a.current.kind ? `pd-${a.current.kind}` : '';
+        return `<tr class="${a.used ? 'as-used' : ''}">
+            <td>${i + 1}</td><th>${a.label}${a.used ? ' <small class="pd-win">사용</small>' : ''}</th>
+            <td class="muted">${a.n15 ?? 0}</td><td>${next}</td>${res}
+            ${rateCell(a.rate15)}<td class="${cur}">${streakText(a)}</td>
+        </tr>`;
+    }).join('');
+    el.innerHTML = `<table class="as-table">
+        <thead><tr><th>순위</th><th>분석기</th>
+            <th title="최근 15회 중 보류 빼고 판단한 회차 수">회차</th>
+            <th>다음 픽</th><th>최근 결과</th>
+            <th title="최근 15회 승률 (보류 제외)">15회 승률</th><th>연패/연승</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+}
