@@ -55,7 +55,7 @@ export function renderAnalyzer15(state) {
     const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
     const rows = [...list]
         .filter((a) => a.next?.color)
-        .sort((a, b) => loseLen(b) - loseLen(a) || (b.rate15 ?? -1) - (a.rate15 ?? -1))
+        .sort((a, b) => loseLen(b) - loseLen(a) || (a.rate15 ?? 2) - (b.rate15 ?? 2))
         .map((a, i) => {
         const next = `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`;
         const res = a.current.kind
