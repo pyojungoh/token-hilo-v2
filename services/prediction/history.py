@@ -73,6 +73,7 @@ def build_rows(records_asc):
     """회차 오름차순 레코드 → 최신순 행. 연승/연패는 참여한 회차만 센다 (보류·쉼은 건너뛰고, 조커는 패)."""
     rows = []
     kind, length = None, 0
+    window = []   # 직전 실제 색(빨/검), 오래된→최신 — 15색 밸런스용
     for r in records_asc:
         hit = _hit(r)
         skip = bool(r.get('skip'))
@@ -89,6 +90,8 @@ def build_rows(records_asc):
         flow_pick = fw.get('pick', r.get('flow_pick'))
         flow_n = fw.get('n', r.get('flow_n'))
         flow_hit = (flow_pick == r.get('actual')) if (flow_pick and r.get('actual') in ('RED', 'BLACK')) else None
+        last15 = window[-15:]
+        c15 = {'red': sum(1 for c in last15 if c == 'RED'), 'black': sum(1 for c in last15 if c == 'BLACK')} if last15 else None
         rows.append({
             'gameID': r['gameID'],
             'pick': r.get('pick'),
@@ -108,6 +111,7 @@ def build_rows(records_asc):
             'final_method': (r.get('final') or {}).get('method'),
             'final_reason': _final_reason(r),
             'supervise': (r.get('supervisor') or {}).get('pick') if r.get('method') == 'supervise' else None,
+            'color15': c15,
             'skip': skip,
             'skip_reasons': (r.get('skip_info') or {}).get('reasons') if skip else None,
             'streak': {'kind': kind, 'length': length} if hit is not None and not skip else None,
@@ -119,6 +123,9 @@ def build_rows(records_asc):
             'flow_hit': flow_hit,
             'votes': _vote_cells(r),
         })
+        a = r.get('actual')
+        if a in ('RED', 'BLACK'):
+            window.append(a)
     rows.reverse()
     return rows
 
