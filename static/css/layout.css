@@ -235,7 +235,6 @@ details.fold > summary + * { margin-top: 12px; }
 
 @media (max-width: 640px) {
     body { font-size: 13px; }
-    .hero { display: none; }
     .top-leader {
         display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px;
         position: sticky; top: calc(var(--topbar-h) + env(safe-area-inset-top)); z-index: 30;
@@ -274,10 +273,7 @@ details.fold > summary + * { margin-top: 12px; }
     .top-btn { padding: 4px 8px; font-size: 12px; margin-left: 0; }
     .connection { flex: none; }
     .connection .label { display: none; }
-    .cards.cards-bar {
-        display: grid; width: 100%;
-        margin-top: 2px;
-    }
+    .cards.cards-bar { display: none; }
     .bet-bar:not(:empty) {
         display: block; width: 100%;
         margin-top: 4px;
