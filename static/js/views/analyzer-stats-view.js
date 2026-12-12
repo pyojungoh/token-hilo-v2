@@ -56,6 +56,7 @@ export function renderAnalyzer15(state) {
     const rows = [...list]
         .filter((a) => a.next?.color)
         .sort((a, b) => loseLen(b) - loseLen(a) || (a.rate15 ?? 2) - (b.rate15 ?? 2))
+        .reverse()
         .map((a, i) => {
         const next = `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`;
         const res = a.current.kind
@@ -74,4 +75,32 @@ export function renderAnalyzer15(state) {
             <th>다음 픽</th><th>최근 결과</th>
             <th title="최근 15회 승률 (보류 제외)">15회 승률</th><th>연패/연승</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="muted">지금 픽을 낸 예측기가 없어요</td></tr>'}</tbody></table>`;
+}
+
+// 모바일 상단 고정바: 반전 순위 1위 예측기 + 참여 분석기 검:빨 픽 비율
+export function renderTopLeader(state) {
+    const el = document.getElementById('top-leader');
+    if (!el) return;
+    const list = state.prediction?.analyzers;
+    const parts = (list || []).filter((a) => a.next?.color);
+    if (!parts.length) {
+        el.innerHTML = '<span class="tl-empty">지금 픽을 낸 예측기가 없어요</span>';
+        return;
+    }
+    const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
+    const order = [...parts].sort((a, b) => loseLen(b) - loseLen(a) || (a.rate15 ?? 2) - (b.rate15 ?? 2));
+    order.reverse();
+    const top = order[0];
+    const blacks = parts.filter((a) => a.next.color === 'BLACK').length;
+    const reds = parts.length - blacks;
+    const st = top.current.kind === 'win'
+        ? `<b class="pd-win">${top.current.length}연승째</b>`
+        : (top.current.kind === 'lose' ? `<b class="pd-lose">${top.current.length}연패째</b>` : '<b>-</b>');
+    const rate = top.rate15 == null ? '-' : `${(top.rate15 * 100).toFixed(1)}%`;
+    const chip = `<span class="pd-color ${COLOR_CLASS[top.next.color]}">${COLOR_TEXT[top.next.color]}</span>`;
+    el.innerHTML = `<span class="tl-rank">1위</span><span class="tl-name">${top.label}</span>${chip}`
+        + `<span class="tl-sep">·</span>${st}`
+        + `<span class="tl-sep">·</span><span>승률 <b>${rate}</b></span>`
+        + `<span class="tl-sep">·</span><span>참여 <b>${parts.length}</b></span>`
+        + `<span class="tl-sep">·</span><span class="tl-black">검 ${blacks}</span> : <span class="tl-red">빨 ${reds}</span>`;
 }
