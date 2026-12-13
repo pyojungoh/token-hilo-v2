@@ -128,6 +128,9 @@ def _analyzer_rows(colored, nxt, past):
                      'trend_rate': rates[name]['p_global'], 'state_rate': rates[name]['p_state'],
                      'rate15': round(sum(outcomes[-15:]) / len(outcomes[-15:]), 4) if outcomes[-15:] else None,
                      'n15': len(outcomes[-15:]),
+                     'rate50': round(sum(outcomes[-50:]) / len(outcomes[-50:]), 4) if outcomes[-50:] else None,
+                     'n50': len(outcomes[-50:]),
+                     'wins50': sum(outcomes[-50:]),
                      'state_n': rates[name]['n_state'], **summarize(outcomes, PREDICT_STATS_RECENT)})
     return rows
 

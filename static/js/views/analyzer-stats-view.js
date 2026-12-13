@@ -44,6 +44,17 @@ export function renderAnalyzerStats(state) {
 
 
 // 예측기별 최근 15회 승률 순위 (별도 박스). 회차=최근 15회 중 판단 수.
+let an15Cache = [];
+
+// 4글자 넘으면 … 로 줄여 모바일 가로폭 보호 (전체 이름은 title/팝업에)
+function shortLabel(s) {
+    return s && s.length > 4 ? s.slice(0, 4).replace(/\s+$/, '') + '…' : s;
+}
+
+function rateCls(r) {
+    return r == null ? '' : (r >= 0.55 ? 'good' : r < 0.45 ? 'bad' : '');
+}
+
 export function renderAnalyzer15(state) {
     const el = document.getElementById('analyzer-15');
     if (!el) return;
@@ -52,6 +63,7 @@ export function renderAnalyzer15(state) {
         el.innerHTML = '<p class="muted">예측 불러오는 중</p>';
         return;
     }
+    an15Cache = list;
     const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
     const rows = [...list]
         .filter((a) => a.next?.color)
@@ -63,18 +75,58 @@ export function renderAnalyzer15(state) {
             ? `<td class="${a.current.kind === 'win' ? 'pd-win' : 'pd-lose'}">${a.current.kind === 'win' ? 'O' : 'X'}</td>`
             : '<td class="muted">-</td>';
         const cur = a.current.kind ? `pd-${a.current.kind}` : '';
-        return `<tr class="${a.used ? 'as-used' : ''}">
-            <td>${i + 1}</td><th>${a.label}${a.used ? ' <small class="pd-win">사용</small>' : ''}</th>
+        return `<tr class="an15-row ${a.used ? 'as-used' : ''}" data-an="${a.name}">
+            <td>${i + 1}</td><th class="an15-name" title="${a.label}">${shortLabel(a.label)}${a.used ? ' <small class="pd-win">사용</small>' : ''}</th>
             <td class="muted">${a.n15 ?? 0}</td><td>${next}</td>${res}
             ${rateCell(a.rate15)}<td class="${cur}">${streakText(a)}</td>
         </tr>`;
     }).join('');
-    el.innerHTML = `<table class="as-table">
+    el.innerHTML = `<table class="as-table as-15">
         <thead><tr><th>순위</th><th>분석기</th>
             <th title="최근 15회 중 보류 빼고 판단한 회차 수">회차</th>
             <th>다음 픽</th><th>최근 결과</th>
             <th title="최근 15회 승률 (보류 제외)">15회 승률</th><th>연패/연승</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="muted">지금 픽을 낸 예측기가 없어요</td></tr>'}</tbody></table>`;
+    bindAn15Popup(el);
+}
+
+function bindAn15Popup(el) {
+    if (el.dataset.popupBound) return;
+    el.dataset.popupBound = '1';
+    el.addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-an]');
+        if (!tr) return;
+        const a = an15Cache.find((x) => x.name === tr.dataset.an);
+        if (a) showAnalyzerPopup(a);
+    });
+}
+
+function showAnalyzerPopup(a) {
+    const old = document.getElementById('an-popup');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'an-popup';
+    ov.className = 'an-popup-overlay';
+    const close = () => ov.remove();
+    const row = (label, val) => `<div class="anp-row"><span>${label}</span><b>${val}</b></div>`;
+    ov.innerHTML = `
+        <div class="anp-card" role="dialog" aria-modal="true">
+            <div class="anp-head">
+                <h3 class="anp-title">${a.label}</h3>
+                <button class="anp-close" type="button" aria-label="닫기">✕</button>
+            </div>
+            <div class="anp-big">최근 50판 승률 <b class="${rateCls(a.rate50)}">${pct(a.rate50)}</b></div>
+            ${row('50판 적중/판단', `${a.wins50 ?? 0}/${a.n50 ?? 0}`)}
+            ${row('15회 승률', pct(a.rate15))}
+            ${row('전체 승률', `${pct(a.rate)} (${a.wins ?? 0}/${a.total ?? 0})`)}
+            ${row('현재', streakText(a))}
+            ${row('최대 연승 / 연패', `${a.max_win ?? 0} / ${a.max_lose ?? 0}`)}
+        </div>`;
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelector('.anp-close').addEventListener('click', close);
+    const esc = (e) => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } };
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(ov);
 }
 
 // 모바일 상단 고정바: 반전 순위 1위 예측기 + 참여 분석기 검:빨 픽 비율
