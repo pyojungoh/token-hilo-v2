@@ -110,8 +110,9 @@ function showAnalyzerPopup(a) {
     const close = () => ov.remove();
     const row = (label, val) => `<div class="anp-row"><span>${label}</span><b>${val}</b></div>`;
     const hist = a.hist50 || [];
+    const w50 = a.wins50 ?? 0, n50 = a.n50 ?? 0, l50 = n50 - w50;
     const strip = hist.length
-        ? `<div class="anp-hist"><div class="anp-hist-label">최근 50판 O/X <span class="muted">(← 최신)</span></div><div class="anp-ox-wrap">${hist.slice().reverse().map((o) => `<span class="anp-ox ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('')}</div></div>`
+        ? `<div class="anp-hist"><div class="anp-hist-label">최근 50판 O/X · <b class="pd-win">${w50}승</b> <b class="pd-lose">${l50}패</b> <span class="muted">(← 최신)</span></div><div class="br-cells">${hist.slice().reverse().map((o) => `<span class="br-cell ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('')}</div></div>`
         : '<div class="anp-hist muted">아직 기록이 없어요</div>';
     ov.innerHTML = `
         <div class="anp-card" role="dialog" aria-modal="true">
@@ -121,7 +122,6 @@ function showAnalyzerPopup(a) {
             </div>
             <div class="anp-big">최근 50판 승률 <b class="${rateCls(a.rate50)}">${pct(a.rate50)}</b></div>
             ${strip}
-            ${row('50판 적중/판단', `${a.wins50 ?? 0}/${a.n50 ?? 0}`)}
             ${row('15회 승률', pct(a.rate15))}
             ${row('전체 승률', `${pct(a.rate)} (${a.wins ?? 0}/${a.total ?? 0})`)}
             ${row('현재', streakText(a))}
@@ -156,13 +156,14 @@ export function renderTopLeader(state) {
     const chip = `<span class="pd-color ${COLOR_CLASS[top.next.color]}">${COLOR_TEXT[top.next.color]}</span>`;
     const hist = state.prediction?.top_pick_hist || [];
     const oxCells = hist.slice().reverse().map((o) => `<span class="br-cell ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('');
+    const tw = hist.filter((o) => o).length, tlo = hist.length - tw;
     el.innerHTML = `<div class="tl-main"><span class="tl-rank">1위</span><span class="tl-name">${top.label}</span>${chip}`
         + `<span class="tl-sep">·</span>${st}`
         + `<span class="tl-sep">·</span><span>승률 <b>${rate}</b></span>`
         + `<span class="tl-sep">·</span><span>참여 <b>${parts.length}</b></span>`
         + `<span class="tl-sep">·</span><span class="tl-black">검 ${blacks}</span> : <span class="tl-red">빨 ${reds}</span>`
         + `<button class="tl-ox-toggle" type="button">OX ${tlOxOpen ? '▲' : '▼'}</button></div>`
-        + `<div class="tl-ox${tlOxOpen ? '' : ' hidden'}"><div class="tl-ox-label muted">1위 자리 픽 최근 50판 O/X (분석기 바뀌어도 1위 기준 · ← 최신)</div><div class="br-cells">${oxCells || '<span class="muted">기록 없음</span>'}</div></div>`;
+        + `<div class="tl-ox${tlOxOpen ? '' : ' hidden'}"><div class="tl-ox-label muted">1위 자리 픽 최근 50판 · <b class="pd-win">${tw}승</b> <b class="pd-lose">${tlo}패</b> <span class="muted">(분석기 바뀌어도 1위 기준 · ← 최신)</span></div><div class="br-cells">${oxCells || '<span class="muted">기록 없음</span>'}</div></div>`;
     const btn = el.querySelector('.tl-ox-toggle');
     if (btn) btn.addEventListener('click', () => {
         tlOxOpen = !tlOxOpen;
