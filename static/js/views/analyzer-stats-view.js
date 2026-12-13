@@ -67,8 +67,7 @@ export function renderAnalyzer15(state) {
     const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
     const rows = [...list]
         .filter((a) => a.next?.color)
-        .sort((a, b) => loseLen(b) - loseLen(a) || (a.rate15 ?? 2) - (b.rate15 ?? 2))
-        .reverse()
+        .sort((a, b) => (b.rate15 ?? -1) - (a.rate15 ?? -1) || loseLen(a) - loseLen(b))
         .map((a, i) => {
         const next = `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`;
         const res = a.current.kind
@@ -145,8 +144,7 @@ export function renderTopLeader(state) {
         return;
     }
     const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
-    const order = [...parts].sort((a, b) => loseLen(b) - loseLen(a) || (a.rate15 ?? 2) - (b.rate15 ?? 2));
-    order.reverse();
+    const order = [...parts].sort((a, b) => (b.rate15 ?? -1) - (a.rate15 ?? -1) || loseLen(a) - loseLen(b));
     const top = order[0];
     const blacks = parts.filter((a) => a.next.color === 'BLACK').length;
     const reds = parts.length - blacks;
