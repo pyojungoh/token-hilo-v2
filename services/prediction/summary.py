@@ -110,18 +110,33 @@ def _situation_stats(colored):
             'changed_rate': round(sum(changed) / len(changed), 4) if changed else None}
 
 
-def _leader_pick_hist(colored, recent=50):
-    """매 회차 '연승 1위' 분석기의 픽을 따라갔을 때의 O/X(1/0) 시리즈. 분석기가 바뀌어도 1위 자리 기준."""
-    outc = {}
+def _streaks_abstain(seq):
+    """seq: 'W'(승)/'L'(패)/'A'(보류). 보류는 연승·연패를 끊고 0으로 리셋."""
+    max_win = max_lose = win_run = lose_run = 0
+    for x in seq:
+        if x == 'W':
+            win_run += 1
+            lose_run = 0
+            max_win = max(max_win, win_run)
+        elif x == 'L':
+            lose_run += 1
+            win_run = 0
+            max_lose = max(max_lose, lose_run)
+        else:
+            win_run = lose_run = 0
+    if not seq or seq[-1] == 'A':
+        cur = {'kind': None, 'length': 0}
+    elif seq[-1] == 'W':
+        cur = {'kind': 'win', 'length': win_run}
+    else:
+        cur = {'kind': 'lose', 'length': lose_run}
+    return {'current': cur, 'max_win': max_win, 'max_lose': max_lose}
 
-    def wstreak(name):
-        run = 0
-        for x in reversed(outc.get(name) or []):
-            if x:
-                run += 1
-            else:
-                break
-        return run
+
+def _leader_pick_hist(colored, names, recent=50):
+    """매 회차 '연승 1위' 분석기의 픽을 따라갔을 때의 O/X(1/0) 시리즈. 분석기가 바뀌어도 1위 자리 기준."""
+    streak = {n: 0 for n in names}
+    outc = {n: [] for n in names}
 
     def r15(name):
         o = (outc.get(name) or [])[-15:]
@@ -130,12 +145,19 @@ def _leader_pick_hist(colored, recent=50):
     series = []
     for r in colored:
         actual = r['actual']
-        voters = [(v['name'], v['color']) for v in (r.get('votes') or []) if v.get('color')]
+        byname = {v['name']: v.get('color') for v in (r.get('votes') or [])}
+        voters = [(n, byname.get(n)) for n in names if byname.get(n) in ('RED', 'BLACK')]
         if voters:
-            best = max(voters, key=lambda nc: (wstreak(nc[0]), r15(nc[0])))
+            best = max(voters, key=lambda nc: (streak[nc[0]], r15(nc[0])))
             series.append(1 if best[1] == actual else 0)
-        for name, color in voters:
-            outc.setdefault(name, []).append(color == actual)
+        for n in names:
+            c = byname.get(n)
+            if c in ('RED', 'BLACK'):
+                win = c == actual
+                outc[n].append(win)
+                streak[n] = streak[n] + 1 if win else 0
+            else:
+                streak[n] = 0
     return series[-recent:]
 
 
@@ -145,13 +167,16 @@ def _analyzer_rows(colored, nxt, past):
     used = {u['name'] for u in (nxt or {}).get('adaptive', {}).get('used', [])} if nxt else set()
     rows = []
     for name, label, _ in ANALYZERS:
-        outcomes, abstain = [], 0
+        outcomes, abstain, seq = [], 0, []
         for r in colored:
             v = next((x for x in r['votes'] if x['name'] == name), None)
             if v is None or not v['color']:
                 abstain += 1
+                seq.append('A')
                 continue
-            outcomes.append(v['color'] == r['actual'])
+            win = v['color'] == r['actual']
+            outcomes.append(win)
+            seq.append('W' if win else 'L')
         vote = next((x for x in nxt['votes'] if x['name'] == name), None) if nxt else None
         rows.append({'name': name, 'label': label, 'abstain': abstain, 'next': vote, 'used': name in used,
                      'trend_rate': rates[name]['p_global'], 'state_rate': rates[name]['p_state'],
@@ -161,7 +186,7 @@ def _analyzer_rows(colored, nxt, past):
                      'n50': len(outcomes[-50:]),
                      'wins50': sum(outcomes[-50:]),
                      'hist50': [1 if o else 0 for o in outcomes[-50:]],
-                     'state_n': rates[name]['n_state'], **summarize(outcomes, PREDICT_STATS_RECENT)})
+                     'state_n': rates[name]['n_state'], **summarize(outcomes, PREDICT_STATS_RECENT), **_streaks_abstain(seq)})
     return rows
 
 
@@ -214,7 +239,7 @@ def build_payload(recs, nxt, past):
         'methods': _method_stats(colored),
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
-        'top_pick_hist': _leader_pick_hist(colored, 50),
+        'top_pick_hist': _leader_pick_hist(colored, [n for n, _, _ in ANALYZERS], 50),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),
