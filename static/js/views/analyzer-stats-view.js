@@ -154,7 +154,7 @@ export function renderTopLeader(state) {
         : (top.current.kind === 'lose' ? `<b class="pd-lose">${top.current.length}연패째</b>` : '<b>-</b>');
     const rate = top.rate15 == null ? '-' : `${(top.rate15 * 100).toFixed(1)}%`;
     const chip = `<span class="pd-color ${COLOR_CLASS[top.next.color]}">${COLOR_TEXT[top.next.color]}</span>`;
-    const hist = top.hist50 || [];
+    const hist = state.prediction?.top_pick_hist || [];
     const oxCells = hist.slice().reverse().map((o) => `<span class="br-cell ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('');
     el.innerHTML = `<div class="tl-main"><span class="tl-rank">1위</span><span class="tl-name">${top.label}</span>${chip}`
         + `<span class="tl-sep">·</span>${st}`
@@ -162,7 +162,7 @@ export function renderTopLeader(state) {
         + `<span class="tl-sep">·</span><span>참여 <b>${parts.length}</b></span>`
         + `<span class="tl-sep">·</span><span class="tl-black">검 ${blacks}</span> : <span class="tl-red">빨 ${reds}</span>`
         + `<button class="tl-ox-toggle" type="button">OX ${tlOxOpen ? '▲' : '▼'}</button></div>`
-        + `<div class="tl-ox${tlOxOpen ? '' : ' hidden'}"><div class="tl-ox-label muted">1위 최근 50판 O/X (← 최신)</div><div class="br-cells">${oxCells || '<span class="muted">기록 없음</span>'}</div></div>`;
+        + `<div class="tl-ox${tlOxOpen ? '' : ' hidden'}"><div class="tl-ox-label muted">1위 자리 픽 최근 50판 O/X (분석기 바뀌어도 1위 기준 · ← 최신)</div><div class="br-cells">${oxCells || '<span class="muted">기록 없음</span>'}</div></div>`;
     const btn = el.querySelector('.tl-ox-toggle');
     if (btn) btn.addEventListener('click', () => {
         tlOxOpen = !tlOxOpen;

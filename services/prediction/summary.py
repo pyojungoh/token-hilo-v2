@@ -110,6 +110,35 @@ def _situation_stats(colored):
             'changed_rate': round(sum(changed) / len(changed), 4) if changed else None}
 
 
+def _leader_pick_hist(colored, recent=50):
+    """매 회차 '연승 1위' 분석기의 픽을 따라갔을 때의 O/X(1/0) 시리즈. 분석기가 바뀌어도 1위 자리 기준."""
+    outc = {}
+
+    def wstreak(name):
+        run = 0
+        for x in reversed(outc.get(name) or []):
+            if x:
+                run += 1
+            else:
+                break
+        return run
+
+    def r15(name):
+        o = (outc.get(name) or [])[-15:]
+        return (sum(o) / len(o)) if o else -1.0
+
+    series = []
+    for r in colored:
+        actual = r['actual']
+        voters = [(v['name'], v['color']) for v in (r.get('votes') or []) if v.get('color')]
+        if voters:
+            best = max(voters, key=lambda nc: (wstreak(nc[0]), r15(nc[0])))
+            series.append(1 if best[1] == actual else 0)
+        for name, color in voters:
+            outc.setdefault(name, []).append(color == actual)
+    return series[-recent:]
+
+
 def _analyzer_rows(colored, nxt, past):
     state = nxt.get('state') if nxt else None
     rates = analyzer_rates(past, state, [n for n, _, _ in ANALYZERS])
@@ -185,6 +214,7 @@ def build_payload(recs, nxt, past):
         'methods': _method_stats(colored),
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
+        'top_pick_hist': _leader_pick_hist(colored, 50),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),
