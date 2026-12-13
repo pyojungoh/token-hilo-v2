@@ -372,3 +372,18 @@
 .anp-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .anp-row span { color: var(--muted); }
 .anp-row b { font-variant-numeric: tabular-nums; }
+
+
+/* 팝업 50판 O/X 띠 */
+.anp-hist { margin: 4px 0 12px; }
+.anp-hist-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.anp-ox-wrap { display: flex; flex-wrap: wrap; gap: 3px; }
+.anp-ox { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+.anp-ox.win { background: rgba(88, 214, 141, 0.18); color: #58d68d; }
+.anp-ox.lose { background: rgba(231, 76, 60, 0.18); color: #e74c3c; }
+
+/* 모바일: 팝업을 하단 시트로 (상단 고정바 안 가리게) */
+@media (max-width: 640px) {
+    .an-popup-overlay { align-items: flex-end; padding: 0; }
+    .anp-card { width: 100%; max-width: 100%; max-height: 80vh; border-radius: 16px 16px 0 0; }
+}

@@ -109,6 +109,10 @@ function showAnalyzerPopup(a) {
     ov.className = 'an-popup-overlay';
     const close = () => ov.remove();
     const row = (label, val) => `<div class="anp-row"><span>${label}</span><b>${val}</b></div>`;
+    const hist = a.hist50 || [];
+    const strip = hist.length
+        ? `<div class="anp-hist"><div class="anp-hist-label">최근 50판 O/X <span class="muted">(← 최신)</span></div><div class="anp-ox-wrap">${hist.slice().reverse().map((o) => `<span class="anp-ox ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('')}</div></div>`
+        : '<div class="anp-hist muted">아직 기록이 없어요</div>';
     ov.innerHTML = `
         <div class="anp-card" role="dialog" aria-modal="true">
             <div class="anp-head">
@@ -116,6 +120,7 @@ function showAnalyzerPopup(a) {
                 <button class="anp-close" type="button" aria-label="닫기">✕</button>
             </div>
             <div class="anp-big">최근 50판 승률 <b class="${rateCls(a.rate50)}">${pct(a.rate50)}</b></div>
+            ${strip}
             ${row('50판 적중/판단', `${a.wins50 ?? 0}/${a.n50 ?? 0}`)}
             ${row('15회 승률', pct(a.rate15))}
             ${row('전체 승률', `${pct(a.rate)} (${a.wins ?? 0}/${a.total ?? 0})`)}

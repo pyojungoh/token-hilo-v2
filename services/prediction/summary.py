@@ -131,6 +131,7 @@ def _analyzer_rows(colored, nxt, past):
                      'rate50': round(sum(outcomes[-50:]) / len(outcomes[-50:]), 4) if outcomes[-50:] else None,
                      'n50': len(outcomes[-50:]),
                      'wins50': sum(outcomes[-50:]),
+                     'hist50': [1 if o else 0 for o in outcomes[-50:]],
                      'state_n': rates[name]['n_state'], **summarize(outcomes, PREDICT_STATS_RECENT)})
     return rows
 
