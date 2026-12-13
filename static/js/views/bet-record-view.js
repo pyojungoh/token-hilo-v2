@@ -8,6 +8,7 @@ const MARK = {
     J: ['J', 'joker', '조커 (패)'],
 };
 const PICK = { RED: '빨강', BLACK: '검정' };
+let betOxOpen = true;
 
 function norm(m) {
     return typeof m === 'string' ? { mark: m, skip: false } : (m || {});
@@ -57,8 +58,16 @@ export function renderBetRecord(state) {
         <div class="br-cells">${cells}</div>`;
     }
     if (bar) {
-        bar.innerHTML = `<div class="bet-bar-line"><b class="pd-win">${b.wins}승</b><b class="pd-lose">${b.losses}패</b></div>
-        <div class="br-cells">${cells}</div>`;
+        bar.innerHTML = `<div class="bet-bar-line"><b class="pd-win">${b.wins}승</b><b class="pd-lose">${b.losses}패</b><button class="bb-toggle" type="button">OX ${betOxOpen ? '▲' : '▼'}</button></div>
+        <div class="bb-ox${betOxOpen ? '' : ' hidden'}"><div class="br-cells">${cells}</div></div>`;
+        const bt = bar.querySelector('.bb-toggle');
+        if (bt) bt.addEventListener('click', () => {
+            betOxOpen = !betOxOpen;
+            const ox = bar.querySelector('.bb-ox');
+            if (ox) ox.classList.toggle('hidden', !betOxOpen);
+            bt.textContent = `OX ${betOxOpen ? '▲' : '▼'}`;
+            fitTopbar();
+        });
     }
     fitTopbar();
 }

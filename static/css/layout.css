@@ -157,6 +157,9 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .br-cell.joker { background: #4b2f7a; color: #e3d2ff; }
 /* 쉼 판: 결과(O/X)는 같고, 테두리만 다르게 */
 .br-cell.skip { outline: 2px solid #e8d68a; outline-offset: -1px; opacity: 0.92; }
+.bb-toggle { margin-left: auto; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 5px; padding: 1px 6px; font-size: 10px; font-weight: 700; cursor: pointer; line-height: 1.2; }
+.bb-ox.hidden { display: none; }
+.top-leader .tl-ox .br-cell { font-size: 9px; }
 .hero-research:empty { display: none; }
 .hero-research { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .hr-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }

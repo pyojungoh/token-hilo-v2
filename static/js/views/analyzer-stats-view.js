@@ -45,7 +45,7 @@ export function renderAnalyzerStats(state) {
 
 // 예측기별 최근 15회 승률 순위 (별도 박스). 회차=최근 15회 중 판단 수.
 let an15Cache = [];
-let tlOxOpen = false;
+let tlOxOpen = true;
 
 // 4글자 넘으면 … 로 줄여 모바일 가로폭 보호 (전체 이름은 title/팝업에)
 function shortLabel(s) {
@@ -155,14 +155,14 @@ export function renderTopLeader(state) {
     const rate = top.rate15 == null ? '-' : `${(top.rate15 * 100).toFixed(1)}%`;
     const chip = `<span class="pd-color ${COLOR_CLASS[top.next.color]}">${COLOR_TEXT[top.next.color]}</span>`;
     const hist = top.hist50 || [];
-    const oxCells = hist.slice().reverse().map((o) => `<span class="anp-ox ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('');
+    const oxCells = hist.slice().reverse().map((o) => `<span class="br-cell ${o ? 'win' : 'lose'}">${o ? 'O' : 'X'}</span>`).join('');
     el.innerHTML = `<div class="tl-main"><span class="tl-rank">1위</span><span class="tl-name">${top.label}</span>${chip}`
         + `<span class="tl-sep">·</span>${st}`
         + `<span class="tl-sep">·</span><span>승률 <b>${rate}</b></span>`
         + `<span class="tl-sep">·</span><span>참여 <b>${parts.length}</b></span>`
         + `<span class="tl-sep">·</span><span class="tl-black">검 ${blacks}</span> : <span class="tl-red">빨 ${reds}</span>`
         + `<button class="tl-ox-toggle" type="button">OX ${tlOxOpen ? '▲' : '▼'}</button></div>`
-        + `<div class="tl-ox${tlOxOpen ? '' : ' hidden'}"><div class="tl-ox-label muted">1위 최근 50판 O/X (← 최신)</div><div class="anp-ox-wrap">${oxCells || '<span class="muted">기록 없음</span>'}</div></div>`;
+        + `<div class="tl-ox${tlOxOpen ? '' : ' hidden'}"><div class="tl-ox-label muted">1위 최근 50판 O/X (← 최신)</div><div class="br-cells">${oxCells || '<span class="muted">기록 없음</span>'}</div></div>`;
     const btn = el.querySelector('.tl-ox-toggle');
     if (btn) btn.addEventListener('click', () => {
         tlOxOpen = !tlOxOpen;
