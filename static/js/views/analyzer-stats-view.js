@@ -64,10 +64,10 @@ export function renderAnalyzer15(state) {
         return;
     }
     an15Cache = list;
-    const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
+    const winLen = (x) => (x.current.kind === 'win' ? x.current.length : 0);
     const rows = [...list]
         .filter((a) => a.next?.color)
-        .sort((a, b) => (b.rate15 ?? -1) - (a.rate15 ?? -1) || loseLen(a) - loseLen(b))
+        .sort((a, b) => winLen(b) - winLen(a) || (b.rate15 ?? -1) - (a.rate15 ?? -1))
         .map((a, i) => {
         const next = `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`;
         const res = a.current.kind
@@ -143,8 +143,8 @@ export function renderTopLeader(state) {
         el.innerHTML = '<span class="tl-empty">지금 픽을 낸 예측기가 없어요</span>';
         return;
     }
-    const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
-    const order = [...parts].sort((a, b) => (b.rate15 ?? -1) - (a.rate15 ?? -1) || loseLen(a) - loseLen(b));
+    const winLen = (x) => (x.current.kind === 'win' ? x.current.length : 0);
+    const order = [...parts].sort((a, b) => winLen(b) - winLen(a) || (b.rate15 ?? -1) - (a.rate15 ?? -1));
     const top = order[0];
     const blacks = parts.filter((a) => a.next.color === 'BLACK').length;
     const reds = parts.length - blacks;
