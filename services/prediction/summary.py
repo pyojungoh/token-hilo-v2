@@ -161,9 +161,9 @@ def _leader_pick_hist(colored, names, recent=50):
     return series[-recent:]
 
 
-def _ox_panels(colored, names, recent=50, nxt=None):
-    """카드그래프 밑 최근 N판 OX 패널 5종. 각 셀 'O'/'X'/''(빈칸), 모두 같은 회차에 정렬.
-    1 예측픽 / 2 1순위(연승) / 3 1순위(승률) / 4 예측=1순위(연승) / 5 예측=1순위(승률)."""
+def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
+    """카드그래프 밑 OX 패널 5종(최근 N판) + 현재 픽 + 최근 1000판 기록/연승·연패 통계.
+    합의 시리즈는 불일치 판을 빈칸으로 두고, 그 빈칸이 연승·연패를 끊는 기준으로 통계를 낸다."""
     streak = {n: 0 for n in names}
     outc = {n: [] for n in names}
 
@@ -193,8 +193,7 @@ def _ox_panels(colored, names, recent=50, nxt=None):
 
     # 현재(다음 회차)가 가리키는 픽
     ls_now = lr_now = None
-    nxt_votes = (nxt or {}).get('votes') or []
-    bn_now = {v['name']: v.get('color') for v in nxt_votes}
+    bn_now = {v['name']: v.get('color') for v in ((nxt or {}).get('votes') or [])}
     voters_now = [(n, bn_now.get(n)) for n in names if bn_now.get(n) in ('RED', 'BLACK')]
     if voters_now:
         ls_now = max(voters_now, key=lambda nc: (streak[nc[0]], r15(nc[0])))[1]
@@ -214,22 +213,60 @@ def _ox_panels(colored, names, recent=50, nxt=None):
         'agree_rate': _agree(pred_now, lr_now),
     }
 
-    recs = recs[-recent:]
-
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):
             return ''
         return 'O' if c == actual else 'X'
 
-    return {
-        'pred': [ox(p, a) for (p, ls, lr, a) in recs],
-        'leader_streak': [ox(ls, a) for (p, ls, lr, a) in recs],
-        'leader_rate': [ox(lr, a) for (p, ls, lr, a) in recs],
-        'agree_streak': [ox(p, a) if (p and ls and p == ls) else '' for (p, ls, lr, a) in recs],
-        'agree_rate': [ox(p, a) if (p and lr and p == lr) else '' for (p, ls, lr, a) in recs],
-        'current': current,
-    }
+    keys = ['pred', 'leader_streak', 'leader_rate', 'agree_streak', 'agree_rate']
 
+    def cell(kind, p, ls, lr, a):
+        if kind == 'pred':
+            return ox(p, a)
+        if kind == 'leader_streak':
+            return ox(ls, a)
+        if kind == 'leader_rate':
+            return ox(lr, a)
+        if kind == 'agree_streak':
+            return ox(p, a) if (p and ls and p == ls) else ''
+        return ox(p, a) if (p and lr and p == lr) else ''
+
+    full = {k: [cell(k, p, ls, lr, a) for (p, ls, lr, a) in recs] for k in keys}
+
+    def runs(cells, mark):
+        cur = mx = c3 = c4 = c5 = 0
+        for x in cells:
+            if x == mark:
+                cur += 1
+                mx = max(mx, cur)
+            else:
+                if cur >= 3:
+                    c3 += 1
+                if cur >= 4:
+                    c4 += 1
+                if cur >= 5:
+                    c5 += 1
+                cur = 0
+        if cur >= 3:
+            c3 += 1
+        if cur >= 4:
+            c4 += 1
+        if cur >= 5:
+            c5 += 1
+        return {'max': mx, 'ge3': c3, 'ge4': c4, 'ge5': c5}
+
+    def stats(cells):
+        played = sum(1 for x in cells if x in ('O', 'X'))
+        wins = sum(1 for x in cells if x == 'O')
+        return {'total': len(cells), 'played': played, 'wins': wins, 'losses': played - wins,
+                'win': runs(cells, 'O'), 'lose': runs(cells, 'X')}
+
+    history = {k: {'cells': full[k][-hist_n:], 'stats': stats(full[k][-hist_n:])} for k in keys}
+
+    out = {k: full[k][-recent:] for k in keys}
+    out['current'] = current
+    out['history'] = history
+    return out
 
 def _analyzer_rows(colored, nxt, past):
     state = nxt.get('state') if nxt else None

@@ -169,6 +169,8 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .oxp-pick.black { background: #2a2e38; color: #e7eaf0; border: 1px solid #6a7388; }
 .oxp-pick.none { background: #4a3b10; color: #f3df9b; }
 .oxp-pick.wait { background: #20242b; color: #9aa0a8; }
+.oxp-more { margin-left: 6px; padding: 1px 8px; font-size: 11px; border-radius: 6px; border: 1px solid #3a3f48; background: #20242b; color: #9aa0a8; cursor: pointer; vertical-align: middle; }
+.oxp-more:hover { color: #e7eaf0; border-color: #6a7388; }
 .bb-toggle { margin-left: auto; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 5px; padding: 1px 6px; font-size: 10px; font-weight: 700; cursor: pointer; line-height: 1.2; }
 .bb-ox.hidden { display: none; }
 .top-leader .tl-ox .br-cell { font-size: 9px; }

@@ -1,5 +1,5 @@
-// 카드그래프 밑 최근 50판 OX 패널 5종. 기존 .br-cells/.br-cell 디자인 재사용. 왼쪽 = 최신.
-// 각 줄에 '지금 가리키는 픽'을 색칩으로 표시.
+// 카드그래프 밑 최근 50판 OX 패널 5종 + '지금 픽' 칩 + 1000판 기록 팝업.
+// 기존 .br-cells/.br-cell, .an-popup-overlay/.anp-* 디자인 재사용. 왼쪽 = 최신.
 const PANELS = [
     { key: 'pred', label: '예측픽' },
     { key: 'leader_streak', label: '1순위 (연승)' },
@@ -7,9 +7,12 @@ const PANELS = [
     { key: 'agree_streak', label: '예측 = 1순위(연승)' },
     { key: 'agree_rate', label: '예측 = 1순위(승률)' },
 ];
+const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
+const AGREE = new Set(['agree_streak', 'agree_rate']);
+
+let histCache = null; // 최근 payload의 history 보관 (팝업용)
 
 function cellsHtml(cells) {
-    // cells: 과거→최신 배열. 다른 OX 표시와 맞춰 최신이 왼쪽에 오도록 뒤집는다.
     return cells
         .slice()
         .reverse()
@@ -35,6 +38,51 @@ function pickChip(c) {
     return '<span class="oxp-pick wait">-</span>';
 }
 
+function showHistoryPopup(key) {
+    const h = histCache && histCache[key];
+    if (!h) return;
+    const s = h.stats || {};
+    const isAgree = AGREE.has(key);
+    const played = s.played ?? 0;
+    const win = s.win || {};
+    const lose = s.lose || {};
+    const rate = played ? `${Math.round((s.wins / played) * 100)}%` : '-';
+
+    const old = document.getElementById('oxp-popup');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'oxp-popup';
+    ov.className = 'an-popup-overlay';
+    const close = () => ov.remove();
+    const runRow = (label, r) =>
+        `<div class="anp-row"><span>${label}</span><b>최대 ${r.max ?? 0} · 3+ ${r.ge3 ?? 0} · 4+ ${r.ge4 ?? 0} · 5+ ${r.ge5 ?? 0}</b></div>`;
+    const totalLine = isAgree
+        ? `총 ${s.total ?? 0}판 중 합의 <b>${played}</b>판 · <b class="pd-win">${s.wins ?? 0}승</b> <b class="pd-lose">${s.losses ?? 0}패</b>`
+        : `최근 <b>${played}</b>판 · <b class="pd-win">${s.wins ?? 0}승</b> <b class="pd-lose">${s.losses ?? 0}패</b>`;
+    const note = isAgree
+        ? '<p class="muted small" style="margin:8px 0 2px">불일치(빈칸)는 연승·연패를 끊는 기준으로 셈 · ← 최신</p>'
+        : '<p class="muted small" style="margin:8px 0 2px">← 최신</p>';
+
+    ov.innerHTML = `
+        <div class="anp-card" role="dialog" aria-modal="true">
+            <div class="anp-head">
+                <h3 class="anp-title">${LABEL[key]} · 최근 1000판</h3>
+                <button class="anp-close" type="button" aria-label="닫기">✕</button>
+            </div>
+            <div class="anp-big">승률 <b>${rate}</b></div>
+            <div class="anp-row"><span>${totalLine}</span></div>
+            ${runRow('연승', win)}
+            ${runRow('연패', lose)}
+            ${note}
+            <div class="br-cells">${cellsHtml(h.cells || [])}</div>
+        </div>`;
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelector('.anp-close').addEventListener('click', close);
+    const esc = (e) => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } };
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(ov);
+}
+
 export function renderOxPanels(state) {
     const el = document.getElementById('ox-panels');
     if (!el) return;
@@ -43,16 +91,28 @@ export function renderOxPanels(state) {
         el.innerHTML = '';
         return;
     }
+    histCache = p.history || null;
     const cur = p.current || {};
     el.innerHTML =
         '<div class="oxp-title">최근 50판 O/X <small>왼쪽 = 최신 · 칩 = 지금 픽</small></div>' +
         PANELS.map(({ key, label }) => {
             const cells = p[key] || [];
+            const btn = histCache && histCache[key]
+                ? `<button class="oxp-more" type="button" data-key="${key}">1000판</button>`
+                : '';
             return (
                 '<div class="oxp-row">' +
-                `<div class="oxp-label">${label} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small></div>` +
+                `<div class="oxp-label">${label} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}</div>` +
                 `<div class="br-cells">${cellsHtml(cells)}</div>` +
                 '</div>'
             );
         }).join('');
+
+    if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', (e) => {
+            const b = e.target.closest('.oxp-more');
+            if (b) showHistoryPopup(b.dataset.key);
+        });
+    }
 }
