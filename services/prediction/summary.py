@@ -161,6 +161,52 @@ def _leader_pick_hist(colored, names, recent=50):
     return series[-recent:]
 
 
+def _ox_panels(colored, names, recent=50):
+    """카드그래프 밑 최근 N판 OX 패널 5종. 각 셀 'O'/'X'/''(빈칸), 모두 같은 회차에 정렬.
+    1 예측픽 / 2 1순위(연승) / 3 1순위(승률) / 4 예측=1순위(연승) / 5 예측=1순위(승률)."""
+    streak = {n: 0 for n in names}
+    outc = {n: [] for n in names}
+
+    def r15(name):
+        o = (outc.get(name) or [])[-15:]
+        return (sum(o) / len(o)) if o else -1.0
+
+    recs = []  # (pred_color, leader_streak_color, leader_rate_color, actual)
+    for r in colored:
+        actual = r['actual']
+        byname = {v['name']: v.get('color') for v in (r.get('votes') or [])}
+        voters = [(n, byname.get(n)) for n in names if byname.get(n) in ('RED', 'BLACK')]
+        ls_c = lr_c = None
+        if voters:
+            ls_c = max(voters, key=lambda nc: (streak[nc[0]], r15(nc[0])))[1]
+            lr_c = max(voters, key=lambda nc: (r15(nc[0]), streak[nc[0]]))[1]
+        pred_c = r.get('pick') if r.get('pick') in ('RED', 'BLACK') else None
+        recs.append((pred_c, ls_c, lr_c, actual))
+        for n in names:
+            c = byname.get(n)
+            if c in ('RED', 'BLACK'):
+                win = c == actual
+                outc[n].append(win)
+                streak[n] = streak[n] + 1 if win else 0
+            else:
+                streak[n] = 0
+
+    recs = recs[-recent:]
+
+    def ox(c, actual):
+        if c not in ('RED', 'BLACK'):
+            return ''
+        return 'O' if c == actual else 'X'
+
+    return {
+        'pred': [ox(p, a) for (p, ls, lr, a) in recs],
+        'leader_streak': [ox(ls, a) for (p, ls, lr, a) in recs],
+        'leader_rate': [ox(lr, a) for (p, ls, lr, a) in recs],
+        'agree_streak': [ox(p, a) if (p and ls and p == ls) else '' for (p, ls, lr, a) in recs],
+        'agree_rate': [ox(p, a) if (p and lr and p == lr) else '' for (p, ls, lr, a) in recs],
+    }
+
+
 def _analyzer_rows(colored, nxt, past):
     state = nxt.get('state') if nxt else None
     rates = analyzer_rates(past, state, [n for n, _, _ in ANALYZERS])
@@ -240,6 +286,7 @@ def build_payload(recs, nxt, past):
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
         'top_pick_hist': _leader_pick_hist(colored, [n for n, _, _ in ANALYZERS], 50),
+        'ox_panels': _ox_panels(colored, [n for n, _, _ in ANALYZERS], 50),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),
