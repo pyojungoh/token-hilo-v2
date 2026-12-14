@@ -162,16 +162,33 @@ def _leader_pick_hist(colored, names, recent=50):
 
 
 def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
-    """카드그래프 밑 OX 패널 5종(최근 N판) + 현재 픽 + 최근 1000판 기록/연승·연패 통계.
-    합의 시리즈는 불일치 판을 빈칸으로 두고, 그 빈칸이 연승·연패를 끊는 기준으로 통계를 낸다."""
-    streak = {n: 0 for n in names}
+    """카드그래프 밑 OX 패널 + 현재 픽 + 1000판 기록/연승·연패 통계.
+    합의/꼴찌 시리즈는 조건 미충족 판을 빈칸으로 두고, 빈칸이 연승·연패를 끊는 기준으로 센다.
+    cold = 매 회차 '흐름 꼴찌(가중 승률 최저·현재 연패 최장)' 분석기가 15회 승률 30% 이하일 때 그 픽의 O/X."""
+    streak = {n: 0 for n in names}      # 연승(보류 리셋)
+    lstreak = {n: 0 for n in names}     # 연패(보류 리셋)
     outc = {n: [] for n in names}
+    ew_num = {n: 0.0 for n in names}
+    ew_den = {n: 0.0 for n in names}
+    LAM = 0.85
 
     def r15(name):
         o = (outc.get(name) or [])[-15:]
         return (sum(o) / len(o)) if o else -1.0
 
-    recs = []  # (pred_color, leader_streak_color, leader_rate_color, actual)
+    def rate15(name):
+        o = (outc.get(name) or [])[-15:]
+        return (sum(o) / len(o)) if o else None
+
+    def ewv(name):
+        return (ew_num[name] / ew_den[name]) if ew_den[name] else None
+
+    def coldkey(name):
+        e = ewv(name)
+        return (e if e is not None else 2.0, -lstreak[name])
+
+    recs = []       # (pred_color, leader_streak_color, leader_rate_color, actual)
+    cold_series = []
     for r in colored:
         actual = r['actual']
         byname = {v['name']: v.get('color') for v in (r.get('votes') or [])}
@@ -182,16 +199,31 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             lr_c = max(voters, key=lambda nc: (r15(nc[0]), streak[nc[0]]))[1]
         pred_c = r.get('pick') if r.get('pick') in ('RED', 'BLACK') else None
         recs.append((pred_c, ls_c, lr_c, actual))
+
+        # 꼴찌 픽: 지금 픽 낸 분석기 중 가중 승률 최저(동률이면 연패 최장) = 꼴찌. 15회 승률 30% 이하일 때만 기록.
+        pickers = [n for n, _ in voters]
+        cc = ''
+        if pickers:
+            worst = min(pickers, key=coldkey)
+            rw = rate15(worst)
+            if rw is not None and rw <= 0.30:
+                cc = 'O' if byname[worst] == actual else 'X'
+        cold_series.append(cc)
+
         for n in names:
             c = byname.get(n)
             if c in ('RED', 'BLACK'):
                 win = c == actual
                 outc[n].append(win)
                 streak[n] = streak[n] + 1 if win else 0
+                lstreak[n] = 0 if win else lstreak[n] + 1
+                ew_num[n] = (1.0 if win else 0.0) + LAM * ew_num[n]
+                ew_den[n] = 1.0 + LAM * ew_den[n]
             else:
                 streak[n] = 0
+                lstreak[n] = 0
 
-    # 현재(다음 회차)가 가리키는 픽
+    # 현재(다음 회차) 픽
     ls_now = lr_now = None
     bn_now = {v['name']: v.get('color') for v in ((nxt or {}).get('votes') or [])}
     voters_now = [(n, bn_now.get(n)) for n in names if bn_now.get(n) in ('RED', 'BLACK')]
@@ -199,6 +231,14 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         ls_now = max(voters_now, key=lambda nc: (streak[nc[0]], r15(nc[0])))[1]
         lr_now = max(voters_now, key=lambda nc: (r15(nc[0]), streak[nc[0]]))[1]
     pred_now = (nxt or {}).get('pick') if (nxt or {}).get('pick') in ('RED', 'BLACK') else None
+
+    cold_now = None
+    pickers_now = [n for n, _ in voters_now]
+    if pickers_now:
+        worst_now = min(pickers_now, key=coldkey)
+        rwn = rate15(worst_now)
+        if rwn is not None and rwn <= 0.30:
+            cold_now = bn_now.get(worst_now)
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
@@ -211,6 +251,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         'leader_rate': lr_now,
         'agree_streak': _agree(pred_now, ls_now),
         'agree_rate': _agree(pred_now, lr_now),
+        'cold': cold_now,
     }
 
     def ox(c, actual):
@@ -232,6 +273,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         return ox(p, a) if (p and lr and p == lr) else ''
 
     full = {k: [cell(k, p, ls, lr, a) for (p, ls, lr, a) in recs] for k in keys}
+    full['cold'] = cold_series
+    all_keys = keys + ['cold']
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0
@@ -261,24 +304,23 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         return {'total': len(cells), 'played': played, 'wins': wins, 'losses': played - wins,
                 'win': runs(cells, 'O'), 'lose': runs(cells, 'X')}
 
-    history = {k: {'cells': full[k][-hist_n:], 'stats': stats(full[k][-hist_n:])} for k in keys}
+    history = {k: {'cells': full[k][-hist_n:], 'stats': stats(full[k][-hist_n:])} for k in all_keys}
 
-    out = {k: full[k][-recent:] for k in keys}
+    out = {k: full[k][-recent:] for k in all_keys}
     out['current'] = current
     out['history'] = history
     return out
 
-def _ewma(outcomes, lam=0.85, win=40):
-    """최근 가중 승률: 최근 판일수록 비중을 크게. outcomes=최근 결과(보류 제외, True=승)."""
-    seg = outcomes[-win:]
-    if not seg:
+
+def _ewma(outcomes, lam=0.85):
+    """최근 가중 승률(무한지평): 최근 판일수록 비중을 크게. outcomes=최근 결과(보류 제외, True=승).
+    num=x+lam*num 재귀라 꼴찌 백테스트의 증분 EWMA와 매 시점 값이 같다."""
+    if not outcomes:
         return None
     num = den = 0.0
-    w = 1.0
-    for x in reversed(seg):
-        num += w * (1 if x else 0)
-        den += w
-        w *= lam
+    for x in outcomes:
+        num = (1 if x else 0) + lam * num
+        den = 1 + lam * den
     return round(num / den, 4) if den else None
 
 

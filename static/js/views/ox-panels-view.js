@@ -1,5 +1,5 @@
-// 카드그래프 밑 최근 50판 OX 패널 5종 + '지금 픽' 칩 + 1000판 기록 팝업.
-// 모바일 상단: 예측=1순위(연승/승률) 두 줄을 접기 토글로 제공(renderTopAgree).
+// 카드그래프 밑 OX 패널 + '지금 픽' 칩 + 1000판 기록 팝업.
+// 모바일 상단: '꼴찌 픽(15회≤30%)' 한 줄을 접기 토글로 제공(renderTopCold).
 // 기존 .br-cells/.br-cell, .an-popup-overlay/.anp-* 디자인 재사용. 왼쪽 = 최신.
 const PANELS = [
     { key: 'pred', label: '예측픽' },
@@ -7,12 +7,12 @@ const PANELS = [
     { key: 'leader_rate', label: '1순위 (승률)' },
     { key: 'agree_streak', label: '예측 = 1순위(연승)' },
     { key: 'agree_rate', label: '예측 = 1순위(승률)' },
+    { key: 'cold', label: '꼴찌 픽 (15회≤30%)' },
 ];
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
-const AGREE = new Set(['agree_streak', 'agree_rate']);
 
 let histCache = null; // 최근 payload의 history 보관 (팝업용)
-let topAgreeOpen = true; // 모바일 상단 합의줄 펼침 상태
+let topColdOpen = true; // 모바일 상단 꼴찌줄 펼침 상태
 
 function cellsHtml(cells) {
     return cells
@@ -66,8 +66,9 @@ function showHistoryPopup(key) {
     const h = histCache && histCache[key];
     if (!h) return;
     const s = h.stats || {};
-    const isAgree = AGREE.has(key);
+    const total = s.total ?? 0;
     const played = s.played ?? 0;
+    const hasBlank = played < total;
     const win = s.win || {};
     const lose = s.lose || {};
     const rate = played ? `${Math.round((s.wins / played) * 100)}%` : '-';
@@ -80,11 +81,11 @@ function showHistoryPopup(key) {
     const close = () => ov.remove();
     const runRow = (label, r) =>
         `<div class="anp-row"><span>${label}</span><b>최대 ${r.max ?? 0} · 3+ ${r.ge3 ?? 0} · 4+ ${r.ge4 ?? 0} · 5+ ${r.ge5 ?? 0}</b></div>`;
-    const totalLine = isAgree
-        ? `총 ${s.total ?? 0}판 중 합의 <b>${played}</b>판 · <b class="pd-win">${s.wins ?? 0}승</b> <b class="pd-lose">${s.losses ?? 0}패</b>`
+    const totalLine = hasBlank
+        ? `총 ${total}판 중 기록 <b>${played}</b>판 · <b class="pd-win">${s.wins ?? 0}승</b> <b class="pd-lose">${s.losses ?? 0}패</b>`
         : `최근 <b>${played}</b>판 · <b class="pd-win">${s.wins ?? 0}승</b> <b class="pd-lose">${s.losses ?? 0}패</b>`;
-    const note = isAgree
-        ? '<p class="muted small" style="margin:8px 0 2px">불일치(빈칸)는 연승·연패를 끊는 기준으로 셈 · ← 최신</p>'
+    const note = hasBlank
+        ? '<p class="muted small" style="margin:8px 0 2px">빈칸(조건 미충족)은 연승·연패를 끊는 기준으로 셈 · ← 최신</p>'
         : '<p class="muted small" style="margin:8px 0 2px">← 최신</p>';
 
     ov.innerHTML = `
@@ -123,7 +124,7 @@ export function renderOxPanels(state) {
     bindMore(el);
 }
 
-export function renderTopAgree(state) {
+export function renderTopCold(state) {
     const el = document.getElementById('top-agree');
     if (!el) return;
     const p = state.prediction && state.prediction.ox_panels;
@@ -133,19 +134,18 @@ export function renderTopAgree(state) {
     }
     histCache = p.history || histCache;
     const cur = p.current || {};
-    const rows = ['agree_streak', 'agree_rate'].map((k) => rowHtml(k, p, cur)).join('');
     el.innerHTML =
-        '<div class="ta-head"><span class="ta-title">예측 = 1순위 합의</span>' +
-        `<button class="ta-toggle" type="button">${topAgreeOpen ? '접기 ▲' : '펼치기 ▼'}</button></div>` +
-        `<div class="ta-body${topAgreeOpen ? '' : ' hidden'}">${rows}</div>`;
+        '<div class="ta-head"><span class="ta-title">꼴찌 픽 (15회 ≤ 30%)</span>' +
+        `<button class="ta-toggle" type="button">${topColdOpen ? '접기 ▲' : '펼치기 ▼'}</button></div>` +
+        `<div class="ta-body${topColdOpen ? '' : ' hidden'}">${rowHtml('cold', p, cur)}</div>`;
     bindMore(el);
     const t = el.querySelector('.ta-toggle');
     if (t) {
         t.addEventListener('click', () => {
-            topAgreeOpen = !topAgreeOpen;
+            topColdOpen = !topColdOpen;
             const b = el.querySelector('.ta-body');
-            if (b) b.classList.toggle('hidden', !topAgreeOpen);
-            t.textContent = topAgreeOpen ? '접기 ▲' : '펼치기 ▼';
+            if (b) b.classList.toggle('hidden', !topColdOpen);
+            t.textContent = topColdOpen ? '접기 ▲' : '펼치기 ▼';
         });
     }
 }

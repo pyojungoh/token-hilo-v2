@@ -5,7 +5,7 @@ import { renderRound, renderCountdown } from './views/round-view.js';
 import { renderCards } from './views/cards-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
 import { renderColorStrip } from './views/color-strip-view.js';
-import { renderOxPanels, renderTopAgree } from './views/ox-panels-view.js';
+import { renderOxPanels, renderTopCold } from './views/ox-panels-view.js';
 import { renderTotals } from './views/totals-view.js';
 import { renderSources } from './views/sources-view.js';
 import { renderCalibration, setupCalibration } from './views/calibration-view.js';
@@ -68,7 +68,7 @@ subscribe((state) => {
         renderAnalyzerStats(state);
         renderAnalyzer15(state);
         renderColdBox(state);
-        renderTopAgree(state);
+        renderTopCold(state);
         renderPredictionHistory(state);
         renderLlmLog(state);
         renderResearch(state);
