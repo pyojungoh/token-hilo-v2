@@ -1,4 +1,5 @@
 // 카드그래프 밑 최근 50판 OX 패널 5종 + '지금 픽' 칩 + 1000판 기록 팝업.
+// 모바일 상단: 예측=1순위(연승/승률) 두 줄을 접기 토글로 제공(renderTopAgree).
 // 기존 .br-cells/.br-cell, .an-popup-overlay/.anp-* 디자인 재사용. 왼쪽 = 최신.
 const PANELS = [
     { key: 'pred', label: '예측픽' },
@@ -11,6 +12,7 @@ const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 const AGREE = new Set(['agree_streak', 'agree_rate']);
 
 let histCache = null; // 최근 payload의 history 보관 (팝업용)
+let topAgreeOpen = true; // 모바일 상단 합의줄 펼침 상태
 
 function cellsHtml(cells) {
     return cells
@@ -36,6 +38,28 @@ function pickChip(c) {
     if (c === 'BLACK') return '<span class="oxp-pick black">검</span>';
     if (c === 'MISMATCH') return '<span class="oxp-pick none">불일치</span>';
     return '<span class="oxp-pick wait">-</span>';
+}
+
+function rowHtml(key, p, cur) {
+    const cells = p[key] || [];
+    const btn = histCache && histCache[key]
+        ? `<button class="oxp-more" type="button" data-key="${key}">1000판</button>`
+        : '';
+    return (
+        '<div class="oxp-row">' +
+        `<div class="oxp-label">${LABEL[key]} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}</div>` +
+        `<div class="br-cells">${cellsHtml(cells)}</div>` +
+        '</div>'
+    );
+}
+
+function bindMore(el) {
+    if (el.dataset.bound) return;
+    el.dataset.bound = '1';
+    el.addEventListener('click', (e) => {
+        const b = e.target.closest('.oxp-more');
+        if (b) showHistoryPopup(b.dataset.key);
+    });
 }
 
 function showHistoryPopup(key) {
@@ -95,24 +119,33 @@ export function renderOxPanels(state) {
     const cur = p.current || {};
     el.innerHTML =
         '<div class="oxp-title">최근 50판 O/X <small>왼쪽 = 최신 · 칩 = 지금 픽</small></div>' +
-        PANELS.map(({ key, label }) => {
-            const cells = p[key] || [];
-            const btn = histCache && histCache[key]
-                ? `<button class="oxp-more" type="button" data-key="${key}">1000판</button>`
-                : '';
-            return (
-                '<div class="oxp-row">' +
-                `<div class="oxp-label">${label} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}</div>` +
-                `<div class="br-cells">${cellsHtml(cells)}</div>` +
-                '</div>'
-            );
-        }).join('');
+        PANELS.map(({ key }) => rowHtml(key, p, cur)).join('');
+    bindMore(el);
+}
 
-    if (!el.dataset.bound) {
-        el.dataset.bound = '1';
-        el.addEventListener('click', (e) => {
-            const b = e.target.closest('.oxp-more');
-            if (b) showHistoryPopup(b.dataset.key);
+export function renderTopAgree(state) {
+    const el = document.getElementById('top-agree');
+    if (!el) return;
+    const p = state.prediction && state.prediction.ox_panels;
+    if (!p) {
+        el.innerHTML = '';
+        return;
+    }
+    histCache = p.history || histCache;
+    const cur = p.current || {};
+    const rows = ['agree_streak', 'agree_rate'].map((k) => rowHtml(k, p, cur)).join('');
+    el.innerHTML =
+        '<div class="ta-head"><span class="ta-title">예측 = 1순위 합의</span>' +
+        `<button class="ta-toggle" type="button">${topAgreeOpen ? '접기 ▲' : '펼치기 ▼'}</button></div>` +
+        `<div class="ta-body${topAgreeOpen ? '' : ' hidden'}">${rows}</div>`;
+    bindMore(el);
+    const t = el.querySelector('.ta-toggle');
+    if (t) {
+        t.addEventListener('click', () => {
+            topAgreeOpen = !topAgreeOpen;
+            const b = el.querySelector('.ta-body');
+            if (b) b.classList.toggle('hidden', !topAgreeOpen);
+            t.textContent = topAgreeOpen ? '접기 ▲' : '펼치기 ▼';
         });
     }
 }

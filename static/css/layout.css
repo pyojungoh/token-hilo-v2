@@ -243,6 +243,7 @@ details.fold > summary + * { margin-top: 12px; }
 
 /* 모바일: 위 줄 아이콘·버튼, 아래 줄 AI 설명·카드. 겹치지 않게 세로로만 쌓는다. */
 .top-leader { display: none; }
+.top-agree { display: none; }
 .top-leader .tl-main { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; width: 100%; }
 .top-leader .tl-ox-toggle { margin-left: auto; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: bold; cursor: pointer; }
 .top-leader .tl-ox { width: 100%; margin-top: 6px; }
@@ -255,6 +256,14 @@ details.fold > summary + * { margin-top: 12px; }
 .top-leader .tl-red { color: var(--red); font-weight: bold; }
 .top-leader .tl-black { color: #c7ccd6; font-weight: bold; }
 .top-leader .tl-empty { color: var(--muted); }
+.top-agree .ta-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.top-agree .ta-title { font-weight: bold; font-size: 12px; }
+.top-agree .ta-toggle { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: bold; cursor: pointer; }
+.top-agree .ta-body { margin-top: 6px; }
+.top-agree .ta-body.hidden { display: none; }
+.top-agree .oxp-row { margin: 0 0 6px; }
+.top-agree .oxp-label { font-size: 11px; }
+.top-agree .oxp-row:last-child { margin-bottom: 0; }
 
 @media (max-width: 640px) {
     body { font-size: 13px; }
@@ -266,6 +275,13 @@ details.fold > summary + * { margin-top: 12px; }
         padding: 7px 12px; font-size: 12.5px; line-height: 1.25;
     }
     .top-leader .pd-color { font-size: 12px; padding: 1px 7px; }
+    .top-agree {
+        display: block;
+        position: sticky; top: calc(var(--topbar-h) + env(safe-area-inset-top)); z-index: 29;
+        background: rgba(20, 24, 32, 0.96); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--line);
+        padding: 7px 12px; font-size: 12.5px; line-height: 1.25;
+    }
     :root { --topbar-h: 120px; }
     .topbar {
         padding: calc(env(safe-area-inset-top) + 6px) 10px 6px;
@@ -297,10 +313,7 @@ details.fold > summary + * { margin-top: 12px; }
     .connection { flex: none; }
     .connection .label { display: none; }
     .cards.cards-bar { display: none; }
-    .bet-bar:not(:empty) {
-        display: block; width: 100%;
-        margin-top: 4px;
-    }
+    .bet-bar:not(:empty) { display: none; } /* 모바일 상단에서 메인픽 OX 제거 */
     .bet-bar-line { display: flex; gap: 8px; font-size: 12px; line-height: 1; margin-bottom: 3px; }
     .bet-bar .br-cells { grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 2px; }
     .bet-bar .br-cell { font-size: 9px; border-radius: 2px; }
