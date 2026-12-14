@@ -164,6 +164,11 @@ main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; display: flex
 .ox-panels .oxp-label { font-size: 12px; font-weight: 700; margin: 0 0 3px; }
 .ox-panels .oxp-label small { font-weight: 400; color: #9aa0a8; margin-left: 4px; }
 .ox-panels .br-cell { font-size: 9px; }
+.oxp-pick { display: inline-block; min-width: 16px; text-align: center; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; margin: 0 3px; vertical-align: middle; }
+.oxp-pick.red { background: #c62828; color: #fff; }
+.oxp-pick.black { background: #2a2e38; color: #e7eaf0; border: 1px solid #6a7388; }
+.oxp-pick.none { background: #4a3b10; color: #f3df9b; }
+.oxp-pick.wait { background: #20242b; color: #9aa0a8; }
 .bb-toggle { margin-left: auto; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 5px; padding: 1px 6px; font-size: 10px; font-weight: 700; cursor: pointer; line-height: 1.2; }
 .bb-ox.hidden { display: none; }
 .top-leader .tl-ox .br-cell { font-size: 9px; }

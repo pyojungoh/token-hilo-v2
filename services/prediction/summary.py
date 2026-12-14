@@ -161,7 +161,7 @@ def _leader_pick_hist(colored, names, recent=50):
     return series[-recent:]
 
 
-def _ox_panels(colored, names, recent=50):
+def _ox_panels(colored, names, recent=50, nxt=None):
     """카드그래프 밑 최근 N판 OX 패널 5종. 각 셀 'O'/'X'/''(빈칸), 모두 같은 회차에 정렬.
     1 예측픽 / 2 1순위(연승) / 3 1순위(승률) / 4 예측=1순위(연승) / 5 예측=1순위(승률)."""
     streak = {n: 0 for n in names}
@@ -191,6 +191,29 @@ def _ox_panels(colored, names, recent=50):
             else:
                 streak[n] = 0
 
+    # 현재(다음 회차)가 가리키는 픽
+    ls_now = lr_now = None
+    nxt_votes = (nxt or {}).get('votes') or []
+    bn_now = {v['name']: v.get('color') for v in nxt_votes}
+    voters_now = [(n, bn_now.get(n)) for n in names if bn_now.get(n) in ('RED', 'BLACK')]
+    if voters_now:
+        ls_now = max(voters_now, key=lambda nc: (streak[nc[0]], r15(nc[0])))[1]
+        lr_now = max(voters_now, key=lambda nc: (r15(nc[0]), streak[nc[0]]))[1]
+    pred_now = (nxt or {}).get('pick') if (nxt or {}).get('pick') in ('RED', 'BLACK') else None
+
+    def _agree(a, b):
+        if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
+            return a if a == b else 'MISMATCH'
+        return None
+
+    current = {
+        'pred': pred_now,
+        'leader_streak': ls_now,
+        'leader_rate': lr_now,
+        'agree_streak': _agree(pred_now, ls_now),
+        'agree_rate': _agree(pred_now, lr_now),
+    }
+
     recs = recs[-recent:]
 
     def ox(c, actual):
@@ -204,6 +227,7 @@ def _ox_panels(colored, names, recent=50):
         'leader_rate': [ox(lr, a) for (p, ls, lr, a) in recs],
         'agree_streak': [ox(p, a) if (p and ls and p == ls) else '' for (p, ls, lr, a) in recs],
         'agree_rate': [ox(p, a) if (p and lr and p == lr) else '' for (p, ls, lr, a) in recs],
+        'current': current,
     }
 
 
@@ -286,7 +310,7 @@ def build_payload(recs, nxt, past):
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
         'top_pick_hist': _leader_pick_hist(colored, [n for n, _, _ in ANALYZERS], 50),
-        'ox_panels': _ox_panels(colored, [n for n, _, _ in ANALYZERS], 50),
+        'ox_panels': _ox_panels(colored, [n for n, _, _ in ANALYZERS], 50, nxt),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),
