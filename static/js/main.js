@@ -29,7 +29,7 @@ import { setupTabs } from './ui/tabs.js';
 import { renderLossReview } from './views/loss-review-view.js';
 import { renderLlmLog } from './views/llm-log-view.js';
 import { renderResearch, setupResearch } from './views/research-view.js';
-import { renderAnalyzerStats, renderAnalyzer15 } from './views/analyzer-stats-view.js';
+import { renderAnalyzerStats, renderAnalyzer15, renderColdBox } from './views/analyzer-stats-view.js';
 import { renderPredictionHistory, setupPredictionHistory } from './views/prediction-history-view.js';
 import { renderPictureNotes, setupPictureNotes } from './views/picture-notes-view.js';
 import { renderCashLedger, setupCashLedger } from './views/cash-ledger-view.js';
@@ -67,6 +67,7 @@ subscribe((state) => {
         renderLossReview(state);
         renderAnalyzerStats(state);
         renderAnalyzer15(state);
+        renderColdBox(state);
         renderTopAgree(state);
         renderPredictionHistory(state);
         renderLlmLog(state);

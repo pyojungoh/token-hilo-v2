@@ -90,6 +90,39 @@ export function renderAnalyzer15(state) {
     bindAn15Popup(el);
 }
 
+// 지금 흐름 못 읽는 순위 (별도 박스): 최근 가중 승률 낮은 순 + 현재 연패 긴 순.
+export function renderColdBox(state) {
+    const el = document.getElementById('cold-flow');
+    if (!el) return;
+    const list = state.prediction?.analyzers;
+    if (!list) {
+        el.innerHTML = '<p class="muted">예측 불러오는 중</p>';
+        return;
+    }
+    an15Cache = list;
+    const loseLen = (x) => (x.current.kind === 'lose' ? x.current.length : 0);
+    const ew = (x) => (x.rate_ewma == null ? 2 : x.rate_ewma);
+    const rows = [...list]
+        .filter((a) => a.next?.color)
+        .sort((a, b) => ew(a) - ew(b) || loseLen(b) - loseLen(a))
+        .map((a, i) => {
+            const next = `<span class="pd-color ${COLOR_CLASS[a.next.color]}">${COLOR_TEXT[a.next.color]}</span>`;
+            const ls = loseLen(a);
+            const lsCell = ls ? `<td class="pd-lose">${ls}연패</td>` : '<td class="muted">-</td>';
+            return `<tr class="an15-row ${a.used ? 'as-used' : ''}" data-an="${a.name}">
+                <td>${i + 1}</td><th class="an15-name" title="${a.label}">${shortLabel(a.label)}</th>
+                <td>${next}</td>${lsCell}${rateCell(a.rate_ewma)}${rateCell(a.rate15)}
+            </tr>`;
+        }).join('');
+    el.innerHTML = `<table class="as-table as-15">
+        <thead><tr><th>순위</th><th>분석기</th><th>다음 픽</th>
+            <th title="현재 연패 길이">현재 연패</th>
+            <th title="최근 가중 승률 — 최근일수록 비중↑">가중 승률</th>
+            <th title="최근 15회 승률">15회</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6" class="muted">지금 픽을 낸 예측기가 없어요</td></tr>'}</tbody></table>`;
+    bindAn15Popup(el);
+}
+
 function bindAn15Popup(el) {
     if (el.dataset.popupBound) return;
     el.dataset.popupBound = '1';

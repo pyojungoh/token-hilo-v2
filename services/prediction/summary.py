@@ -268,6 +268,20 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['history'] = history
     return out
 
+def _ewma(outcomes, lam=0.85, win=40):
+    """최근 가중 승률: 최근 판일수록 비중을 크게. outcomes=최근 결과(보류 제외, True=승)."""
+    seg = outcomes[-win:]
+    if not seg:
+        return None
+    num = den = 0.0
+    w = 1.0
+    for x in reversed(seg):
+        num += w * (1 if x else 0)
+        den += w
+        w *= lam
+    return round(num / den, 4) if den else None
+
+
 def _analyzer_rows(colored, nxt, past):
     state = nxt.get('state') if nxt else None
     rates = analyzer_rates(past, state, [n for n, _, _ in ANALYZERS])
@@ -289,6 +303,7 @@ def _analyzer_rows(colored, nxt, past):
                      'trend_rate': rates[name]['p_global'], 'state_rate': rates[name]['p_state'],
                      'rate15': round(sum(outcomes[-15:]) / len(outcomes[-15:]), 4) if outcomes[-15:] else None,
                      'n15': len(outcomes[-15:]),
+                     'rate_ewma': _ewma(outcomes),
                      'rate50': round(sum(outcomes[-50:]) / len(outcomes[-50:]), 4) if outcomes[-50:] else None,
                      'n50': len(outcomes[-50:]),
                      'wins50': sum(outcomes[-50:]),
