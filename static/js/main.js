@@ -44,7 +44,6 @@ subscribe((state) => {
         lastResultsRef = state.results;
         renderCards(state);
         renderColorStrip(state);
-    renderOxPanels(state);
         renderMatchStrip(state);
         renderSegments(state);
         renderGroupFlow(state);
@@ -61,6 +60,7 @@ subscribe((state) => {
         lastPredictionRef = state.prediction;
         renderBalance(state);
         renderPrediction(state);
+        renderOxPanels(state);
         renderAiLive(state);
         renderBetRecord(state);
         renderPredictionDetail(state);
