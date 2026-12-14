@@ -147,13 +147,13 @@ def grade(rec, past):
     full = bucket_key(rec)
     mp = _method_pong_key(rec)
 
-    # 3·4연패 반등: 같은 상태의 과거 적중률(방식 무관)로 먼저 판단. 실제로 유지되는 동안만 강이 뜬다.
+    # 3·4연패 반등: 참고용 why만 남기고 등급은 중으로 고정.
+    # (실측상 '강'으로 뜬 판이 중보다 오히려 못 맞아, 강은 폐지했다. 어떤 신호도 50%를 못 넘김.)
     if _in_rebound(rec):
         r_s, n_s = _collect(past, lambda p: (p.get('lose_streak') or 0) in (3, 4), GRADE_WINDOW)
         if n_s >= GRADE_MIN_N and r_s is not None:
-            g = '강' if r_s >= GRADE_REBOUND_STRONG else '중'
-            return {'grade': g, 'rate': round(r_s, 4), 'n': n_s, 'key': 'rebound34',
-                    'why': f'{rec.get("lose_streak")}연패 반등 묶음, 최근 {n_s}판 {r_s * 100:.1f}%'}
+            return {'grade': '중', 'rate': round(r_s, 4), 'n': n_s, 'key': 'rebound34',
+                    'why': f'{rec.get("lose_streak")}연패 반등 묶음, 최근 {n_s}판 {r_s * 100:.1f}% (참고)'}
 
     rate, n = _collect(past, lambda p: bucket_key(p) == full, GRADE_WINDOW)
     used_key, level = full, 'full'

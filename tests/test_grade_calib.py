@@ -101,12 +101,12 @@ def test_method_fallback():
 
 
 def test_rebound_grade():
-    # 3·4연패 반등 자리에서만 강: 과거 반등 승률 54%(>=0.53) → 강, 50% → 중
+    # 강 폐지: 3·4연패 반등 자리도 항상 중 (강이 실측상 중보다 못 맞아 제거)
     rec = {'method': 'color_line', 'tally': {'RED': 10, 'BLACK': 6}, 'lose_streak': 4}
     hot = [_row(hit=True, lose_streak=3) for _ in range(162)] + [_row(hit=False, lose_streak=3) for _ in range(138)]
     got = grade(rec, hot)
     assert got['key'] == 'rebound34'
-    assert got['grade'] == '강'
+    assert got['grade'] == '중'
 
     coin = [_row(hit=True, lose_streak=4) for _ in range(150)] + [_row(hit=False, lose_streak=4) for _ in range(150)]
     got2 = grade(rec, coin)
