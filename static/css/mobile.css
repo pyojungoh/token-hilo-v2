@@ -23,3 +23,4 @@
 .m-page .oxp-big { font-size: 16px; font-weight: 800; padding: 4px 14px; border-radius: 8px; min-width: 52px; text-align: center; }
 .m-page .oxp-big.none { color: #9aa0a8; }
 .m-page .oxp-name { font-weight: 700; font-size: 12px; }
+.m-page .oxp-big.wait { color: #f5c542; border: 1px dashed #6a5a2a; }

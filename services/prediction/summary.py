@@ -436,6 +436,10 @@ def _intervene_stats(colored):
             'live': summarize(live, PREDICT_STATS_RECENT)}
 
 
+# OX 패널·1위 픽은 최근 1000판 기록과 현재 상태만 필요 → 최근 3000판만 훑어도 결과 동일(검증), 계산은 ~10배 빠름
+OX_WINDOW = 3000
+
+
 def build_payload(recs, nxt, past):
     resolved = [r for r in recs if r.get('actual') is not None]
     colored = [r for r in resolved if r['actual'] in ('RED', 'BLACK')]
@@ -459,8 +463,8 @@ def build_payload(recs, nxt, past):
         'methods': _method_stats(colored),
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
-        'top_pick_hist': _leader_pick_hist(colored, [n for n, _, _ in ANALYZERS], 50),
-        'ox_panels': _ox_panels(colored, [n for n, _, _ in ANALYZERS], 50, nxt),
+        'top_pick_hist': _leader_pick_hist(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50),
+        'ox_panels': _ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),

@@ -14,18 +14,26 @@ const OX_KEYS = ['combo_a', 'combo_b', 'combo_c', 'combo_d'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
+// 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
+function isStale(state) {
+    const g = Number(state.prediction?.next?.gameID);
+    const latest = Number(state.latest_round);
+    return !g || (Number.isFinite(latest) && g <= latest);
+}
+
 subscribe((state) => {
     renderRound(state);
     if (state.results !== lastResultsRef) {
         lastResultsRef = state.results;
         renderColorStrip(state);
         renderMatchStrip(state);
+        renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
         renderMiniTop(state);
         renderAiLive(state);
-        renderOxList(state, 'ox-mobile', OX_KEYS);
+        renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
     }
     fitTopbar();
 });

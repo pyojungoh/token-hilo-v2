@@ -47,6 +47,7 @@ function pickChip(c) {
 }
 
 function bigPick(c) {
+    if (c === 'WAIT') return '<span class="pd-color none oxp-big wait">대기</span>';
     if (c === 'RED') return '<span class="pd-color v-red oxp-big">레드</span>';
     if (c === 'BLACK') return '<span class="pd-color v-black oxp-big">블랙</span>';
     return '<span class="pd-color none oxp-big">쉼</span>';
@@ -166,7 +167,7 @@ export function renderTopCold(state) {
 }
 
 // 지정한 줄만 원하는 상자에 그린다 (모바일 전용 페이지용).
-export function renderOxList(state, elId, keys) {
+export function renderOxList(state, elId, keys, stale = false) {
     const el = document.getElementById(elId);
     if (!el) return;
     const p = state.prediction && state.prediction.ox_panels;
@@ -175,7 +176,8 @@ export function renderOxList(state, elId, keys) {
         return;
     }
     histCache = p.history || histCache;
-    const cur = p.current || {};
+    // 결과가 나왔는데 새 예측이 아직이면 이전 픽을 지우고 '대기'로 둔다
+    const cur = stale ? Object.fromEntries(keys.map((k) => [k, 'WAIT'])) : (p.current || {});
     el.innerHTML = keys.map((k) => rowHtml(k, p, cur, true)).join('');
     bindMore(el);
 }
