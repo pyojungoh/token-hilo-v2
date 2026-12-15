@@ -191,6 +191,14 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     cold_series = []
     cold_all_series = []
     vote4_series = []
+    combo_a_series = []
+    combo_b_series = []
+
+    def _all3(cols):
+        """세 픽이 모두 있고 전부 같은 색이면 그 색."""
+        if all(c in ('RED', 'BLACK') for c in cols) and len(set(cols)) == 1:
+            return cols[0]
+        return None
 
     def _vote4(cols):
         """5픽(예측·1순위연승·1순위승률·꼴찌조건·꼴찌전체) 중 4개 이상 같은 색이면 그 색."""
@@ -228,6 +236,10 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         cold_all_series.append(cc_all)
         v4 = _vote4([pred_c, ls_c, lr_c, cold_c, cold_all_c])
         vote4_series.append(('O' if v4 == actual else 'X') if v4 else '')
+        ca = _all3([pred_c, ls_c, cold_c])
+        combo_a_series.append(('O' if ca == actual else 'X') if ca else '')
+        cb = _all3([pred_c, ls_c, cold_all_c])
+        combo_b_series.append(('O' if cb == actual else 'X') if cb else '')
 
         for n in names:
             c = byname.get(n)
@@ -260,6 +272,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         if rwn is not None and rwn <= 0.39:
             cold_now = bn_now.get(worst_now)
     vote4_now = _vote4([pred_now, ls_now, lr_now, cold_now, cold_all_now])
+    combo_a_now = _all3([pred_now, ls_now, cold_now])
+    combo_b_now = _all3([pred_now, ls_now, cold_all_now])
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
@@ -275,6 +289,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         'cold': cold_now,
         'cold_all': cold_all_now,
         'vote4': vote4_now,
+        'combo_a': combo_a_now,
+        'combo_b': combo_b_now,
     }
 
     def ox(c, actual):
@@ -299,7 +315,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['cold'] = cold_series
     full['cold_all'] = cold_all_series
     full['vote4'] = vote4_series
-    all_keys = keys + ['cold', 'cold_all', 'vote4']
+    full['combo_a'] = combo_a_series
+    full['combo_b'] = combo_b_series
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b']
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0
