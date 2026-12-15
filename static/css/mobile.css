@@ -17,3 +17,9 @@
 .m-page .oxp-label { font-size: 12px; line-height: 1.5; }
 .m-page .m-back { text-align: center; font-size: 12px; margin: 4px 0 0; }
 .m-page .m-back a { color: #9aa0a8; }
+
+/* 예측기 4종: 맨 앞 큰 픽 칩 (상단바 스타일) */
+.m-page .oxp-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 5px; }
+.m-page .oxp-big { font-size: 16px; font-weight: 800; padding: 4px 14px; border-radius: 8px; min-width: 52px; text-align: center; }
+.m-page .oxp-big.none { color: #9aa0a8; }
+.m-page .oxp-name { font-weight: 700; font-size: 12px; }

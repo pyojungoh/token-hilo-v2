@@ -46,14 +46,23 @@ function pickChip(c) {
     return '<span class="oxp-pick wait">-</span>';
 }
 
-function rowHtml(key, p, cur) {
+function bigPick(c) {
+    if (c === 'RED') return '<span class="pd-color v-red oxp-big">레드</span>';
+    if (c === 'BLACK') return '<span class="pd-color v-black oxp-big">블랙</span>';
+    return '<span class="pd-color none oxp-big">쉼</span>';
+}
+
+function rowHtml(key, p, cur, big = false) {
     const cells = p[key] || [];
     const btn = histCache && histCache[key]
         ? `<button class="oxp-more" type="button" data-key="${key}">1000판</button>`
         : '';
+    const head = big
+        ? `${bigPick(cur[key])}<span class="oxp-name">${LABEL[key]}</span> <small>${rateLabel(cells)}</small>${btn}`
+        : `${LABEL[key]} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}`;
     return (
         '<div class="oxp-row">' +
-        `<div class="oxp-label">${LABEL[key]} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}</div>` +
+        `<div class="oxp-label">${head}</div>` +
         `<div class="br-cells">${cellsHtml(cells)}</div>` +
         '</div>'
     );
@@ -167,6 +176,6 @@ export function renderOxList(state, elId, keys) {
     }
     histCache = p.history || histCache;
     const cur = p.current || {};
-    el.innerHTML = keys.map((k) => rowHtml(k, p, cur)).join('');
+    el.innerHTML = keys.map((k) => rowHtml(k, p, cur, true)).join('');
     bindMore(el);
 }
