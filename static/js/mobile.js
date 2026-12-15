@@ -6,10 +6,8 @@ import { renderRound, renderCountdown } from './views/round-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
 import { renderColorStrip } from './views/color-strip-view.js';
 import { renderOxList } from './views/ox-panels-view.js';
-import { renderAiLive } from './views/ai-live-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
 
-const TOP_KEYS = [];
 
 // 이 페이지는 화면 폭과 상관없이 고정바 실제 높이만큼 본문을 내린다
 function fitTopbar() {
@@ -19,6 +17,21 @@ function fitTopbar() {
 const OX_KEYS = ['combo_d', 'merge3', 'merge4', 'combo_a', 'combo_b', 'combo_c'];
 let lastResultsRef = null;
 let lastPredictionRef;
+
+// 상단 고정바: 6종 지금 픽을 가로로 (아래 박스와 같은 순서)
+const SHORT = { combo_d: '정꺽+상황', merge3: '3개+', merge4: '4종합침', combo_a: '예+1위+꼴39', combo_b: '예+1위+꼴전', combo_c: '예+로테+높이' };
+function chip(c) {
+    if (c === 'WAIT') return '<span class="pd-color none m-tp-c wait">대기</span>';
+    if (c === 'RED') return '<span class="pd-color v-red m-tp-c">레드</span>';
+    if (c === 'BLACK') return '<span class="pd-color v-black m-tp-c">블랙</span>';
+    return '<span class="pd-color none m-tp-c">쉼</span>';
+}
+function renderTopPicks(state, stale) {
+    const el = document.getElementById('m-top-picks');
+    if (!el) return;
+    const cur = state.prediction?.ox_panels?.current || {};
+    el.innerHTML = OX_KEYS.map((k) => `<div class="m-tp"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(stale ? 'WAIT' : cur[k])}</div>`).join('');
+}
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
 function isStale(state) {
@@ -34,14 +47,13 @@ subscribe((state) => {
         renderColorStrip(state);
         renderMatchStrip(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
-        renderOxList(state, 'm-top-ox', TOP_KEYS, isStale(state));
+        renderTopPicks(state, isStale(state));
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
         renderMiniTop(state);
-        renderAiLive(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
-        renderOxList(state, 'm-top-ox', TOP_KEYS, isStale(state));
+        renderTopPicks(state, isStale(state));
     }
     fitTopbar();
 });
