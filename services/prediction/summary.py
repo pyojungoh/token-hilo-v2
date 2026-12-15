@@ -197,6 +197,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     combo_d_series = []
     merge4_series = []
     merge3_series = []
+    merge6_series = []
 
     def _major3(cols):
         """4종 중 3개 이상 픽이 나왔을 때만 다수결 (동점이면 None)."""
@@ -264,6 +265,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         merge4_series.append(('O' if m4 == actual else 'X') if m4 else '')
         m3 = _major3([ca, cb, cc3, cd2])
         merge3_series.append(('O' if m3 == actual else 'X') if m3 else '')
+        # 6종 종합: 정꺽+상황·3개+·4종합침·A·B·C 중 다수결, 동점(1:1 등)이면 쉼
+        m6 = _major([cd2, m3, m4, ca, cb, cc3])
+        merge6_series.append(('O' if m6 == actual else 'X') if m6 else '')
 
         for n in names:
             c = byname.get(n)
@@ -302,6 +306,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     combo_d_now = _all3([bn_now.get('match_run'), bn_now.get('situation')])
     merge4_now = _major([combo_a_now, combo_b_now, combo_c_now, combo_d_now])
     merge3_now = _major3([combo_a_now, combo_b_now, combo_c_now, combo_d_now])
+    merge6_now = _major([combo_d_now, merge3_now, merge4_now, combo_a_now, combo_b_now, combo_c_now])
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
@@ -323,6 +328,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         'combo_d': combo_d_now,
         'merge4': merge4_now,
         'merge3': merge3_now,
+        'merge6': merge6_now,
     }
 
     def ox(c, actual):
@@ -353,7 +359,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['combo_d'] = combo_d_series
     full['merge4'] = merge4_series
     full['merge3'] = merge3_series
-    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3']
+    full['merge6'] = merge6_series
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6']
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0

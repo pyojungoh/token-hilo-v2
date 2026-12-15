@@ -67,12 +67,14 @@ subscribe((state) => {
         renderMatchStrip(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
+        renderOxList(state, 'm-top-ox', ['merge6'], isStale(state));
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
         renderMiniTop(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
+        renderOxList(state, 'm-top-ox', ['merge6'], isStale(state));
     }
     fitTopbar();
 });
