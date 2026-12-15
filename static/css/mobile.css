@@ -43,3 +43,4 @@
 .m-page .m-tp-c.none:not(.wait) { color: #9aa0a8; }
 .m-page .m-tp-m { font-size: 10px; white-space: nowrap; }
 .m-page .m-tp-note { grid-column: 1 / -1; text-align: right; font-size: 9px; color: #6f7680; }
+.m-page .m-mini-cycle { flex: 0 0 72px; width: 72px; height: 6px; align-self: center; margin-left: 2px; }

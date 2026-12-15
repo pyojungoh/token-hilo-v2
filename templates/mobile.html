@@ -16,6 +16,12 @@
             <div class="mini" aria-label="이번 회차 요약">
                 <span class="mini-round"><small>다음</small> <b id="mini-round">-</b></span>
                 <span id="mini-count" class="mini-count">-</span>
+                <div class="cycle-bar m-mini-cycle" title="회차 진행 · 노란 칸 = 배팅 구간">
+                    <div id="cycle-fill" class="cycle-fill"></div>
+                    <div id="bet-window" class="cycle-window"></div>
+                    <div id="bet-start-mark" class="cycle-mark start"></div>
+                    <div id="bet-close-mark" class="cycle-mark"></div>
+                </div>
             </div>
             <span id="mini-streak" class="mini-streak"></span>
             <div id="connection" class="connection">
@@ -26,20 +32,6 @@
     </header>
 
     <main class="m-main">
-        <section class="panel m-sec">
-            <div class="m-time-head">
-                <span class="caption" id="bet-close-caption">배팅 마감까지</span>
-                <strong id="bet-close-countdown" class="countdown">-</strong>
-            </div>
-            <div class="cycle-bar">
-                <div id="cycle-fill" class="cycle-fill"></div>
-                <div id="bet-window" class="cycle-window" title="배팅 구간"></div>
-                <div id="bet-start-mark" class="cycle-mark start" title="배팅 시작"></div>
-                <div id="bet-close-mark" class="cycle-mark" title="배팅 마감"></div>
-            </div>
-            <div class="m-time-sub">카드 오픈까지 <b id="card-open-countdown">-</b> · 배팅 시작까지 <b id="bet-start-countdown">-</b></div>
-        </section>
-
         <section class="panel m-sec">
             <h3>카드 그래프 <small id="home-color-count"></small></h3>
             <div class="ms-box home-graph"><div id="color-strip" class="jk-graph"></div></div>
@@ -60,6 +52,8 @@
         <div hidden>
             <span id="latest-round"></span><span id="next-round"></span><span id="phase"></span>
             <span id="period"></span><span id="timing-note"></span><span id="since-card-open"></span>
+            <span id="bet-close-caption"></span><span id="bet-close-countdown"></span>
+            <span id="card-open-countdown"></span><span id="bet-start-countdown"></span>
         </div>
     </main>
 
