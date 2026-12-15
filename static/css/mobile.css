@@ -32,3 +32,4 @@
 .m-page .m-top-ox .br-cell { font-size: 9px; }
 .m-page .m-top-ox .oxp-big { font-size: 15px; padding: 3px 12px; }
 .m-page { padding-top: var(--topbar-h, 160px) !important; }
+.m-page .m-top-ox:empty { display: none; }
