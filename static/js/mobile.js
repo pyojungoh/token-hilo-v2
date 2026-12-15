@@ -3,7 +3,6 @@ import { getState, subscribe } from './store.js';
 import { connect } from './realtime.js';
 import { renderConnection } from './views/connection-view.js';
 import { renderRound, renderCountdown } from './views/round-view.js';
-import { fitTopbar } from './views/cards-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
 import { renderColorStrip } from './views/color-strip-view.js';
 import { renderOxList } from './views/ox-panels-view.js';
@@ -11,6 +10,12 @@ import { renderAiLive } from './views/ai-live-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
 
 const TOP_KEYS = ['merge3'];
+
+// 이 페이지는 화면 폭과 상관없이 고정바 실제 높이만큼 본문을 내린다
+function fitTopbar() {
+    const bar = document.querySelector('.topbar');
+    if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+}
 const OX_KEYS = ['merge4', 'combo_a', 'combo_b', 'combo_c', 'combo_d'];
 let lastResultsRef = null;
 let lastPredictionRef;

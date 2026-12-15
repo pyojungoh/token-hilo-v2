@@ -26,8 +26,9 @@
 .m-page .oxp-big.wait { color: #f5c542; border: 1px dashed #6a5a2a; }
 
 /* 상단 고정바 안의 '3개+ 겹칠 때' 줄 */
-.m-page .m-top-ox { width: 100%; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--line, #2a2e38); }
+.m-page .m-top-ox { width: 100%; max-width: 640px; margin: 4px auto 0; padding-top: 6px; border-top: 1px solid var(--line, #2a2e38); }
 .m-page .m-top-ox .oxp-row { margin: 0; }
 .m-page .m-top-ox .oxp-label { margin-bottom: 4px; }
 .m-page .m-top-ox .br-cell { font-size: 9px; }
 .m-page .m-top-ox .oxp-big { font-size: 15px; padding: 3px 12px; }
+.m-page { padding-top: var(--topbar-h, 160px) !important; }
