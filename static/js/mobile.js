@@ -10,7 +10,7 @@ import { renderOxList } from './views/ox-panels-view.js';
 import { renderAiLive } from './views/ai-live-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
 
-const OX_KEYS = ['combo_a', 'combo_b', 'combo_c', 'combo_d'];
+const OX_KEYS = ['merge4', 'combo_a', 'combo_b', 'combo_c', 'combo_d'];
 let lastResultsRef = null;
 let lastPredictionRef;
 

@@ -195,6 +195,12 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     combo_b_series = []
     combo_c_series = []
     combo_d_series = []
+    merge4_series = []
+
+    def _major(cols):
+        """픽 있는 것 중 많이 나온 색. 하나뿐이면 그 색, 동점·없음이면 None."""
+        r, b = cols.count('RED'), cols.count('BLACK')
+        return 'RED' if r > b else ('BLACK' if b > r else None)
 
     def _all3(cols):
         """세 픽이 모두 있고 전부 같은 색이면 그 색."""
@@ -247,6 +253,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         combo_c_series.append(('O' if cc3 == actual else 'X') if cc3 else '')
         cd2 = _all3([byname.get('match_run'), byname.get('situation')])
         combo_d_series.append(('O' if cd2 == actual else 'X') if cd2 else '')
+        m4 = _major([ca, cb, cc3, cd2])
+        merge4_series.append(('O' if m4 == actual else 'X') if m4 else '')
 
         for n in names:
             c = byname.get(n)
@@ -283,6 +291,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     combo_b_now = _all3([pred_now, ls_now, cold_all_now])
     combo_c_now = _all3([pred_now, bn_now.get('rotation_match'), bn_now.get('shape_color')])
     combo_d_now = _all3([bn_now.get('match_run'), bn_now.get('situation')])
+    merge4_now = _major([combo_a_now, combo_b_now, combo_c_now, combo_d_now])
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
@@ -302,6 +311,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         'combo_b': combo_b_now,
         'combo_c': combo_c_now,
         'combo_d': combo_d_now,
+        'merge4': merge4_now,
     }
 
     def ox(c, actual):
@@ -330,7 +340,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['combo_b'] = combo_b_series
     full['combo_c'] = combo_c_series
     full['combo_d'] = combo_d_series
-    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d']
+    full['merge4'] = merge4_series
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4']
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0

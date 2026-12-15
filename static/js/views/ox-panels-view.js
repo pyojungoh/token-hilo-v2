@@ -14,6 +14,7 @@ const PANELS = [
     { key: 'combo_b', label: '예측+1위연승+꼴찌전체 일치' },
     { key: 'combo_c', label: '예측+흐름로테이션(정꺽)+줄높이모양 일치' },
     { key: 'combo_d', label: '정꺽 줄이어짐+상황분석 일치' },
+    { key: 'merge4', label: '4종 합침 (다수결)' },
 ];
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 
