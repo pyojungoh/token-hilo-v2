@@ -9,6 +9,7 @@ const PANELS = [
     { key: 'agree_rate', label: '예측 = 1순위(승률)' },
     { key: 'cold', label: '꼴찌 픽 (15회≤39%)' },
     { key: 'cold_all', label: '꼴찌 픽 (전체)' },
+    { key: 'vote4', label: '5픽 중 4+ 같은 색' },
 ];
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 

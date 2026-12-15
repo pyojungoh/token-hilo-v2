@@ -190,6 +190,16 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     recs = []       # (pred_color, leader_streak_color, leader_rate_color, actual)
     cold_series = []
     cold_all_series = []
+    vote4_series = []
+
+    def _vote4(cols):
+        """5픽(예측·1순위연승·1순위승률·꼴찌조건·꼴찌전체) 중 4개 이상 같은 색이면 그 색."""
+        if cols.count('RED') >= 4:
+            return 'RED'
+        if cols.count('BLACK') >= 4:
+            return 'BLACK'
+        return None
+
     for r in colored:
         actual = r['actual']
         byname = {v['name']: v.get('color') for v in (r.get('votes') or [])}
@@ -205,14 +215,19 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         # cold = 15회 승률 39% 이하일 때만, cold_all = 승률 상관없이 매 회차.
         pickers = [n for n, _ in voters]
         cc = cc_all = ''
+        cold_c = cold_all_c = None
         if pickers:
             worst = min(pickers, key=coldkey)
-            cc_all = 'O' if byname[worst] == actual else 'X'
+            cold_all_c = byname[worst]
+            cc_all = 'O' if cold_all_c == actual else 'X'
             rw = rate15(worst)
             if rw is not None and rw <= 0.39:
                 cc = cc_all
+                cold_c = cold_all_c
         cold_series.append(cc)
         cold_all_series.append(cc_all)
+        v4 = _vote4([pred_c, ls_c, lr_c, cold_c, cold_all_c])
+        vote4_series.append(('O' if v4 == actual else 'X') if v4 else '')
 
         for n in names:
             c = byname.get(n)
@@ -244,6 +259,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         rwn = rate15(worst_now)
         if rwn is not None and rwn <= 0.39:
             cold_now = bn_now.get(worst_now)
+    vote4_now = _vote4([pred_now, ls_now, lr_now, cold_now, cold_all_now])
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
@@ -258,6 +274,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         'agree_rate': _agree(pred_now, lr_now),
         'cold': cold_now,
         'cold_all': cold_all_now,
+        'vote4': vote4_now,
     }
 
     def ox(c, actual):
@@ -281,7 +298,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full = {k: [cell(k, p, ls, lr, a) for (p, ls, lr, a) in recs] for k in keys}
     full['cold'] = cold_series
     full['cold_all'] = cold_all_series
-    all_keys = keys + ['cold', 'cold_all']
+    full['vote4'] = vote4_series
+    all_keys = keys + ['cold', 'cold_all', 'vote4']
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0
