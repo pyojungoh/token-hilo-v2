@@ -135,9 +135,9 @@ export function renderTopCold(state) {
     histCache = p.history || histCache;
     const cur = p.current || {};
     el.innerHTML =
-        '<div class="ta-head"><span class="ta-title">꼴찌 픽 (15회 ≤ 39%)</span>' +
+        '<div class="ta-head"><span class="ta-title">상단 OX</span>' +
         `<button class="ta-toggle" type="button">${topColdOpen ? '접기 ▲' : '펼치기 ▼'}</button></div>` +
-        `<div class="ta-body${topColdOpen ? '' : ' hidden'}">${rowHtml('cold', p, cur)}</div>`;
+        `<div class="ta-body${topColdOpen ? '' : ' hidden'}">${rowHtml('cold', p, cur)}${rowHtml('leader_streak', p, cur)}</div>`;
     bindMore(el);
     const t = el.querySelector('.ta-toggle');
     if (t) {
