@@ -414,3 +414,17 @@ export function renderPrediction(state) {
         ${gradesHtml(p.methods, p.next)}
         ${notesHtml(p)}`;
 }
+
+// 상단바의 메인 픽 칩과 연승/연패만 그린다 (모바일 전용 페이지용, 없는 요소는 건너뜀).
+export function renderMiniTop(state) {
+    const p = state.prediction;
+    if (!p) return;
+    const pickEl = document.getElementById('mini-pick');
+    if (pickEl) pickEl.innerHTML = miniPick(p.next);
+    const streakEl = document.getElementById('mini-streak');
+    const cur = p.final?.current;
+    if (streakEl) {
+        streakEl.textContent = cur?.kind ? streakText(p.final) : '';
+        streakEl.className = `mini-streak${cur?.kind === 'win' ? ' win' : cur?.kind === 'lose' ? ' lose' : ''}`;
+    }
+}

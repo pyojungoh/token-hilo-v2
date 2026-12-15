@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f1218">
+    <title>간단 보기 · 실시간 분석기</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/flow-graph.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+</head>
+<body class="m-page">
+    <header class="topbar">
+        <div class="topbar-main">
+            <div class="mini" aria-label="이번 회차 요약">
+                <span class="mini-round"><small>다음</small> <b id="mini-round">-</b></span>
+                <span id="mini-count" class="mini-count">-</span>
+                <span id="mini-pick" class="mini-pick"></span>
+            </div>
+            <span id="mini-streak" class="mini-streak"></span>
+            <div id="connection" class="connection">
+                <span class="dot"></span><span class="label">연결 중…</span>
+            </div>
+        </div>
+        <div class="topbar-note">
+            <div id="ai-live" class="ai-live" aria-live="polite"><b>AI 확인 중</b><small></small></div>
+        </div>
+    </header>
+
+    <main class="m-main">
+        <section class="panel m-sec">
+            <div class="m-time-head">
+                <span class="caption" id="bet-close-caption">배팅 마감까지</span>
+                <strong id="bet-close-countdown" class="countdown">-</strong>
+            </div>
+            <div class="cycle-bar">
+                <div id="cycle-fill" class="cycle-fill"></div>
+                <div id="bet-window" class="cycle-window" title="배팅 구간"></div>
+                <div id="bet-start-mark" class="cycle-mark start" title="배팅 시작"></div>
+                <div id="bet-close-mark" class="cycle-mark" title="배팅 마감"></div>
+            </div>
+            <div class="m-time-sub">카드 오픈까지 <b id="card-open-countdown">-</b> · 배팅 시작까지 <b id="bet-start-countdown">-</b></div>
+        </section>
+
+        <section class="panel m-sec">
+            <h3>카드 그래프 <small id="home-color-count"></small></h3>
+            <div class="ms-box home-graph"><div id="color-strip" class="jk-graph"></div></div>
+        </section>
+
+        <section class="panel m-sec">
+            <h3>정/꺽 그래프 <small id="home-match-count"></small></h3>
+            <div class="ms-box home-graph"><div id="home-match-strip" class="jk-graph"></div></div>
+        </section>
+
+        <section class="panel m-sec">
+            <h3>예측기 4종 <small>왼쪽 = 최신 · 칩 = 지금 픽</small></h3>
+            <div id="ox-mobile" class="ox-panels"></div>
+        </section>
+
+        <p class="m-back"><a href="/">전체 화면으로</a></p>
+
+        <div hidden>
+            <span id="latest-round"></span><span id="next-round"></span><span id="phase"></span>
+            <span id="period"></span><span id="timing-note"></span><span id="since-card-open"></span>
+        </div>
+    </main>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script type="module" src="{{ url_for('static', filename='js/mobile.js') }}"></script>
+</body>
+</html>

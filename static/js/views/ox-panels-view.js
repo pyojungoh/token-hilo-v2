@@ -12,6 +12,8 @@ const PANELS = [
     { key: 'vote4', label: '5픽 중 4+ 같은 색' },
     { key: 'combo_a', label: '예측+1위연승+꼴찌≤39 일치' },
     { key: 'combo_b', label: '예측+1위연승+꼴찌전체 일치' },
+    { key: 'combo_c', label: '예측+흐름로테이션(정꺽)+줄높이모양 일치' },
+    { key: 'combo_d', label: '정꺽 줄이어짐+상황분석 일치' },
 ];
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 
@@ -152,4 +154,19 @@ export function renderTopCold(state) {
             t.textContent = topColdOpen ? '접기 ▲' : '펼치기 ▼';
         });
     }
+}
+
+// 지정한 줄만 원하는 상자에 그린다 (모바일 전용 페이지용).
+export function renderOxList(state, elId, keys) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const p = state.prediction && state.prediction.ox_panels;
+    if (!p) {
+        el.innerHTML = '<p class="muted">예측 불러오는 중</p>';
+        return;
+    }
+    histCache = p.history || histCache;
+    const cur = p.current || {};
+    el.innerHTML = keys.map((k) => rowHtml(k, p, cur)).join('');
+    bindMore(el);
 }
