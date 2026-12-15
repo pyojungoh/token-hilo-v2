@@ -9,14 +9,14 @@ import { renderOxList } from './views/ox-panels-view.js';
 import { renderAiLive } from './views/ai-live-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
 
-const TOP_KEYS = ['merge3'];
+const TOP_KEYS = ['combo_d'];
 
 // 이 페이지는 화면 폭과 상관없이 고정바 실제 높이만큼 본문을 내린다
 function fitTopbar() {
     const bar = document.querySelector('.topbar');
     if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
-const OX_KEYS = ['merge4', 'combo_a', 'combo_b', 'combo_c', 'combo_d'];
+const OX_KEYS = ['merge3', 'merge4', 'combo_a', 'combo_b', 'combo_c'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
