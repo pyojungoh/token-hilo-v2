@@ -29,8 +29,13 @@ function chip(c) {
 function renderTopPicks(state, stale) {
     const el = document.getElementById('m-top-picks');
     if (!el) return;
-    const cur = state.prediction?.ox_panels?.current || {};
-    el.innerHTML = OX_KEYS.map((k) => `<div class="m-tp"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(stale ? 'WAIT' : cur[k])}</div>`).join('');
+    const ox = state.prediction?.ox_panels || {};
+    const cur = ox.current || {};
+    el.innerHTML = OX_KEYS.map((k) => {
+        const st = ox.history?.[k]?.stats;
+        const mx = st ? `<span class="m-tp-m"><b class="pd-win">${st.win?.max ?? 0}승</b> <b class="pd-lose">${st.lose?.max ?? 0}패</b></span>` : '';
+        return `<div class="m-tp"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(stale ? 'WAIT' : cur[k])}${mx}</div>`;
+    }).join('') + '<div class="m-tp-note">칩 밑 = 최근 1000판 최대 연승·연패</div>';
 }
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
