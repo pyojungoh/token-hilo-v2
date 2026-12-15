@@ -50,3 +50,6 @@
 .m-page .oxp-big.v-black { background: #f2f3f5 !important; color: #0b0d12 !important; border: 2px solid #ffffff !important; box-shadow: 0 0 0 1px #000 inset; }
 .m-page .m-tp-c.v-red,
 .m-page .oxp-big.v-red { border: 2px solid #ff6b6b; }
+.m-page .m-tp-now { font-size: 10px; font-weight: 800; white-space: nowrap; color: #9aa0a8; }
+.m-page .m-tp-now.win { color: #58d68d; }
+.m-page .m-tp-now.lose { color: #ff6b6b; }

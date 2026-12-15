@@ -26,6 +26,18 @@ function chip(c) {
     if (c === 'BLACK') return '<span class="pd-color v-black m-tp-c">블랙</span>';
     return '<span class="pd-color none m-tp-c">쉼</span>';
 }
+// 지금 연승/연패 (실제 베팅 기준: 쉼 건너뛰고 마지막 판부터 거꾸로)
+function nowStreak(cells) {
+    const bets = (cells || []).filter((x) => x === 'O' || x === 'X');
+    if (!bets.length) return '<span class="m-tp-now">-</span>';
+    const last = bets[bets.length - 1];
+    let n = 0;
+    for (let i = bets.length - 1; i >= 0 && bets[i] === last; i -= 1) n += 1;
+    return last === 'O'
+        ? `<span class="m-tp-now win">지금 ${n}연승</span>`
+        : `<span class="m-tp-now lose">지금 ${n}연패</span>`;
+}
+
 function renderTopPicks(state, stale) {
     const el = document.getElementById('m-top-picks');
     if (!el) return;
@@ -36,8 +48,8 @@ function renderTopPicks(state, stale) {
         const w = st?.bet_win?.max ?? st?.win?.max ?? 0;
         const l = st?.bet_lose?.max ?? st?.lose?.max ?? 0;
         const mx = st ? `<span class="m-tp-m"><b class="pd-win">${w}승</b> <b class="pd-lose">${l}패</b></span>` : '';
-        return `<div class="m-tp"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(stale ? 'WAIT' : cur[k])}${mx}</div>`;
-    }).join('') + '<div class="m-tp-note">칩 밑 = 최근 1000판 실제 베팅 기준 최대 연승·연패 (쉼 건너뛰고 이어 셈)</div>';
+        return `<div class="m-tp"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(stale ? 'WAIT' : cur[k])}${mx}${nowStreak(ox.history?.[k]?.cells)}</div>`;
+    }).join('') + '<div class="m-tp-note">칩 밑 = 최근 1000판 최대 연승·연패 / 지금 연속 (쉼 건너뛰고 이어 셈)</div>';
 }
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
