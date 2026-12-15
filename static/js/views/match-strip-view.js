@@ -15,8 +15,9 @@ function itemsFromFlow(flow) {
 
 export function renderMatchStrip(state) {
     const items = itemsFromFlow(state.flow);
-    const n = fillStrip(document.getElementById('match-strip'), items, STYLE);
-    fillStrip(document.getElementById('home-match-strip'), items, STYLE);
+    const nMain = fillStrip(document.getElementById('match-strip'), items, STYLE);
+    const nHome = fillStrip(document.getElementById('home-match-strip'), items, STYLE);
+    const n = nMain || nHome;
     if (!items.length) return;
     const jung = items.filter((f) => f.v === true).length;
     const kkeok = items.filter((f) => f.v === false).length;
