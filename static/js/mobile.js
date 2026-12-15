@@ -10,7 +10,8 @@ import { renderOxList } from './views/ox-panels-view.js';
 import { renderAiLive } from './views/ai-live-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
 
-const OX_KEYS = ['merge3', 'merge4', 'combo_a', 'combo_b', 'combo_c', 'combo_d'];
+const TOP_KEYS = ['merge3'];
+const OX_KEYS = ['merge4', 'combo_a', 'combo_b', 'combo_c', 'combo_d'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
@@ -28,12 +29,14 @@ subscribe((state) => {
         renderColorStrip(state);
         renderMatchStrip(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
+        renderOxList(state, 'm-top-ox', TOP_KEYS, isStale(state));
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
         renderMiniTop(state);
         renderAiLive(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
+        renderOxList(state, 'm-top-ox', TOP_KEYS, isStale(state));
     }
     fitTopbar();
 });
