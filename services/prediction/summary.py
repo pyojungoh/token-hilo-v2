@@ -385,10 +385,16 @@ def _analyzer_rows(colored, nxt, past):
     rates = analyzer_rates(past, state, [n for n, _, _ in ANALYZERS])
     used = {u['name'] for u in (nxt or {}).get('adaptive', {}).get('used', [])} if nxt else set()
     rows = []
+    vmaps = []  # 회차마다 이름→투표 (같은 이름이 둘이면 첫 번째, 기존 next() 와 동일)
+    for r in colored:
+        m = {}
+        for x in r['votes']:
+            m.setdefault(x['name'], x)
+        vmaps.append(m)
     for name, label, _ in ANALYZERS:
         outcomes, abstain, seq = [], 0, []
-        for r in colored:
-            v = next((x for x in r['votes'] if x['name'] == name), None)
+        for r, vm in zip(colored, vmaps):
+            v = vm.get(name)
             if v is None or not v['color']:
                 abstain += 1
                 seq.append('A')
@@ -467,7 +473,8 @@ def build_payload(recs, nxt, past):
         'ox_panels': _ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
-        'history': page(build_rows(recs), limit=PREDICT_HISTORY_SEND),
+        # 첫 페이지(최근 N행)만 보내므로 끝부분+여유분만 행으로 만든다 (연승/연패 칸은 여유분 안에서 이어져 값 동일)
+        'history': page(build_rows(recs[-(PREDICT_HISTORY_SEND + 500):]), limit=PREDICT_HISTORY_SEND),
         'recent': [{k: r.get(k) for k in ('gameID', 'pick', 'actual', 'hit', 'sim', 'grade', 'skip')}
                    for r in reversed(resolved[-PREDICT_RECENT_SEND:])],
         'counts': {'live': sum(1 for r in resolved if not r.get('sim')),

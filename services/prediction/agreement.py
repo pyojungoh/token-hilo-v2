@@ -9,31 +9,49 @@ def agreement(records, analyzers):
     """records: 판정 끝난(실제 레드/블랙) 레코드, analyzers: [(이름, 라벨, fn)]."""
     names = [n for n, _, _ in analyzers]
     labels = {n: l for n, l, _ in analyzers}
-    single = {n: [] for n in names}
-    pairs = {p: [] for p in combinations(names, 2)}
+    order = {n: i for i, n in enumerate(names)}
+    s_tot = {n: 0 for n in names}
+    s_win = {n: 0 for n in names}
+    p_tot, p_win = {}, {}
     for r in records:
+        actual = r['actual']
         votes = {v['name']: v['color'] for v in r['votes'] if v['color']}
+        groups = {}
         for n, c in votes.items():
-            if n in single:
-                single[n].append(c == r['actual'])
-        for a, b in pairs:
-            if a in votes and votes.get(b) == votes[a]:
-                pairs[(a, b)].append(votes[a] == r['actual'])
+            if n in order:
+                s_tot[n] += 1
+                if c == actual:
+                    s_win[n] += 1
+                groups.setdefault(c, []).append(n)
+        # 같은 색을 낸 분석기끼리만 짝 → 이름 순서는 combinations(names, 2) 와 같게
+        for c, g in groups.items():
+            if len(g) < 2:
+                continue
+            g.sort(key=order.get)
+            won = c == actual
+            for a, b in combinations(g, 2):
+                key = (a, b)
+                p_tot[key] = p_tot.get(key, 0) + 1
+                if won:
+                    p_win[key] = p_win.get(key, 0) + 1
 
-    def rate(xs):
-        return sum(xs) / len(xs) if xs else None
+    def rate(n):
+        return s_win[n] / s_tot[n] if s_tot[n] else None
 
     rows = []
-    for (a, b), xs in pairs.items():
-        if len(xs) < AGREE_MIN_SAMPLES:
+    for a, b in combinations(names, 2):
+        total = p_tot.get((a, b), 0)
+        if total < AGREE_MIN_SAMPLES:
             continue
-        ra, rb = rate(single[a]), rate(single[b])
+        wins = p_win.get((a, b), 0)
+        r = wins / total
+        ra, rb = rate(a), rate(b)
         best = max(x for x in (ra, rb) if x is not None)
         rows.append({
             'a': a, 'b': b, 'a_label': labels[a], 'b_label': labels[b],
-            'total': len(xs), 'wins': sum(xs), 'rate': round(rate(xs), 4),
+            'total': total, 'wins': wins, 'rate': round(r, 4),
             'a_rate': ra and round(ra, 4), 'b_rate': rb and round(rb, 4),
-            'lift': round(rate(xs) - best, 4),
+            'lift': round(r - best, 4),
         })
     rows.sort(key=lambda x: (x['rate'], x['total']), reverse=True)
     return {'pairs': rows[:AGREE_TOP], 'min_samples': AGREE_MIN_SAMPLES}
