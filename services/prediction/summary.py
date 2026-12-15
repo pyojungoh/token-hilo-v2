@@ -380,8 +380,10 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     def stats(cells):
         played = sum(1 for x in cells if x in ('O', 'X'))
         wins = sum(1 for x in cells if x == 'O')
+        bets = [x for x in cells if x in ('O', 'X')]  # 쉼(빈칸)은 건너뛰고 건 판끼리 이어서 = 실제 베팅 기준
         return {'total': len(cells), 'played': played, 'wins': wins, 'losses': played - wins,
-                'win': runs(cells, 'O'), 'lose': runs(cells, 'X')}
+                'win': runs(cells, 'O'), 'lose': runs(cells, 'X'),
+                'bet_win': runs(bets, 'O'), 'bet_lose': runs(bets, 'X')}
 
     history = {k: {'cells': full[k][-hist_n:], 'stats': stats(full[k][-hist_n:])} for k in all_keys}
 

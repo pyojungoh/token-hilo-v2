@@ -114,8 +114,10 @@ function showHistoryPopup(key) {
             </div>
             <div class="anp-big">승률 <b>${rate}</b></div>
             <div class="anp-row"><span>${totalLine}</span></div>
-            ${runRow('연승', win)}
-            ${runRow('연패', lose)}
+            ${runRow('연승 (화면)', win)}
+            ${runRow('연패 (화면)', lose)}
+            ${s.bet_win ? runRow('연승 (실제 베팅)', s.bet_win) : ''}
+            ${s.bet_lose ? runRow('연패 (실제 베팅)', s.bet_lose) : ''}
             ${note}
             <div class="br-cells">${cellsHtml(h.cells || [])}</div>
         </div>`;
