@@ -164,7 +164,7 @@ def _leader_pick_hist(colored, names, recent=50):
 def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     """카드그래프 밑 OX 패널 + 현재 픽 + 1000판 기록/연승·연패 통계.
     합의/꼴찌 시리즈는 조건 미충족 판을 빈칸으로 두고, 빈칸이 연승·연패를 끊는 기준으로 센다.
-    cold = 매 회차 '흐름 꼴찌(가중 승률 최저·현재 연패 최장)' 분석기가 15회 승률 30% 이하일 때 그 픽의 O/X."""
+    cold = 매 회차 '흐름 꼴찌(가중 승률 최저·현재 연패 최장)' 분석기가 15회 승률 39% 이하일 때 그 픽의 O/X."""
     streak = {n: 0 for n in names}      # 연승(보류 리셋)
     lstreak = {n: 0 for n in names}     # 연패(보류 리셋)
     outc = {n: [] for n in names}
@@ -206,7 +206,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         if pickers:
             worst = min(pickers, key=coldkey)
             rw = rate15(worst)
-            if rw is not None and rw <= 0.30:
+            if rw is not None and rw <= 0.39:
                 cc = 'O' if byname[worst] == actual else 'X'
         cold_series.append(cc)
 
@@ -237,7 +237,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     if pickers_now:
         worst_now = min(pickers_now, key=coldkey)
         rwn = rate15(worst_now)
-        if rwn is not None and rwn <= 0.30:
+        if rwn is not None and rwn <= 0.39:
             cold_now = bn_now.get(worst_now)
 
     def _agree(a, b):

@@ -7,7 +7,7 @@ const PANELS = [
     { key: 'leader_rate', label: '1순위 (승률)' },
     { key: 'agree_streak', label: '예측 = 1순위(연승)' },
     { key: 'agree_rate', label: '예측 = 1순위(승률)' },
-    { key: 'cold', label: '꼴찌 픽 (15회≤30%)' },
+    { key: 'cold', label: '꼴찌 픽 (15회≤39%)' },
 ];
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 
@@ -135,7 +135,7 @@ export function renderTopCold(state) {
     histCache = p.history || histCache;
     const cur = p.current || {};
     el.innerHTML =
-        '<div class="ta-head"><span class="ta-title">꼴찌 픽 (15회 ≤ 30%)</span>' +
+        '<div class="ta-head"><span class="ta-title">꼴찌 픽 (15회 ≤ 39%)</span>' +
         `<button class="ta-toggle" type="button">${topColdOpen ? '접기 ▲' : '펼치기 ▼'}</button></div>` +
         `<div class="ta-body${topColdOpen ? '' : ' hidden'}">${rowHtml('cold', p, cur)}</div>`;
     bindMore(el);
