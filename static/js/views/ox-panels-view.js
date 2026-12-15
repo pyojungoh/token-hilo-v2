@@ -8,6 +8,7 @@ const PANELS = [
     { key: 'agree_streak', label: '예측 = 1순위(연승)' },
     { key: 'agree_rate', label: '예측 = 1순위(승률)' },
     { key: 'cold', label: '꼴찌 픽 (15회≤39%)' },
+    { key: 'cold_all', label: '꼴찌 픽 (전체)' },
 ];
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 
@@ -137,7 +138,7 @@ export function renderTopCold(state) {
     el.innerHTML =
         '<div class="ta-head"><span class="ta-title">상단 OX</span>' +
         `<button class="ta-toggle" type="button">${topColdOpen ? '접기 ▲' : '펼치기 ▼'}</button></div>` +
-        `<div class="ta-body${topColdOpen ? '' : ' hidden'}">${rowHtml('cold', p, cur)}${rowHtml('leader_streak', p, cur)}</div>`;
+        `<div class="ta-body${topColdOpen ? '' : ' hidden'}">${rowHtml('cold', p, cur)}${rowHtml('cold_all', p, cur)}</div>`;
     bindMore(el);
     const t = el.querySelector('.ta-toggle');
     if (t) {
