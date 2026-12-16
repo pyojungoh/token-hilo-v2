@@ -63,13 +63,13 @@ function renderTopPicks(state, stale) {
         const w = st?.bet_win?.max ?? st?.win?.max ?? 0;
         const l = st?.bet_lose?.max ?? st?.lose?.max ?? 0;
         const mx = st ? `<span class="m-tp-m"><b class="pd-win">${w}승</b> <b class="pd-lose">${l}패</b></span>` : '';
-        // 실제 건 판 최근 25판 승률이 50% 이하면 상단에선 픽을 주지 않는다 (쉼 칸은 빼고 셈)
+        // 실제 건 판 최근 25판 승률 (쉼 칸은 빼고 셈) — 참고용 표시만
         const c50 = (ox.history?.[k]?.cells || ox[k] || []).filter((x) => x === 'O' || x === 'X').slice(-25);
         const w50 = c50.filter((x) => x === 'O').length;
         const r50 = c50.length ? w50 / c50.length : null;
-        const off = r50 !== null && r50 <= 0.5;
+        const off = false; // 제한 없음: 승률과 상관없이 픽을 보여 준다
         const rate = r50 === null ? '<span class="m-tp-r">25판 -</span>'
-            : `<span class="m-tp-r ${off ? 'bad' : 'good'}">25판 ${Math.round(r50 * 100)}%</span>`;
+            : `<span class="m-tp-r ${r50 > 0.5 ? 'good' : 'bad'}">25판 ${Math.round(r50 * 100)}%</span>`;
         const pick = off ? 'OFF' : (stale ? 'WAIT' : cur[k]);
         return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}${flowTag(ox.history?.[k]?.cells)}</div>`;
     }).join('') + '<div class="m-tp-note">오늘의 조합 = 오늘 아침 기준 최근 1000판에서 4연패가 가장 적었던 6개 (매일 다시 고름) · 25판·연승연패 모두 쉼 빼고 건 판 기준</div>';

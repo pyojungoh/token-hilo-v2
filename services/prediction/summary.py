@@ -388,10 +388,10 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
                            'ge4': pk['ge4'], 'max_lose': pk['max_lose']})
     mix = []
     for i, a in enumerate(acts):
-        m = _major([dec(daily_cols[k][i]) for k in daily_keys if _ok50(daily_series[k], i)])
+        m = _major([dec(daily_cols[k][i]) for k in daily_keys])
         mix.append(('O' if m == dec(a) else 'X') if m else '')
-    current['daily_mix'] = _major([current[k] for k in daily_keys if _ok50(daily_series[k])])
-    labels['daily_mix'] = '오늘 6조합 종합 (건 25판 50%↓ 제외)'
+    current['daily_mix'] = _major([current[k] for k in daily_keys])
+    labels['daily_mix'] = '오늘 6조합 종합 (다수결, 동점이면 쉼)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):
