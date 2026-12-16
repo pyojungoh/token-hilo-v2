@@ -40,16 +40,17 @@ function nowStreak(cells) {
         : `<span class="m-tp-now lose">지금 ${n}연패</span>`;
 }
 
-// 흐름 표시(지난 흐름 설명용, 다음 판 예측 아님): 실제 건 판 기준
-// 그 전 12판 35%↓ → 최근 8판 50%↑ = 회복, 그 전 12판 65%↑ → 최근 8판 40%↓ = 급락
+// 흐름 표시(지난 흐름 설명용, 다음 판 예측 아님): 실제 건 판 최근 15판 기준
+// 앞 8판 3승 이하(≤37%) → 뒤 7판 4승 이상(≥57%) = 회복
+// 앞 8판 5승 이상(≥63%) → 뒤 7판 2승 이하(≤29%) = 급락
 function flowTag(cells) {
     const b = (cells || []).filter((x) => x === 'O' || x === 'X').map((x) => (x === 'O' ? 1 : 0));
-    if (b.length < 20) return '';
+    if (b.length < 15) return '';
     const sum = (a) => a.reduce((s, v) => s + v, 0);
-    const prev = sum(b.slice(-20, -8)) / 12;
-    const rec = sum(b.slice(-8)) / 8;
-    if (prev <= 0.35 && rec >= 0.5) return '<span class="m-tp-flow up">↗회복</span>';
-    if (prev >= 0.65 && rec <= 0.4) return '<span class="m-tp-flow down">↘급락</span>';
+    const prev = sum(b.slice(-15, -7));
+    const rec = sum(b.slice(-7));
+    if (prev <= 3 && rec >= 4) return '<span class="m-tp-flow up">↗회복</span>';
+    if (prev >= 5 && rec <= 2) return '<span class="m-tp-flow down">↘급락</span>';
     return '';
 }
 
