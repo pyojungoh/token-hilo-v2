@@ -12,6 +12,7 @@ label { display: block; margin-top: 12px; color: #9aa; font-size: 12px; }
 select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; background: #222; color: #eee; border: 1px solid #444; border-radius: 8px; }
 #run { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; background: #2e7d32; color: #fff; font: 700 16px/1 sans-serif; cursor: pointer; }
 #run.on { background: #c62828; }
+#bet-state { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
 .group { margin: 16px 0 0; font-size: 12px; color: #9aa; }
 .modes { display: flex; gap: 6px; margin-top: 6px; }
 .modes button { flex: 1; padding: 8px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; }

@@ -14,6 +14,7 @@
         <select id="pick"></select>
     </label>
     <button id="run" type="button">시작</button>
+    <p id="bet-state"></p>
     <p class="group">금액</p>
     <div class="modes">
         <button type="button" data-mode="fixed">일정 금액</button>
@@ -29,7 +30,7 @@
     <label>이만큼 잃으면 멈춤
         <input id="stop-lose" type="number" min="0" step="1000">
     </label>
-    <p class="note">0이면 그 멈춤은 쓰지 않습니다. 시작을 눌러도 아직 배팅 버튼은 누르지 않습니다.</p>
+    <p class="note">0이면 그 멈춤은 쓰지 않습니다. 정지를 누르면 바로 멈춥니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
     <script src="sidepanel.js"></script>
 </body>
 </html>

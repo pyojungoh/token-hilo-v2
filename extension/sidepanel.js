@@ -25,6 +25,9 @@ const DEFAULTS = {
     betAmount: 10000,
     stopWin: 0,
     stopLose: 0,
+    martinStep: 0,
+    sessionProfit: 0,
+    betState: '',
 };
 
 const pickEl = document.getElementById('pick');
@@ -90,9 +93,24 @@ function showSettings(saved) {
         : '매번 같은 금액을 씁니다.';
     runEl.textContent = saved.running ? '멈춤' : '시작';
     runEl.classList.toggle('on', !!saved.running);
+    const coming = nextAmount(saved);
+    const state = document.getElementById('bet-state');
+    const money = coming === null ? '금액 확인' : `${coming.toLocaleString('ko-KR')}원`;
+    const profit = Math.floor(Number(saved.sessionProfit) || 0);
+    state.textContent = `${saved.betState || '대기'} · 이번 ${money} · 수익 ${profit.toLocaleString('ko-KR')}원`;
     if (document.activeElement !== amountEl) amountEl.value = saved.betAmount || 10000;
     if (document.activeElement !== stopWinEl) stopWinEl.value = saved.stopWin || 0;
     if (document.activeElement !== stopLoseEl) stopLoseEl.value = saved.stopLose || 0;
+}
+
+function nextAmount(saved) {
+    const base = Math.floor(Number(saved.betAmount));
+    if (!Number.isSafeInteger(base) || base < 5000) return null;
+    if (saved.betMode !== 'martin') return base;
+    const step = Math.floor(Number(saved.martinStep) || 0);
+    if (step < 0 || step > 20) return null;
+    const amount = base * (2 ** step);
+    return Number.isSafeInteger(amount) ? amount : null;
 }
 
 function whole(value, fallback) {
@@ -106,7 +124,17 @@ pickEl.addEventListener('change', () => {
 
 runEl.addEventListener('click', () => {
     chrome.storage.local.get({ running: false }, (saved) => {
-        chrome.storage.local.set({ running: !saved.running });
+        if (saved.running) {
+            chrome.storage.local.set({ running: false, betState: '정지' });
+            return;
+        }
+        chrome.storage.local.set({
+            running: true,
+            martinStep: 0,
+            sessionProfit: 0,
+            betLock: 0,
+            betState: '시작',
+        });
     });
 });
 

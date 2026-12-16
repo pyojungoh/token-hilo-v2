@@ -1,5 +1,9 @@
-/* 하이로우 게임에서 고른 색 버튼에 테두리를 치고, 소리는 계속 끈다. 누르지 않는다. */
+/* 시작이 켜져 있으면 금액을 확인하고 색 버튼을 누른 뒤 정정한다. 정지가 오면 바로 멈춘다. */
 const MARK = 'hilo-pick-mark';
+const RED_MAX = 50000000;
+
+let busy = false;
+let stopCleared = true;
 
 function ensureStyle() {
     if (document.getElementById('hilo-pick-style')) return;
@@ -21,6 +25,22 @@ function colorButton(color) {
     }) || null;
 }
 
+function storageGet(keys) {
+    return new Promise((resolve) => chrome.storage.local.get(keys, resolve));
+}
+
+function storageSet(values) {
+    return new Promise((resolve) => chrome.storage.local.set(values, resolve));
+}
+
+function callPage(kind, amount, color) {
+    return new Promise((resolve) => {
+        chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color }, (result) => {
+            resolve(result || { ok: false, reason: '응답 없음' });
+        });
+    });
+}
+
 function mutePage() {
     document.querySelectorAll('audio,video').forEach((el) => {
         el.muted = true;
@@ -40,12 +60,181 @@ function paint(saved) {
     if (button) button.classList.add(MARK);
 }
 
-function load() {
-    chrome.storage.local.get({ lastPick: null }, paint);
+function nextAmount(saved) {
+    const base = Math.floor(Number(saved.betAmount));
+    if (!Number.isSafeInteger(base) || base < 5000) return null;
+    if (saved.betMode !== 'martin') return base;
+    const step = Math.floor(Number(saved.martinStep) || 0);
+    if (step < 0 || step > 20) return null;
+    const amount = base * (2 ** step);
+    return Number.isSafeInteger(amount) ? amount : null;
 }
 
-load();
+function addedProfit(amount, rateText) {
+    const text = String(rateText || '');
+    if (!/^\d+(\.\d+)?$/.test(text)) return null;
+    const parts = text.split('.');
+    const frac = parts[1] || '';
+    const scale = 10 ** frac.length;
+    const rate = Number(parts[0]) * scale + Number(frac || '0');
+    if (!Number.isSafeInteger(rate) || !scale) return null;
+    const payout = Math.round((amount * rate) / scale);
+    if (!Number.isSafeInteger(payout)) return null;
+    return payout - amount;
+}
+
+const SAVED_KEYS = {
+    running: false,
+    betMode: 'fixed',
+    betAmount: 10000,
+    stopWin: 0,
+    stopLose: 0,
+    martinStep: 0,
+    sessionProfit: 0,
+    lastPick: null,
+    lastBet: null,
+    betLock: 0,
+    betState: '',
+};
+
+async function settle(saved) {
+    const bet = saved.lastBet;
+    const pick = saved.lastPick || {};
+    if (!bet || bet.settled || !pick.gameID || bet.gameID === pick.gameID) return saved;
+    const found = await callPage('result', bet.gameID, '');
+    if (!found.ok || (found.color !== 'RED' && found.color !== 'BLACK')) {
+        const needsResult = saved.betMode === 'martin' || saved.stopWin > 0 || saved.stopLose > 0;
+        if (needsResult) {
+            await storageSet({ betState: '결과를 아직 못 읽어 기다림' });
+            return { ...saved, waitResult: true };
+        }
+        return saved;
+    }
+    const win = found.color === bet.color;
+    let profit = Math.floor(Number(saved.sessionProfit) || 0);
+    if (win) {
+        const gain = addedProfit(bet.amount, bet.rate);
+        if (gain === null) return saved;
+        profit += gain;
+    } else {
+        profit -= bet.amount;
+    }
+    const step = win ? 0 : Math.floor(Number(saved.martinStep) || 0) + 1;
+    const stopWin = Math.floor(Number(saved.stopWin) || 0);
+    const stopLose = Math.floor(Number(saved.stopLose) || 0);
+    let running = saved.running;
+    let betState = saved.betState;
+    if (stopWin > 0 && profit >= stopWin) {
+        running = false;
+        betState = '따서 멈춤';
+    } else if (stopLose > 0 && profit <= -stopLose) {
+        running = false;
+        betState = '잃어서 멈춤';
+    }
+    const next = {
+        ...saved,
+        sessionProfit: profit,
+        martinStep: step,
+        running,
+        betState,
+        lastBet: { ...bet, settled: true },
+    };
+    await storageSet({
+        sessionProfit: profit,
+        martinStep: step,
+        running,
+        betState,
+        lastBet: next.lastBet,
+    });
+    if (!running) await callPage('clear', 0, '');
+    return next;
+}
+
+async function place(saved) {
+    const pick = saved.lastPick || {};
+    if (pick.color !== 'RED' && pick.color !== 'BLACK') return;
+    if (!pick.gameID) return;
+    if (saved.betLock === pick.gameID || (saved.lastBet && saved.lastBet.gameID === pick.gameID)) return;
+    const amount = nextAmount(saved);
+    if (amount === null || amount > RED_MAX) {
+        await storageSet({ running: false, betState: '한도를 넘어 멈춤' });
+        await callPage('clear', 0, '');
+        return;
+    }
+    const fresh = await storageGet({ running: false });
+    if (!fresh.running) return;
+    const armed = await callPage('arm', amount, pick.color);
+    if (!armed.ok) {
+        if (armed.reason === '시간 아님' || armed.reason === '잠김' || armed.reason === '처리중') return;
+        await callPage('clear', 0, '');
+        await storageSet({ running: false, betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
+        return;
+    }
+    const again = await storageGet({ running: false });
+    if (!again.running) {
+        await callPage('clear', 0, '');
+        return;
+    }
+    await storageSet({ betLock: pick.gameID });
+    const committed = await callPage('commit', amount, pick.color);
+    if (!committed.clicked) {
+        await callPage('clear', 0, '');
+        await storageSet({ betLock: 0 });
+        if (committed.reason === '금액 불일치' || committed.reason === '전송 안 됨') {
+            await storageSet({
+                running: false,
+                betState: committed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액이 안 들어가 멈춤',
+            });
+        }
+        return;
+    }
+    await storageSet({
+        betLock: pick.gameID,
+        lastBet: {
+            gameID: pick.gameID,
+            color: pick.color,
+            amount,
+            rate: committed.rate || '',
+            settled: false,
+        },
+        betState: `${amount}원 ${pick.color === 'RED' ? '빨강' : '검정'}`,
+        running: committed.ok ? again.running : false,
+    });
+    if (!committed.ok) {
+        await callPage('clear', 0, '');
+        await storageSet({ betState: '정정이 안 되어 멈춤', running: false });
+    }
+}
+
+async function tick() {
+    if (!isHilo() || busy) return;
+    const saved = await storageGet(SAVED_KEYS);
+    paint(saved);
+    if (!saved.running) {
+        if (!stopCleared) {
+            stopCleared = true;
+            await callPage('clear', 0, '');
+        }
+        return;
+    }
+    stopCleared = false;
+    busy = true;
+    try {
+        const settled = await settle(saved);
+        if (settled.running && !settled.waitResult) await place(settled);
+    } finally {
+        busy = false;
+    }
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.lastPick) load();
+    if (area !== 'local') return;
+    if (changes.running && changes.running.newValue === false) {
+        stopCleared = true;
+        callPage('clear', 0, '');
+    }
+    if (changes.lastPick) storageGet({ lastPick: null }).then(paint);
 });
-setInterval(load, 1000);
+
+setInterval(tick, 400);
+tick();
