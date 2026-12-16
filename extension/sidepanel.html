@@ -56,7 +56,13 @@
             <label>몇 연패에 멈춤
                 <input id="streak-n" type="number" min="1" step="1">
             </label>
-            <button id="streak-on" type="button">연패 멈춤 끔</button>
+            <div class="switch-wrap">
+                <span>연패 멈춤</span>
+                <div class="switch" id="streak-on">
+                    <button type="button" data-on="0" class="on">OFF</button>
+                    <button type="button" data-on="1">ON</button>
+                </div>
+            </div>
         </div>
         <p class="note">일시정지는 금액과 연패를 남겨 둡니다. 초기화는 수익과 연패를 비웁니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
         <p class="group">쪽지</p>

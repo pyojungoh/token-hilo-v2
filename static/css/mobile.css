@@ -23,7 +23,13 @@
 #m-desk label { display: block; margin-top: 10px; color: #9aa0a8; font-size: 12px; }
 #m-desk input, #m-desk select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border-radius: 8px; border: 1px solid #3a4150; background: #12151c; color: #eee; }
 .desk-row { display: flex; gap: 6px; margin-top: 10px; }
-.desk-row button, #desk-streak-on { flex: 1; padding: 12px; border: 0; border-radius: 10px; background: #2a3140; color: #eee; font-weight: 700; }
+.desk-row button { flex: 1; padding: 12px; border: 0; border-radius: 10px; background: #2a3140; color: #eee; font-weight: 700; }
+.switch-wrap { margin-top: 10px; }
+.switch-wrap span { display: block; color: #9aa0a8; font-size: 12px; }
+.switch { display: flex; margin-top: 4px; padding: 3px; border: 1px solid #3a4150; border-radius: 999px; background: #12151c; }
+.switch button { flex: 1; border: 0; border-radius: 999px; padding: 12px 0; background: transparent; color: #6f7680; font: 800 15px/1 sans-serif; cursor: pointer; }
+.switch button.on[data-on="0"] { background: #5c6370; color: #fff; }
+.switch button.on[data-on="1"] { background: #2e7d32; color: #fff; }
 #desk-run { background: #2e7d32; color: #fff; }
 .desk-color { margin: 8px 0 0; font-size: 28px; font-weight: 800; }
 .desk-color.red { color: #ff8a80; }

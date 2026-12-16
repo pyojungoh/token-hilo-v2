@@ -41,7 +41,7 @@ function fields() {
         stopWin: Math.max(0, Math.floor(Number(document.getElementById('desk-win').value) || 0)),
         stopLose: Math.max(0, Math.floor(Number(document.getElementById('desk-lose').value) || 0)),
         streakStopN: Number.isFinite(streak) && streak >= 1 ? streak : 4,
-        streakStopOn: document.getElementById('desk-streak-on').classList.contains('on'),
+        streakStopOn: document.getElementById('desk-streak-on').querySelector('[data-on="1"]').classList.contains('on'),
     };
 }
 
@@ -65,8 +65,10 @@ function paint(state) {
     document.getElementById('desk-next').textContent = coming === null ? '금액 확인' : `다음 배팅 ${won(coming)}`;
     const run = document.getElementById('desk-run');
     run.textContent = state.running ? '일시정지' : state.paused ? '이어하기' : '시작';
-    document.getElementById('desk-streak-on').textContent = state.streakStopOn ? '연패 멈춤 켬' : '연패 멈춤 끔';
-    document.getElementById('desk-streak-on').classList.toggle('on', !!state.streakStopOn);
+    const streakOn = !!state.streakStopOn;
+    const streakBox = document.getElementById('desk-streak-on');
+    streakBox.querySelector('[data-on="0"]').classList.toggle('on', !streakOn);
+    streakBox.querySelector('[data-on="1"]').classList.toggle('on', streakOn);
     document.querySelectorAll('[data-desk-mode]').forEach((button) => {
         button.classList.toggle('on', button.getAttribute('data-desk-mode') === (state.betMode === 'martin' ? 'martin' : 'fixed'));
     });
@@ -105,8 +107,10 @@ export function initDesk(ioSocket) {
         else send({ action: 'begin' });
     });
     document.getElementById('desk-reset').addEventListener('click', () => send({ action: 'reset' }));
-    document.getElementById('desk-streak-on').addEventListener('click', () => {
-        document.getElementById('desk-streak-on').classList.toggle('on');
+    document.getElementById('desk-streak-on').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-on]');
+        if (!button) return;
+        document.querySelectorAll('#desk-streak-on [data-on]').forEach((item) => item.classList.toggle('on', item === button));
         send({});
     });
     document.querySelectorAll('[data-desk-mode]').forEach((button) => {

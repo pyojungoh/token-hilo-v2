@@ -84,7 +84,13 @@
             <label>몇 연패에 멈춤
                 <input id="desk-streak" type="number" min="1" step="1">
             </label>
-            <button type="button" id="desk-streak-on">연패 멈춤 끔</button>
+            <div class="switch-wrap">
+                <span>연패 멈춤</span>
+                <div class="switch" id="desk-streak-on">
+                    <button type="button" data-on="0" class="on">OFF</button>
+                    <button type="button" data-on="1">ON</button>
+                </div>
+            </div>
             <p class="m-back">게임이 켜진 컴퓨터가 이 말을 받아 배팅합니다.</p>
         </section>
         <p class="m-back"><a href="/">전체 화면으로</a></p>

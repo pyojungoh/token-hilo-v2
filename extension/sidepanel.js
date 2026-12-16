@@ -190,8 +190,7 @@ function showSettings(saved) {
     if (document.activeElement !== streakEl) streakEl.value = saved.streakStopN || 4;
     if (document.activeElement !== tokenEl) tokenEl.value = saved.telegramToken || '';
     if (document.activeElement !== chatEl) chatEl.value = saved.telegramChat || '';
-    document.getElementById('streak-on').textContent = saved.streakStopOn ? '연패 멈춤 켬' : '연패 멈춤 끔';
-    document.getElementById('streak-on').classList.toggle('on', !!saved.streakStopOn);
+    paintSwitch('streak-on', !!saved.streakStopOn);
     document.getElementById('tg-goal').classList.toggle('on', saved.telegramGoal !== false);
     document.getElementById('tg-miss').classList.toggle('on', saved.telegramMiss !== false);
     document.getElementById('tg-alert').classList.toggle('on', saved.telegramEmergency !== false);
@@ -326,10 +325,15 @@ streakEl.addEventListener('change', () => {
     const n = whole(streakEl.value, 4);
     chrome.storage.local.set({ streakStopN: n < 1 ? 1 : n });
 });
-document.getElementById('streak-on').addEventListener('click', () => {
-    chrome.storage.local.get({ streakStopOn: false }, (saved) => {
-        chrome.storage.local.set({ streakStopOn: !saved.streakStopOn });
-    });
+function paintSwitch(id, on) {
+    const box = document.getElementById(id);
+    box.querySelector('[data-on="0"]').classList.toggle('on', !on);
+    box.querySelector('[data-on="1"]').classList.toggle('on', on);
+}
+document.getElementById('streak-on').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-on]');
+    if (!button) return;
+    chrome.storage.local.set({ streakStopOn: button.getAttribute('data-on') === '1' });
 });
 tokenEl.addEventListener('change', () => chrome.storage.local.set({ telegramToken: tokenEl.value.trim() }));
 chatEl.addEventListener('change', () => chrome.storage.local.set({ telegramChat: chatEl.value.trim() }));
