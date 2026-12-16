@@ -10,15 +10,23 @@ let lastPanels = null;
 let lastGameID = null;
 let knownResults = [];
 
+function cardColor(row) {
+    if (!row) return '';
+    if (row.joker === true || row.actual === 'JOKER' || row.result === 'JOKER') return 'JOKER';
+    if (row.actual === 'RED' || row.actual === 'BLACK') return row.actual;
+    if (row.color === 'RED' || row.color === 'BLACK') return row.color;
+    return '';
+}
+
 function remember(rows) {
     const map = new Map(knownResults.map((row) => [row.gameID, row.actual]));
     for (const row of rows || []) {
         const id = Math.floor(Number(row && row.gameID));
-        const actual = row && row.actual;
-        if (!id || (actual !== 'RED' && actual !== 'BLACK' && actual !== 'JOKER')) continue;
+        const actual = cardColor(row);
+        if (!id || !actual) continue;
         map.set(id, actual);
     }
-    knownResults = [...map.entries()].sort((a, b) => a[0] - b[0]).slice(-120)
+    knownResults = [...map.entries()].sort((a, b) => a[0] - b[0]).slice(-300)
         .map(([gameID, actual]) => ({ gameID, actual }));
 }
 
@@ -38,12 +46,12 @@ function saveState(extra) {
             at: Date.now(),
         },
         oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
-        knownResults,
         ...extra,
+        ...(knownResults.length ? { knownResults } : {}),
     });
 }
 
-function onPacket(text) {
+function onFrame(text) {
     if (text.startsWith('0')) {
         ws.send('40');
         return;
@@ -64,6 +72,12 @@ function onPacket(text) {
         applyDesk(msg[1]);
         return;
     }
+    if (msg[0] === 'snapshot' || msg[0] === 'results') {
+        remember(msg[1] && msg[1].results);
+        retryMs = 1000;
+        saveState({ connected: true, error: '' });
+        return;
+    }
     if (msg[0] !== 'prediction' || !msg[1]) return;
     const data = msg[1];
     lastPanels = data.ox_panels || null;
@@ -72,6 +86,12 @@ function onPacket(text) {
     remember(data.history && data.history.rows);
     retryMs = 1000;
     saveState({ connected: true, error: '' });
+}
+
+function onPacket(text) {
+    String(text).split('\u001e').forEach((part) => {
+        if (part) onFrame(part);
+    });
 }
 
 function connect() {
