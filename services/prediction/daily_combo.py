@@ -1,4 +1,5 @@
 """오늘의 조합: 하루 한 번, 최근 1000판으로 '실제 베팅 기준 4연패 이상'이 가장 적었던 조합 6개를 고른다.
+순서: 최대 연패가 짧은 것 → 4연패+ 비율이 적은 것 → 많이 거는 것.
 
 조합 = 소스(예측·1순위연승·1순위승률·꼴찌≤39·꼴찌전체·분석기 21개) 중 2~3개가 모두 같은 색일 때만 거는 규칙.
 ※ 과거 1000판에서 좋았던 조합이 다음 날에도 좋다는 보장은 없다(시험 결과 다음 1000판은 동전 수준).
@@ -52,7 +53,7 @@ def _search(cols, acts):
             n, l4, mx = _bet_stats(bets)
             if n < MIN_BETS:
                 continue
-            scored.append(((l4 * 100.0 / n, mx, -n), comb, n, l4, mx, sum(bets)))
+            scored.append(((mx, l4 * 100.0 / n, -n), comb, n, l4, mx, sum(bets)))
     scored.sort(key=lambda s: s[0])
     return scored[:TOP_N]
 
