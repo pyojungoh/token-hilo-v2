@@ -21,6 +21,8 @@ const PANELS = [
 const LABEL = Object.fromEntries(PANELS.map((p) => [p.key, p.label]));
 
 let histCache = null; // 최근 payload의 history 보관 (팝업용)
+let labelCache = {}; // 서버가 주는 이름 (오늘의 조합처럼 날마다 바뀌는 것)
+const nameOf = (k) => LABEL[k] || labelCache[k] || k;
 let topColdOpen = true; // 모바일 상단 꼴찌줄 펼침 상태
 
 function cellsHtml(cells) {
@@ -62,8 +64,8 @@ function rowHtml(key, p, cur, big = false) {
         ? `<button class="oxp-more" type="button" data-key="${key}">1000판</button>`
         : '';
     const head = big
-        ? `${bigPick(cur[key])}<span class="oxp-name">${LABEL[key]}</span> <small>${rateLabel(cells)}</small>${btn}`
-        : `${LABEL[key]} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}`;
+        ? `${bigPick(cur[key])}<span class="oxp-name">${nameOf(key)}</span> <small>${rateLabel(cells)}</small>${btn}`
+        : `${nameOf(key)} ${pickChip(cur[key])} <small>${rateLabel(cells)}</small>${btn}`;
     return (
         '<div class="oxp-row">' +
         `<div class="oxp-label">${head}</div>` +
@@ -110,7 +112,7 @@ function showHistoryPopup(key) {
     ov.innerHTML = `
         <div class="anp-card" role="dialog" aria-modal="true">
             <div class="anp-head">
-                <h3 class="anp-title">${LABEL[key]} · 최근 1000판</h3>
+                <h3 class="anp-title">${nameOf(key)} · 최근 1000판</h3>
                 <button class="anp-close" type="button" aria-label="닫기">✕</button>
             </div>
             <div class="anp-big">승률 <b>${rate}</b></div>
@@ -154,6 +156,7 @@ export function renderTopCold(state) {
         return;
     }
     histCache = p.history || histCache;
+    labelCache = p.labels || labelCache;
     const cur = p.current || {};
     el.innerHTML =
         '<div class="ta-head"><span class="ta-title">상단 OX</span>' +
@@ -181,6 +184,7 @@ export function renderOxList(state, elId, keys, stale = false) {
         return;
     }
     histCache = p.history || histCache;
+    labelCache = p.labels || labelCache;
     // 결과가 나왔는데 새 예측이 아직이면 이전 픽을 지우고 '대기'로 둔다
     const cur = stale ? Object.fromEntries(keys.map((k) => [k, 'WAIT'])) : (p.current || {});
     el.innerHTML = keys.map((k) => rowHtml(k, p, cur, true)).join('');

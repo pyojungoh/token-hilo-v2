@@ -14,12 +14,13 @@ function fitTopbar() {
     const bar = document.querySelector('.topbar');
     if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
-const OX_KEYS = ['combo_d', 'merge3', 'merge4', 'combo_a', 'combo_b', 'combo_c'];
+const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5', 'daily6'];
+const OX_KEYS = [...TOP_KEYS, 'daily_mix', 'combo_d', 'merge3', 'merge4', 'combo_a', 'combo_b', 'combo_c', 'merge6'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
 // 상단 고정바: 6종 지금 픽을 가로로 (아래 박스와 같은 순서)
-const SHORT = { combo_d: '정꺽+상황', merge3: '3개+', merge4: '4종합침', combo_a: '예+1위+꼴39', combo_b: '예+1위+꼴전', combo_c: '예+로테+높이' };
+const SHORT = { daily1: '오늘1', daily2: '오늘2', daily3: '오늘3', daily4: '오늘4', daily5: '오늘5', daily6: '오늘6' };
 function chip(c) {
     if (c === 'OFF') return '<span class="pd-color none m-tp-c off">제외</span>';
     if (c === 'WAIT') return '<span class="pd-color none m-tp-c wait">대기</span>';
@@ -57,13 +58,13 @@ function renderTopPicks(state, stale) {
     if (!el) return;
     const ox = state.prediction?.ox_panels || {};
     const cur = ox.current || {};
-    el.innerHTML = OX_KEYS.map((k) => {
+    el.innerHTML = TOP_KEYS.filter((k) => ox.history?.[k]).map((k) => {
         const st = ox.history?.[k]?.stats;
         const w = st?.bet_win?.max ?? st?.win?.max ?? 0;
         const l = st?.bet_lose?.max ?? st?.lose?.max ?? 0;
         const mx = st ? `<span class="m-tp-m"><b class="pd-win">${w}승</b> <b class="pd-lose">${l}패</b></span>` : '';
-        // 최근 25판(실제 건 칸) 승률이 50% 이하면 상단에선 픽을 주지 않는다 (6종 종합과 같은 기준)
-        const c50 = (ox[k] || []).slice(-25).filter((x) => x === 'O' || x === 'X');
+        // 실제 건 판 최근 25판 승률이 50% 이하면 상단에선 픽을 주지 않는다 (쉼 칸은 빼고 셈)
+        const c50 = (ox.history?.[k]?.cells || ox[k] || []).filter((x) => x === 'O' || x === 'X').slice(-25);
         const w50 = c50.filter((x) => x === 'O').length;
         const r50 = c50.length ? w50 / c50.length : null;
         const off = r50 !== null && r50 <= 0.5;
@@ -71,7 +72,7 @@ function renderTopPicks(state, stale) {
             : `<span class="m-tp-r ${off ? 'bad' : 'good'}">25판 ${Math.round(r50 * 100)}%</span>`;
         const pick = off ? 'OFF' : (stale ? 'WAIT' : cur[k]);
         return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}${flowTag(ox.history?.[k]?.cells)}</div>`;
-    }).join('') + '<div class="m-tp-note">칩 밑 = 최근 1000판 최대 연승·연패 / 지금 연속 (쉼 건너뛰고 이어 셈)</div>';
+    }).join('') + '<div class="m-tp-note">오늘의 조합 = 오늘 아침 기준 최근 1000판에서 4연패가 가장 적었던 6개 (매일 다시 고름) · 25판·연승연패 모두 쉼 빼고 건 판 기준</div>';
 }
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
@@ -89,14 +90,14 @@ subscribe((state) => {
         renderMatchStrip(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
-        renderOxList(state, 'm-top-ox', ['merge6'], isStale(state));
+        renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
         renderMiniTop(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
-        renderOxList(state, 'm-top-ox', ['merge6'], isStale(state));
+        renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
     }
     fitTopbar();
 });

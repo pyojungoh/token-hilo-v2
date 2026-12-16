@@ -4,7 +4,8 @@ from config import (
     SWITCH_LOSE_STREAK, SWITCH_MARGIN, SWITCH_METHODS, SWITCH_RECENT,
 )
 from services.prediction.agreement import agreement
-from services.prediction.analyzers import ANALYZERS
+from services.prediction.analyzers import ANALYZERS, LABELS
+from services.prediction.daily_combo import combo_color, pick_today
 from services.prediction.bet_record import bet_record
 from services.prediction.ensemble import analyzer_rates
 from services.prediction.history import build_rows, page
@@ -199,10 +200,28 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     merge3_series = []
     merge6_series = []
 
-    def _ok50(window):
-        """최근 25판(건 칸) 승률이 50% 넘으면 True. 건 칸이 없으면 넣어 준다."""
-        pl = [x for x in window if x]
-        return (not pl) or sum(1 for x in pl if x == 'O') / len(pl) > 0.5
+    def _ok50(ser, end=None):
+        """ser[:end] 에서 '실제 건 판' 최근 25판 승률이 50% 넘으면 True.
+        쉼(빈칸)은 건너뛰고 건 판만 25개 센다. 건 판이 없으면 넣어 준다."""
+        i = len(ser) if end is None else end
+        w = n = 0
+        while i > 0 and n < 25:
+            i -= 1
+            x = ser[i]
+            if x:
+                n += 1
+                if x == 'O':
+                    w += 1
+        return n == 0 or w / n > 0.5
+
+    def enc(c):
+        return 1 if c == 'RED' else (-1 if c == 'BLACK' else 0)
+
+    def dec(v):
+        return 'RED' if v == 1 else ('BLACK' if v == -1 else None)
+
+    src_rows = []   # 회차별 소스 색(1/-1/0): 예측·1위연승·1위승률·꼴찌≤39·꼴찌전체·분석기들
+    acts = []
 
     def _major3(cols):
         """4종 중 3개 이상 픽이 나왔을 때만 다수결 (동점이면 None)."""
@@ -274,8 +293,11 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         # (각 줄에는 이번 판 칸이 이미 붙었으므로 [-26:-1] = 이번 판 직전 25판)
         six = ((cd2, combo_d_series), (m3, merge3_series), (m4, merge4_series),
                (ca, combo_a_series), (cb, combo_b_series), (cc3, combo_c_series))
-        m6 = _major([c for c, ser in six if _ok50(ser[-26:-1])])
+        m6 = _major([c for c, ser in six if _ok50(ser, len(ser) - 1)])
         merge6_series.append(('O' if m6 == actual else 'X') if m6 else '')
+        src_rows.append((enc(pred_c), enc(ls_c), enc(lr_c), enc(cold_c), enc(cold_all_c))
+                        + tuple(enc(byname.get(n)) for n in names))
+        acts.append(enc(actual))
 
         for n in names:
             c = byname.get(n)
@@ -316,7 +338,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     merge3_now = _major3([combo_a_now, combo_b_now, combo_c_now, combo_d_now])
     six_now = ((combo_d_now, combo_d_series), (merge3_now, merge3_series), (merge4_now, merge4_series),
                (combo_a_now, combo_a_series), (combo_b_now, combo_b_series), (combo_c_now, combo_c_series))
-    merge6_now = _major([c for c, ser in six_now if _ok50(ser[-25:])])
+    merge6_now = _major([c for c, ser in six_now if _ok50(ser)])
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
@@ -340,6 +362,36 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         'merge3': merge3_now,
         'merge6': merge6_now,
     }
+
+    # 오늘의 조합 6개 (하루 한 번, 최근 1000판 실제 베팅 기준 4연패+ 최소) + 그 6개 종합
+    src_keys = ['pred', 'leader_streak', 'leader_rate', 'cold', 'cold_all'] + list(names)
+    src_label = {'pred': '예측', 'leader_streak': '1위연승', 'leader_rate': '1위승률',
+                 'cold': '꼴찌≤39', 'cold_all': '꼴찌전체'}
+    picked = pick_today(src_keys, src_rows, acts) if src_rows else []
+    now_row = ((enc(pred_now), enc(ls_now), enc(lr_now), enc(cold_now), enc(cold_all_now))
+               + tuple(enc(bn_now.get(n)) for n in names))
+    daily_keys = []
+    daily_series = {}
+    daily_cols = {}
+    labels = {}
+    daily_meta = []
+    for j, pk in enumerate(picked):
+        key = f'daily{j + 1}'
+        daily_keys.append(key)
+        cols = [combo_color(row, pk['idx']) for row in src_rows]
+        daily_cols[key] = cols
+        daily_series[key] = [('O' if c == a else 'X') if c else '' for c, a in zip(cols, acts)]
+        current[key] = dec(combo_color(now_row, pk['idx']))
+        lab = ' + '.join(src_label.get(s) or LABELS.get(s, s) for s in pk['sources'])
+        labels[key] = f'오늘{j + 1} · {lab}'
+        daily_meta.append({'key': key, 'label': lab, 'bets': pk['bets'], 'wins': pk['wins'],
+                           'ge4': pk['ge4'], 'max_lose': pk['max_lose']})
+    mix = []
+    for i, a in enumerate(acts):
+        m = _major([dec(daily_cols[k][i]) for k in daily_keys if _ok50(daily_series[k], i)])
+        mix.append(('O' if m == dec(a) else 'X') if m else '')
+    current['daily_mix'] = _major([current[k] for k in daily_keys if _ok50(daily_series[k])])
+    labels['daily_mix'] = '오늘 6조합 종합 (건 25판 50%↓ 제외)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):
@@ -370,7 +422,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['merge4'] = merge4_series
     full['merge3'] = merge3_series
     full['merge6'] = merge6_series
-    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6']
+    full.update(daily_series)
+    full['daily_mix'] = mix
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix']
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0
@@ -407,6 +461,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out = {k: full[k][-recent:] for k in all_keys}
     out['current'] = current
     out['history'] = history
+    out['labels'] = labels
+    out['daily_meta'] = daily_meta
     return out
 
 
