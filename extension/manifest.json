@@ -1,15 +1,19 @@
 {
   "manifest_version": 3,
   "name": "하이로우 픽 받기",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "배팅 사이트 밖에 메뉴를 두고, 고른 픽과 금액 방식을 보여 줍니다.",
   "permissions": ["storage", "scripting", "alarms", "sidePanel", "tabs"],
   "host_permissions": [
     "https://web-production-e9925121.up.railway.app/*",
     "https://bt-7979.com/*",
     "https://*.tgame365.com/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://api.telegram.org/*"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; frame-src https://web-production-e9925121.up.railway.app"
+  },
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "하이로우 메뉴" },
   "side_panel": { "default_path": "sidepanel.html" },

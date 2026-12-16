@@ -24,6 +24,7 @@ function saveState(extra) {
             gameID: lastGameID,
             at: Date.now(),
         },
+        oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
         ...extra,
     });
 }
@@ -128,24 +129,134 @@ async function checkRev() {
     if (reloading) return;
     try {
         const res = await fetch(RELOAD_URL, { cache: 'no-store' });
-        if (!res.ok) return;
-        const rev = (await res.text()).trim();
-        if (!rev) return;
-        if (seenRev === null) {
-            seenRev = rev;
-            return;
-        }
-        if (rev !== seenRev) {
-            reloading = true;
-            chrome.runtime.reload();
+        if (res.ok) {
+            const rev = (await res.text()).trim();
+            if (rev && seenRev === null) seenRev = rev;
+            else if (rev && rev !== seenRev) {
+                reloading = true;
+                chrome.runtime.reload();
+            }
         }
     } catch (e) { /* 새로고침 도우미가 꺼져 있으면 그냥 둔다 */ }
+    pollTelegram();
 }
 
 chrome.alarms.create('ext-rev', { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'ext-rev') checkRev();
 });
+
+function won(n) {
+    const v = Math.floor(Number(n) || 0);
+    return `${v.toLocaleString('ko-KR')}원`;
+}
+
+function nextAmountOf(saved) {
+    const base = Math.floor(Number(saved.betAmount));
+    if (!Number.isSafeInteger(base) || base < 5000) return null;
+    if (saved.betMode !== 'martin') return base;
+    const step = Math.floor(Number(saved.martinStep) || 0);
+    if (step < 0 || step > 20) return null;
+    const amount = base * (2 ** step);
+    return Number.isSafeInteger(amount) ? amount : null;
+}
+
+async function beginSession() {
+    const saved = await chrome.storage.local.get({ books: [], bookStart: 0 });
+    const books = Array.isArray(saved.books) ? saved.books : [];
+    books.forEach((row) => { if (row && row.open) row.open = false; });
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    books.push({
+        date,
+        start: Math.floor(Number(saved.bookStart) || 0),
+        profit: 0,
+        wagered: 0,
+        open: true,
+    });
+    await chrome.storage.local.set({
+        running: true,
+        martinStep: 0,
+        sessionProfit: 0,
+        sessionWagered: 0,
+        betLock: 0,
+        bettingNow: false,
+        betState: '시작',
+        books,
+    });
+}
+
+let telegramBusy = false;
+
+async function telegramSend(token, chat, text) {
+    if (!token || !chat || !text) return;
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chat, text }),
+    });
+}
+
+async function pollTelegram() {
+    if (telegramBusy) return;
+    telegramBusy = true;
+    try {
+        const saved = await chrome.storage.local.get({
+            telegramToken: '',
+            telegramChat: '',
+            telegramOffset: 0,
+            running: false,
+            betState: '',
+            sessionProfit: 0,
+            betAmount: 10000,
+            betMode: 'fixed',
+            martinStep: 0,
+            lastPick: null,
+        });
+        const token = String(saved.telegramToken || '').trim();
+        if (!token) return;
+        const offset = Math.floor(Number(saved.telegramOffset) || 0);
+        const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates?timeout=0&offset=${offset}`);
+        const data = await res.json();
+        const updates = (data && data.result) || [];
+        let nextOffset = offset;
+        let chat = String(saved.telegramChat || '');
+        for (const update of updates) {
+            nextOffset = update.update_id + 1;
+            const message = update.message || {};
+            const from = message.chat && message.chat.id;
+            const text = String(message.text || '').trim();
+            if (!from || !text) continue;
+            if (!chat) {
+                chat = String(from);
+                await chrome.storage.local.set({ telegramChat: chat });
+                await telegramSend(token, chat, '이 대화로 알림을 보냅니다. 멈춤, 시작, 상태 라고 보내면 됩니다.');
+            }
+            if (String(from) !== chat) continue;
+            const word = text.replace(/^\//, '').split(/\s/)[0];
+            if (word === '멈춤' || word.toLowerCase() === 'stop') {
+                await chrome.storage.local.set({ running: false, betState: '정지', bettingNow: false });
+                await telegramSend(token, chat, '멈췄습니다.');
+            } else if (word === '시작' || word.toLowerCase() === 'start') {
+                await beginSession();
+                await telegramSend(token, chat, '시작했습니다.');
+            } else if (word === '상태' || word.toLowerCase() === 'status') {
+                const amount = nextAmountOf(saved);
+                const pick = saved.lastPick || {};
+                const color = pick.color === 'RED' ? '빨강' : pick.color === 'BLACK' ? '검정' : '쉼';
+                await telegramSend(token, chat, [
+                    saved.running ? '돌아가는 중' : '멈춰 있음',
+                    `지금 색 ${color}`,
+                    `다음 배팅 ${amount === null ? '확인' : won(amount)}`,
+                    `수익 ${won(saved.sessionProfit)}`,
+                    saved.betState || '',
+                ].filter(Boolean).join('\n'));
+            }
+        }
+        if (nextOffset !== offset) await chrome.storage.local.set({ telegramOffset: nextOffset });
+    } catch (e) { /* 텔레그램이 안 되면 배팅은 그대로 둔다 */ }
+    finally { telegramBusy = false; }
+}
 
 async function openMenuWindow(tab) {
     const win = await chrome.windows.get(tab.windowId);
@@ -341,8 +452,8 @@ function installMemoGuard() {
 }
 
 chrome.storage.local.get({ betBuild: '' }, (saved) => {
-    if (saved.betBuild !== '0.6.1') {
-        chrome.storage.local.set({ betBuild: '0.6.1', running: false, betState: '정지', betLock: 0 });
+    if (saved.betBuild !== '0.6.2') {
+        chrome.storage.local.set({ betBuild: '0.6.2', running: false, betState: '정지', betLock: 0 });
     }
 });
 
@@ -381,6 +492,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         checkRev();
         return;
     }
+    if (msg.type === 'telegram') {
+        const kind = msg.kind;
+        chrome.storage.local.get({
+            telegramToken: '',
+            telegramChat: '',
+            telegramGoal: true,
+            telegramMiss: true,
+            telegramEmergency: true,
+        }, (saved) => {
+            const allow = kind === 'goal' ? saved.telegramGoal : kind === 'miss' ? saved.telegramMiss : saved.telegramEmergency;
+            if (allow === false) return;
+            telegramSend(String(saved.telegramToken || '').trim(), saved.telegramChat, msg.text).catch(() => {});
+        });
+        return;
+    }
     if (msg.type === 'memo-guard' && sender.tab) {
         chrome.scripting.executeScript({
             target: { tabId: sender.tab.id },
@@ -413,4 +539,25 @@ chrome.storage.onChanged.addListener((changes, area) => {
         origin = changes.origin.newValue;
         connect();
     }
+    if (changes.sessionProfit || changes.sessionWagered) syncBook();
 });
+
+let bookBusy = false;
+
+function syncBook() {
+    if (bookBusy) return;
+    bookBusy = true;
+    chrome.storage.local.get({ books: [], sessionProfit: 0, sessionWagered: 0 }, (saved) => {
+        const books = Array.isArray(saved.books) ? saved.books : [];
+        const open = [...books].reverse().find((row) => row && row.open);
+        const profit = Math.floor(Number(saved.sessionProfit) || 0);
+        const wagered = Math.floor(Number(saved.sessionWagered) || 0);
+        if (!open || (open.profit === profit && open.wagered === wagered)) {
+            bookBusy = false;
+            return;
+        }
+        open.profit = profit;
+        open.wagered = wagered;
+        chrome.storage.local.set({ books }, () => { bookBusy = false; });
+    });
+}

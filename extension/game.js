@@ -33,6 +33,10 @@ function storageSet(values) {
     return new Promise((resolve) => chrome.storage.local.set(values, resolve));
 }
 
+function tell(kind, text) {
+    chrome.runtime.sendMessage({ type: 'telegram', kind, text }).catch(() => {});
+}
+
 function callPage(kind, amount, color) {
     return new Promise((resolve) => {
         chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color }, (result) => {
@@ -95,6 +99,9 @@ const SAVED_KEYS = {
     lastBet: null,
     betLock: 0,
     betState: '',
+    sessionWagered: 0,
+    streakStopOn: false,
+    streakStopN: 4,
 };
 
 async function settle(saved) {
@@ -122,14 +129,24 @@ async function settle(saved) {
     const step = win ? 0 : Math.floor(Number(saved.martinStep) || 0) + 1;
     const stopWin = Math.floor(Number(saved.stopWin) || 0);
     const stopLose = Math.floor(Number(saved.stopLose) || 0);
+    const streakN = Math.floor(Number(saved.streakStopN) || 0);
     let running = saved.running;
     let betState = saved.betState;
+    if (saved.streakStopOn && streakN > 0 && step >= streakN) {
+        running = false;
+        betState = `${streakN}연패로 멈춤`;
+        tell('emergency', `${streakN}연패라서 멈췄습니다.`);
+    } else if (!win && step === 4) {
+        tell('emergency', '4연패 중입니다.');
+    }
     if (stopWin > 0 && profit >= stopWin) {
         running = false;
-        betState = '따서 멈춤';
+        betState = '목표를 채워서 멈춤';
+        tell('goal', '목표 금액을 채워서 멈췄습니다.');
     } else if (stopLose > 0 && profit <= -stopLose) {
         running = false;
-        betState = '잃어서 멈춤';
+        betState = '목표에 못 미쳐서 멈춤';
+        tell('miss', '목표에 못 미쳐서 멈췄습니다.');
     }
     const next = {
         ...saved,
@@ -145,6 +162,7 @@ async function settle(saved) {
         running,
         betState,
         lastBet: next.lastBet,
+        bettingNow: false,
     });
     if (!running) await callPage('clear', 0, '');
     return next;
@@ -165,7 +183,8 @@ async function place(saved) {
     if (!fresh.running) return;
     const armed = await callPage('arm', amount, pick.color);
     if (!armed.ok) {
-        if (armed.reason === '시간 아님' || armed.reason === '잠김' || armed.reason === '처리중') return;
+        const wait = ['시간 아님', '잠김', '처리중', '응답 없음', '실행 실패', '프레임 없음'];
+        if (wait.includes(armed.reason)) return;
         await callPage('clear', 0, '');
         await storageSet({ running: false, betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
         return;
@@ -199,6 +218,8 @@ async function place(saved) {
         },
         betState: `${amount}원 ${pick.color === 'RED' ? '빨강' : '검정'}`,
         running: committed.ok ? again.running : false,
+        bettingNow: true,
+        sessionWagered: Math.floor(Number(saved.sessionWagered) || 0) + amount,
     });
     if (!committed.ok) {
         await callPage('clear', 0, '');
@@ -232,6 +253,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.running && changes.running.newValue === false) {
         stopCleared = true;
         callPage('clear', 0, '');
+        storageSet({ bettingNow: false });
     }
     if (changes.lastPick) storageGet({ lastPick: null }).then(paint);
 });
