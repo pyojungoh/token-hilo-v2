@@ -36,6 +36,7 @@
 .desk-color.black { color: #f5f5f5; }
 .desk-next { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
 #desk-bet { margin: 8px 0 0; font-size: 22px; font-weight: 800; }
+#desk-book { margin: 4px 0 8px; font-size: 14px; }
 #desk-bet.blink { animation: desk-blink 0.7s steps(2) infinite; color: #ffd54f; }
 @keyframes desk-blink { 50% { opacity: 0.25; } }
 

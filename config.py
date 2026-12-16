@@ -127,6 +127,7 @@ PICTURE_NOTE_RECENT = _int('PICTURE_NOTE_RECENT', 800)
 PICTURE_NOTES_FILE = os.path.join(DATA_DIR, 'picture_notes.json')
 DESK_FILE = os.path.join(DATA_DIR, 'remote_desk.json')
 CASH_LEDGER_FILE = os.path.join(DATA_DIR, 'cash_ledger.jsonl')
+BET_LOG_FILE = os.path.join(DATA_DIR, 'bet_log.jsonl')
 
 # 실시간 감지: 그림(모양 위주) · 규칙 · 연속줄. 그림 픽의 75% 문턱보다 앞서 흐름을 알아챈다.
 REGIME_TAIL = _int('REGIME_TAIL', 4)                  # 지금 그림으로 보는 끝난 줄 개수

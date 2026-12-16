@@ -3,7 +3,7 @@ import time
 
 from flask_socketio import emit
 
-from services import cash_ledger, remote_desk
+from services import bet_log, cash_ledger, remote_desk
 from services.analysis import picture_notes
 from services.prediction import service as prediction_service
 from services.timing.event_offsets import calibration, with_events
@@ -26,6 +26,16 @@ def register(socketio, state):
     @socketio.on('desk_set')
     def on_desk_set(data=None):
         emit('desk', remote_desk.command(data or {}), broadcast=True)
+
+    @socketio.on('bet_log')
+    def on_bet_log(data=None):
+        row = bet_log.add(data or {})
+        if row:
+            emit('bet_log', row, broadcast=True)
+
+    @socketio.on('bet_log_drop')
+    def on_bet_log_drop(data=None):
+        bet_log.remove((data or {}).get('id'))
 
     @socketio.on('desk_report')
     def on_desk_report(data=None):

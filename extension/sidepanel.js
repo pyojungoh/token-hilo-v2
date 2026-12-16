@@ -35,6 +35,7 @@ const DEFAULTS = {
     memos: [],
     bookStart: 0,
     books: [],
+    betLog: [],
     streakStopOn: false,
     streakStopN: 4,
     telegramToken: '',
@@ -197,24 +198,22 @@ function showSettings(saved) {
 }
 
 function showBook(saved) {
-    const now = document.getElementById('book-now');
-    const list = document.getElementById('book-list');
+    if (typeof renderBook === 'function') renderBook(saved);
+}
+
+function showToday(saved) {
+    const el = document.getElementById('watch-today');
+    if (!el) return;
     const books = Array.isArray(saved.books) ? saved.books : [];
-    const open = [...books].reverse().find((row) => row && row.open);
-    if (!open) now.textContent = '시작 금액을 적고 시작을 누르면 여기에 쌓입니다.';
-    else {
-        const end = Math.floor(Number(open.start) || 0) + Math.floor(Number(open.profit) || 0);
-        now.textContent = `${dayLabel(open.date)} ${won(open.start)}으로 시작해서 ${won(end)}이 되었습니다.`;
+    const today = todayKey();
+    const rows = books.filter((row) => row && row.date === today);
+    if (!rows.length) {
+        el.textContent = '오늘 손익이 없습니다.';
+        return;
     }
-    list.textContent = '';
-    [...books].reverse().forEach((row) => {
-        if (!row) return;
-        const end = Math.floor(Number(row.start) || 0) + Math.floor(Number(row.profit) || 0);
-        const item = document.createElement('p');
-        item.className = 'day';
-        item.textContent = `${dayLabel(row.date)} ${won(row.start)}으로 시작, ${won(end)}으로 끝. 수익 ${won(row.profit)}`;
-        list.appendChild(item);
-    });
+    const start = Math.floor(Number(rows[0].start) || 0);
+    const profit = rows.reduce((sum, row) => sum + Math.floor(Number(row.profit) || 0), 0);
+    el.textContent = `오늘은 ${won(start)}으로 시작해서 손익 ${won(profit)}입니다.`;
 }
 
 function showMemos(saved) {
@@ -239,6 +238,7 @@ function paint(saved) {
     showPick(saved);
     showSettings(saved);
     showBook(saved);
+    showToday(saved);
     showMemos(saved);
 }
 
@@ -282,6 +282,7 @@ runEl.addEventListener('click', () => {
             betLock: 0,
             bettingNow: false,
             betState: '시작',
+            lastBet: null,
             paused: false,
             bookStart: start,
             books,
@@ -302,6 +303,7 @@ document.getElementById('reset').addEventListener('click', () => {
             betLock: 0,
             bettingNow: false,
             betState: '초기화',
+            lastBet: null,
             books,
         });
     });

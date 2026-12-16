@@ -1,6 +1,6 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
-from services import cash_ledger
+from services import bet_log, cash_ledger
 from services.analysis import picture_notes
 from services.game_state import state
 from services.prediction import service as prediction_service
@@ -12,6 +12,25 @@ def _no_store(data):
     resp = jsonify(data)
     resp.headers['Cache-Control'] = 'no-store'
     return resp
+
+
+@bp.get('/api/bet-log')
+def bet_log_list():
+    return _no_store({'rows': bet_log.recent(80)})
+
+
+@bp.get('/api/bet-log.txt')
+def bet_log_file():
+    body = bet_log.as_text()
+    return Response(body, mimetype='text/plain; charset=utf-8', headers={
+        'Content-Disposition': 'attachment; filename="bet-log.txt"',
+        'Cache-Control': 'no-store',
+    })
+
+
+@bp.delete('/api/bet-log/<row_id>')
+def bet_log_delete(row_id):
+    return _no_store(bet_log.remove(row_id))
 
 
 @bp.get('/api/state')

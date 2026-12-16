@@ -37,6 +37,17 @@ function tell(kind, text) {
     chrome.runtime.sendMessage({ type: 'telegram', kind, text }).catch(() => {});
 }
 
+function logBet(row) {
+    const at = Date.now();
+    const d = new Date(at);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    chrome.runtime.sendMessage({
+        type: 'bet-log',
+        row: { ...row, at, date, when, id: `${at}-${row.gameID}-${row.result || 'bet'}` },
+    }).catch(() => {});
+}
+
 function callPage(kind, amount, color) {
     return new Promise((resolve) => {
         chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color }, (result) => {
@@ -171,6 +182,15 @@ async function settle(saved) {
         bettingNow: false,
     });
     if (!running) await callPage('clear', 0, '');
+    logBet({
+        gameID: bet.gameID,
+        color: bet.color,
+        amount: bet.amount,
+        result: found.color,
+        delta: win ? (profit - Math.floor(Number(saved.sessionProfit) || 0)) : -bet.amount,
+        profit,
+        step,
+    });
     return next;
 }
 
@@ -182,6 +202,14 @@ async function place(saved) {
     const amount = nextAmount(saved);
     if (amount === null || amount > RED_MAX) {
         await storageSet({ running: false, paused: true, betState: '한도를 넘어 멈춤' });
+        await callPage('clear', 0, '');
+        return;
+    }
+    const stopLose = Math.floor(Number(saved.stopLose) || 0);
+    const profitNow = Math.floor(Number(saved.sessionProfit) || 0);
+    if (stopLose > 0 && profitNow - amount <= -stopLose) {
+        await storageSet({ running: false, paused: true, betState: '목표에 못 미쳐서 멈춤' });
+        tell('miss', '다음 판을 지면 손해 한도를 넘어서 멈췄습니다.');
         await callPage('clear', 0, '');
         return;
     }
@@ -223,6 +251,15 @@ async function place(saved) {
         running: committed.ok ? again.running : false,
         bettingNow: true,
         sessionWagered: Math.floor(Number(saved.sessionWagered) || 0) + amount,
+    });
+    logBet({
+        gameID: pick.gameID,
+        color: pick.color,
+        amount,
+        result: '',
+        delta: null,
+        profit: Math.floor(Number(saved.sessionProfit) || 0),
+        step: Math.floor(Number(saved.martinStep) || 0),
     });
     if (!committed.ok) {
         await callPage('clear', 0, '');

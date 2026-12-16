@@ -65,6 +65,14 @@ function paint(state) {
         bet.textContent = state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
         bet.classList.toggle('blink', !!state.running);
     }
+    const book = document.getElementById('desk-book');
+    if (book) {
+        const start = Math.floor(Number(state.bookStart) || 0);
+        const profit = Math.floor(Number(state.sessionProfit) || 0);
+        book.textContent = start > 0
+            ? `${start.toLocaleString('ko-KR')}원으로 시작해서 손익 ${profit.toLocaleString('ko-KR')}원입니다.`
+            : `손익 ${profit.toLocaleString('ko-KR')}원입니다.`;
+    }
     const coming = nextAmount(state);
     document.getElementById('desk-next').textContent = coming === null ? '금액 확인' : `다음 배팅 ${won(coming)}`;
     const run = document.getElementById('desk-run');

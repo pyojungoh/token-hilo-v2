@@ -19,6 +19,8 @@
     font-size: 15px;
 }
 
+.bet-log-line { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+.bet-log-line button { border: 1px solid var(--line, #333); background: transparent; color: inherit; border-radius: 8px; padding: 4px 8px; }
 .desk-hint {
     color: var(--muted);
     font-size: 12px;

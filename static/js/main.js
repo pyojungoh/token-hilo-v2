@@ -33,6 +33,7 @@ import { renderAnalyzerStats, renderAnalyzer15, renderColdBox } from './views/an
 import { renderPredictionHistory, setupPredictionHistory } from './views/prediction-history-view.js';
 import { renderPictureNotes, setupPictureNotes } from './views/picture-notes-view.js';
 import { renderCashLedger, setupCashLedger } from './views/cash-ledger-view.js';
+import { setupBetLog } from './views/bet-log-view.js';
 
 let lastResultsRef = null;
 let lastTimingRef = null;
@@ -90,6 +91,7 @@ setupPredictionHistory();
 setupResearch();
 setupPictureNotes();
 setupCashLedger();
+setupBetLog();
 renderConnection('connecting');
 const socket = connect({ onConnectionChange: renderConnection });
 setupCalibration(socket);

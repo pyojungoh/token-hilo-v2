@@ -204,7 +204,8 @@ function nextAmountOf(saved) {
 }
 
 async function beginSession() {
-    const saved = await chrome.storage.local.get({ books: [], bookStart: 0 });
+    const saved = await chrome.storage.local.get({ running: false, books: [], bookStart: 0 });
+    if (saved.running) return false;
     const books = Array.isArray(saved.books) ? saved.books : [];
     books.forEach((row) => { if (row && row.open) row.open = false; });
     const now = new Date();
@@ -225,8 +226,10 @@ async function beginSession() {
         bettingNow: false,
         paused: false,
         betState: '시작',
+        lastBet: null,
         books,
     });
+    return true;
 }
 
 async function pauseSession() {
@@ -250,6 +253,7 @@ async function resetSession() {
         betLock: 0,
         bettingNow: false,
         betState: '초기화',
+        lastBet: null,
         books,
     });
 }
@@ -313,9 +317,15 @@ async function pollTelegram() {
                 await resumeSession();
                 await telegramSend(token, chat, '이어서 합니다.');
             } else if (word === '시작' || word.toLowerCase() === 'start') {
-                if (saved.paused) await resumeSession();
-                else await beginSession();
-                await telegramSend(token, chat, saved.paused ? '이어서 합니다.' : '시작했습니다.');
+                if (saved.running) {
+                    await telegramSend(token, chat, '이미 돌아가는 중입니다. 수익은 그대로입니다.');
+                } else if (saved.paused) {
+                    await resumeSession();
+                    await telegramSend(token, chat, '이어서 합니다.');
+                } else {
+                    await beginSession();
+                    await telegramSend(token, chat, '시작했습니다.');
+                }
             } else if (word === '상태' || word.toLowerCase() === 'status') {
                 const amount = nextAmountOf(saved);
                 const pick = saved.lastPick || {};
@@ -588,6 +598,44 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg.type === 'check-rev') {
         checkRev();
+        return;
+    }
+    if (msg.type === 'bet-log' && msg.row) {
+        const row = msg.row;
+        const id = String(row.id || '');
+        const gameID = Math.floor(Number(row.gameID));
+        const amount = Math.floor(Number(row.amount));
+        const color = row.color === 'RED' || row.color === 'BLACK' ? row.color : '';
+        if (!id || !gameID || !amount || !color) return;
+        const clean = {
+            id,
+            at: Math.floor(Number(row.at) || Date.now()),
+            date: String(row.date || '').slice(0, 10),
+            when: String(row.when || '').slice(0, 40),
+            gameID,
+            color,
+            amount,
+            result: row.result === 'RED' || row.result === 'BLACK' || row.result === 'JOKER' ? row.result : '',
+            delta: row.delta === null || row.delta === undefined ? null : Math.floor(Number(row.delta)),
+            profit: Math.floor(Number(row.profit) || 0),
+            step: Math.floor(Number(row.step) || 0),
+        };
+        chrome.storage.local.get({ betLog: [] }, (saved) => {
+            const list = Array.isArray(saved.betLog) ? saved.betLog : [];
+            list.push(clean);
+            chrome.storage.local.set({ betLog: list.slice(-400) });
+        });
+        emitRaw('bet_log', clean);
+        return;
+    }
+    if (msg.type === 'bet-log-drop') {
+        const id = String(msg.id || '');
+        if (!id) return;
+        chrome.storage.local.get({ betLog: [] }, (saved) => {
+            const list = Array.isArray(saved.betLog) ? saved.betLog : [];
+            chrome.storage.local.set({ betLog: list.filter((row) => row && row.id !== id) });
+        });
+        emitRaw('bet_log_drop', { id });
         return;
     }
     if (msg.type === 'telegram') {

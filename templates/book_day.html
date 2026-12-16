@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ date }} 손익</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <main class="panel" style="max-width:720px;margin:24px auto;padding:16px">
+        <p><a href="/book">월별 목록</a></p>
+        <h1>{{ date }}</h1>
+        <p>이날 손익 {{ '{:,}'.format(total) }}원</p>
+        {% if not rows %}
+        <p>이날 배팅 기록이 없습니다.</p>
+        {% endif %}
+        {% for row in rows %}
+        <p>{{ row.line }}</p>
+        {% endfor %}
+        <p><a href="/api/bet-log.txt">전체 기록을 텍스트로 받기</a></p>
+    </main>
+</body>
+</html>

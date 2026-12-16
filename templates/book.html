@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>월별 손익</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+    <main class="panel" style="max-width:720px;margin:24px auto;padding:16px">
+        <p><a href="/">분석으로</a></p>
+        <h1>월별 손익</h1>
+        <p>날짜를 누르면 그날 배팅이 나옵니다.</p>
+        {% if not months %}
+        <p>아직 기록이 없습니다.</p>
+        {% endif %}
+        {% for month in months %}
+        <section>
+            <h2>{{ month.key }} 손익 {{ '{:,}'.format(month.profit) }}원</h2>
+            <ul>
+                {% for day in month.days %}
+                <li><a href="/book/{{ day.date }}">{{ day.date }} 손익 {{ '{:,}'.format(day.profit) }}원</a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endfor %}
+    </main>
+</body>
+</html>
