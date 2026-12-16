@@ -153,7 +153,7 @@ async function settle(saved) {
         betState = `${streakN}연패로 멈춤`;
         tell('emergency', `${streakN}연패라서 멈췄습니다.`);
     } else if (!win && step === 4) {
-        tell('emergency', '4연패 중입니다.');
+        tell('emergency', 'Attention search bot check');
     }
     if (stopWin > 0 && profit >= stopWin) {
         running = false;
