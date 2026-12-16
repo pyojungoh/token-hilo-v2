@@ -113,12 +113,12 @@ function showPick(saved) {
     document.querySelectorAll('#colors button').forEach((button) => {
         const on = button.getAttribute('data-color') === color;
         button.classList.toggle('on', on);
-        button.classList.toggle('blink', on && !!saved.bettingNow);
     });
     const live = document.getElementById('live');
-    live.textContent = saved.bettingNow ? '배팅 중' : '대기';
-    live.classList.toggle('on', !!saved.bettingNow);
-    live.classList.toggle('blink', !!saved.bettingNow);
+    const word = saved.running ? '배팅중' : saved.paused ? '일시정지' : '대기중';
+    live.textContent = word;
+    live.classList.toggle('on', !!saved.running);
+    live.classList.toggle('blink', !!saved.running);
     const round = pick.gameID ? `${pick.gameID}회차` : '회차 없음';
     metaEl.textContent = pick.label ? `${pick.label} · ${round}` : round;
     if (saved.connected) {
@@ -178,7 +178,6 @@ function showSettings(saved) {
         : '매번 같은 금액을 씁니다.';
     runEl.textContent = saved.running ? '일시정지' : saved.paused ? '이어하기' : '시작';
     runEl.classList.toggle('on', !!saved.running);
-    runEl.classList.toggle('blink', !!saved.bettingNow);
     const coming = nextAmount(saved);
     document.getElementById('next-amount').textContent = coming === null ? '금액 확인' : won(coming);
     const profit = Math.floor(Number(saved.sessionProfit) || 0);

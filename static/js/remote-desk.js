@@ -60,7 +60,11 @@ function paint(state) {
     const color = document.getElementById('desk-color');
     color.textContent = state.color === 'RED' ? '빨강' : state.color === 'BLACK' ? '검정' : '쉼';
     color.className = state.color === 'RED' ? 'desk-color red' : state.color === 'BLACK' ? 'desk-color black' : 'desk-color';
-    if (state.bettingNow) color.classList.add('blink');
+    const bet = document.getElementById('desk-bet');
+    if (bet) {
+        bet.textContent = state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
+        bet.classList.toggle('blink', !!state.running);
+    }
     const coming = nextAmount(state);
     document.getElementById('desk-next').textContent = coming === null ? '금액 확인' : `다음 배팅 ${won(coming)}`;
     const run = document.getElementById('desk-run');

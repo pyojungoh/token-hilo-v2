@@ -32,7 +32,7 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 .colors button.on[data-color="rest"] { color: #141820; background: #90a4ae; }
 .colors button.on[data-color="red"] { color: #fff; background: #c62828; }
 .colors button.on[data-color="black"] { color: #141820; background: #f5f5f5; }
-.colors button.blink, #live.blink, #run.blink { animation: hilo-blink 0.7s steps(2) infinite; }
+#live.blink { animation: hilo-blink 0.7s steps(2) infinite; }
 @keyframes hilo-blink { 50% { opacity: 0.2; } }
 #live { margin: 8px 0 0; font-weight: 700; }
 #live.on { color: #ffd54f; }
