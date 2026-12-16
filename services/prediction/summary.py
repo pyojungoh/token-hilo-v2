@@ -199,6 +199,11 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     merge3_series = []
     merge6_series = []
 
+    def _ok50(window):
+        """최근 50판(건 칸) 승률이 50% 넘으면 True. 건 칸이 없으면 넣어 준다."""
+        pl = [x for x in window if x]
+        return (not pl) or sum(1 for x in pl if x == 'O') / len(pl) > 0.5
+
     def _major3(cols):
         """4종 중 3개 이상 픽이 나왔을 때만 다수결 (동점이면 None)."""
         if sum(1 for c in cols if c in ('RED', 'BLACK')) < 3:
@@ -265,8 +270,11 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         merge4_series.append(('O' if m4 == actual else 'X') if m4 else '')
         m3 = _major3([ca, cb, cc3, cd2])
         merge3_series.append(('O' if m3 == actual else 'X') if m3 else '')
-        # 6종 종합: 정꺽+상황·3개+·4종합침·A·B·C 중 다수결, 동점(1:1 등)이면 쉼
-        m6 = _major([cd2, m3, m4, ca, cb, cc3])
+        # 6종 종합: 정꺽+상황·3개+·4종합침·A·B·C 중 그 시점 최근 50판 승률 50% 이하는 빼고 다수결, 동점이면 쉼
+        # (각 줄에는 이번 판 칸이 이미 붙었으므로 [-51:-1] = 이번 판 직전 50판)
+        six = ((cd2, combo_d_series), (m3, merge3_series), (m4, merge4_series),
+               (ca, combo_a_series), (cb, combo_b_series), (cc3, combo_c_series))
+        m6 = _major([c for c, ser in six if _ok50(ser[-51:-1])])
         merge6_series.append(('O' if m6 == actual else 'X') if m6 else '')
 
         for n in names:
@@ -306,7 +314,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     combo_d_now = _all3([bn_now.get('match_run'), bn_now.get('situation')])
     merge4_now = _major([combo_a_now, combo_b_now, combo_c_now, combo_d_now])
     merge3_now = _major3([combo_a_now, combo_b_now, combo_c_now, combo_d_now])
-    merge6_now = _major([combo_d_now, merge3_now, merge4_now, combo_a_now, combo_b_now, combo_c_now])
+    six_now = ((combo_d_now, combo_d_series), (merge3_now, merge3_series), (merge4_now, merge4_series),
+               (combo_a_now, combo_a_series), (combo_b_now, combo_b_series), (combo_c_now, combo_c_series))
+    merge6_now = _major([c for c, ser in six_now if _ok50(ser[-50:])])
 
     def _agree(a, b):
         if a in ('RED', 'BLACK') and b in ('RED', 'BLACK'):
