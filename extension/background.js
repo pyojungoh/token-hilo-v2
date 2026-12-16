@@ -635,6 +635,10 @@ function injectOpenTabs() {
     chrome.tabs.query({ url: 'https://bt-7979.com/*' }, (tabs) => {
         (tabs || []).forEach((tab) => {
             chrome.scripting.executeScript({
+                target: { tabId: tab.id, allFrames: true },
+                files: ['game.js'],
+            }).catch(() => {});
+            chrome.scripting.executeScript({
                 target: { tabId: tab.id },
                 files: ['site.js'],
             }).catch(() => {});
