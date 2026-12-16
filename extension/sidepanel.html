@@ -10,6 +10,7 @@
         <button type="button" data-tab="setup" class="on">설정</button>
         <button type="button" data-tab="book">손익</button>
         <button type="button" data-tab="watch">분석</button>
+        <button type="button" data-tab="telegram">텔레그램</button>
     </nav>
 
     <section data-pane="setup">
@@ -57,6 +58,20 @@
             </label>
             <button id="streak-on" type="button">연패 멈춤 끔</button>
         </div>
+        <p class="note">일시정지는 금액과 연패를 남겨 둡니다. 초기화는 수익과 연패를 비웁니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
+        <p class="group">쪽지</p>
+        <div id="memos">새 쪽지 없음</div>
+    </section>
+
+    <section data-pane="book" hidden>
+        <p class="next-label">오늘</p>
+        <p id="book-now">기록 없음</p>
+        <div class="bar"><div id="roll-fill"></div></div>
+        <p id="roll-text"></p>
+        <div id="book-list"></div>
+    </section>
+
+    <section data-pane="telegram" hidden>
         <p class="group">텔레그램</p>
         <label>봇 암호
             <input id="tg-token" type="password" autocomplete="off">
@@ -70,17 +85,6 @@
             <button type="button" id="tg-alert">4연패</button>
         </div>
         <p class="note">텔레그램에서 일시정지, 이어하기, 초기화, 상태라고 보내면 그대로 움직입니다. 봇에게 아무 말이나 먼저 보내면 대화 번호가 채워집니다.</p>
-        <p class="note">일시정지는 금액과 연패를 남겨 둡니다. 초기화는 수익과 연패를 비웁니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
-        <p class="group">쪽지</p>
-        <div id="memos">새 쪽지 없음</div>
-    </section>
-
-    <section data-pane="book" hidden>
-        <p class="next-label">오늘</p>
-        <p id="book-now">기록 없음</p>
-        <div class="bar"><div id="roll-fill"></div></div>
-        <p id="roll-text"></p>
-        <div id="book-list"></div>
     </section>
 
     <section data-pane="watch" hidden>

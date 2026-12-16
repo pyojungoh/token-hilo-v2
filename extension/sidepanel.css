@@ -25,7 +25,7 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 #memos { margin-top: 6px; }
 .memo { margin: 0 0 8px; padding: 8px; background: #222; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }
 .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-.tabs button { flex: 1; padding: 8px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; }
+.tabs button { flex: 1; padding: 8px 2px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; font-size: 12px; }
 .tabs button.on { border-color: #ffd54f; color: #141820; background: #ffd54f; }
 .colors { display: flex; gap: 6px; }
 .colors button { flex: 1; padding: 14px 4px; border: 1px solid #444; border-radius: 10px; background: #222; color: #90a4ae; font: 700 18px/1 sans-serif; }
