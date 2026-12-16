@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "하이로우 픽 받기",
+  "version": "0.1.0",
+  "description": "모바일 페이지 소켓에서 고른 픽의 색만 받습니다. 아직 누르지 않습니다.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://web-production-e9925121.up.railway.app/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "받을 픽"
+  }
+}
