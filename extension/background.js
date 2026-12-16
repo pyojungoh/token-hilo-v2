@@ -8,6 +8,19 @@ let retryMs = 1000;
 let retryTimer = null;
 let lastPanels = null;
 let lastGameID = null;
+let knownResults = [];
+
+function remember(rows) {
+    const map = new Map(knownResults.map((row) => [row.gameID, row.actual]));
+    for (const row of rows || []) {
+        const id = Math.floor(Number(row && row.gameID));
+        const actual = row && row.actual;
+        if (!id || (actual !== 'RED' && actual !== 'BLACK' && actual !== 'JOKER')) continue;
+        map.set(id, actual);
+    }
+    knownResults = [...map.entries()].sort((a, b) => a[0] - b[0]).slice(-120)
+        .map(([gameID, actual]) => ({ gameID, actual }));
+}
 
 function saveState(extra) {
     const current = (lastPanels && lastPanels.current) || {};
@@ -25,6 +38,7 @@ function saveState(extra) {
             at: Date.now(),
         },
         oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
+        knownResults,
         ...extra,
     });
 }
@@ -54,6 +68,8 @@ function onPacket(text) {
     const data = msg[1];
     lastPanels = data.ox_panels || null;
     lastGameID = (data.next && data.next.gameID) || null;
+    remember(data.recent);
+    remember(data.history && data.history.rows);
     retryMs = 1000;
     saveState({ connected: true, error: '' });
 }
@@ -419,7 +435,9 @@ async function betAct(kind, amount, color) {
         reset.click();
         if (game.betting_unit !== 0) return { ok: false, reason: '정정 실패', ...snap() };
         game.betting_unit = wanted;
-        input.value = typeof wanted.format === 'function' ? String(wanted.format()) : text;
+        if (typeof game.refresh_betting_unit === 'function') game.refresh_betting_unit();
+        else if ($) $(input).val(typeof wanted.format === 'function' ? wanted.format() : text);
+        else input.value = text;
         const state = snap();
         if (state.unit !== wanted || state.shown !== text) {
             reset.click();

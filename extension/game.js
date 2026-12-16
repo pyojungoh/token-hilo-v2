@@ -102,13 +102,18 @@ const SAVED_KEYS = {
     sessionWagered: 0,
     streakStopOn: false,
     streakStopN: 4,
+    knownResults: [],
 };
 
 async function settle(saved) {
     const bet = saved.lastBet;
     const pick = saved.lastPick || {};
     if (!bet || bet.settled || !pick.gameID || bet.gameID === pick.gameID) return saved;
-    const found = await callPage('result', bet.gameID, '');
+    const known = Array.isArray(saved.knownResults) ? saved.knownResults : [];
+    const remembered = known.find((row) => row && Number(row.gameID) === Number(bet.gameID));
+    const found = remembered && (remembered.actual === 'RED' || remembered.actual === 'BLACK' || remembered.actual === 'JOKER')
+        ? { ok: true, color: remembered.actual }
+        : await callPage('result', bet.gameID, '');
     if (!found.ok || (found.color !== 'RED' && found.color !== 'BLACK' && found.color !== 'JOKER')) {
         const needsResult = saved.betMode === 'martin' || saved.stopWin > 0 || saved.stopLose > 0;
         if (needsResult) {
