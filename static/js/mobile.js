@@ -1,6 +1,7 @@
 // 모바일 간단 보기(/m): 상단바 · 시간 막대 · 카드 그래프 · 정/꺽 그래프 · 예측기 4종 OX만.
 import { getState, subscribe } from './store.js';
 import { connect } from './realtime.js';
+import { initDesk } from './remote-desk.js';
 import { renderConnection } from './views/connection-view.js';
 import { renderRound, renderCountdown } from './views/round-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
@@ -104,6 +105,6 @@ subscribe((state) => {
 });
 
 renderConnection('connecting');
-connect({ onConnectionChange: renderConnection });
+initDesk(connect({ onConnectionChange: renderConnection }));
 setInterval(() => renderCountdown(getState()), 100);
 window.addEventListener('resize', fitTopbar);

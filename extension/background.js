@@ -45,7 +45,12 @@ function onPacket(text) {
     } catch (e) {
         return;
     }
-    if (!Array.isArray(msg) || msg[0] !== 'prediction' || !msg[1]) return;
+    if (!Array.isArray(msg) || !msg[0]) return;
+    if (msg[0] === 'desk') {
+        applyDesk(msg[1]);
+        return;
+    }
+    if (msg[0] !== 'prediction' || !msg[1]) return;
     const data = msg[1];
     lastPanels = data.ox_panels || null;
     lastGameID = (data.next && data.next.gameID) || null;
@@ -139,6 +144,7 @@ async function checkRev() {
         }
     } catch (e) { /* 새로고침 도우미가 꺼져 있으면 그냥 둔다 */ }
     pollTelegram();
+    pushReport();
 }
 
 chrome.alarms.create('ext-rev', { periodInMinutes: 1 });
@@ -386,12 +392,8 @@ function betAct(kind, amount, color) {
         if (!(remain() > 1500)) return { ok: false, reason: '시간 아님', ...snap() };
         reset.click();
         if (game.betting_unit !== 0) return { ok: false, reason: '정정 실패', ...snap() };
-        try {
-            $(input).val(text).trigger('keyup');
-        } catch (e) {
-            reset.click();
-            return { ok: false, reason: '금액 확인 불가', ...snap() };
-        }
+        game.betting_unit = wanted;
+        input.value = typeof wanted.format === 'function' ? String(wanted.format()) : text;
         const state = snap();
         if (state.unit !== wanted || state.shown !== text) {
             reset.click();
@@ -486,9 +488,7 @@ function installMemoGuard() {
 }
 
 chrome.storage.local.get({ betBuild: '' }, (saved) => {
-    if (saved.betBuild !== '0.6.2') {
-        chrome.storage.local.set({ betBuild: '0.6.3', running: false, paused: true, betState: '일시정지', betLock: 0 });
-    }
+    if (saved.betBuild !== '0.7.0') chrome.storage.local.set({ betBuild: '0.7.0' });
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -574,7 +574,99 @@ chrome.storage.onChanged.addListener((changes, area) => {
         connect();
     }
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
+    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused'];
+    if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
+    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep) pushReport();
 });
+
+let deskActionId = 0;
+let applyingDesk = false;
+
+function emitRaw(event, payload) {
+    if (!ws || ws.readyState !== 1) return;
+    try { ws.send('42' + JSON.stringify([event, payload])); } catch (e) { /* 끊기면 다음 연결에서 다시 보낸다 */ }
+}
+
+function pushDesk() {
+    if (applyingDesk) return;
+    chrome.storage.local.get({
+        pickKey: 'daily_mix',
+        betMode: 'fixed',
+        betAmount: 10000,
+        stopWin: 0,
+        stopLose: 0,
+        streakStopOn: false,
+        streakStopN: 4,
+        bookStart: 0,
+        running: false,
+        paused: false,
+    }, (saved) => emitRaw('desk_set', {
+        pickKey: saved.pickKey || 'daily_mix',
+        betMode: saved.betMode === 'martin' ? 'martin' : 'fixed',
+        betAmount: Math.floor(Number(saved.betAmount) || 10000),
+        stopWin: Math.floor(Number(saved.stopWin) || 0),
+        stopLose: Math.floor(Number(saved.stopLose) || 0),
+        streakStopOn: !!saved.streakStopOn,
+        streakStopN: Math.floor(Number(saved.streakStopN) || 4),
+        bookStart: Math.floor(Number(saved.bookStart) || 0),
+        running: !!saved.running,
+        paused: !!saved.paused,
+    }));
+}
+
+function pushReport() {
+    chrome.storage.local.get({
+        betState: '',
+        sessionProfit: 0,
+        sessionWagered: 0,
+        martinStep: 0,
+        bettingNow: false,
+        lastPick: null,
+    }, (saved) => {
+        const pick = saved.lastPick || {};
+        emitRaw('desk_report', {
+            betState: saved.betState || '',
+            sessionProfit: Math.floor(Number(saved.sessionProfit) || 0),
+            sessionWagered: Math.floor(Number(saved.sessionWagered) || 0),
+            martinStep: Math.floor(Number(saved.martinStep) || 0),
+            bettingNow: !!saved.bettingNow,
+            color: pick.color || '',
+            gameID: pick.gameID || 0,
+            label: pick.label || '',
+        });
+    });
+}
+
+function applyDesk(data) {
+    if (!data) return;
+    const actionId = Math.floor(Number(data.actionId) || 0);
+    chrome.storage.local.get({ deskActionId: 0 }, (saved) => {
+        const seen = Math.max(deskActionId, Math.floor(Number(saved.deskActionId) || 0));
+        const fresh = !!(data.action && actionId > seen);
+        if (fresh) deskActionId = actionId;
+        applyingDesk = true;
+        const patch = {};
+        if (data.pickKey) patch.pickKey = String(data.pickKey);
+        if (data.betMode === 'fixed' || data.betMode === 'martin') patch.betMode = data.betMode;
+        ['betAmount', 'stopWin', 'stopLose', 'bookStart', 'streakStopN'].forEach((key) => {
+            if (data[key] !== undefined && data[key] !== null && Number.isFinite(Number(data[key]))) {
+                patch[key] = Math.floor(Number(data[key]));
+            }
+        });
+        if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn;
+        if (fresh) patch.deskActionId = actionId;
+        chrome.storage.local.set(patch, async () => {
+            try {
+                if (fresh && data.action === 'begin') await beginSession();
+                else if (fresh && data.action === 'resume') await resumeSession();
+                else if (fresh && data.action === 'pause') await pauseSession();
+                else if (fresh && data.action === 'reset') await resetSession();
+            } finally {
+                applyingDesk = false;
+            }
+        });
+    });
+}
 
 let bookBusy = false;
 

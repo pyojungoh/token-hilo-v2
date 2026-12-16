@@ -3,7 +3,7 @@ import time
 
 from flask_socketio import emit
 
-from services import cash_ledger
+from services import cash_ledger, remote_desk
 from services.analysis import picture_notes
 from services.prediction import service as prediction_service
 from services.timing.event_offsets import calibration, with_events
@@ -21,6 +21,15 @@ def register(socketio, state):
     def on_connect(auth=None):
         emit('snapshot', _snapshot(state))
         emit('prediction', prediction_service.payload())
+        emit('desk', remote_desk.public())
+
+    @socketio.on('desk_set')
+    def on_desk_set(data=None):
+        emit('desk', remote_desk.command(data or {}), broadcast=True)
+
+    @socketio.on('desk_report')
+    def on_desk_report(data=None):
+        emit('desk', remote_desk.report(data or {}), broadcast=True)
 
     @socketio.on('request_snapshot')
     def on_request_snapshot(_data=None):

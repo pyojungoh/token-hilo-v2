@@ -1,0 +1,158 @@
+"""폰 메뉴가 보낸 시작·금액. 게임이 켜진 컴퓨터가 이 말을 받아서 배팅한다."""
+import json
+import os
+import threading
+import time
+
+from config import DESK_FILE
+
+_lock = threading.Lock()
+_state = None
+
+_COMMANDS = (
+    'pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose',
+    'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused',
+)
+_ACTIONS = {
+    'begin': {'running': True, 'paused': False},
+    'resume': {'running': True, 'paused': False},
+    'pause': {'running': False, 'paused': True},
+    'reset': {'running': False, 'paused': False},
+}
+
+
+def _blank():
+    return {
+        'pickKey': 'daily_mix',
+        'betMode': 'fixed',
+        'betAmount': 10000,
+        'stopWin': 0,
+        'stopLose': 0,
+        'streakStopOn': False,
+        'streakStopN': 4,
+        'bookStart': 0,
+        'running': False,
+        'paused': False,
+        'action': '',
+        'actionId': 0,
+        'betState': '',
+        'sessionProfit': 0,
+        'sessionWagered': 0,
+        'martinStep': 0,
+        'bettingNow': False,
+        'color': None,
+        'gameID': None,
+        'label': '',
+        'computerAt': 0,
+    }
+
+
+def _load():
+    global _state
+    if _state is not None:
+        return
+    _state = _blank()
+    try:
+        with open(DESK_FILE, encoding='utf-8') as f:
+            saved = json.load(f)
+        if isinstance(saved, dict):
+            _state.update({k: saved[k] for k in _state if k in saved})
+    except (OSError, json.JSONDecodeError):
+        pass
+
+
+def _save():
+    os.makedirs(os.path.dirname(DESK_FILE), exist_ok=True)
+    tmp = DESK_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(_state, f, ensure_ascii=False)
+    os.replace(tmp, DESK_FILE)
+
+
+def force_reload():
+    global _state
+    with _lock:
+        _state = None
+        _load()
+
+
+def public():
+    with _lock:
+        _load()
+        return dict(_state)
+
+
+def _whole(value, low, high):
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    if n < low or n > high:
+        return None
+    return n
+
+
+def command(data):
+    """폰이나 컴퓨터 메뉴가 바꾼 설정. action 이 있으면 한 번만 올라간다."""
+    data = data if isinstance(data, dict) else {}
+    with _lock:
+        _load()
+        if data.get('pickKey'):
+            key = str(data['pickKey'])[:40]
+            if key.replace('_', '').isalnum():
+                _state['pickKey'] = key
+        if data.get('betMode') in ('fixed', 'martin'):
+            _state['betMode'] = data['betMode']
+        amount = _whole(data.get('betAmount'), 5000, 50000000) if 'betAmount' in data else None
+        if amount is not None:
+            _state['betAmount'] = amount
+        for key, high in (('stopWin', 1000000000), ('stopLose', 1000000000), ('bookStart', 1000000000)):
+            if key in data:
+                n = _whole(data.get(key), 0, high)
+                if n is not None:
+                    _state[key] = n
+        if 'streakStopN' in data:
+            n = _whole(data.get('streakStopN'), 1, 30)
+            if n is not None:
+                _state['streakStopN'] = n
+        if 'streakStopOn' in data:
+            _state['streakStopOn'] = bool(data.get('streakStopOn'))
+        if 'running' in data:
+            _state['running'] = bool(data.get('running'))
+        if 'paused' in data:
+            _state['paused'] = bool(data.get('paused'))
+        action = data.get('action') if data.get('action') in _ACTIONS else ''
+        if action:
+            _state.update(_ACTIONS[action])
+            _state['action'] = action
+            _state['actionId'] = int(_state.get('actionId') or 0) + 1
+        _save()
+        return dict(_state)
+
+
+def report(data):
+    """게임이 켜진 컴퓨터가 지금 상태를 알린다."""
+    data = data if isinstance(data, dict) else {}
+    with _lock:
+        _load()
+        if 'betState' in data:
+            _state['betState'] = str(data.get('betState') or '')[:80]
+        for key in ('sessionProfit', 'sessionWagered', 'martinStep'):
+            if key in data:
+                n = _whole(data.get(key), -1000000000, 1000000000)
+                if n is not None:
+                    _state[key] = n
+        if 'bettingNow' in data:
+            _state['bettingNow'] = bool(data.get('bettingNow'))
+        color = data.get('color')
+        _state['color'] = color if color in ('RED', 'BLACK', None, '') else _state.get('color')
+        if color == '':
+            _state['color'] = None
+        if 'gameID' in data:
+            n = _whole(data.get('gameID'), 0, 10**15)
+            _state['gameID'] = n
+        if 'label' in data:
+            _state['label'] = str(data.get('label') or '')[:40]
+        _state['computerAt'] = time.time()
+        _save()
+        return dict(_state)

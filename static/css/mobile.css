@@ -17,6 +17,20 @@
 .m-page .oxp-label { font-size: 12px; line-height: 1.5; }
 .m-page .m-back { text-align: center; font-size: 12px; margin: 4px 0 0; }
 .m-page .m-back a { color: #9aa0a8; }
+.m-tabs { display: flex; gap: 6px; }
+.m-tabs button { flex: 1; padding: 10px; border: 1px solid #3a4150; border-radius: 10px; background: #1c212b; color: #d7dbe3; font-weight: 700; }
+.m-tabs button.on { background: #f5c542; color: #1c212b; border-color: #f5c542; }
+#m-desk label { display: block; margin-top: 10px; color: #9aa0a8; font-size: 12px; }
+#m-desk input, #m-desk select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border-radius: 8px; border: 1px solid #3a4150; background: #12151c; color: #eee; }
+.desk-row { display: flex; gap: 6px; margin-top: 10px; }
+.desk-row button, #desk-streak-on { flex: 1; padding: 12px; border: 0; border-radius: 10px; background: #2a3140; color: #eee; font-weight: 700; }
+#desk-run { background: #2e7d32; color: #fff; }
+.desk-color { margin: 8px 0 0; font-size: 28px; font-weight: 800; }
+.desk-color.red { color: #ff8a80; }
+.desk-color.black { color: #f5f5f5; }
+.desk-next { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+.desk-color.blink { animation: desk-blink 0.7s steps(2) infinite; }
+@keyframes desk-blink { 50% { opacity: 0.25; } }
 
 /* 예측기 4종: 맨 앞 큰 픽 칩 (상단바 스타일) */
 .m-page .oxp-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 5px; }

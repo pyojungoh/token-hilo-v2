@@ -200,12 +200,8 @@ async function place(saved) {
     if (!committed.clicked) {
         await callPage('clear', 0, '');
         await storageSet({ betLock: 0 });
-        if (committed.reason === '금액 불일치' || committed.reason === '전송 안 됨') {
-            await storageSet({
-                running: false,
-                paused: true,
-                betState: committed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액이 안 들어가 멈춤',
-            });
+        if (committed.reason === '금액 불일치') {
+            await storageSet({ running: false, paused: true, betState: '금액이 달라 멈춤' });
         }
         return;
     }

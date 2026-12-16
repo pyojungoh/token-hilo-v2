@@ -125,6 +125,7 @@ EXACT_RIDE_FROM = _int('EXACT_RIDE_FROM', 3)
 # 내가 적은 그림: 왼쪽=최신. 오늘 + 최근 N장에서 이어짐/꺾임을 세고, 저장한 그림만 픽에 반영.
 PICTURE_NOTE_RECENT = _int('PICTURE_NOTE_RECENT', 800)
 PICTURE_NOTES_FILE = os.path.join(DATA_DIR, 'picture_notes.json')
+DESK_FILE = os.path.join(DATA_DIR, 'remote_desk.json')
 CASH_LEDGER_FILE = os.path.join(DATA_DIR, 'cash_ledger.jsonl')
 
 # 실시간 감지: 그림(모양 위주) · 규칙 · 연속줄. 그림 픽의 75% 문턱보다 앞서 흐름을 알아챈다.
