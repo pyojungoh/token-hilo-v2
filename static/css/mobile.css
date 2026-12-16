@@ -53,3 +53,8 @@
 .m-page .m-tp-now { font-size: 10px; font-weight: 800; white-space: nowrap; color: #9aa0a8; }
 .m-page .m-tp-now.win { color: #58d68d; }
 .m-page .m-tp-now.lose { color: #ff6b6b; }
+.m-page .m-tp-c.off { color: #6f7680; background: #1a1d23; border: 1px dashed #3a3f48; }
+.m-page .m-tp.is-off .m-tp-l { text-decoration: line-through; color: #6f7680; }
+.m-page .m-tp-r { font-size: 10px; font-weight: 700; white-space: nowrap; }
+.m-page .m-tp-r.good { color: #58d68d; }
+.m-page .m-tp-r.bad { color: #ff6b6b; }

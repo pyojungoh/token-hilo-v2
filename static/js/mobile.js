@@ -21,6 +21,7 @@ let lastPredictionRef;
 // 상단 고정바: 6종 지금 픽을 가로로 (아래 박스와 같은 순서)
 const SHORT = { combo_d: '정꺽+상황', merge3: '3개+', merge4: '4종합침', combo_a: '예+1위+꼴39', combo_b: '예+1위+꼴전', combo_c: '예+로테+높이' };
 function chip(c) {
+    if (c === 'OFF') return '<span class="pd-color none m-tp-c off">제외</span>';
     if (c === 'WAIT') return '<span class="pd-color none m-tp-c wait">대기</span>';
     if (c === 'RED') return '<span class="pd-color v-red m-tp-c">레드</span>';
     if (c === 'BLACK') return '<span class="pd-color v-black m-tp-c">블랙</span>';
@@ -48,7 +49,15 @@ function renderTopPicks(state, stale) {
         const w = st?.bet_win?.max ?? st?.win?.max ?? 0;
         const l = st?.bet_lose?.max ?? st?.lose?.max ?? 0;
         const mx = st ? `<span class="m-tp-m"><b class="pd-win">${w}승</b> <b class="pd-lose">${l}패</b></span>` : '';
-        return `<div class="m-tp"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(stale ? 'WAIT' : cur[k])}${mx}${nowStreak(ox.history?.[k]?.cells)}</div>`;
+        // 최근 50판(실제 건 칸) 승률이 50% 이하면 상단에선 픽을 주지 않는다
+        const c50 = (ox[k] || []).filter((x) => x === 'O' || x === 'X');
+        const w50 = c50.filter((x) => x === 'O').length;
+        const r50 = c50.length ? w50 / c50.length : null;
+        const off = r50 !== null && r50 <= 0.5;
+        const rate = r50 === null ? '<span class="m-tp-r">50판 -</span>'
+            : `<span class="m-tp-r ${off ? 'bad' : 'good'}">50판 ${Math.round(r50 * 100)}%</span>`;
+        const pick = off ? 'OFF' : (stale ? 'WAIT' : cur[k]);
+        return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}</div>`;
     }).join('') + '<div class="m-tp-note">칩 밑 = 최근 1000판 최대 연승·연패 / 지금 연속 (쉼 건너뛰고 이어 셈)</div>';
 }
 
