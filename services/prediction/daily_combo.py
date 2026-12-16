@@ -11,6 +11,8 @@ KST = timezone(timedelta(hours=9))
 WINDOW = 1000
 MIN_BETS = 150       # 1000판 중 15% 이상 거는 조합만
 TOP_N = 6
+# '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
+REPICK = '2026-12-16 18:13'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -61,7 +63,7 @@ def _search(cols, acts):
 def pick_today(src_keys, src_rows, acts, now=None):
     """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
     day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
-    sig = tuple(src_keys)
+    sig = (REPICK,) + tuple(src_keys)
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
         return _cache['picked']
     rows = src_rows[-WINDOW:]
