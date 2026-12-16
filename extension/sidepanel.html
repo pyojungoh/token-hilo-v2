@@ -30,7 +30,10 @@
         <label>시작 금액
             <input id="book-start" type="number" min="0" step="1000">
         </label>
-        <button id="run" type="button">시작</button>
+        <div class="run-row">
+            <button id="run" type="button">시작</button>
+            <button id="reset" type="button">초기화</button>
+        </div>
         <p id="bet-state"></p>
         <p id="roll-line"></p>
         <p class="group">금액</p>
@@ -66,8 +69,8 @@
             <button type="button" id="tg-miss">목표 미달</button>
             <button type="button" id="tg-alert">4연패</button>
         </div>
-        <p class="note">텔레그램에서 멈춤, 시작, 상태라고 보내면 그대로 움직입니다. 봇에게 아무 말이나 먼저 보내면 대화 번호가 채워집니다.</p>
-        <p class="note">0이면 그 멈춤은 쓰지 않습니다. 정지를 누르면 바로 멈춥니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
+        <p class="note">텔레그램에서 일시정지, 이어하기, 초기화, 상태라고 보내면 그대로 움직입니다. 봇에게 아무 말이나 먼저 보내면 대화 번호가 채워집니다.</p>
+        <p class="note">일시정지는 금액과 연패를 남겨 둡니다. 초기화는 수익과 연패를 비웁니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
         <p class="group">쪽지</p>
         <div id="memos">새 쪽지 없음</div>
     </section>

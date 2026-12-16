@@ -181,7 +181,33 @@ async function beginSession() {
         sessionWagered: 0,
         betLock: 0,
         bettingNow: false,
+        paused: false,
         betState: '시작',
+        books,
+    });
+}
+
+async function pauseSession() {
+    await chrome.storage.local.set({ running: false, paused: true, betState: '일시정지', bettingNow: false });
+}
+
+async function resumeSession() {
+    await chrome.storage.local.set({ running: true, paused: false, betState: '이어하기', bettingNow: false });
+}
+
+async function resetSession() {
+    const saved = await chrome.storage.local.get({ books: [] });
+    const books = Array.isArray(saved.books) ? saved.books : [];
+    books.forEach((row) => { if (row && row.open) row.open = false; });
+    await chrome.storage.local.set({
+        running: false,
+        paused: false,
+        martinStep: 0,
+        sessionProfit: 0,
+        sessionWagered: 0,
+        betLock: 0,
+        bettingNow: false,
+        betState: '초기화',
         books,
     });
 }
@@ -206,6 +232,7 @@ async function pollTelegram() {
             telegramChat: '',
             telegramOffset: 0,
             running: false,
+            paused: false,
             betState: '',
             sessionProfit: 0,
             betAmount: 10000,
@@ -230,22 +257,29 @@ async function pollTelegram() {
             if (!chat) {
                 chat = String(from);
                 await chrome.storage.local.set({ telegramChat: chat });
-                await telegramSend(token, chat, '이 대화로 알림을 보냅니다. 멈춤, 시작, 상태 라고 보내면 됩니다.');
+                await telegramSend(token, chat, '이 대화로 알림을 보냅니다. 일시정지, 이어하기, 초기화, 상태 라고 보내면 됩니다.');
             }
             if (String(from) !== chat) continue;
             const word = text.replace(/^\//, '').split(/\s/)[0];
-            if (word === '멈춤' || word.toLowerCase() === 'stop') {
-                await chrome.storage.local.set({ running: false, betState: '정지', bettingNow: false });
-                await telegramSend(token, chat, '멈췄습니다.');
+            if (word === '멈춤' || word === '일시정지' || word.toLowerCase() === 'stop') {
+                await pauseSession();
+                await telegramSend(token, chat, '잠시 멈췄습니다. 금액과 연패는 그대로입니다.');
+            } else if (word === '초기화' || word.toLowerCase() === 'reset') {
+                await resetSession();
+                await telegramSend(token, chat, '초기화했습니다. 수익과 연패를 비웠습니다.');
+            } else if (word === '이어하기') {
+                await resumeSession();
+                await telegramSend(token, chat, '이어서 합니다.');
             } else if (word === '시작' || word.toLowerCase() === 'start') {
-                await beginSession();
-                await telegramSend(token, chat, '시작했습니다.');
+                if (saved.paused) await resumeSession();
+                else await beginSession();
+                await telegramSend(token, chat, saved.paused ? '이어서 합니다.' : '시작했습니다.');
             } else if (word === '상태' || word.toLowerCase() === 'status') {
                 const amount = nextAmountOf(saved);
                 const pick = saved.lastPick || {};
                 const color = pick.color === 'RED' ? '빨강' : pick.color === 'BLACK' ? '검정' : '쉼';
                 await telegramSend(token, chat, [
-                    saved.running ? '돌아가는 중' : '멈춰 있음',
+                    saved.running ? '돌아가는 중' : saved.paused ? '잠시 멈춤' : '멈춰 있음',
                     `지금 색 ${color}`,
                     `다음 배팅 ${amount === null ? '확인' : won(amount)}`,
                     `수익 ${won(saved.sessionProfit)}`,
@@ -453,7 +487,7 @@ function installMemoGuard() {
 
 chrome.storage.local.get({ betBuild: '' }, (saved) => {
     if (saved.betBuild !== '0.6.2') {
-        chrome.storage.local.set({ betBuild: '0.6.2', running: false, betState: '정지', betLock: 0 });
+        chrome.storage.local.set({ betBuild: '0.6.3', running: false, paused: true, betState: '일시정지', betLock: 0 });
     }
 });
 

@@ -160,6 +160,7 @@ async function settle(saved) {
         sessionProfit: profit,
         martinStep: step,
         running,
+        paused: !running,
         betState,
         lastBet: next.lastBet,
         bettingNow: false,
@@ -175,7 +176,7 @@ async function place(saved) {
     if (saved.betLock === pick.gameID || (saved.lastBet && saved.lastBet.gameID === pick.gameID)) return;
     const amount = nextAmount(saved);
     if (amount === null || amount > RED_MAX) {
-        await storageSet({ running: false, betState: '한도를 넘어 멈춤' });
+        await storageSet({ running: false, paused: true, betState: '한도를 넘어 멈춤' });
         await callPage('clear', 0, '');
         return;
     }
@@ -186,7 +187,7 @@ async function place(saved) {
         const wait = ['시간 아님', '잠김', '처리중', '응답 없음', '실행 실패', '프레임 없음'];
         if (wait.includes(armed.reason)) return;
         await callPage('clear', 0, '');
-        await storageSet({ running: false, betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
+        await storageSet({ running: false, paused: true, betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
         return;
     }
     const again = await storageGet({ running: false });
@@ -202,6 +203,7 @@ async function place(saved) {
         if (committed.reason === '금액 불일치' || committed.reason === '전송 안 됨') {
             await storageSet({
                 running: false,
+                paused: true,
                 betState: committed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액이 안 들어가 멈춤',
             });
         }
@@ -223,7 +225,7 @@ async function place(saved) {
     });
     if (!committed.ok) {
         await callPage('clear', 0, '');
-        await storageSet({ betState: '정정이 안 되어 멈춤', running: false });
+        await storageSet({ betState: '정정이 안 되어 멈춤', running: false, paused: true });
     }
 }
 

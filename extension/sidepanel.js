@@ -31,6 +31,7 @@ const DEFAULTS = {
     sessionWagered: 0,
     betState: '',
     bettingNow: false,
+    paused: false,
     memos: [],
     bookStart: 0,
     books: [],
@@ -175,7 +176,7 @@ function showSettings(saved) {
     helpEl.textContent = mode === 'martin'
         ? '지면 금액을 두 배로 올립니다. 이기면 처음 금액으로 돌아옵니다.'
         : '매번 같은 금액을 씁니다.';
-    runEl.textContent = saved.running ? '멈춤' : '시작';
+    runEl.textContent = saved.running ? '일시정지' : saved.paused ? '이어하기' : '시작';
     runEl.classList.toggle('on', !!saved.running);
     runEl.classList.toggle('blink', !!saved.bettingNow);
     const coming = nextAmount(saved);
@@ -262,9 +263,13 @@ pickEl.addEventListener('change', () => {
 });
 
 runEl.addEventListener('click', () => {
-    chrome.storage.local.get({ running: false, books: [] }, (saved) => {
+    chrome.storage.local.get({ running: false, paused: false, books: [] }, (saved) => {
         if (saved.running) {
-            chrome.storage.local.set({ running: false, betState: '정지', bettingNow: false });
+            chrome.storage.local.set({ running: false, paused: true, betState: '일시정지', bettingNow: false });
+            return;
+        }
+        if (saved.paused) {
+            chrome.storage.local.set({ running: true, paused: false, betState: '이어하기', bettingNow: false });
             return;
         }
         const start = whole(bookStartEl.value, 0);
@@ -279,7 +284,26 @@ runEl.addEventListener('click', () => {
             betLock: 0,
             bettingNow: false,
             betState: '시작',
+            paused: false,
             bookStart: start,
+            books,
+        });
+    });
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+    chrome.storage.local.get({ books: [] }, (saved) => {
+        const books = Array.isArray(saved.books) ? saved.books : [];
+        books.forEach((row) => { if (row && row.open) row.open = false; });
+        chrome.storage.local.set({
+            running: false,
+            paused: false,
+            martinStep: 0,
+            sessionProfit: 0,
+            sessionWagered: 0,
+            betLock: 0,
+            bettingNow: false,
+            betState: '초기화',
             books,
         });
     });
