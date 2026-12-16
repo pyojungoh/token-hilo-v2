@@ -39,6 +39,19 @@ function nowStreak(cells) {
         : `<span class="m-tp-now lose">지금 ${n}연패</span>`;
 }
 
+// 흐름 표시(지난 흐름 설명용, 다음 판 예측 아님): 실제 건 판 기준
+// 그 전 12판 35%↓ → 최근 8판 50%↑ = 회복, 그 전 12판 65%↑ → 최근 8판 40%↓ = 급락
+function flowTag(cells) {
+    const b = (cells || []).filter((x) => x === 'O' || x === 'X').map((x) => (x === 'O' ? 1 : 0));
+    if (b.length < 20) return '';
+    const sum = (a) => a.reduce((s, v) => s + v, 0);
+    const prev = sum(b.slice(-20, -8)) / 12;
+    const rec = sum(b.slice(-8)) / 8;
+    if (prev <= 0.35 && rec >= 0.5) return '<span class="m-tp-flow up">↗회복</span>';
+    if (prev >= 0.65 && rec <= 0.4) return '<span class="m-tp-flow down">↘급락</span>';
+    return '';
+}
+
 function renderTopPicks(state, stale) {
     const el = document.getElementById('m-top-picks');
     if (!el) return;
@@ -57,7 +70,7 @@ function renderTopPicks(state, stale) {
         const rate = r50 === null ? '<span class="m-tp-r">25판 -</span>'
             : `<span class="m-tp-r ${off ? 'bad' : 'good'}">25판 ${Math.round(r50 * 100)}%</span>`;
         const pick = off ? 'OFF' : (stale ? 'WAIT' : cur[k]);
-        return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}</div>`;
+        return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}${flowTag(ox.history?.[k]?.cells)}</div>`;
     }).join('') + '<div class="m-tp-note">칩 밑 = 최근 1000판 최대 연승·연패 / 지금 연속 (쉼 건너뛰고 이어 셈)</div>';
 }
 

@@ -58,3 +58,6 @@
 .m-page .m-tp-r { font-size: 10px; font-weight: 700; white-space: nowrap; }
 .m-page .m-tp-r.good { color: #58d68d; }
 .m-page .m-tp-r.bad { color: #ff6b6b; }
+.m-page .m-tp-flow { font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+.m-page .m-tp-flow.up { color: #0b2a17; background: #58d68d; }
+.m-page .m-tp-flow.down { color: #2a0b0b; background: #ff6b6b; }
