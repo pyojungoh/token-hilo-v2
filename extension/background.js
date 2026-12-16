@@ -299,9 +299,50 @@ function betAct(kind, amount, color) {
     return { ok: false, reason: '알 수 없음' };
 }
 
+function installMemoGuard() {
+    if (window.__hiloMemoGuard) return;
+    window.__hiloMemoGuard = true;
+    const mark = '읽지 않은 쪽지';
+    function hit(node) {
+        return !!(node && node.nodeType === 1 && node.classList && node.classList.contains('confirm-dialog-overlay') && (node.textContent || '').includes(mark));
+    }
+    function note() {
+        if (!document.querySelector('.confirm-dialog-overlay')) document.body.style.overflow = '';
+        window.postMessage({ source: 'hilo-memo' }, '*');
+    }
+    function sweep() {
+        document.querySelectorAll('.confirm-dialog-overlay').forEach((el) => {
+            if ((el.textContent || '').includes(mark)) {
+                el.remove();
+                note();
+            }
+        });
+    }
+    const append = Node.prototype.appendChild;
+    Node.prototype.appendChild = function (node) {
+        const out = append.call(this, node);
+        if (hit(node)) {
+            node.remove();
+            note();
+        }
+        return out;
+    };
+    const insert = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function (node, anchor) {
+        const out = insert.call(this, node, anchor);
+        if (hit(node)) {
+            node.remove();
+            note();
+        }
+        return out;
+    };
+    new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
+    sweep();
+}
+
 chrome.storage.local.get({ betBuild: '' }, (saved) => {
-    if (saved.betBuild !== '0.6.0') {
-        chrome.storage.local.set({ betBuild: '0.6.0', running: false, betState: '정지', betLock: 0 });
+    if (saved.betBuild !== '0.6.1') {
+        chrome.storage.local.set({ betBuild: '0.6.1', running: false, betState: '정지', betLock: 0 });
     }
 });
 
@@ -338,6 +379,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg.type === 'check-rev') {
         checkRev();
+        return;
+    }
+    if (msg.type === 'memo-guard' && sender.tab) {
+        chrome.scripting.executeScript({
+            target: { tabId: sender.tab.id },
+            world: 'MAIN',
+            func: installMemoGuard,
+        }).catch(() => {});
         return;
     }
     if (msg.type !== 'mute' || !sender.tab) return;

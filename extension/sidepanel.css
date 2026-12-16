@@ -19,3 +19,5 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 .modes button.on { border-color: #ffd54f; color: #ffd54f; }
 #mode-help { margin: 8px 0 0; color: #ccc; font-size: 13px; }
 .note { margin: 14px 0 0; color: #778; font-size: 12px; }
+#memos { margin-top: 6px; }
+.memo { margin: 0 0 8px; padding: 8px; background: #222; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }

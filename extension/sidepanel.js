@@ -28,6 +28,7 @@ const DEFAULTS = {
     martinStep: 0,
     sessionProfit: 0,
     betState: '',
+    memos: [],
 };
 
 const pickEl = document.getElementById('pick');
@@ -157,10 +158,29 @@ stopLoseEl.addEventListener('change', () => {
     chrome.storage.local.set({ stopLose: whole(stopLoseEl.value, 0) });
 });
 
+function showMemos(saved) {
+    const box = document.getElementById('memos');
+    const list = Array.isArray(saved.memos) ? saved.memos : [];
+    box.textContent = '';
+    if (!list.length) {
+        box.textContent = '새 쪽지 없음';
+        return;
+    }
+    list.forEach((item) => {
+        const line = document.createElement('p');
+        line.className = 'memo';
+        const title = item.title || '쪽지';
+        const when = item.at ? `\n${item.at}` : '';
+        line.textContent = `${title}${when}\n${item.body || ''}`;
+        box.appendChild(line);
+    });
+}
+
 function paint(saved) {
     fillOptions(saved.labels, saved.pickKey);
     showPick(saved);
     showSettings(saved);
+    showMemos(saved);
 }
 
 chrome.storage.local.get(DEFAULTS, paint);

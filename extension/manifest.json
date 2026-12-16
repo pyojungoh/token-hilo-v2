@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "하이로우 픽 받기",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "배팅 사이트 밖에 메뉴를 두고, 고른 픽과 금액 방식을 보여 줍니다.",
   "permissions": ["storage", "scripting", "alarms", "sidePanel", "tabs"],
   "host_permissions": [
