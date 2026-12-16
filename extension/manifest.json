@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "하이로우 픽 받기",
-  "version": "0.2.0",
-  "description": "고른 픽의 색을 블루트리 하이로우 화면에 보여 줍니다. 아직 누르지 않습니다.",
-  "permissions": ["storage"],
+  "version": "0.3.0",
+  "description": "블루트리 하이로우 옆에 픽과 설정을 보여 주고, 소리는 항상 끕니다.",
+  "permissions": ["storage", "scripting"],
   "host_permissions": [
     "https://web-production-e9925121.up.railway.app/*",
     "https://bt-7979.com/*",

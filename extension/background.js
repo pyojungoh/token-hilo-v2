@@ -88,6 +88,49 @@ chrome.storage.local.get({ origin: DEFAULT_ORIGIN, pickKey: 'daily_mix' }, (save
     connect();
 });
 
+function installMute() {
+    if (window.__hiloAlwaysMute) return;
+    window.__hiloAlwaysMute = true;
+    function mute() {
+        try {
+            const howler = window.Howler;
+            if (howler && !howler.__hiloLock && howler.mute && howler.volume) {
+                const origMute = howler.mute.bind(howler);
+                const origVolume = howler.volume.bind(howler);
+                howler.mute = function () { return origMute(true); };
+                howler.volume = function (value) {
+                    return typeof value === 'undefined' ? 0 : origVolume(0);
+                };
+                howler.__hiloLock = true;
+                origMute(true);
+                origVolume(0);
+            }
+            if (typeof window.hilo === 'function') {
+                const game = window.hilo();
+                if (game && game.sound_mute) game.sound_mute();
+            }
+            document.querySelectorAll('audio,video').forEach((el) => {
+                el.muted = true;
+                el.volume = 0;
+            });
+        } catch (e) { /* 소리 객체가 아직 없음 */ }
+    }
+    mute();
+    setInterval(mute, 500);
+    document.addEventListener('visibilitychange', mute);
+}
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
+    if (!msg || msg.type !== 'mute' || !sender.tab) return;
+    const target = { tabId: sender.tab.id };
+    if (typeof sender.frameId === 'number') target.frameIds = [sender.frameId];
+    chrome.scripting.executeScript({
+        target,
+        world: 'MAIN',
+        func: installMute,
+    }).catch(() => {});
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.pickKey) {
