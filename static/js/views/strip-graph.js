@@ -18,23 +18,28 @@ export function columns(items) {
     return cols;
 }
 
-export function colHtml(c, i, style) {
+export function colHtml(c, i, style, subOf = null) {
     if (c.gap) return `<div class="jk-gap" title="${c.from}~${c.to} 회차 기록 없음 (${c.gap}회)"></div>`;
     const meta = style[c.v] || { cls: '', text: String(c.v) };
     const blocks = c.games
-        .map((g) => `<span class="jk-b ${meta.cls}" title="${g}회차">${meta.text}</span>`)
+        .map((g) => {
+            // subOf: 칸마다 작은 표시(카드 그래프에서는 그 카드의 정/꺽)
+            const sub = subOf ? subOf(g) : null;
+            if (sub) return `<span class="jk-b ${meta.cls} has-sub ${sub.cls}" title="${g}회차 ${sub.text}">${sub.text}</span>`;
+            return `<span class="jk-b ${meta.cls}" title="${g}회차">${subOf ? '' : meta.text}</span>`;
+        })
         .join('');
     return `<div class="jk-col${i === 0 ? ' newest' : ''}">${blocks}<span class="jk-num">${c.games.length}</span></div>`;
 }
 
-export function fillStrip(el, items, style) {
+export function fillStrip(el, items, style, subOf = null) {
     if (!el) return 0;
     if (!items.length) {
         el.innerHTML = '<p class="muted">결과가 더 모이면 표시됩니다</p>';
         return 0;
     }
     const cols = columns(items);
-    el.innerHTML = `<div class="jk-inner">${cols.map((c, i) => colHtml(c, i, style)).join('')}</div>`;
+    el.innerHTML = `<div class="jk-inner">${cols.map((c, i) => colHtml(c, i, style, subOf)).join('')}</div>`;
     anchorBottomLeft(el);
     return cols.filter((c) => !c.gap).length;
 }
