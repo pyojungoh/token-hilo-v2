@@ -15,7 +15,7 @@ function fitTopbar() {
     if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
 const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5', 'daily6'];
-const OX_KEYS = [...TOP_KEYS, 'daily_mix', 'combo_d', 'merge3', 'merge4', 'combo_a', 'combo_b', 'combo_c', 'merge6'];
+const OX_KEYS = [...TOP_KEYS, 'daily_mix'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
