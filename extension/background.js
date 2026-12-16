@@ -120,8 +120,40 @@ function installMute() {
     document.addEventListener('visibilitychange', mute);
 }
 
+const RELOAD_URL = 'http://127.0.0.1:8791/rev';
+let seenRev = null;
+let reloading = false;
+
+async function checkRev() {
+    if (reloading) return;
+    try {
+        const res = await fetch(RELOAD_URL, { cache: 'no-store' });
+        if (!res.ok) return;
+        const rev = (await res.text()).trim();
+        if (!rev) return;
+        if (seenRev === null) {
+            seenRev = rev;
+            return;
+        }
+        if (rev !== seenRev) {
+            reloading = true;
+            chrome.runtime.reload();
+        }
+    } catch (e) { /* 새로고침 도우미가 꺼져 있으면 그냥 둔다 */ }
+}
+
+chrome.alarms.create('ext-rev', { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === 'ext-rev') checkRev();
+});
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
-    if (!msg || msg.type !== 'mute' || !sender.tab) return;
+    if (!msg) return;
+    if (msg.type === 'check-rev') {
+        checkRev();
+        return;
+    }
+    if (msg.type !== 'mute' || !sender.tab) return;
     const target = { tabId: sender.tab.id };
     if (typeof sender.frameId === 'number') target.frameIds = [sender.frameId];
     chrome.scripting.executeScript({

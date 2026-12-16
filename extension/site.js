@@ -170,3 +170,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') load();
 });
 setInterval(load, 1000);
+setInterval(() => {
+    chrome.runtime.sendMessage({ type: 'check-rev' }).catch(() => {});
+}, 2000);

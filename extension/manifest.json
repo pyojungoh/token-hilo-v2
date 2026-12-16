@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "하이로우 픽 받기",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "블루트리 하이로우 옆에 픽과 설정을 보여 주고, 소리는 항상 끕니다.",
-  "permissions": ["storage", "scripting"],
+  "permissions": ["storage", "scripting", "alarms"],
   "host_permissions": [
     "https://web-production-e9925121.up.railway.app/*",
     "https://bt-7979.com/*",
-    "https://*.tgame365.com/*"
+    "https://*.tgame365.com/*",
+    "http://127.0.0.1/*"
   ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
