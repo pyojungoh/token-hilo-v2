@@ -109,7 +109,7 @@ async function settle(saved) {
     const pick = saved.lastPick || {};
     if (!bet || bet.settled || !pick.gameID || bet.gameID === pick.gameID) return saved;
     const found = await callPage('result', bet.gameID, '');
-    if (!found.ok || (found.color !== 'RED' && found.color !== 'BLACK')) {
+    if (!found.ok || (found.color !== 'RED' && found.color !== 'BLACK' && found.color !== 'JOKER')) {
         const needsResult = saved.betMode === 'martin' || saved.stopWin > 0 || saved.stopLose > 0;
         if (needsResult) {
             await storageSet({ betState: '결과를 아직 못 읽어 기다림' });
@@ -246,15 +246,17 @@ async function tick() {
     }
 }
 
-chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    if (changes.running && changes.running.newValue === false) {
-        stopCleared = true;
-        callPage('clear', 0, '');
-        storageSet({ bettingNow: false });
-    }
-    if (changes.lastPick) storageGet({ lastPick: null }).then(paint);
-});
-
-setInterval(tick, 400);
-tick();
+if (!globalThis.__hiloGameLoop) {
+    globalThis.__hiloGameLoop = true;
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        if (changes.running && changes.running.newValue === false) {
+            stopCleared = true;
+            callPage('clear', 0, '');
+            storageSet({ bettingNow: false });
+        }
+        if (changes.lastPick) storageGet({ lastPick: null }).then(paint);
+    });
+    setInterval(tick, 400);
+    tick();
+}

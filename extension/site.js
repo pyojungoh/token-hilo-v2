@@ -77,15 +77,18 @@ async function pullMemos() {
     }
 }
 
-clearOverlay();
-chrome.runtime.sendMessage({ type: 'open-menu' }).catch(() => {});
-chrome.runtime.sendMessage({ type: 'memo-guard' }).catch(() => {});
-window.addEventListener('message', (event) => {
-    if (event.source !== window || !event.data || event.data.source !== 'hilo-memo') return;
-    pullMemos();
-});
-setInterval(() => {
+if (!globalThis.__hiloSiteLoop) {
+    globalThis.__hiloSiteLoop = true;
     clearOverlay();
-    chrome.runtime.sendMessage({ type: 'check-rev' }).catch(() => {});
+    chrome.runtime.sendMessage({ type: 'open-menu' }).catch(() => {});
     chrome.runtime.sendMessage({ type: 'memo-guard' }).catch(() => {});
-}, 2000);
+    window.addEventListener('message', (event) => {
+        if (event.source !== window || !event.data || event.data.source !== 'hilo-memo') return;
+        pullMemos();
+    });
+    setInterval(() => {
+        clearOverlay();
+        chrome.runtime.sendMessage({ type: 'check-rev' }).catch(() => {});
+        chrome.runtime.sendMessage({ type: 'memo-guard' }).catch(() => {});
+    }, 2000);
+}

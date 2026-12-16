@@ -336,7 +336,16 @@ async function showMenu(tab) {
     try { await openMenuWindow(tab); } catch (e) { /* 창을 못 열면 다음 로드에 다시 시도한다 */ }
 }
 
-function betAct(kind, amount, color) {
+async function betAct(kind, amount, color) {
+    function colorFromCode(code) {
+        const text = String(code || '').trim().toUpperCase();
+        if (!text) return '';
+        if (text === 'JOKER') return 'JOKER';
+        const suit = text.charAt(0);
+        if (suit === 'D' || suit === 'H') return 'RED';
+        if (suit === 'S' || suit === 'C') return 'BLACK';
+        return '';
+    }
     const $ = window.jQuery;
     const game = typeof window.hilo === 'function' ? window.hilo() : null;
     const input = document.querySelector('#unit');
@@ -375,11 +384,28 @@ function betAct(kind, amount, color) {
         return { ok: state.unit === 0, reason: state.unit === 0 ? '' : '정정 실패', ...state };
     }
     if (kind === 'result') {
-        const items = [...document.querySelectorAll('li[round]')];
-        const item = items.find((li) => li.getAttribute('round') === String(amount));
-        if (!item) return { ok: false, reason: '결과 없음' };
-        if (item.classList.contains('red')) return { ok: true, color: 'RED' };
-        if (item.classList.contains('black')) return { ok: true, color: 'BLACK' };
+        const wanted = String(amount);
+        const item = [...document.querySelectorAll('[round]')].find((el) => el.getAttribute('round') === wanted);
+        if (item) {
+            if (item.classList.contains('red')) return { ok: true, color: 'RED' };
+            if (item.classList.contains('black')) return { ok: true, color: 'BLACK' };
+            if (item.classList.contains('joker')) return { ok: true, color: 'JOKER' };
+        }
+        const rows = [...document.querySelectorAll('#result dt')];
+        for (const row of rows) {
+            if ((row.textContent || '').trim() !== wanted) continue;
+            const img = row.nextElementSibling && row.nextElementSibling.querySelector('img');
+            const file = img ? (img.getAttribute('src') || '').split('/').pop().split('.')[0] : '';
+            const fromRow = colorFromCode(file);
+            if (fromRow) return { ok: true, color: fromRow };
+        }
+        try {
+            const res = await fetch('result.json', { cache: 'no-store', credentials: 'same-origin' });
+            const list = await res.json();
+            const row = Array.isArray(list) ? list.find((one) => String(one && one.gameID) === wanted) : null;
+            const fromFile = colorFromCode(row && row.result);
+            if (fromFile) return { ok: true, color: fromFile };
+        } catch (e) { /* 기록이 아직 없으면 다음 번에 다시 본다 */ }
         return { ok: false, reason: '결과 없음' };
     }
     const text = String(amount);
@@ -559,9 +585,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }).catch(() => {});
 });
 
-chrome.tabs.query({ url: 'https://bt-7979.com/*' }, (tabs) => {
-    (tabs || []).forEach((tab) => showMenu(tab));
-});
+function injectOpenTabs() {
+    chrome.tabs.query({ url: 'https://*.tgame365.com/*' }, (tabs) => {
+        (tabs || []).forEach((tab) => {
+            chrome.scripting.executeScript({
+                target: { tabId: tab.id, allFrames: true },
+                files: ['game.js'],
+            }).catch(() => {});
+        });
+    });
+    chrome.tabs.query({ url: 'https://bt-7979.com/*' }, (tabs) => {
+        (tabs || []).forEach((tab) => {
+            chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                files: ['site.js'],
+            }).catch(() => {});
+            showMenu(tab);
+        });
+    });
+}
+
+injectOpenTabs();
 
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
