@@ -12,9 +12,16 @@
 .jk-b.kkeok { background: var(--kkeok); }
 .jk-b.red { background: var(--red, #c62828); }
 .jk-b.black { background: #2a2e38; border: 1px solid #6a7388; }
-.jk-b.has-sub { font-size: 8px; font-weight: 700; box-shadow: inset 0 -3px 0 var(--subc, transparent); }
+.jk-b.has-sub { position: relative; font-size: 8px; font-weight: 700; overflow: hidden; }
+/* 오른쪽 위 귀퉁이 삼각형 = 정/꺽 색 */
+.jk-b.has-sub::after {
+    content: ''; position: absolute; top: 0; right: 0;
+    border-style: solid; border-width: 0 9px 9px 0;
+    border-color: transparent var(--subc, transparent) transparent transparent;
+}
 .jk-b.sub-jung { --subc: var(--jung); }
 .jk-b.sub-kkeok { --subc: var(--kkeok); }
+@media (max-width: 640px) { .jk-b.has-sub::after { border-width: 0 8px 8px 0; } }
 .jk-num { font-size: 11px; font-weight: bold; color: #bbb; margin-top: 1px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .jk-col.newest .jk-b { box-shadow: 0 0 0 1px var(--accent) inset; }
 .jk-col.newest .jk-num { color: var(--accent); }
@@ -25,4 +32,3 @@
     .jk-b { width: 15px; height: 13px; font-size: 8px; }
     .jk-num { font-size: 10px; }
 }
-.jk-col.newest .jk-b.has-sub { box-shadow: 0 0 0 1px var(--accent) inset, inset 0 -3px 0 var(--subc, transparent); }
