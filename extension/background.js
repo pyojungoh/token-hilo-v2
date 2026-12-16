@@ -147,8 +147,50 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === 'ext-rev') checkRev();
 });
 
+async function openMenuWindow(tab) {
+    const win = await chrome.windows.get(tab.windowId);
+    const width = 360;
+    const height = Math.max(640, Math.min(win.height || 800, 900));
+    const left = (win.left || 0) + (win.width || 800);
+    const top = win.top || 40;
+    const place = { left, top, width, height, state: 'normal', focused: false };
+    const saved = await chrome.storage.local.get({ menuWindowId: 0 });
+    if (saved.menuWindowId) {
+        try {
+            const existing = await chrome.windows.get(saved.menuWindowId, { populate: true });
+            const isMenu = (existing.tabs || []).some((item) => (item.url || '').includes('sidepanel.html'));
+            if (isMenu) {
+                await chrome.windows.update(existing.id, place);
+                return;
+            }
+        } catch (e) { /* 없거나 다른 창이면 새로 만든다 */ }
+    }
+    const created = await chrome.windows.create({
+        url: chrome.runtime.getURL('sidepanel.html'),
+        type: 'popup',
+        width,
+        height,
+        left,
+        top,
+        focused: false,
+    });
+    if (created && created.id) {
+        await chrome.storage.local.set({ menuWindowId: created.id });
+        await chrome.windows.update(created.id, place);
+    }
+}
+
+async function showMenu(tab) {
+    if (!tab || !tab.windowId) return;
+    try { await openMenuWindow(tab); } catch (e) { /* 창을 못 열면 다음 로드에 다시 시도한다 */ }
+}
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
     if (!msg) return;
+    if (msg.type === 'open-menu') {
+        showMenu(sender.tab);
+        return;
+    }
     if (msg.type === 'check-rev') {
         checkRev();
         return;
@@ -161,6 +203,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
         world: 'MAIN',
         func: installMute,
     }).catch(() => {});
+});
+
+chrome.tabs.query({ url: 'https://bt-7979.com/*' }, (tabs) => {
+    (tabs || []).forEach((tab) => showMenu(tab));
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {

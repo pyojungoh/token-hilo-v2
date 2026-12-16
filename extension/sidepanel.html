@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <title>하이로우 메뉴</title>
+    <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+    <h1>메뉴</h1>
+    <p id="status">연결 중…</p>
+    <p id="color" class="color none">-</p>
+    <p id="meta"></p>
+    <label>어떤 칸을 받을지
+        <select id="pick"></select>
+    </label>
+    <button id="run" type="button">시작</button>
+    <p class="group">금액</p>
+    <div class="modes">
+        <button type="button" data-mode="fixed">일정 금액</button>
+        <button type="button" data-mode="martin">마틴</button>
+    </div>
+    <p id="mode-help"></p>
+    <label>금액
+        <input id="amount" type="number" min="5000" step="1000">
+    </label>
+    <label>이만큼 따면 멈춤
+        <input id="stop-win" type="number" min="0" step="1000">
+    </label>
+    <label>이만큼 잃으면 멈춤
+        <input id="stop-lose" type="number" min="0" step="1000">
+    </label>
+    <p class="note">0이면 그 멈춤은 쓰지 않습니다. 시작을 눌러도 아직 배팅 버튼은 누르지 않습니다.</p>
+    <script src="sidepanel.js"></script>
+</body>
+</html>

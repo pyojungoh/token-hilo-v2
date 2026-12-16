@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "하이로우 픽 받기",
-  "version": "0.4.0",
-  "description": "블루트리 하이로우 옆에 픽과 설정을 보여 주고, 소리는 항상 끕니다.",
-  "permissions": ["storage", "scripting", "alarms"],
+  "version": "0.5.1",
+  "description": "배팅 사이트 밖에 메뉴를 두고, 고른 픽과 금액 방식을 보여 줍니다.",
+  "permissions": ["storage", "scripting", "alarms", "sidePanel", "tabs"],
   "host_permissions": [
     "https://web-production-e9925121.up.railway.app/*",
     "https://bt-7979.com/*",
@@ -11,6 +11,8 @@
     "http://127.0.0.1/*"
   ],
   "background": { "service_worker": "background.js" },
+  "action": { "default_title": "하이로우 메뉴" },
+  "side_panel": { "default_path": "sidepanel.html" },
   "content_scripts": [
     {
       "matches": ["https://bt-7979.com/*"],
@@ -23,9 +25,5 @@
       "all_frames": true,
       "run_at": "document_idle"
     }
-  ],
-  "action": {
-    "default_popup": "popup.html",
-    "default_title": "받을 픽"
-  }
+  ]
 }
