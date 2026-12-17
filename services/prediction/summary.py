@@ -5,7 +5,7 @@ from config import (
 )
 from services.prediction.agreement import agreement
 from services.prediction.analyzers import ANALYZERS, LABELS
-from services.prediction.daily_combo import combo_color, pick_today
+from services.prediction.daily_combo import DEFAULT_RULE, combo_color, mix_pick, pick_today, rule_text
 from services.prediction.bet_record import bet_record
 from services.prediction.ensemble import analyzer_rates
 from services.prediction.history import build_rows, page
@@ -393,12 +393,13 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             return None
         return _major(got)
 
+    mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
     mix = []
     for i, a in enumerate(acts):
-        m = _mix6([dec(daily_cols[k][i]) for k in daily_keys])
+        m = dec(mix_pick([daily_cols[k][i] for k in daily_keys], mrule))
         mix.append(('O' if m == dec(a) else 'X') if m else '')
-    current['daily_mix'] = _mix6([current[k] for k in daily_keys])
-    labels['daily_mix'] = '오늘 6조합 종합 (다수결 · 3개 중 2:1·동점이면 쉼)'
+    current['daily_mix'] = dec(mix_pick([enc(current[k]) for k in daily_keys], mrule))
+    labels['daily_mix'] = f'오늘 6조합 종합 ({rule_text(mrule)})'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):

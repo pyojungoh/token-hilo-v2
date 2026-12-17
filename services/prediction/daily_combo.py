@@ -1,6 +1,6 @@
 """오늘의 조합: 하루 한 번(또는 '분석기 바꿔줘' 때), 최근 1000판으로 '실제 베팅 기준 4연패 이상'이 가장 적었던 조합 6개를 고른다.
 순서: 최대 연패가 짧은 것 → 4연패+ 비율이 적은 것 → 많이 거는 것.
-그다음 6개 종합이 최근 1000판에서 5연패 이상이면, 상위 40개 후보와 바꿔 끼우며 종합 연패가 가장 짧은 6개로 다시 고른다.
+6개는 그대로 두고, 6개 종합이 최근 100판에서 5연패 이상이면 종합 규칙(같은 색 몇 개 이상·차이·반대 없음)을 다시 연구해 5연패 없는 규칙으로 바꾼다.
 
 조합 = 소스(예측·1순위연승·1순위승률·꼴찌≤39·꼴찌전체·분석기 21개) 중 2~3개가 모두 같은 색일 때만 거는 규칙.
 ※ 과거 1000판에서 좋았던 조합이 다음 날에도 좋다는 보장은 없다(시험 결과 다음 1000판은 동전 수준).
@@ -13,9 +13,10 @@ WINDOW = 1000
 MIN_BETS = 150       # 1000판 중 15% 이상 거는 조합만
 TOP_N = 6
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
-MIX_MAX_OK = 4      # 6조합 종합이 최근 1000판에서 5연패 이상이면 다시 연구 (조합 바꿔 끼우기)
+RECENT = 100        # 종합 5연패 검사는 최근 100판
+MIX_MAX_OK = 4      # 6조합 종합이 최근 1000판에서 5연패 이상이면 종합 규칙을 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-17 12:45 (종합 5연패면 다시 연구)'
+REPICK = '2026-12-17 12:53 (6개 그대로, 종합은 최근 100판 5연패 없게)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -94,6 +95,80 @@ def _mix_stats(colsets, acts):
     return (mx, l4, -n)
 
 
+DEFAULT_RULE = {'same': 1, 'diff': 1, 'skip21': True, 'pure': False}
+
+
+def mix_pick(colors, rule=None):
+    """6조합 색(1/-1/0) → 종합 색(1/-1) 또는 0.
+    same: 같은 색 최소 개수, diff: 두 색 차이 최소, skip21: 픽 3개가 2:1이면 쉼, pure: 반대 색이 하나라도 있으면 쉼."""
+    rule = rule or DEFAULT_RULE
+    r = sum(1 for v in colors if v == 1)
+    b = sum(1 for v in colors if v == -1)
+    if rule.get('skip21') and r + b == 3 and r and b:
+        return 0
+    if r == b:
+        return 0
+    hi, lo = (r, b) if r > b else (b, r)
+    if hi < rule['same'] or hi - lo < rule['diff'] or (rule.get('pure') and lo):
+        return 0
+    return 1 if r > b else -1
+
+
+def rule_text(rule):
+    rule = rule or DEFAULT_RULE
+    if rule == DEFAULT_RULE:
+        return '다수결 · 3개 중 2:1·동점이면 쉼'
+    parts = []
+    if rule['same'] > 1:
+        parts.append(f"같은 색 {rule['same']}개 이상")
+    if rule.get('pure'):
+        parts.append('반대 색 없을 때만')
+    elif rule['diff'] > 1:
+        parts.append(f"{rule['diff']}개 이상 차이")
+    if rule.get('skip21'):
+        parts.append('3개 중 2:1이면 쉼')
+    return ' · '.join(parts) or '다수결'
+
+
+def _mix_with(colsets, acts, rule):
+    bets = []
+    for i, t in enumerate(acts):
+        c = mix_pick([cs[i] for cs in colsets], rule)
+        if c:
+            bets.append(c == t)
+    n, l4, mx = _bet_stats(bets)
+    return (mx, l4, -n)
+
+
+def choose_mix_rule(colsets, acts):
+    """6개 조합은 그대로 두고, 종합이 최근 100판에서 5연패 이상이면 종합 규칙을 다시 연구.
+    최근 100판에 5연패가 없는(최대 4) 규칙 중, 1000판에서 가장 많이 거는 것(같으면 4연패 적은 것).
+    그런 규칙이 없으면 최근 100판 연패가 가장 짧은 것."""
+    rc = [cs[-RECENT:] for cs in colsets]
+    ra = acts[-RECENT:]
+    base = _mix_with(colsets, acts, DEFAULT_RULE)
+    if _mix_with(rc, ra, DEFAULT_RULE)[0] <= MIX_MAX_OK:
+        return DEFAULT_RULE, base
+    tried = []
+    for same in range(1, 6):
+        for diff in range(1, 5):
+            for skip21 in (True, False):
+                for pure in (False, True):
+                    rule = {'same': same, 'diff': diff, 'skip21': skip21, 'pure': pure}
+                    st = _mix_with(colsets, acts, rule)
+                    if -st[2] < MIN_BETS:
+                        continue
+                    tried.append((rule, st, _mix_with(rc, ra, rule)))
+    ok = [t for t in tried if t[2][0] <= MIX_MAX_OK]
+    if ok:
+        best = min(ok, key=lambda t: (t[1][2], t[1][1]))
+    elif tried:
+        best = min(tried, key=lambda t: (t[2][0], t[2][1], t[1]))
+    else:
+        return DEFAULT_RULE, base
+    return best[0], best[1]
+
+
 def _choose_set(pool, acts):
     """상위 6개로 시작 → 종합이 5연패 이상이면 한 자리씩 다른 후보로 바꿔 끼워 가며
     종합 (최대 연패, 4연패+ 횟수)가 가장 작은 6개를 찾는다."""
@@ -136,17 +211,17 @@ def pick_today(src_keys, src_rows, acts, now=None):
     pool = _search(cols, ac)
     top6 = pool[:TOP_N]
     mix_before = _mix_stats([p[-1] for p in top6], ac) if top6 else None
-    if mix_before and mix_before[0] > MIX_MAX_OK:
-        top6, mix_after = _choose_set(pool, ac)
-    else:
-        mix_after = mix_before
+    rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac) if top6 else (DEFAULT_RULE, None)
     picked = []
     for _key, comb, n, l4, mx, wins, _cols in top6:
         picked.append({'sources': [src_keys[i] for i in comb], 'idx': list(comb),
                        'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins})
-    if picked and mix_after:
-        picked[0]['mix_check'] = {'before_max': mix_before[0], 'before_ge4': mix_before[1],
-                                  'after_max': mix_after[0], 'after_ge4': mix_after[1]}
+    if picked:
+        picked[0]['mix_rule'] = rule
+        if mix_before and mix_after:
+            picked[0]['mix_check'] = {'before_max': mix_before[0], 'before_ge4': mix_before[1],
+                                      'before_bets': -mix_before[2], 'after_max': mix_after[0],
+                                      'after_ge4': mix_after[1], 'after_bets': -mix_after[2]}
     _cache.update(day=day, sig=sig, picked=picked)
     return picked
 
