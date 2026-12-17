@@ -6,6 +6,8 @@
 조합 = 소스(예측·1순위연승·1순위승률·꼴찌≤39·꼴찌전체·분석기 21개) 중 2~3개가 모두 같은 색일 때만 거는 규칙.
 ※ 과거 1000판에서 좋았던 조합이 다음 날에도 좋다는 보장은 없다(시험 결과 다음 1000판은 동전 수준).
 """
+import json
+import os
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 
@@ -20,6 +22,41 @@ MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면
 REPICK = '2026-12-17 14:39 (2:1 쉼 고정 + 조합 바꿔 끼우기)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
+
+# 서버가 다시 시작돼도(배포 등) 오늘 고른 6개가 바뀌지 않게 파일에 남긴다
+try:
+    from config import DATA_DIR
+    PICK_FILE = os.path.join(DATA_DIR, 'daily_combo_pick.json')
+except Exception:  # 설정 없이 단독 실행할 때
+    PICK_FILE = None
+
+
+def _load_saved():
+    if not PICK_FILE:
+        return
+    try:
+        with open(PICK_FILE, encoding='utf-8') as f:
+            d = json.load(f)
+        _cache.update(day=d['day'], sig=tuple(d['sig']), picked=d['picked'])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
+def _save_pick():
+    if not PICK_FILE:
+        return
+    try:
+        os.makedirs(os.path.dirname(PICK_FILE), exist_ok=True)
+        tmp = PICK_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'day': _cache['day'], 'sig': list(_cache['sig']), 'picked': _cache['picked']}, f,
+                      ensure_ascii=False)
+        os.replace(tmp, PICK_FILE)
+    except OSError as e:
+        print(f'[daily_combo] 저장 실패: {e}')
+
+
+_load_saved()
 
 
 def _bet_stats(bets):
@@ -238,6 +275,7 @@ def pick_today(src_keys, src_rows, acts, now=None):
                                       'before_bets': -mix_before[2], 'after_max': mix_after[0],
                                       'after_ge4': mix_after[1], 'after_bets': -mix_after[2]}
     _cache.update(day=day, sig=sig, picked=picked)
+    _save_pick()
     return picked
 
 
