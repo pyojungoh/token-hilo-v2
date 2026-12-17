@@ -89,20 +89,37 @@ function renderTopPicks(state, stale) {
     const ox = state.prediction?.ox_panels || {};
     const cur = ox.current || {};
     el.innerHTML = TOP_KEYS.filter((k) => ox.history?.[k]).map((k) => {
-        const st = ox.history?.[k]?.stats;
-        const w = st?.bet_win?.max ?? st?.win?.max ?? 0;
-        const l = st?.bet_lose?.max ?? st?.lose?.max ?? 0;
-        const mx = st ? `<span class="m-tp-m"><b class="pd-win">${w}승</b> <b class="pd-lose">${l}패</b></span>` : '';
-        // 실제 건 판 최근 25판 승률 (쉼 칸은 빼고 셈) — 참고용 표시만
-        const c50 = (ox.history?.[k]?.cells || ox[k] || []).filter((x) => x === 'O' || x === 'X').slice(-25);
-        const w50 = c50.filter((x) => x === 'O').length;
-        const r50 = c50.length ? w50 / c50.length : null;
-        const off = false; // 제한 없음: 승률과 상관없이 픽을 보여 준다
-        const rate = r50 === null ? '<span class="m-tp-r">25판 -</span>'
-            : `<span class="m-tp-r ${r50 > 0.5 ? 'good' : 'bad'}">25판 ${Math.round(r50 * 100)}%</span>`;
-        const pick = off ? 'OFF' : (stale ? 'WAIT' : cur[k]);
-        return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}${flowTag(ox.history?.[k]?.cells)}</div>`;
-    }).join('') + '<div class="m-tp-note">오늘의 조합 = 최근 1000판 최대 4연패 이하 중 최근 흐름을 잘 탄 5개 (분석기 바꿀 때마다 다시 고름) · 25판·연승연패 모두 쉼 빼고 건 판 기준</div>';
+        const cells = ox.history?.[k]?.cells || ox[k] || [];
+        // 실제 건 판 최근 25판 승률 (쉼 칸은 빼고 셈) — 참고용
+        const c25 = cells.filter((x) => x === 'O' || x === 'X').slice(-25);
+        const r25 = c25.length ? c25.filter((x) => x === 'O').length / c25.length : null;
+        const rate = r25 === null ? '-' : `<b class="${r25 > 0.5 ? 'good' : 'bad'}">${Math.round(r25 * 100)}%</b>`;
+        const pick = stale ? 'WAIT' : cur[k];
+        return `<div class="m-tp"><div class="m-tp-top"><span class="m-tp-l">${(SHORT[k] || k).replace('오늘', '')}</span>${chip(pick)}</div><div class="m-tp-sub">${rate} ${nowShort(cells)}</div></div>`;
+    }).join('');
+}
+
+// 지금 연승/연패 짧게 (쉼 건너뛰고 건 판 기준): '2패' / '1승'
+function nowShort(cells) {
+    const bets = (cells || []).filter((x) => x === 'O' || x === 'X');
+    if (!bets.length) return '';
+    const last = bets[bets.length - 1];
+    let n = 0;
+    for (let i = bets.length - 1; i >= 0 && bets[i] === last; i -= 1) n += 1;
+    return last === 'O' ? `<b class="good">${n}승</b>` : `<b class="bad">${n}패</b>`;
+}
+
+// 시간 막대 밑: 최근 15장 (왼쪽 = 최신, 맨 오른쪽 = 다음 판 정/꺽 비교 카드)
+function renderLast15(state) {
+    const el = document.getElementById('m-last15');
+    if (!el) return;
+    const cards = (state.results || []).slice(0, 15);
+    el.innerHTML = cards.map((c, i) => {
+        const cls = c.joker ? 'j' : c.color === 'RED' ? 'r' : c.color === 'BLACK' ? 'b' : 'n';
+        const txt = c.joker ? 'J' : '';
+        const cmp = i === 14 ? ' cmp' : '';
+        return `<span class="m-l15 ${cls}${cmp}" title="${c.gameID}회차">${txt}</span>`;
+    }).join('');
 }
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
@@ -118,6 +135,7 @@ subscribe((state) => {
         lastResultsRef = state.results;
         renderColorStrip(state);
         renderMatchStrip(state);
+        renderLast15(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));

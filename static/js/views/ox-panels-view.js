@@ -32,6 +32,7 @@ function cellsHtml(cells) {
         .map((c) => {
             if (c === 'O') return '<span class="br-cell win">O</span>';
             if (c === 'X') return '<span class="br-cell lose">X</span>';
+            if (c === 'J') return '<span class="br-cell joker">J</span>';
             return '<span class="br-cell blank"></span>';
         })
         .join('');

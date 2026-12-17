@@ -581,6 +581,7 @@ def build_payload(recs, nxt, past):
         elif r.get('hit') is not None:
             judged.append(r)
     played = [r for r in judged if not r.get('skip')]
+    jokers = [r['gameID'] for r in resolved[-1500:] if r.get('actual') == 'JOKER']
     return {
         'next': _next(nxt),
         'final': summarize([r['hit'] for r in played], PREDICT_STATS_RECENT),
@@ -592,7 +593,7 @@ def build_payload(recs, nxt, past):
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
         'top_pick_hist': _leader_pick_hist(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50),
-        'ox_panels': _ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt),
+        'ox_panels': dict(_ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt), jokers=jokers),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         # 첫 페이지(최근 N행)만 보내므로 끝부분+여유분만 행으로 만든다 (연승/연패 칸은 여유분 안에서 이어져 값 동일)

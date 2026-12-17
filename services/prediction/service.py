@@ -68,6 +68,17 @@ def _lite(p):
     lox['labels'] = ox.get('labels') or {}
     lox['daily_meta'] = ox.get('daily_meta') or []
     lox['live_fixed'] = ox.get('live_fixed', 0)
+    # 모바일 OX 줄(최근 50칸)에 조커 회차를 'J' 칸으로 끼워 넣는다
+    gids = ox.get('gids') or []
+    jok = set(ox.get('jokers') or [])
+    if gids and jok:
+        for k in keep:
+            cells = hist[k].get('cells') or []
+            if len(cells) != len(gids):
+                continue
+            seq = list(zip(gids, cells)) + [(g, 'J') for g in jok if gids[0] <= g <= gids[-1]]
+            seq.sort(key=lambda t: t[0])
+            lox[k] = [c for _g, c in seq[-50:]]
     return {'ox_panels': lox, 'next': p.get('next'), 'final': p.get('final'),
             'server_time': p.get('server_time')}
 
