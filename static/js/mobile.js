@@ -134,6 +134,26 @@ subscribe((state) => {
 
 renderConnection('connecting');
 initTopToggle();
-initDesk(connect({ onConnectionChange: renderConnection, lite: true }));
+const socket = connect({ onConnectionChange: renderConnection, lite: true });
+initDesk(socket);
 setInterval(() => renderCountdown(getState()), 100);
 window.addEventListener('resize', fitTopbar);
+
+async function holdScreen() {
+    if (!navigator.wakeLock || document.visibilityState !== 'visible') return;
+    try { await navigator.wakeLock.request('screen'); } catch (e) { /* 브라우저가 막을 수 있다 */ }
+}
+
+function wakePage() {
+    holdScreen();
+    if (socket.connected) socket.disconnect();
+    socket.connect();
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') wakePage();
+});
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) wakePage();
+});
+holdScreen();

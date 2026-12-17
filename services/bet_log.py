@@ -2,11 +2,13 @@
 import json
 import os
 import threading
+from datetime import datetime, timedelta, timezone
 
 from config import BET_LOG_FILE
 
 _lock = threading.Lock()
-_KEEP = 5000
+_KEEP = 20000
+_KST = timezone(timedelta(hours=9))
 
 
 def _read():
@@ -39,10 +41,23 @@ def _money(n):
     return f'{int(n):,}원'
 
 
+def when_text(row):
+    """저장 시각을 시·분·초로 보여 준다. 시각이 없으면 적어 둔 문장을 그대로 쓴다."""
+    try:
+        at = int(row.get('at') or 0)
+    except (TypeError, ValueError):
+        at = 0
+    if at > 0:
+        ms = at if at > 10 ** 11 else at * 1000
+        dt = datetime.fromtimestamp(ms / 1000, _KST)
+        return f'{dt.month}월 {dt.day}일 {dt:%H:%M:%S}'
+    return str(row.get('when') or '')
+
+
 def line_text(row):
     color = {'RED': '🔴', 'BLACK': '⚫'}.get(row.get('color'), '⬜')
     amount = _money(row.get('amount') or 0)
-    when = row.get('when') or ''
+    when = when_text(row)
     if row.get('sent') is False:
         return f'{when} ❌ {color} {amount} 안 들어감'
     result = row.get('result') or ''
@@ -116,6 +131,11 @@ def _show(rows):
     for row in rows:
         row['line'] = line_text(row)
     return rows
+
+
+def all_rows():
+    """저장된 줄을 빠짐없이, 최신이 위로."""
+    return _show(list(reversed(_read())))
 
 
 def recent(limit=80):

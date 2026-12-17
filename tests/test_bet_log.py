@@ -46,6 +46,14 @@ class BetLogTest(unittest.TestCase):
         bet_log.remove('b')
         self.assertEqual(bet_log.day_sum('2026-12-17'), 0)
 
+    def test_seconds_from_saved_time(self):
+        row = bet_log.add({
+            'id': 'd', 'gameID': 12, 'color': 'RED', 'amount': 5000,
+            'result': 'RED', 'delta': 5000, 'profit': 0, 'at': 1765900923000,
+        })
+        self.assertIn('01:02:03', row['line'])
+        self.assertEqual(len(bet_log.all_rows()), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

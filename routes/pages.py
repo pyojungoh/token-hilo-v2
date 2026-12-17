@@ -25,6 +25,13 @@ def book_day(date):
     return render_template('book_day.html', date=date, rows=bet_log.day(date), total=bet_log.day_sum(date))
 
 
+@bp.get('/log')
+def bet_log_page():
+    """배팅 기록 전체. 시·분·초까지 빠짐없이 보여 준다."""
+    rows = bet_log.all_rows()
+    return render_template('log.html', rows=rows, count=len(rows))
+
+
 @bp.get('/m')
 def mobile():
     """모바일 간단 보기: 상단바·시간 막대·카드/정꺽 그래프·예측기 4종만."""

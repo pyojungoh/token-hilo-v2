@@ -18,7 +18,7 @@
 .m-page .m-back { text-align: center; font-size: 12px; margin: 4px 0 0; }
 .m-page .m-back a { color: #9aa0a8; }
 .m-tabs, .desk-tabs { display: flex; gap: 4px; }
-.m-tabs button, .desk-tabs button { flex: 1; padding: 3px 4px; border: 1px solid #3a4150; border-radius: 7px; background: #1c212b; color: #d7dbe3; font-size: 11px; font-weight: 600; line-height: 1.2; }
+.m-tabs button, .m-tabs a, .desk-tabs button { flex: 1; padding: 3px 4px; border: 1px solid #3a4150; border-radius: 7px; background: #1c212b; color: #d7dbe3; font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
 .m-tabs button.on, .desk-tabs button.on { background: #f5c542; color: #1c212b; border-color: #f5c542; }
 .desk-tabs { margin-top: 8px; }
 .desk-book-line { display: flex; gap: 6px; margin: 6px 0; }
@@ -37,6 +37,7 @@
 .desk-book-line span { flex: 1; font-size: 12px; line-height: 1.4; }
 #desk-log, #desk-lines, #desk-memos, #desk-sessions { margin-top: 6px; }
 .group { margin: 14px 0 0; color: #9aa0a8; font-size: 12px; }
+.group a { color: #f5c542; }
 .switch-wrap { margin-top: 10px; }
 .switch-wrap span { display: block; color: #9aa0a8; font-size: 12px; }
 .switch { display: flex; margin-top: 4px; padding: 3px; border: 1px solid #3a4150; border-radius: 999px; background: #12151c; }

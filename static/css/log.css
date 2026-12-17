@@ -1,0 +1,21 @@
+body {
+    margin: 0;
+    background: #0f1218;
+    color: #e7eaf0;
+    font: 16px/1.45 sans-serif;
+}
+main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 16px 48px;
+}
+h1 { margin: 8px 0; font-size: 22px; }
+.log-nav a, .log-note { color: #9aa0a8; }
+.log-note { margin: 0 0 12px; font-size: 14px; }
+.log-count { margin: 0 0 12px; color: #f5c542; font-weight: 700; }
+.log-line {
+    margin: 0;
+    padding: 8px 0;
+    border-bottom: 1px solid #2a3140;
+    font-size: 15px;
+}
