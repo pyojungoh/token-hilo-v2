@@ -262,6 +262,7 @@ async function beginSession() {
         lastBet: null,
         sessionStartedAt: Date.now(),
         sessionPausedAt: 0,
+        stopAfterWin: false,
         books,
     });
     return true;
@@ -277,6 +278,7 @@ async function pauseSession() {
         betState: '일시정지',
         bettingNow: false,
         sessionPausedAt: held || (started ? Date.now() : 0),
+        stopAfterWin: false,
     });
 }
 
@@ -312,6 +314,7 @@ async function resetSession() {
         lastBet: null,
         sessionStartedAt: 0,
         sessionPausedAt: 0,
+        stopAfterWin: false,
         books,
     });
 }
@@ -820,7 +823,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         connect();
     }
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
-    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
+    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
 });
@@ -860,6 +863,7 @@ function pushDesk() {
         telegramMiss: true,
         telegramEmergency: true,
         deskActionId: 0,
+        stopAfterWin: false,
     }, (saved) => emitRaw('desk_set', {
         pickKey: saved.pickKey || 'daily_mix',
         betMode: saved.betMode === 'martin' ? 'martin' : 'fixed',
@@ -884,6 +888,7 @@ function pushDesk() {
         telegramMiss: saved.telegramMiss !== false,
         telegramEmergency: saved.telegramEmergency !== false,
         deskActionId: Math.max(deskActionId, Math.floor(Number(saved.deskActionId) || 0)),
+        stopAfterWin: !!saved.stopAfterWin,
     }));
 }
 
@@ -1011,6 +1016,12 @@ function applyDesk(data) {
                 else if (fresh && data.action === 'resume') await resumeSession();
                 else if (fresh && data.action === 'pause') await pauseSession();
                 else if (fresh && data.action === 'reset') await resetSession();
+                else if (fresh && data.action === 'winStop') {
+                    await chrome.storage.local.set({
+                        stopAfterWin: !!data.stopAfterWin,
+                        betState: data.stopAfterWin ? '맞으면 멈춤' : '진행',
+                    });
+                }
             } finally {
                 applyingDesk = false;
                 if ((!data.martinBooksSet || !data.sessionsSet || !data.telegramSet) && !uploadedBooks) {

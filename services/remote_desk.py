@@ -33,6 +33,7 @@ def _blank():
         'bookStart': 0,
         'running': False,
         'paused': False,
+        'stopAfterWin': False,
         'action': '',
         'actionId': 0,
         'betState': '',
@@ -233,10 +234,21 @@ def command(data):
                     _state['running'] = bool(data.get('running'))
                 if 'paused' in data:
                     _state['paused'] = bool(data.get('paused'))
+        if data.get('action') == 'winStop':
+            _state['stopAfterWin'] = bool(data.get('stopAfterWin'))
+        elif 'stopAfterWin' in data and 'deskActionId' in data:
+            sent = _whole(data.get('deskActionId'), 0, 10 ** 15)
+            if sent is not None and sent >= int(_state.get('actionId') or 0):
+                _state['stopAfterWin'] = bool(data.get('stopAfterWin'))
         action = data.get('action') if data.get('action') in _ACTIONS else ''
         if action:
             _state.update(_ACTIONS[action])
+            if action in ('begin', 'pause', 'reset'):
+                _state['stopAfterWin'] = False
             _state['action'] = action
+            _state['actionId'] = int(_state.get('actionId') or 0) + 1
+        elif data.get('action') == 'winStop':
+            _state['action'] = 'winStop'
             _state['actionId'] = int(_state.get('actionId') or 0) + 1
         _save()
         return dict(_state)

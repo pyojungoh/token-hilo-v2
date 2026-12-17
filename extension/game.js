@@ -152,6 +152,7 @@ const SAVED_KEYS = {
     stopTimerMin: 60,
     sessionStartedAt: 0,
     sessionPausedAt: 0,
+    stopAfterWin: false,
     martinCustom: false,
     martinPlan: [],
 };
@@ -188,7 +189,10 @@ async function settle(saved) {
     const streakN = Math.floor(Number(saved.streakStopN) || 0);
     let running = saved.running;
     let betState = saved.betState;
-    if (saved.streakStopOn && streakN > 0 && step >= streakN) {
+    if (win && saved.stopAfterWin) {
+        running = false;
+        betState = '맞춰서 멈춤';
+    } else if (saved.streakStopOn && streakN > 0 && step >= streakN) {
         running = false;
         betState = `${streakN}연패로 멈춤`;
         tell('emergency', `${streakN}연패라서 멈췄습니다.`);
@@ -221,6 +225,7 @@ async function settle(saved) {
         lastBet: next.lastBet,
         bettingNow: false,
         sessionPausedAt: running ? 0 : (Math.floor(Number(saved.sessionPausedAt) || 0) || (Math.floor(Number(saved.sessionStartedAt) || 0) ? Date.now() : 0)),
+        stopAfterWin: running ? !!saved.stopAfterWin : false,
     });
     if (!running) await callPage('clear', 0, '');
     logBet({
