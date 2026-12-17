@@ -287,7 +287,7 @@ def _colors(cols, comb):
 def pick_today(src_keys, src_rows, acts, now=None, since=None):
     """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
     day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
-    sig = (REPICK,) + tuple(src_keys)
+    sig = (REPICK,) + tuple(k for k in src_keys if not k.startswith('x_'))
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
         cached = _cache['picked']
         if cached and len(cached) > TOP_N:

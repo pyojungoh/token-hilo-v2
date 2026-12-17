@@ -5,6 +5,7 @@ from config import (
 )
 from services.prediction.agreement import agreement
 from services.prediction.analyzers import ANALYZERS, LABELS
+from services.prediction.cross_rules import KEYS as X_KEYS, LABELS as X_LABELS, cross_picks
 from services.prediction.daily_combo import DEFAULT_RULE, REGIME_DROP, combo_color, streak_masks, two_two, mix_pick, pick_today, rule_text
 from services.prediction.bet_record import bet_record
 from services.prediction.ensemble import analyzer_rates
@@ -248,6 +249,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             return 'BLACK'
         return None
 
+    x_rows, x_now = cross_picks(colored, (nxt or {}).get('gameID'))
     for r in colored:
         actual = r['actual']
         byname = {v['name']: v.get('color') for v in (r.get('votes') or [])}
@@ -296,7 +298,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         m6 = _major([c for c, ser in six if _ok50(ser, len(ser) - 1)])
         merge6_series.append(('O' if m6 == actual else 'X') if m6 else '')
         src_rows.append((enc(pred_c), enc(ls_c), enc(lr_c), enc(cold_c), enc(cold_all_c))
-                        + tuple(enc(byname.get(n)) for n in names))
+                        + tuple(enc(byname.get(n)) for n in names)
+                        + tuple(enc(c) for c in x_rows[len(src_rows)]))
         acts.append(enc(actual))
 
         for n in names:
@@ -364,13 +367,13 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     }
 
     # 오늘의 조합 6개 (하루 한 번, 최근 1000판 실제 베팅 기준 4연패+ 최소) + 그 6개 종합
-    src_keys = ['pred', 'leader_streak', 'leader_rate', 'cold', 'cold_all'] + list(names)
+    src_keys = ['pred', 'leader_streak', 'leader_rate', 'cold', 'cold_all'] + list(names) + X_KEYS
     src_label = {'pred': '예측', 'leader_streak': '1위연승', 'leader_rate': '1위승률',
-                 'cold': '꼴찌≤39', 'cold_all': '꼴찌전체'}
+                 'cold': '꼴찌≤39', 'cold_all': '꼴찌전체', **X_LABELS}
     since = (nxt or {}).get('gameID') or ((colored[-1].get('gameID') or 0) + 1 if colored else None)
     picked = pick_today(src_keys, src_rows, acts, since=since) if src_rows else []
     now_row = ((enc(pred_now), enc(ls_now), enc(lr_now), enc(cold_now), enc(cold_all_now))
-               + tuple(enc(bn_now.get(n)) for n in names))
+               + tuple(enc(bn_now.get(n)) for n in names) + tuple(enc(c) for c in x_now))
     daily_keys = []
     daily_series = {}
     daily_cols = {}
@@ -467,7 +470,12 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['merge6'] = merge6_series
     full.update(daily_series)
     full['daily_mix'] = mix
-    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix']
+    # 두 그래프 연동 기록용 분석기 3개
+    for xi, xk in enumerate(X_KEYS):
+        full[xk] = [('O' if row[xi] == r['actual'] else 'X') if row[xi] else '' for row, r in zip(x_rows, colored)]
+        current[xk] = x_now[xi]
+        labels[xk] = X_LABELS[xk]
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix'] + X_KEYS
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0

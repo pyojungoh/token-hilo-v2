@@ -61,7 +61,7 @@ _cache_lock = threading.Lock()
 def _lite(p):
     ox = p.get('ox_panels') or {}
     hist = ox.get('history') or {}
-    keep = [k for k in hist if k.startswith('daily')]
+    keep = [k for k in hist if k.startswith('daily') or k.startswith('x_')]
     lox = {k: ox[k] for k in keep if k in ox}
     lox['current'] = {k: (ox.get('current') or {}).get(k) for k in keep}
     lox['history'] = {k: hist[k] for k in keep}

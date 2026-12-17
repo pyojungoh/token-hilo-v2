@@ -16,7 +16,8 @@ function fitTopbar() {
     if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
 const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5', 'daily6'];
-const OX_KEYS = [...TOP_KEYS, 'daily_mix'];
+// 아래 박스: 오늘의 조합 + 종합 + 두 그래프 연동 기록용 3개
+const OX_KEYS = [...TOP_KEYS, 'daily_mix', 'x_cm', 'x_lm', 'x_pm'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
