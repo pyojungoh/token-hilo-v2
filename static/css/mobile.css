@@ -79,7 +79,7 @@
 .m-page .m-top-ox:empty { display: none; }
 
 /* 상단 고정바: 6종 픽 가로 한 줄 */
-.m-page .m-top-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 640px; margin: 6px auto 0; }
+.m-page .m-top-picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 640px; margin: 6px auto 0; }
 .m-page .m-tp { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
 .m-page .m-tp-l { font-size: 10px; color: #9aa0a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .m-page .m-tp-c { display: block; width: 100%; text-align: center; font-size: 14px; font-weight: 800; padding: 4px 0; border-radius: 7px; }

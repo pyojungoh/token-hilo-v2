@@ -14,7 +14,7 @@ from itertools import combinations
 KST = timezone(timedelta(hours=9))
 WINDOW = 1000
 MIN_BETS = 150       # 1000판 중 15% 이상 거는 조합만
-TOP_N = 6
+TOP_N = 5            # 오늘의 조합 개수 (6 → 5로 줄임)
 # 고르는 방식: 'long' = 1000판 최대 연패 짧은 순 / 'flow' = 최근 100판 흐름을 잘 탄 순
 # (flow: 최근 100판 최대 연패 짧은 것 → 최근 100판 승률 높은 것 → 1000판 최대 연패 짧은 것)
 MODE = 'flow'
@@ -269,6 +269,12 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
     sig = (REPICK,) + tuple(src_keys)
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
         cached = _cache['picked']
+        if cached and len(cached) > TOP_N:
+            # 개수를 줄였으면 순위 위쪽 것만 남긴다 (조합은 그대로)
+            head = dict(cached[0])
+            cached = [head] + cached[1:TOP_N]
+            _cache['picked'] = cached
+            _save_pick()
         if cached and cached[0].get('since_gid') is None and since:
             cached[0]['since_gid'] = since   # 예전에 저장된 것엔 시작 회차가 없어 지금으로 채운다
             _save_pick()

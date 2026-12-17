@@ -409,7 +409,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
     current['daily_mix'] = dec(mix_pick(cur6, mrule))
-    labels['daily_mix'] = f'오늘 6조합 종합 ({rule_text(mrule)} · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
+    labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):

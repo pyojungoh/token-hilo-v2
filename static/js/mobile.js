@@ -102,7 +102,7 @@ function renderTopPicks(state, stale) {
             : `<span class="m-tp-r ${r50 > 0.5 ? 'good' : 'bad'}">25판 ${Math.round(r50 * 100)}%</span>`;
         const pick = off ? 'OFF' : (stale ? 'WAIT' : cur[k]);
         return `<div class="m-tp${off ? ' is-off' : ''}"><span class="m-tp-l">${SHORT[k] || k}</span>${chip(pick)}${rate}${mx}${nowStreak(ox.history?.[k]?.cells)}${flowTag(ox.history?.[k]?.cells)}</div>`;
-    }).join('') + '<div class="m-tp-note">오늘의 조합 = 오늘 아침 기준 최근 1000판에서 4연패가 가장 적었던 6개 (매일 다시 고름) · 25판·연승연패 모두 쉼 빼고 건 판 기준</div>';
+    }).join('') + '<div class="m-tp-note">오늘의 조합 = 최근 1000판 최대 4연패 이하 중 최근 흐름을 잘 탄 5개 (분석기 바꿀 때마다 다시 고름) · 25판·연승연패 모두 쉼 빼고 건 판 기준</div>';
 }
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
