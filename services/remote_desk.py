@@ -55,6 +55,15 @@ def _blank():
         'martinPlan': [],
         'martinBooks': [],
         'martinBooksSet': False,
+        'sessions': [],
+        'sessionsSet': False,
+        'telegramToken': '',
+        'telegramChat': '',
+        'telegramGoal': True,
+        'telegramMiss': True,
+        'telegramEmergency': True,
+        'telegramSet': False,
+        'memos': [],
     }
 
 
@@ -112,6 +121,42 @@ def _plan(value):
     return plan
 
 
+def _sessions(value):
+    out = []
+    for item in value[-120:]:
+        if not isinstance(item, dict):
+            continue
+        date = str(item.get('date') or '')[:10]
+        if len(date) != 10 or date[4] != '-' or date[7] != '-':
+            continue
+        start = _whole(item.get('start'), 0, 1000000000) or 0
+        profit = _whole(item.get('profit'), -1000000000, 1000000000)
+        wagered = _whole(item.get('wagered'), 0, 1000000000) or 0
+        if profit is None:
+            continue
+        out.append({
+            'date': date,
+            'start': start,
+            'profit': profit,
+            'wagered': wagered,
+            'open': bool(item.get('open')),
+        })
+    return out
+
+
+def _memos(value):
+    out = []
+    for item in value[:5]:
+        if not isinstance(item, dict):
+            continue
+        out.append({
+            'title': str(item.get('title') or '쪽지')[:40],
+            'body': str(item.get('body') or '')[:200],
+            'at': str(item.get('at') or '')[:40],
+        })
+    return out
+
+
 def _books(value):
     out = []
     for item in value[:30]:
@@ -166,6 +211,19 @@ def command(data):
         if isinstance(data.get('martinBooks'), list):
             _state['martinBooks'] = _books(data.get('martinBooks'))
             _state['martinBooksSet'] = True
+        if isinstance(data.get('sessions'), list):
+            _state['sessions'] = _sessions(data.get('sessions'))
+            _state['sessionsSet'] = True
+        if 'telegramToken' in data:
+            _state['telegramToken'] = str(data.get('telegramToken') or '').strip()[:120]
+            _state['telegramSet'] = True
+        if 'telegramChat' in data:
+            _state['telegramChat'] = str(data.get('telegramChat') or '').strip()[:32]
+            _state['telegramSet'] = True
+        for key in ('telegramGoal', 'telegramMiss', 'telegramEmergency'):
+            if key in data:
+                _state[key] = bool(data.get(key))
+                _state['telegramSet'] = True
         if 'running' in data:
             _state['running'] = bool(data.get('running'))
         if 'paused' in data:
@@ -214,6 +272,8 @@ def report(data):
             n = _whole(data.get('tableMoney'), 0, 10 ** 15)
             if n is not None:
                 _state['tableMoney'] = n
+        if isinstance(data.get('memos'), list):
+            _state['memos'] = _memos(data.get('memos'))
         _state['computerAt'] = time.time()
         _save()
         return dict(_state)

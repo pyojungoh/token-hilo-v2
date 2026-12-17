@@ -53,6 +53,24 @@ class RemoteDeskTest(unittest.TestCase):
         self.assertEqual(kept['martinBooks'][0]['name'], '짧게')
         self.assertTrue(kept['stopTimerOn'])
 
+    def test_phone_keeps_sessions_and_telegram(self):
+        told = desk.command({
+            'sessions': [{'date': '2026-12-17', 'start': 10000, 'profit': -5000, 'wagered': 15000, 'open': True}],
+            'telegramToken': '123:abc',
+            'telegramChat': '42',
+            'telegramGoal': False,
+        })
+        self.assertTrue(told['sessionsSet'])
+        self.assertEqual(told['sessions'][0]['profit'], -5000)
+        self.assertEqual(told['telegramToken'], '123:abc')
+        self.assertFalse(told['telegramGoal'])
+        kept = desk.command({'betAmount': 10000})
+        self.assertEqual(kept['sessions'][0]['start'], 10000)
+        self.assertEqual(kept['telegramChat'], '42')
+        told = desk.report({'memos': [{'title': '쪽지', 'body': '안녕', 'at': ''}]})
+        self.assertEqual(told['memos'][0]['body'], '안녕')
+        self.assertEqual(told['telegramToken'], '123:abc')
+
     def test_report_does_not_start(self):
         desk.command({'action': 'pause'})
         told = desk.report({'betState': '배팅 중', 'sessionProfit': 5000, 'bettingNow': True, 'color': 'RED'})

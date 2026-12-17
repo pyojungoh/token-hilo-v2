@@ -66,8 +66,10 @@
             <nav class="desk-tabs">
                 <button type="button" data-desk-tab="setup" class="on">설정</button>
                 <button type="button" data-desk-tab="martin">마틴</button>
+                <button type="button" data-desk-tab="book">손익</button>
+                <button type="button" data-desk-tab="telegram">텔레그램</button>
             </nav>
-            <div id="desk-pane-setup">
+            <div data-desk-pane="setup">
             <label>어떤 칸을 받을지
                 <select id="desk-pick"></select>
             </label>
@@ -110,9 +112,13 @@
                     <button type="button" data-on="0" class="on">OFF</button>
                     <button type="button" data-on="1">ON</button>
                 </div>
+                </div>
+            <p class="group">기록</p>
+            <div id="desk-log">아직 없습니다.</div>
+            <p class="group">쪽지</p>
+            <div id="desk-memos">새 쪽지 없음</div>
             </div>
-            </div>
-            <div id="desk-pane-martin" hidden>
+            <div data-desk-pane="martin" hidden>
                 <div id="desk-martin-books"></div>
                 <label>이름
                     <input id="desk-martin-name" type="text" maxlength="20" autocomplete="off">
@@ -120,6 +126,27 @@
                 <button type="button" id="desk-martin-save">이 금액으로 저장</button>
                 <p id="desk-martin-help"></p>
                 <div id="desk-martin-plan"></div>
+            </div>
+            <div data-desk-pane="book" hidden>
+                <p id="desk-book-now">오늘 손익이 없습니다.</p>
+                <p id="desk-roll"></p>
+                <div id="desk-sessions"></div>
+                <p class="group">배팅 줄</p>
+                <div id="desk-lines">아직 없습니다.</div>
+            </div>
+            <div data-desk-pane="telegram" hidden>
+                <label>봇 암호
+                    <input id="desk-tg-token" type="password" autocomplete="off">
+                </label>
+                <label>대화 번호
+                    <input id="desk-tg-chat" type="text" autocomplete="off">
+                </label>
+                <div class="desk-row">
+                    <button type="button" id="desk-tg-goal">목표 달성</button>
+                    <button type="button" id="desk-tg-miss">목표 미달</button>
+                    <button type="button" id="desk-tg-alert">4연패</button>
+                </div>
+                <p class="m-back">일시정지, 이어하기, 초기화, 상태라고 보내면 컴퓨터가 그대로 움직입니다.</p>
             </div>
             <p class="m-back">게임이 켜진 컴퓨터가 이 말을 받아 배팅합니다.</p>
         </section>

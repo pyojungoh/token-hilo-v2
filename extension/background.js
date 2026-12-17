@@ -72,6 +72,15 @@ function onFrame(text) {
         applyDesk(msg[1]);
         return;
     }
+    if (msg[0] === 'bet_log_drop') {
+        const id = msg[1] && String(msg[1].id || '');
+        if (!id) return;
+        chrome.storage.local.get({ betLog: [] }, (saved) => {
+            const list = Array.isArray(saved.betLog) ? saved.betLog : [];
+            chrome.storage.local.set({ betLog: list.filter((row) => row && row.id !== id) });
+        });
+        return;
+    }
     if (msg[0] === 'snapshot' || msg[0] === 'results') {
         remember(msg[1] && msg[1].results);
         retryMs = 1000;
@@ -788,9 +797,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
         connect();
     }
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
-    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks'];
+    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
-    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.martinCustom || changes.martinPlan) pushReport();
+    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
 });
 
 let deskActionId = 0;
@@ -821,6 +830,12 @@ function pushDesk() {
         martinBookId: '',
         martinPlan: [],
         martinBooks: [],
+        books: [],
+        telegramToken: '',
+        telegramChat: '',
+        telegramGoal: true,
+        telegramMiss: true,
+        telegramEmergency: true,
     }, (saved) => emitRaw('desk_set', {
         pickKey: saved.pickKey || 'daily_mix',
         betMode: saved.betMode === 'martin' ? 'martin' : 'fixed',
@@ -838,7 +853,24 @@ function pushDesk() {
         martinBookId: String(saved.martinBookId || '').slice(0, 40),
         martinPlan: cleanPlan(saved.martinPlan),
         martinBooks: cleanBooks(saved.martinBooks),
+        sessions: cleanSessions(saved.books),
+        telegramToken: String(saved.telegramToken || '').trim().slice(0, 120),
+        telegramChat: String(saved.telegramChat || '').trim().slice(0, 32),
+        telegramGoal: saved.telegramGoal !== false,
+        telegramMiss: saved.telegramMiss !== false,
+        telegramEmergency: saved.telegramEmergency !== false,
     }));
+}
+
+function cleanSessions(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(-120).map((row) => ({
+        date: String((row && row.date) || '').slice(0, 10),
+        start: Math.max(0, Math.floor(Number(row && row.start) || 0)),
+        profit: Math.floor(Number(row && row.profit) || 0),
+        wagered: Math.max(0, Math.floor(Number(row && row.wagered) || 0)),
+        open: !!(row && row.open),
+    })).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
 }
 
 function cleanPlan(list) {
@@ -879,6 +911,7 @@ function pushReport() {
         martinPlan: [],
         tableMoney: null,
         sessionStartedAt: 0,
+        memos: [],
     }, (saved) => {
         const pick = saved.lastPick || {};
         const texts = betTexts(saved);
@@ -896,8 +929,18 @@ function pushReport() {
             nextBet: texts.nextBet,
             sessionStartedAt: Math.floor(Number(saved.sessionStartedAt) || 0),
             tableMoney: Number.isSafeInteger(money) && money >= 0 && saved.tableMoney !== null ? money : null,
+            memos: cleanMemos(saved.memos),
         });
     });
+}
+
+function cleanMemos(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 5).map((item) => ({
+        title: String((item && item.title) || '쪽지').slice(0, 40),
+        body: String((item && item.body) || '').slice(0, 200),
+        at: String((item && item.at) || '').slice(0, 40),
+    }));
 }
 
 function applyDesk(data) {
@@ -926,6 +969,14 @@ function applyDesk(data) {
         if (data.martinBookId !== undefined) patch.martinBookId = String(data.martinBookId || '').slice(0, 40);
         if (Array.isArray(data.martinPlan)) patch.martinPlan = cleanPlan(data.martinPlan);
         if (data.martinBooksSet && Array.isArray(data.martinBooks)) patch.martinBooks = cleanBooks(data.martinBooks);
+        if (data.sessionsSet && Array.isArray(data.sessions)) patch.books = cleanSessions(data.sessions);
+        if (data.telegramSet) {
+            patch.telegramToken = String(data.telegramToken || '').trim().slice(0, 120);
+            patch.telegramChat = String(data.telegramChat || '').trim().slice(0, 32);
+            patch.telegramGoal = data.telegramGoal !== false;
+            patch.telegramMiss = data.telegramMiss !== false;
+            patch.telegramEmergency = data.telegramEmergency !== false;
+        }
         if (fresh) patch.deskActionId = actionId;
         chrome.storage.local.set(patch, async () => {
             try {
@@ -935,7 +986,7 @@ function applyDesk(data) {
                 else if (fresh && data.action === 'reset') await resetSession();
             } finally {
                 applyingDesk = false;
-                if (!data.martinBooksSet && !uploadedBooks) {
+                if ((!data.martinBooksSet || !data.sessionsSet || !data.telegramSet) && !uploadedBooks) {
                     uploadedBooks = true;
                     pushDesk();
                 }

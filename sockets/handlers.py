@@ -37,7 +37,9 @@ def register(socketio, state):
 
     @socketio.on('bet_log_drop')
     def on_bet_log_drop(data=None):
-        bet_log.remove((data or {}).get('id'))
+        row_id = str((data or {}).get('id') or '')
+        bet_log.remove(row_id)
+        emit('bet_log_drop', {'id': row_id}, broadcast=True)
 
     @socketio.on('desk_report')
     def on_desk_report(data=None):

@@ -99,6 +99,36 @@ function fields() {
         stopTimerMin: Number.isFinite(mins) && mins >= 1 ? mins : 60,
         stopTimerOn: !!(timer && timer.querySelector('[data-on="1"]').classList.contains('on')),
         ...martinFields(),
+        ...keptRemote(),
+    };
+}
+
+function copySessions(list) {
+    return (Array.isArray(list) ? list : []).map((row) => ({
+        date: String(row.date || '').slice(0, 10),
+        start: Math.max(0, Math.floor(Number(row.start) || 0)),
+        profit: Math.floor(Number(row.profit) || 0),
+        wagered: Math.max(0, Math.floor(Number(row.wagered) || 0)),
+        open: !!row.open,
+    })).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
+}
+
+function keptRemote() {
+    const out = {};
+    if (desk && desk.sessionsSet) out.sessions = copySessions(desk.sessions);
+    if (desk && desk.telegramSet) Object.assign(out, telegramPayload());
+    return out;
+}
+
+function telegramPayload() {
+    const tokenEl = document.getElementById('desk-tg-token');
+    const chatEl = document.getElementById('desk-tg-chat');
+    return {
+        telegramToken: tokenEl ? tokenEl.value.trim() : '',
+        telegramChat: chatEl ? chatEl.value.trim() : '',
+        telegramGoal: !!(document.getElementById('desk-tg-goal') && document.getElementById('desk-tg-goal').classList.contains('on')),
+        telegramMiss: !!(document.getElementById('desk-tg-miss') && document.getElementById('desk-tg-miss').classList.contains('on')),
+        telegramEmergency: !!(document.getElementById('desk-tg-alert') && document.getElementById('desk-tg-alert').classList.contains('on')),
     };
 }
 
@@ -173,6 +203,133 @@ function paint(state) {
         timer.querySelector('[data-on="1"]').classList.toggle('on', on);
     }
     paintMartin(state);
+    paintSessions(state);
+    paintTelegram(state);
+    paintMemos(state);
+}
+
+function dayText(key) {
+    const parts = String(key || '').split('-');
+    if (parts.length !== 3) return key || '';
+    return `${Number(parts[1])}월 ${Number(parts[2])}일`;
+}
+
+function paintSessions(state) {
+    const now = document.getElementById('desk-book-now');
+    const roll = document.getElementById('desk-roll');
+    const box = document.getElementById('desk-sessions');
+    if (!box) return;
+    const sessions = copySessions(state.sessions);
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const todayRows = sessions.filter((row) => row.date === todayKey);
+    if (now) {
+        if (!todayRows.length) now.textContent = '오늘 손익이 없습니다.';
+        else {
+            const start = todayRows[0].start;
+            const profit = todayRows.reduce((sum, row) => sum + row.profit, 0);
+            now.textContent = `오늘은 ${won(start)}으로 시작해서 손익 ${won(profit)}입니다.`;
+        }
+    }
+    if (roll) {
+        const start = Math.floor(Number(state.bookStart) || 0);
+        const wagered = Math.floor(Number(state.sessionWagered) || 0);
+        const goal = start * 3;
+        if (start <= 0) roll.textContent = '시작 금액을 적으면 롤링이 나옵니다.';
+        else {
+            const left = Math.max(0, goal - wagered);
+            const pct = Math.min(100, Math.round((wagered / goal) * 100));
+            roll.textContent = left === 0 ? `롤링 ${pct}%. 환전할 수 있습니다.` : `롤링 ${pct}%. 환전까지 ${won(left)} 남았습니다.`;
+        }
+    }
+    box.textContent = '';
+    if (!sessions.length) {
+        box.textContent = '아직 손익이 없습니다.';
+        return;
+    }
+    sessions.map((row, index) => ({ row, index })).reverse().forEach(({ row, index }) => {
+        const line = document.createElement('p');
+        line.className = 'desk-book-line';
+        const text = document.createElement('span');
+        text.textContent = `${dayText(row.date)} ${won(row.start)}으로 시작, 손익 ${won(row.profit)}`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'drop';
+        del.textContent = '지우기';
+        del.addEventListener('click', () => {
+            send({ sessions: sessions.filter((_, i) => i !== index) });
+        });
+        line.append(text, del);
+        box.appendChild(line);
+    });
+}
+
+function paintTelegram(state) {
+    const tokenEl = document.getElementById('desk-tg-token');
+    const chatEl = document.getElementById('desk-tg-chat');
+    if (tokenEl && document.activeElement !== tokenEl) tokenEl.value = state.telegramToken || '';
+    if (chatEl && document.activeElement !== chatEl) chatEl.value = state.telegramChat || '';
+    const goal = document.getElementById('desk-tg-goal');
+    const miss = document.getElementById('desk-tg-miss');
+    const alert = document.getElementById('desk-tg-alert');
+    if (goal) goal.classList.toggle('on', state.telegramGoal !== false);
+    if (miss) miss.classList.toggle('on', state.telegramMiss !== false);
+    if (alert) alert.classList.toggle('on', state.telegramEmergency !== false);
+}
+
+function paintMemos(state) {
+    const box = document.getElementById('desk-memos');
+    if (!box) return;
+    const memos = Array.isArray(state.memos) ? state.memos : [];
+    box.textContent = '';
+    if (!memos.length) {
+        box.textContent = '새 쪽지 없음';
+        return;
+    }
+    memos.forEach((item) => {
+        const line = document.createElement('p');
+        line.className = 'desk-book-line';
+        const text = document.createElement('span');
+        text.textContent = `${item.title || '쪽지'}${item.at ? ` ${item.at}` : ''}\n${item.body || ''}`;
+        line.appendChild(text);
+        box.appendChild(line);
+    });
+}
+
+function paintLines(box, rows) {
+    if (!box) return;
+    box.textContent = '';
+    if (!rows.length) {
+        box.textContent = '아직 없습니다.';
+        return;
+    }
+    rows.forEach((row) => {
+        const line = document.createElement('p');
+        line.className = 'desk-book-line';
+        const text = document.createElement('span');
+        text.textContent = row.line || '';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'drop';
+        del.textContent = '지우기';
+        del.addEventListener('click', () => {
+            if (!socket || !row.id) return;
+            socket.emit('bet_log_drop', { id: row.id });
+            setTimeout(loadLines, 400);
+        });
+        line.append(text, del);
+        box.appendChild(line);
+    });
+}
+
+async function loadLines() {
+    try {
+        const res = await fetch('/api/bet-log', { cache: 'no-store' });
+        const data = await res.json();
+        const rows = Array.isArray(data.rows) ? data.rows : [];
+        paintLines(document.getElementById('desk-log'), rows.slice(0, 8));
+        paintLines(document.getElementById('desk-lines'), rows.slice(0, 40));
+    } catch (e) { /* 기록이 안 오면 다음 번에 다시 본다 */ }
 }
 
 function paintMartin(state) {
@@ -299,10 +456,26 @@ export function initDesk(ioSocket) {
         button.addEventListener('click', () => {
             const name = button.getAttribute('data-desk-tab');
             document.querySelectorAll('.desk-tabs button').forEach((item) => item.classList.toggle('on', item === button));
-            document.getElementById('desk-pane-setup').hidden = name !== 'setup';
-            document.getElementById('desk-pane-martin').hidden = name !== 'martin';
+            document.querySelectorAll('[data-desk-pane]').forEach((pane) => {
+                pane.hidden = pane.getAttribute('data-desk-pane') !== name;
+            });
         });
     });
+    const tokenEl = document.getElementById('desk-tg-token');
+    const chatEl = document.getElementById('desk-tg-chat');
+    const sendTelegram = () => send(telegramPayload());
+    if (tokenEl) tokenEl.addEventListener('change', sendTelegram);
+    if (chatEl) chatEl.addEventListener('change', sendTelegram);
+    [['desk-tg-goal', 'telegramGoal'], ['desk-tg-miss', 'telegramMiss'], ['desk-tg-alert', 'telegramEmergency']].forEach(([id, key]) => {
+        const button = document.getElementById(id);
+        if (!button) return;
+        button.addEventListener('click', () => {
+            button.classList.toggle('on');
+            send(telegramPayload());
+        });
+    });
+    loadLines();
+    setInterval(loadLines, 5000);
     document.getElementById('desk-martin-save').addEventListener('click', () => {
         if (!desk) return;
         const plan = readNumbers(document.getElementById('desk-martin-plan')) || [];
