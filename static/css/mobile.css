@@ -114,8 +114,7 @@
 }
 .m-mix-mini { display: none; flex: 0 0 auto; margin-left: 6px; }
 .m-mix-mini .m-tp-c { font-size: 12px; padding: 1px 8px; }
-body.m-top-collapsed .m-top-picks,
-body.m-top-collapsed .m-last15 { display: none !important; }
+body.m-top-collapsed .m-top-picks { display: none !important; }
 body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #9aa3b5; }
 /* 높이는 내용대로 (접었을 때 줄어들게). 본문 여백은 JS 가 실제 높이로 맞춘다 */
 .m-page .topbar { min-height: 0 !important; height: auto !important; }
