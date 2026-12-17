@@ -15,11 +15,15 @@ KST = timezone(timedelta(hours=9))
 WINDOW = 1000
 MIN_BETS = 150       # 1000판 중 15% 이상 거는 조합만
 TOP_N = 6
+# 고르는 방식: 'long' = 1000판 최대 연패 짧은 순 / 'flow' = 최근 100판 흐름을 잘 탄 순
+# (flow: 최근 100판 최대 연패 짧은 것 → 최근 100판 승률 높은 것 → 1000판 최대 연패 짧은 것)
+MODE = 'flow'
+FLOW_MIN_RECENT = 12   # flow 모드: 최근 100판에 12판 이상 건 조합만
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
 RECENT = 100        # 종합 5연패 검사는 최근 100판
 MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-17 15:09'
+REPICK = '2026-12-17 16:12 (흐름 잘 타는 후보)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -84,20 +88,34 @@ def _search(cols, acts):
         for comb in combinations(range(k), r):
             cs = [cols[i] for i in comb]
             bets = []
+            recent = []
+            cut = len(acts) - RECENT
             if r == 2:
                 a, b = cs
-                for x, y, t in zip(a, b, acts):
+                for i, (x, y, t) in enumerate(zip(a, b, acts)):
                     if x and x == y:
                         bets.append(x == t)
+                        if i >= cut:
+                            recent.append(x == t)
             else:
                 a, b, c = cs
-                for x, y, z, t in zip(a, b, c, acts):
+                for i, (x, y, z, t) in enumerate(zip(a, b, c, acts)):
                     if x and x == y == z:
                         bets.append(x == t)
+                        if i >= cut:
+                            recent.append(x == t)
             n, l4, mx = _bet_stats(bets)
             if n < MIN_BETS:
                 continue
-            scored.append(((mx, l4 * 100.0 / n, -n), comb, n, l4, mx, sum(bets)))
+            if MODE == 'flow':
+                rn, _rl4, rmx = _bet_stats(recent)
+                if rn < FLOW_MIN_RECENT:
+                    continue
+                rrate = round(sum(recent) / rn, 2)
+                key = (rmx, -rrate, mx, l4 * 100.0 / n, -n)
+            else:
+                key = (mx, l4 * 100.0 / n, -n)
+            scored.append((key, comb, n, l4, mx, sum(bets)))
     scored.sort(key=lambda s: s[0])
     # 이름만 다르고 거는 판·색이 완전히 같은 조합(예: 모양 교집합 = 색 모양 ∩ 정꺽 모양)은 하나만 남긴다
     out, seen = [], set()
@@ -269,8 +287,11 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
         swapped = True
     picked = []
     for _key, comb, n, l4, mx, wins, _cols in top6:
+        rb = [v == t for v, t in zip(_cols[-RECENT:], ac[-RECENT:]) if v]
+        rn, _rl4, rmx = _bet_stats(rb)
         picked.append({'sources': [src_keys[i] for i in comb], 'idx': list(comb),
-                       'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins})
+                       'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins,
+                       'recent_bets': rn, 'recent_wins': sum(rb), 'recent_max': rmx})
     if picked:
         picked[0]['since_gid'] = since   # 이 회차부터는 화면에 떴던 픽으로 채점, 그 전은 이 6개로 다시 계산한 과거
         picked[0]['mix_rule'] = rule

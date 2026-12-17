@@ -386,7 +386,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         lab = ' + '.join(src_label.get(s) or LABELS.get(s, s) for s in pk['sources'])
         labels[key] = f'오늘{j + 1} · {lab}'
         daily_meta.append({'key': key, 'label': lab, 'bets': pk['bets'], 'wins': pk['wins'],
-                           'ge4': pk['ge4'], 'max_lose': pk['max_lose']})
+                           'ge4': pk['ge4'], 'max_lose': pk['max_lose'],
+                           'recent_bets': pk.get('recent_bets'), 'recent_wins': pk.get('recent_wins'),
+                           'recent_max': pk.get('recent_max')})
     def _mix6(cols):
         """6조합 다수결. 단, 픽이 3개만 나왔는데 2:1로 갈리면 쉼. 동점도 쉼."""
         got = [c for c in cols if c in ('RED', 'BLACK')]
