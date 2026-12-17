@@ -11,9 +11,12 @@ h1 { margin: 0 0 8px; font-size: 16px; }
 label { display: block; margin-top: 12px; color: #9aa; font-size: 12px; }
 select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; background: #222; color: #eee; border: 1px solid #444; border-radius: 8px; }
 .run-row { display: flex; gap: 8px; margin-top: 14px; }
-#run, #reset { flex: 1; padding: 12px; border: 0; border-radius: 10px; font: 700 16px/1 sans-serif; cursor: pointer; }
+#run, #reset, #win-stop { flex: 1; padding: 12px; border: 0; border-radius: 10px; font: 700 15px/1.2 sans-serif; cursor: pointer; }
 #run { background: #2e7d32; color: #fff; }
 #run.on { background: #c62828; }
+#win-stop { background: #5c4308; color: #ffe082; }
+#win-stop.on { background: #f5c542; color: #1c212b; }
+#win-stop[hidden] { display: none; }
 #reset { background: #333; color: #eee; }
 #bet-state { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
 .group { margin: 16px 0 0; font-size: 12px; color: #9aa; }

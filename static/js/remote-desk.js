@@ -192,7 +192,13 @@ function paint(state) {
         ? `<span class="win">이기면 <b>${m[1]}</b></span><span class="lose">지면 <b>${m[2]}</b></span>`
         : String(coming);
     const run = document.getElementById('desk-run');
-    run.textContent = state.running ? '일시정지' : state.paused ? '이어하기' : '시작';
+    const martinRun = !!(state.running && state.betMode === 'martin');
+    run.textContent = state.running ? (martinRun ? '지금 멈춤' : '일시정지') : state.paused ? '이어하기' : '시작';
+    const winStop = document.getElementById('desk-win-stop');
+    if (winStop) {
+        winStop.hidden = !martinRun;
+        winStop.classList.toggle('on', !!state.stopAfterWin);
+    }
     const streakOn = !!state.streakStopOn;
     const streakBox = document.getElementById('desk-streak-on');
     streakBox.querySelector('[data-on="0"]').classList.toggle('on', !streakOn);
@@ -460,6 +466,7 @@ export function initDesk(ioSocket) {
             const held = Math.floor(Number(desk.sessionPausedAt) || 0);
             if (action === 'pause') {
                 desk.sessionPausedAt = held || (started ? Date.now() : 0);
+                desk.stopAfterWin = false;
                 desk.running = false;
                 desk.paused = true;
             } else if (action === 'resume') {
@@ -472,15 +479,34 @@ export function initDesk(ioSocket) {
             } else {
                 desk.sessionStartedAt = Date.now();
                 desk.sessionPausedAt = 0;
+                desk.stopAfterWin = false;
                 desk.running = true;
                 desk.paused = false;
             }
         }
-        if (run) run.textContent = action === 'pause' ? '이어하기' : '일시정지';
+        if (run) {
+            const martinRun = !!(desk && desk.running && desk.betMode === 'martin');
+            run.textContent = action === 'pause' ? '이어하기' : (martinRun ? '지금 멈춤' : '일시정지');
+        }
+        const winStop = document.getElementById('desk-win-stop');
+        if (winStop && desk) {
+            winStop.hidden = !(desk.running && desk.betMode === 'martin');
+            winStop.classList.toggle('on', !!desk.stopAfterWin);
+        }
         const elapsed = document.getElementById('desk-elapsed');
         if (elapsed && desk) elapsed.textContent = clockText(desk.sessionStartedAt, desk.sessionPausedAt);
         send({ action });
     });
+    const winStopBtn = document.getElementById('desk-win-stop');
+    if (winStopBtn) {
+        winStopBtn.addEventListener('click', () => {
+            if (!desk || !desk.running || desk.betMode !== 'martin') return;
+            const next = !desk.stopAfterWin;
+            desk.stopAfterWin = next;
+            winStopBtn.classList.toggle('on', next);
+            send({ action: 'winStop', stopAfterWin: next });
+        });
+    }
     document.getElementById('desk-reset').addEventListener('click', () => send({ action: 'reset' }));
     document.getElementById('desk-streak-on').addEventListener('click', (event) => {
         const button = event.target.closest('[data-on]');

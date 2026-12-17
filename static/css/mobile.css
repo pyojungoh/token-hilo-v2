@@ -44,6 +44,9 @@
 .switch button.on[data-on="0"] { background: #5c6370; color: #fff; }
 .switch button.on[data-on="1"] { background: #2e7d32; color: #fff; }
 #desk-run { background: #2e7d32; color: #fff; }
+#desk-win-stop { background: #5c4308; color: #ffe082; }
+#desk-win-stop.on { background: #f5c542; color: #1c212b; }
+#desk-win-stop[hidden] { display: none; }
 .desk-color { margin: 8px 0 0; font-size: 28px; font-weight: 800; }
 .desk-color.red { color: #ff8a80; }
 .desk-color.black { color: #f5f5f5; }

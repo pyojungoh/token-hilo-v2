@@ -42,6 +42,7 @@ const DEFAULTS = {
     stopTimerMin: 60,
     sessionStartedAt: 0,
     sessionPausedAt: 0,
+    stopAfterWin: false,
     tableMoney: null,
     lastBet: null,
     martinCustom: false,
@@ -223,8 +224,14 @@ function showSettings(saved) {
     helpEl.textContent = mode === 'martin'
         ? '지면 금액을 두 배로 올립니다. 이기면 처음 금액으로 돌아옵니다.'
         : '매번 같은 금액을 씁니다.';
-    runEl.textContent = saved.running ? '일시정지' : saved.paused ? '이어하기' : '시작';
+    const martinRun = !!(saved.running && saved.betMode === 'martin');
+    runEl.textContent = saved.running ? (martinRun ? '지금 멈춤' : '일시정지') : saved.paused ? '이어하기' : '시작';
     runEl.classList.toggle('on', !!saved.running);
+    const winStopEl = document.getElementById('win-stop');
+    if (winStopEl) {
+        winStopEl.hidden = !martinRun;
+        winStopEl.classList.toggle('on', !!saved.stopAfterWin);
+    }
     const pair = betPair(saved);
     document.getElementById('now-amount').textContent = pair.now;
     document.getElementById('next-amount').textContent = pair.next;
@@ -325,6 +332,7 @@ runEl.addEventListener('click', () => {
                 betState: '일시정지',
                 bettingNow: false,
                 sessionPausedAt: held || (started ? Date.now() : 0),
+                stopAfterWin: false,
             });
             return;
         }
@@ -356,9 +364,21 @@ runEl.addEventListener('click', () => {
             lastBet: null,
             sessionStartedAt: Date.now(),
             sessionPausedAt: 0,
+            stopAfterWin: false,
             paused: false,
             bookStart: start,
             books,
+        });
+    });
+});
+
+document.getElementById('win-stop').addEventListener('click', () => {
+    chrome.storage.local.get({ stopAfterWin: false, running: false, betMode: 'fixed' }, (saved) => {
+        if (!saved.running || saved.betMode !== 'martin') return;
+        const next = !saved.stopAfterWin;
+        chrome.storage.local.set({
+            stopAfterWin: next,
+            betState: next ? '맞으면 멈춤' : '진행',
         });
     });
 });
@@ -379,6 +399,7 @@ document.getElementById('reset').addEventListener('click', () => {
             lastBet: null,
             sessionStartedAt: 0,
             sessionPausedAt: 0,
+            stopAfterWin: false,
             books,
         });
     });
