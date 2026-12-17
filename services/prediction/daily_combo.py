@@ -161,6 +161,8 @@ def mix_pick(colors, rule=None):
     rule = rule or DEFAULT_RULE
     r = sum(1 for v in colors if v == 1)
     b = sum(1 for v in colors if v == -1)
+    if len(colors) >= 5 and (r == len(colors) or b == len(colors)):
+        return 0   # 고정 규칙: 5개가 전부 같은 색이면 쉼
     if rule.get('skip21') and r + b == 3 and r and b:
         return 0
     if r == b:
@@ -174,7 +176,7 @@ def mix_pick(colors, rule=None):
 def rule_text(rule):
     rule = rule or DEFAULT_RULE
     if rule == DEFAULT_RULE:
-        return '다수결 · 3개 중 2:1·동점이면 쉼'
+        return '다수결 · 3개 중 2:1·동점·5개 모두 같으면 쉼'
     parts = []
     if rule['same'] > 1:
         parts.append(f"같은 색 {rule['same']}개 이상")
@@ -184,6 +186,7 @@ def rule_text(rule):
         parts.append(f"{rule['diff']}개 이상 차이")
     if rule.get('skip21'):
         parts.append('3개 중 2:1이면 쉼')
+    parts.append('5개 모두 같으면 쉼')
     return ' · '.join(parts) or '다수결'
 
 
