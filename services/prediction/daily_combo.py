@@ -18,12 +18,13 @@ TOP_N = 6
 # 고르는 방식: 'long' = 1000판 최대 연패 짧은 순 / 'flow' = 최근 100판 흐름을 잘 탄 순
 # (flow: 최근 100판 최대 연패 짧은 것 → 최근 100판 승률 높은 것 → 1000판 최대 연패 짧은 것)
 MODE = 'flow'
+MAX_LOSE_OK = 4        # 고정: 각 조합은 1000판 동안 최대 4연패 이하만 (어느 방식이든)
 FLOW_MIN_RECENT = 12   # flow 모드: 최근 100판에 12판 이상 건 조합만
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
 RECENT = 100        # 종합 5연패 검사는 최근 100판
 MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-17 16:12 (흐름 잘 타는 후보)'
+REPICK = '2026-12-17 16:17 (흐름 + 4연패 이하 고정)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -105,7 +106,7 @@ def _search(cols, acts):
                         if i >= cut:
                             recent.append(x == t)
             n, l4, mx = _bet_stats(bets)
-            if n < MIN_BETS:
+            if n < MIN_BETS or mx > MAX_LOSE_OK:
                 continue
             if MODE == 'flow':
                 rn, _rl4, rmx = _bet_stats(recent)
