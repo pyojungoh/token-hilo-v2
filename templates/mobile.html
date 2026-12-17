@@ -63,6 +63,11 @@
             <p id="desk-book">오늘 손익이 없습니다.</p>
             <p id="desk-color" class="desk-color">쉼</p>
             <p id="desk-next" class="desk-next">-</p>
+            <nav class="desk-tabs">
+                <button type="button" data-desk-tab="setup" class="on">설정</button>
+                <button type="button" data-desk-tab="martin">마틴</button>
+            </nav>
+            <div id="desk-pane-setup">
             <label>어떤 칸을 받을지
                 <select id="desk-pick"></select>
             </label>
@@ -95,6 +100,26 @@
                     <button type="button" data-on="0" class="on">OFF</button>
                     <button type="button" data-on="1">ON</button>
                 </div>
+            </div>
+            <label>몇 분 후 멈춤
+                <input id="desk-min" type="number" min="1" step="1">
+            </label>
+            <div class="switch-wrap">
+                <span>시간 멈춤</span>
+                <div class="switch" id="desk-timer">
+                    <button type="button" data-on="0" class="on">OFF</button>
+                    <button type="button" data-on="1">ON</button>
+                </div>
+            </div>
+            </div>
+            <div id="desk-pane-martin" hidden>
+                <div id="desk-martin-books"></div>
+                <label>이름
+                    <input id="desk-martin-name" type="text" maxlength="20" autocomplete="off">
+                </label>
+                <button type="button" id="desk-martin-save">이 금액으로 저장</button>
+                <p id="desk-martin-help"></p>
+                <div id="desk-martin-plan"></div>
             </div>
             <p class="m-back">게임이 켜진 컴퓨터가 이 말을 받아 배팅합니다.</p>
         </section>

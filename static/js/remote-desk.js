@@ -41,9 +41,52 @@ function nextAmount(state) {
     return Number.isSafeInteger(amount) ? amount : null;
 }
 
+function readNumbers(box) {
+    if (!box) return null;
+    const inputs = [...box.querySelectorAll('input')];
+    if (!inputs.length) return null;
+    return inputs.map((input) => {
+        const n = Math.floor(Number(input.value));
+        return Number.isFinite(n) && n >= 5000 ? n : 0;
+    });
+}
+
+function copyBooks(list) {
+    return (Array.isArray(list) ? list : []).map((book) => ({
+        id: book.id,
+        name: book.name,
+        plan: Array.isArray(book.plan) ? book.plan.slice(0, 10) : [],
+    }));
+}
+
+function martinFields() {
+    const typed = readNumbers(document.getElementById('desk-martin-plan'));
+    const state = desk || {};
+    const plan = typed || (Array.isArray(state.martinPlan) ? state.martinPlan.slice(0, 10) : []);
+    const books = copyBooks(state.martinBooks);
+    const plain = document.querySelector('#desk-martin-books [data-plain].on');
+    const picked = document.querySelector('#desk-martin-books [data-book].on');
+    let custom = !!state.martinCustom;
+    let bookId = String(state.martinBookId || '');
+    if (plain) {
+        custom = false;
+        bookId = '';
+    } else if (picked) {
+        custom = true;
+        bookId = picked.getAttribute('data-book') || '';
+    }
+    if (custom && bookId) {
+        const book = books.find((item) => item.id === bookId);
+        if (book) book.plan = plan.slice();
+    }
+    return { martinCustom: custom, martinBookId: bookId, martinPlan: plan, martinBooks: books };
+}
+
 function fields() {
     const amount = Math.floor(Number(document.getElementById('desk-amount').value));
     const streak = Math.floor(Number(document.getElementById('desk-streak').value));
+    const mins = Math.floor(Number(document.getElementById('desk-min').value));
+    const timer = document.getElementById('desk-timer');
     return {
         pickKey: document.getElementById('desk-pick').value,
         bookStart: Math.max(0, Math.floor(Number(document.getElementById('desk-start').value) || 0)),
@@ -53,11 +96,14 @@ function fields() {
         stopLose: Math.max(0, Math.floor(Number(document.getElementById('desk-lose').value) || 0)),
         streakStopN: Number.isFinite(streak) && streak >= 1 ? streak : 4,
         streakStopOn: document.getElementById('desk-streak-on').querySelector('[data-on="1"]').classList.contains('on'),
+        stopTimerMin: Number.isFinite(mins) && mins >= 1 ? mins : 60,
+        stopTimerOn: !!(timer && timer.querySelector('[data-on="1"]').classList.contains('on')),
+        ...martinFields(),
     };
 }
 
 function send(extra) {
-    if (!socket) return;
+    if (!socket || !desk) return;
     socket.emit('desk_set', { ...fields(), ...extra });
 }
 
@@ -119,6 +165,97 @@ function paint(state) {
     write('desk-win', state.stopWin || 0);
     write('desk-lose', state.stopLose || 0);
     write('desk-streak', state.streakStopN || 4);
+    write('desk-min', state.stopTimerMin || 60);
+    const timer = document.getElementById('desk-timer');
+    if (timer) {
+        const on = !!state.stopTimerOn;
+        timer.querySelector('[data-on="0"]').classList.toggle('on', !on);
+        timer.querySelector('[data-on="1"]').classList.toggle('on', on);
+    }
+    paintMartin(state);
+}
+
+function paintMartin(state) {
+    const list = document.getElementById('desk-martin-books');
+    const help = document.getElementById('desk-martin-help');
+    const box = document.getElementById('desk-martin-plan');
+    if (!list || !help || !box) return;
+    const books = copyBooks(state.martinBooks);
+    const custom = !!state.martinCustom;
+    const current = custom ? String(state.martinBookId || '') : '';
+    const using = books.find((book) => book.id === current);
+    if (!custom) help.textContent = '일반이 켜져 있습니다. 지면 두 배가 됩니다.';
+    else if (using) help.textContent = `${using.name}을 씁니다. 칸이 끝나면 멈춥니다.`;
+    else help.textContent = '이 금액은 아직 이름이 없습니다. 저장하면 남습니다.';
+    list.textContent = '';
+    const plainLine = document.createElement('p');
+    plainLine.className = 'desk-book-line';
+    const plain = document.createElement('button');
+    plain.type = 'button';
+    plain.dataset.plain = '1';
+    plain.textContent = '일반';
+    if (!custom) plain.className = 'on';
+    plain.addEventListener('click', () => {
+        list.querySelectorAll('button').forEach((item) => item.classList.remove('on'));
+        plain.className = 'on';
+        send({ martinCustom: false, martinBookId: '' });
+    });
+    plainLine.appendChild(plain);
+    list.appendChild(plainLine);
+    books.forEach((book) => {
+        const line = document.createElement('p');
+        line.className = 'desk-book-line';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.dataset.book = book.id;
+        open.textContent = book.name;
+        if (book.id === current) open.className = 'on';
+        open.addEventListener('click', () => {
+            list.querySelectorAll('button').forEach((item) => item.classList.remove('on'));
+            open.className = 'on';
+            const planBox = document.getElementById('desk-martin-plan');
+            [...planBox.querySelectorAll('input')].forEach((input, index) => {
+                const n = Math.floor(Number(book.plan[index]));
+                input.value = n >= 5000 ? String(n) : '';
+            });
+            send({ martinCustom: true, martinBookId: book.id, martinPlan: book.plan });
+        });
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'drop';
+        del.textContent = '지우기';
+        del.addEventListener('click', () => {
+            const left = books.filter((item) => item.id !== book.id);
+            const patch = { martinBooks: left };
+            if (current === book.id) {
+                patch.martinCustom = false;
+                patch.martinBookId = '';
+            }
+            send(patch);
+        });
+        line.append(open, del);
+        list.appendChild(line);
+    });
+    if (box.childElementCount !== 10) {
+        box.textContent = '';
+        for (let i = 0; i < 10; i += 1) {
+            const label = document.createElement('label');
+            label.append(document.createTextNode(i === 0 ? '처음' : `${i}번 졌을 때`));
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = '5000';
+            input.step = '1000';
+            input.addEventListener('change', () => send({}));
+            label.appendChild(input);
+            box.appendChild(label);
+        }
+    }
+    const plan = Array.isArray(state.martinPlan) ? state.martinPlan : [];
+    [...box.querySelectorAll('input')].forEach((input, index) => {
+        if (document.activeElement === input) return;
+        const n = Math.floor(Number(plan[index]));
+        input.value = Number.isFinite(n) && n >= 5000 ? String(n) : '';
+    });
 }
 
 setInterval(() => {
@@ -152,13 +289,52 @@ export function initDesk(ioSocket) {
         document.querySelectorAll('#desk-streak-on [data-on]').forEach((item) => item.classList.toggle('on', item === button));
         send({});
     });
+    document.getElementById('desk-timer').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-on]');
+        if (!button) return;
+        document.querySelectorAll('#desk-timer [data-on]').forEach((item) => item.classList.toggle('on', item === button));
+        send({});
+    });
+    document.querySelectorAll('.desk-tabs button').forEach((button) => {
+        button.addEventListener('click', () => {
+            const name = button.getAttribute('data-desk-tab');
+            document.querySelectorAll('.desk-tabs button').forEach((item) => item.classList.toggle('on', item === button));
+            document.getElementById('desk-pane-setup').hidden = name !== 'setup';
+            document.getElementById('desk-pane-martin').hidden = name !== 'martin';
+        });
+    });
+    document.getElementById('desk-martin-save').addEventListener('click', () => {
+        if (!desk) return;
+        const plan = readNumbers(document.getElementById('desk-martin-plan')) || [];
+        const help = document.getElementById('desk-martin-help');
+        if (!plan.some((n) => n >= 5000)) {
+            if (help) help.textContent = '금액을 먼저 적으세요.';
+            return;
+        }
+        const nameEl = document.getElementById('desk-martin-name');
+        const typed = nameEl ? nameEl.value.trim().slice(0, 20) : '';
+        const books = copyBooks(desk.martinBooks);
+        const name = typed || `마틴 ${books.length + 1}`;
+        let book = books.find((item) => item.name === name);
+        if (book) book.plan = plan;
+        else book = { id: `m-${Date.now()}`, name, plan };
+        const kept = books.filter((item) => item.id !== book.id);
+        kept.push(book);
+        if (nameEl) nameEl.value = '';
+        send({
+            martinCustom: true,
+            martinBookId: book.id,
+            martinPlan: plan,
+            martinBooks: kept.slice(-30),
+        });
+    });
     document.querySelectorAll('[data-desk-mode]').forEach((button) => {
         button.addEventListener('click', () => {
             document.querySelectorAll('[data-desk-mode]').forEach((item) => item.classList.toggle('on', item === button));
             send({});
         });
     });
-    ['desk-pick', 'desk-start', 'desk-amount', 'desk-win', 'desk-lose', 'desk-streak'].forEach((id) => {
+    ['desk-pick', 'desk-start', 'desk-amount', 'desk-win', 'desk-lose', 'desk-streak', 'desk-min'].forEach((id) => {
         document.getElementById(id).addEventListener('change', () => send({}));
     });
 }

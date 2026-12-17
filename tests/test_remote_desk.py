@@ -33,6 +33,26 @@ class RemoteDeskTest(unittest.TestCase):
         kept = desk.command({'betAmount': 1})
         self.assertEqual(kept['betAmount'], 10000)
 
+    def test_phone_saves_timer_and_named_martin(self):
+        told = desk.command({
+            'stopTimerOn': True,
+            'stopTimerMin': 15,
+            'martinCustom': True,
+            'martinBookId': 'm-1',
+            'martinPlan': [5000, 10000],
+            'martinBooks': [{'id': 'm-1', 'name': '짧게', 'plan': [5000, 10000, 1]}],
+        })
+        self.assertTrue(told['stopTimerOn'])
+        self.assertEqual(told['stopTimerMin'], 15)
+        self.assertTrue(told['martinBooksSet'])
+        self.assertEqual(told['martinBooks'][0]['name'], '짧게')
+        self.assertEqual(told['martinBooks'][0]['plan'][0], 5000)
+        self.assertEqual(told['martinBooks'][0]['plan'][2], 0)
+        self.assertEqual(len(told['martinBooks'][0]['plan']), 10)
+        kept = desk.command({'betAmount': 10000})
+        self.assertEqual(kept['martinBooks'][0]['name'], '짧게')
+        self.assertTrue(kept['stopTimerOn'])
+
     def test_report_does_not_start(self):
         desk.command({'action': 'pause'})
         told = desk.report({'betState': '배팅 중', 'sessionProfit': 5000, 'bettingNow': True, 'color': 'RED'})

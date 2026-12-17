@@ -17,9 +17,16 @@
 .m-page .oxp-label { font-size: 12px; line-height: 1.5; }
 .m-page .m-back { text-align: center; font-size: 12px; margin: 4px 0 0; }
 .m-page .m-back a { color: #9aa0a8; }
-.m-tabs { display: flex; gap: 6px; }
-.m-tabs button { flex: 1; padding: 10px; border: 1px solid #3a4150; border-radius: 10px; background: #1c212b; color: #d7dbe3; font-weight: 700; }
-.m-tabs button.on { background: #f5c542; color: #1c212b; border-color: #f5c542; }
+.m-tabs, .desk-tabs { display: flex; gap: 4px; }
+.m-tabs button, .desk-tabs button { flex: 1; padding: 3px 4px; border: 1px solid #3a4150; border-radius: 7px; background: #1c212b; color: #d7dbe3; font-size: 11px; font-weight: 600; line-height: 1.2; }
+.m-tabs button.on, .desk-tabs button.on { background: #f5c542; color: #1c212b; border-color: #f5c542; }
+.desk-tabs { margin-top: 8px; }
+.desk-book-line { display: flex; gap: 6px; margin: 6px 0; }
+.desk-book-line button { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid #3a4150; background: #1c212b; color: #eee; }
+.desk-book-line button.on { border-color: #f5c542; color: #f5c542; }
+.desk-book-line button.drop { flex: 0 0 auto; }
+#desk-martin-save { width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; font-weight: 700; }
+#desk-martin-help { margin: 8px 0 0; color: #ccc; font-size: 13px; }
 #m-desk label { display: block; margin-top: 10px; color: #9aa0a8; font-size: 12px; }
 #m-desk input, #m-desk select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border-radius: 8px; border: 1px solid #3a4150; background: #12151c; color: #eee; }
 .desk-row { display: flex; gap: 6px; margin-top: 10px; }

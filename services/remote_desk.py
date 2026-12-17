@@ -48,6 +48,13 @@ def _blank():
         'nextBet': '',
         'sessionStartedAt': 0,
         'tableMoney': None,
+        'stopTimerOn': False,
+        'stopTimerMin': 60,
+        'martinCustom': False,
+        'martinBookId': '',
+        'martinPlan': [],
+        'martinBooks': [],
+        'martinBooksSet': False,
     }
 
 
@@ -96,6 +103,29 @@ def _whole(value, low, high):
     return n
 
 
+def _plan(value):
+    raw = value if isinstance(value, list) else []
+    plan = []
+    for i in range(10):
+        n = _whole(raw[i], 0, 50000000) if i < len(raw) else 0
+        plan.append(n if n and n >= 5000 else 0)
+    return plan
+
+
+def _books(value):
+    out = []
+    for item in value[:30]:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get('name') or '').strip()[:20]
+        bid = str(item.get('id') or '').strip()[:40]
+        token = bid.replace('-', '').replace('_', '')
+        if not name or not bid or not token.isalnum():
+            continue
+        out.append({'id': bid, 'name': name, 'plan': _plan(item.get('plan'))})
+    return out
+
+
 def command(data):
     """폰이나 컴퓨터 메뉴가 바꾼 설정. action 이 있으면 한 번만 올라간다."""
     data = data if isinstance(data, dict) else {}
@@ -121,6 +151,21 @@ def command(data):
                 _state['streakStopN'] = n
         if 'streakStopOn' in data:
             _state['streakStopOn'] = bool(data.get('streakStopOn'))
+        if 'stopTimerOn' in data:
+            _state['stopTimerOn'] = bool(data.get('stopTimerOn'))
+        if 'stopTimerMin' in data:
+            n = _whole(data.get('stopTimerMin'), 1, 10080)
+            if n is not None:
+                _state['stopTimerMin'] = n
+        if 'martinCustom' in data:
+            _state['martinCustom'] = bool(data.get('martinCustom'))
+        if 'martinBookId' in data:
+            _state['martinBookId'] = str(data.get('martinBookId') or '')[:40]
+        if isinstance(data.get('martinPlan'), list):
+            _state['martinPlan'] = _plan(data.get('martinPlan'))
+        if isinstance(data.get('martinBooks'), list):
+            _state['martinBooks'] = _books(data.get('martinBooks'))
+            _state['martinBooksSet'] = True
         if 'running' in data:
             _state['running'] = bool(data.get('running'))
         if 'paused' in data:

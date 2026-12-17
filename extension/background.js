@@ -788,13 +788,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
         connect();
     }
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
-    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused'];
+    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.martinCustom || changes.martinPlan) pushReport();
 });
 
 let deskActionId = 0;
 let applyingDesk = false;
+let uploadedBooks = false;
 
 function emitRaw(event, payload) {
     if (!ws || ws.readyState !== 1) return;
@@ -814,6 +815,12 @@ function pushDesk() {
         bookStart: 0,
         running: false,
         paused: false,
+        stopTimerOn: false,
+        stopTimerMin: 60,
+        martinCustom: false,
+        martinBookId: '',
+        martinPlan: [],
+        martinBooks: [],
     }, (saved) => emitRaw('desk_set', {
         pickKey: saved.pickKey || 'daily_mix',
         betMode: saved.betMode === 'martin' ? 'martin' : 'fixed',
@@ -825,7 +832,36 @@ function pushDesk() {
         bookStart: Math.floor(Number(saved.bookStart) || 0),
         running: !!saved.running,
         paused: !!saved.paused,
+        stopTimerOn: !!saved.stopTimerOn,
+        stopTimerMin: Math.max(1, Math.floor(Number(saved.stopTimerMin) || 60)),
+        martinCustom: !!saved.martinCustom,
+        martinBookId: String(saved.martinBookId || '').slice(0, 40),
+        martinPlan: cleanPlan(saved.martinPlan),
+        martinBooks: cleanBooks(saved.martinBooks),
     }));
+}
+
+function cleanPlan(list) {
+    const raw = Array.isArray(list) ? list : [];
+    const plan = [];
+    for (let i = 0; i < 10; i += 1) {
+        const n = Math.floor(Number(raw[i]));
+        plan.push(Number.isFinite(n) && n >= 5000 && n <= 50000000 ? n : 0);
+    }
+    return plan;
+}
+
+function cleanBooks(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    list.slice(0, 30).forEach((item) => {
+        if (!item) return;
+        const id = String(item.id || '').slice(0, 40);
+        const name = String(item.name || '').trim().slice(0, 20);
+        if (!id || !name) return;
+        out.push({ id, name, plan: cleanPlan(item.plan) });
+    });
+    return out;
 }
 
 function pushReport() {
@@ -881,6 +917,15 @@ function applyDesk(data) {
             }
         });
         if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn;
+        if (data.stopTimerOn !== undefined) patch.stopTimerOn = !!data.stopTimerOn;
+        if (data.stopTimerMin !== undefined && Number.isFinite(Number(data.stopTimerMin))) {
+            const mins = Math.floor(Number(data.stopTimerMin));
+            if (mins >= 1) patch.stopTimerMin = mins;
+        }
+        if (data.martinCustom !== undefined) patch.martinCustom = !!data.martinCustom;
+        if (data.martinBookId !== undefined) patch.martinBookId = String(data.martinBookId || '').slice(0, 40);
+        if (Array.isArray(data.martinPlan)) patch.martinPlan = cleanPlan(data.martinPlan);
+        if (data.martinBooksSet && Array.isArray(data.martinBooks)) patch.martinBooks = cleanBooks(data.martinBooks);
         if (fresh) patch.deskActionId = actionId;
         chrome.storage.local.set(patch, async () => {
             try {
@@ -890,6 +935,10 @@ function applyDesk(data) {
                 else if (fresh && data.action === 'reset') await resetSession();
             } finally {
                 applyingDesk = false;
+                if (!data.martinBooksSet && !uploadedBooks) {
+                    uploadedBooks = true;
+                    pushDesk();
+                }
             }
         });
     });
