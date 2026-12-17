@@ -163,21 +163,32 @@ function paint(state) {
     const money = document.getElementById('desk-money');
     if (money) {
         money.textContent = state.tableMoney === null || state.tableMoney === undefined
-            ? '보유 금액을 읽는 중'
-            : `보유 ${won(state.tableMoney)}`;
+            ? '읽는 중'
+            : won(state.tableMoney);
     }
     const now = document.getElementById('desk-now');
-    if (now) now.textContent = state.nowBet && state.nowBet !== '없음' ? `현재 배팅 ${state.nowBet}` : '현재 배팅 없음';
+    if (now) {
+        // 표 칸: 금액과 색을 나눠 색은 색깔 글씨로
+        const nb = state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
+        now.innerHTML = nb
+            ? nb.replace(/(빨강|빨)/, '<b class="desk-c red">$1</b>').replace(/(검정|검)/, '<b class="desk-c black">$1</b>')
+            : '없음';
+    }
     const book = document.getElementById('desk-book');
     if (book) {
         const start = Math.floor(Number(state.bookStart) || 0);
         const profit = Math.floor(Number(state.sessionProfit) || 0);
-        book.textContent = start > 0
-            ? `${start.toLocaleString('ko-KR')}원으로 시작해서 손익 ${profit.toLocaleString('ko-KR')}원입니다.`
-            : `손익 ${profit.toLocaleString('ko-KR')}원입니다.`;
+        const sign = profit > 0 ? '+' : '';
+        book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`
+            + (start > 0 ? ` <small>(시작 ${start.toLocaleString('ko-KR')}원)</small>` : '');
     }
     const coming = state.nextBet || (nextAmount(state) === null ? '금액 확인' : won(nextAmount(state)));
-    document.getElementById('desk-next').textContent = `다음 배팅 ${coming}`;
+    // '이기면 5,000원 지면 80,000원' → 두 줄로 나눠 보이기
+    const nextEl = document.getElementById('desk-next');
+    const m = String(coming).match(/이기면\s*([\d,]+원).*?지면\s*([\d,]+원)/);
+    nextEl.innerHTML = m
+        ? `<span class="win">이기면 <b>${m[1]}</b></span><span class="lose">지면 <b>${m[2]}</b></span>`
+        : String(coming);
     const run = document.getElementById('desk-run');
     run.textContent = state.running ? '일시정지' : state.paused ? '이어하기' : '시작';
     const streakOn = !!state.streakStopOn;

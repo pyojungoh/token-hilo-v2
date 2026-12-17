@@ -62,13 +62,17 @@
                 <button type="button" id="desk-run">시작</button>
                 <button type="button" id="desk-reset">초기화</button>
             </div>
-            <p id="desk-bet">대기중</p>
-            <p id="desk-elapsed">시작 전</p>
-            <p id="desk-money">보유 금액을 읽는 중</p>
-            <p id="desk-now">현재 배팅 없음</p>
-            <p id="desk-book">오늘 손익이 없습니다.</p>
-            <p id="desk-color" class="desk-color">쉼</p>
-            <p id="desk-next" class="desk-next">-</p>
+            <table class="desk-table">
+                <tbody>
+                    <tr><th>상태</th><td><span id="desk-bet">대기중</span></td></tr>
+                    <tr><th>진행 시간</th><td id="desk-elapsed">시작 전</td></tr>
+                    <tr><th>보유</th><td id="desk-money" class="num">읽는 중</td></tr>
+                    <tr><th>현재 배팅</th><td id="desk-now" class="num">없음</td></tr>
+                    <tr><th>손익</th><td id="desk-book" class="num">-</td></tr>
+                    <tr class="desk-row-pick"><th>다음 픽</th><td><span id="desk-color" class="desk-color">쉼</span></td></tr>
+                    <tr><th>다음 배팅</th><td id="desk-next" class="desk-next num">-</td></tr>
+                </tbody>
+            </table>
             <nav class="desk-tabs">
                 <button type="button" data-desk-tab="setup" class="on">설정</button>
                 <button type="button" data-desk-tab="martin">마틴</button>
