@@ -244,10 +244,10 @@ function playedMs(saved, now) {
     return Math.max(0, end - started);
 }
 
-function startMoney(saved) {
+function readBalance(saved) {
     const money = Math.floor(Number(saved.tableMoney));
     if (saved.tableMoney !== null && saved.tableMoney !== undefined && Number.isSafeInteger(money) && money >= 0) return money;
-    return Math.max(0, Math.floor(Number(saved.bookStart) || 0));
+    return null;
 }
 
 function stampOpen(row, saved, now) {
@@ -291,7 +291,8 @@ async function beginSession() {
     });
     if (saved.running) return false;
     const books = closeBooks(saved.books, saved, Date.now());
-    const start = startMoney(saved);
+    const balance = readBalance(saved);
+    const start = balance === null ? 0 : balance;
     books.push({
         date: todayKey(),
         start,
@@ -315,8 +316,8 @@ async function beginSession() {
         lastBet: null,
         sessionStartedAt: Date.now(),
         sessionPausedAt: 0,
+        sessionStart: balance,
         stopAfterWin: false,
-        bookStart: start,
         books,
     });
     return true;
@@ -373,6 +374,7 @@ async function resetSession() {
         lastBet: null,
         sessionStartedAt: 0,
         sessionPausedAt: 0,
+        sessionStart: null,
         stopAfterWin: false,
         books,
     });
@@ -890,7 +892,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         connect();
     }
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
-    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
+    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
 });
@@ -915,6 +917,8 @@ function pushDesk() {
         streakStopOn: false,
         streakStopN: 4,
         bookStart: 0,
+        sessionStart: null,
+        sessionStartedAt: 0,
         running: false,
         paused: false,
         stopTimerOn: false,
@@ -940,6 +944,8 @@ function pushDesk() {
         streakStopOn: !!saved.streakStopOn,
         streakStopN: Math.floor(Number(saved.streakStopN) || 4),
         bookStart: Math.floor(Number(saved.bookStart) || 0),
+        sessionStart: saved.sessionStart === null || saved.sessionStart === undefined ? null : Math.max(0, Math.floor(Number(saved.sessionStart) || 0)),
+        sessionStartedAt: Math.floor(Number(saved.sessionStartedAt) || 0),
         running: !!saved.running,
         paused: !!saved.paused,
         stopTimerOn: !!saved.stopTimerOn,

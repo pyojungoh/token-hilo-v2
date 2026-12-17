@@ -188,9 +188,7 @@ function showPick(saved) {
 }
 
 function rollOf(saved) {
-    const books = Array.isArray(saved.books) ? saved.books : [];
-    const open = [...books].reverse().find((row) => row && row.open);
-    const start = open ? Math.floor(Number(open.start) || 0) : Math.floor(Number(saved.bookStart) || 0);
+    const start = Math.floor(Number(saved.bookStart) || 0);
     const wagered = Math.floor(Number(saved.sessionWagered) || 0);
     const goal = start * 3;
     const left = Math.max(0, goal - wagered);
@@ -204,7 +202,7 @@ function showRoll(saved) {
     const fill = document.getElementById('roll-fill');
     const text = document.getElementById('roll-text');
     if (roll.start <= 0) {
-        line.textContent = '시작 금액을 적으면 롤링이 나옵니다.';
+        line.textContent = '충전금액을 적으면 롤링이 나옵니다.';
         if (fill) fill.style.width = '0';
         if (text) text.textContent = '충전금의 3배를 걸어야 환전할 수 있습니다.';
         return;

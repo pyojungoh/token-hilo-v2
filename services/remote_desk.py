@@ -49,6 +49,7 @@ def _blank():
         'nextBet': '',
         'sessionStartedAt': 0,
         'sessionPausedAt': 0,
+        'sessionStart': None,
         'tableMoney': None,
         'stopTimerOn': False,
         'stopTimerMin': 60,
@@ -245,7 +246,24 @@ def command(data):
             sent = _whole(data.get('deskActionId'), 0, 10 ** 15)
             if sent is not None and sent >= int(_state.get('actionId') or 0):
                 _state['stopAfterWin'] = bool(data.get('stopAfterWin'))
+        if 'sessionStart' in data:
+            if data.get('sessionStart') is None:
+                started = _whole(data.get('sessionStartedAt'), 0, 10 ** 15)
+                if data.get('action') == 'reset' or (started == 0 and data.get('running') is False):
+                    _state['sessionStart'] = None
+            else:
+                n = _whole(data.get('sessionStart'), 0, 10 ** 15)
+                if n is not None:
+                    _state['sessionStart'] = n
         action = data.get('action') if data.get('action') in _ACTIONS else ''
+        if action == 'begin':
+            money = _state.get('tableMoney')
+            if isinstance(money, int) and money >= 0:
+                _state['sessionStart'] = money
+        elif action == 'reset':
+            _state['sessionStart'] = None
+            _state['sessionStartedAt'] = 0
+            _state['sessionPausedAt'] = 0
         if action:
             _state.update(_ACTIONS[action])
             if action in ('begin', 'pause', 'reset'):

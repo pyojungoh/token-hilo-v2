@@ -183,11 +183,10 @@ function paint(state) {
     }
     const opened = document.getElementById('desk-open');
     if (opened) {
-        const sessions = Array.isArray(state.sessions) ? state.sessions : [];
-        const open = [...sessions].reverse().find((row) => row && row.open);
-        const started = Math.floor(Number(state.sessionStartedAt) || 0);
-        const start = open ? Math.floor(Number(open.start) || 0) : Math.floor(Number(state.bookStart) || 0);
-        opened.textContent = (open || started) ? won(start) : '시작 전';
+        const going = !!(state.running || state.paused || Math.floor(Number(state.sessionStartedAt) || 0));
+        if (!going) opened.textContent = '시작 전';
+        else if (state.sessionStart === null || state.sessionStart === undefined) opened.textContent = '보유를 못 읽음';
+        else opened.textContent = won(state.sessionStart);
     }
     const now = document.getElementById('desk-now');
     if (now) {
@@ -276,7 +275,7 @@ function paintSessions(state) {
         const start = Math.floor(Number(state.bookStart) || 0);
         const wagered = Math.floor(Number(state.sessionWagered) || 0);
         const goal = start * 3;
-        if (start <= 0) roll.textContent = '시작 금액을 적으면 롤링이 나옵니다.';
+        if (start <= 0) roll.textContent = '충전금액을 적으면 롤링이 나옵니다.';
         else {
             const left = Math.max(0, goal - wagered);
             const pct = Math.min(100, Math.round((wagered / goal) * 100));
@@ -478,6 +477,9 @@ export function initDesk(ioSocket) {
             } else {
                 desk.sessionStartedAt = Date.now();
                 desk.sessionPausedAt = 0;
+                desk.sessionStart = (desk.tableMoney === null || desk.tableMoney === undefined)
+                    ? null
+                    : Math.floor(Number(desk.tableMoney));
                 desk.stopAfterWin = false;
                 desk.running = true;
                 desk.paused = false;
@@ -497,6 +499,13 @@ export function initDesk(ioSocket) {
         if (winNote && desk) winNote.hidden = !(desk.running && desk.stopAfterWin);
         const elapsed = document.getElementById('desk-elapsed');
         if (elapsed && desk) elapsed.textContent = clockText(desk.sessionStartedAt, desk.sessionPausedAt);
+        const opened = document.getElementById('desk-open');
+        if (opened && desk) {
+            const going = !!(desk.running || desk.paused || Math.floor(Number(desk.sessionStartedAt) || 0));
+            if (!going) opened.textContent = '시작 전';
+            else if (desk.sessionStart === null || desk.sessionStart === undefined) opened.textContent = '보유를 못 읽음';
+            else opened.textContent = won(desk.sessionStart);
+        }
         send({ action });
     });
     const winStopBtn = document.getElementById('desk-win-stop');
@@ -515,7 +524,17 @@ export function initDesk(ioSocket) {
             send({ action: 'winStop', stopAfterWin: next });
         });
     }
-    document.getElementById('desk-reset').addEventListener('click', () => send({ action: 'reset' }));
+    document.getElementById('desk-reset').addEventListener('click', () => {
+        if (desk) {
+            desk.sessionStart = null;
+            desk.sessionStartedAt = 0;
+            desk.sessionPausedAt = 0;
+            desk.running = false;
+            desk.paused = false;
+            paint(desk);
+        }
+        send({ action: 'reset' });
+    });
     document.getElementById('desk-streak-on').addEventListener('click', (event) => {
         const button = event.target.closest('[data-on]');
         if (!button) return;
