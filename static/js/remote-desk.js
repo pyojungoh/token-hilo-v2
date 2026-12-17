@@ -181,6 +181,14 @@ function paint(state) {
             ? '읽는 중'
             : won(state.tableMoney);
     }
+    const opened = document.getElementById('desk-open');
+    if (opened) {
+        const sessions = Array.isArray(state.sessions) ? state.sessions : [];
+        const open = [...sessions].reverse().find((row) => row && row.open);
+        const started = Math.floor(Number(state.sessionStartedAt) || 0);
+        const start = open ? Math.floor(Number(open.start) || 0) : Math.floor(Number(state.bookStart) || 0);
+        opened.textContent = (open || started) ? won(start) : '시작 전';
+    }
     const now = document.getElementById('desk-now');
     if (now) {
         // 표 칸: 금액과 색을 나눠 색은 색깔 글씨로
@@ -191,11 +199,9 @@ function paint(state) {
     }
     const book = document.getElementById('desk-book');
     if (book) {
-        const start = Math.floor(Number(state.bookStart) || 0);
         const profit = Math.floor(Number(state.sessionProfit) || 0);
         const sign = profit > 0 ? '+' : '';
-        book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`
-            + (start > 0 ? ` <small>(시작 ${start.toLocaleString('ko-KR')}원)</small>` : '');
+        book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
     }
     const coming = state.nextBet || (nextAmount(state) === null ? '금액 확인' : won(nextAmount(state)));
     // '이기면 5,000원 지면 80,000원' → 두 줄로 나눠 보이기
