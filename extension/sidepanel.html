@@ -43,6 +43,7 @@
             <button id="win-stop" type="button" hidden>맞으면 멈춤</button>
             <button id="reset" type="button">초기화</button>
         </div>
+        <p id="win-stop-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
         <p id="bet-state"></p>
         <p id="roll-line"></p>
         <p class="group">금액</p>
@@ -84,7 +85,7 @@
                 </div>
             </div>
         </div>
-        <p class="note">지금 멈춤은 다음 판부터 걸지 않습니다. 맞으면 멈춤은 마틴에서 한 번 맞을 때까지 계속하다가 멈춥니다. 초기화는 수익과 연패와 걸린 시간을 비웁니다.</p>
+        <p class="note">지금 멈춤은 다음 판부터 걸지 않습니다. 맞으면 멈춤은 마틴에서 한 번 맞을 때까지 계속하다가 멈춥니다. 초기화는 이번 기록을 손익에 남기고 화면의 수익과 연패와 시간을 비웁니다.</p>
         <p class="group">기록</p>
         <div id="live-log">아직 없습니다.</div>
         <p class="group">쪽지</p>
@@ -106,6 +107,7 @@
     <section data-pane="book" hidden>
         <p class="next-label">오늘</p>
         <p id="book-now">기록 없음</p>
+        <p id="book-earn"></p>
         <div class="bar"><div id="roll-fill"></div></div>
         <p id="roll-text"></p>
         <div id="book-list"></div>

@@ -18,7 +18,9 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 #win-stop.on { background: #f5c542; color: #1c212b; }
 #win-stop[hidden] { display: none; }
 #reset { background: #333; color: #eee; }
-#bet-state { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
+#bet-state, #book-earn, #win-stop-note { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
+#win-stop-note { font-weight: 700; }
+#win-stop-note[hidden] { display: none; }
 .group { margin: 16px 0 0; font-size: 12px; color: #9aa; }
 .modes { display: flex; gap: 6px; margin-top: 6px; }
 .modes button { flex: 1; padding: 8px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; }
@@ -65,4 +67,5 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 #roll-fill { height: 100%; width: 0; background: #ffd54f; }
 #roll-line, #roll-text, #book-now { color: #ddd; }
 .day { margin: 0 0 8px; padding: 8px; background: #222; border-radius: 8px; }
+.day span { white-space: pre-line; }
 iframe { width: 100%; height: 70vh; border: 0; background: #000; border-radius: 8px; }

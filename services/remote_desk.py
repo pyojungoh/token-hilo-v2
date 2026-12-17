@@ -134,6 +134,7 @@ def _sessions(value):
         start = _whole(item.get('start'), 0, 1000000000) or 0
         profit = _whole(item.get('profit'), -1000000000, 1000000000)
         wagered = _whole(item.get('wagered'), 0, 1000000000) or 0
+        end = _whole(item.get('end'), -1000000000, 1000000000)
         if profit is None:
             continue
         out.append({
@@ -141,6 +142,10 @@ def _sessions(value):
             'start': start,
             'profit': profit,
             'wagered': wagered,
+            'end': start + profit if end is None else end,
+            'elapsed': _whole(item.get('elapsed'), 0, 10 ** 12) or 0,
+            'hit50': _whole(item.get('hit50'), 0, 10 ** 12) or 0,
+            'hit100': _whole(item.get('hit100'), 0, 10 ** 12) or 0,
             'open': bool(item.get('open')),
         })
     return out

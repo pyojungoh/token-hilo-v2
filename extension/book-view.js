@@ -33,9 +33,45 @@ function dropLog(id) {
     chrome.runtime.sendMessage({ type: 'bet-log-drop', id }).catch(() => {});
 }
 
+function signWon(n) {
+    const value = Math.floor(Number(n) || 0);
+    const body = `${Math.abs(value).toLocaleString('ko-KR')}원`;
+    if (value > 0) return `+${body}`;
+    if (value < 0) return `-${body}`;
+    return body;
+}
+
+function spanText(ms) {
+    const sec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h) return `${h}시간 ${m}분`;
+    if (m) return `${m}분 ${s}초`;
+    return `${s}초`;
+}
+
+function earnText(books) {
+    const rows = (books || []).filter((row) => row);
+    const line = (mark, key) => {
+        const hit = rows.filter((row) => Math.floor(Number(row[key]) || 0) > 0);
+        if (!hit.length) return `${mark}을 번 기록이 아직 없습니다.`;
+        const avg = Math.round(hit.reduce((sum, row) => sum + Math.floor(Number(row[key]) || 0), 0) / hit.length);
+        return `${mark}은 ${hit.length}번 기록에서 평균 ${spanText(avg)} 걸렸습니다.`;
+    };
+    return `${line('5만 원', 'hit50')} ${line('10만 원', 'hit100')}`;
+}
+
+function rowEnd(row) {
+    const end = Math.floor(Number(row && row.end));
+    if (Number.isFinite(end) && row && row.end !== undefined && row.end !== null && row.end !== '') return end;
+    return Math.floor(Number(row && row.start) || 0) + Math.floor(Number(row && row.profit) || 0);
+}
+
 function renderBook(saved) {
     const now = document.getElementById('book-now');
     const list = document.getElementById('book-list');
+    const earn = document.getElementById('book-earn');
     if (!now || !list) return;
     const books = Array.isArray(saved.books) ? saved.books : [];
     const logs = Array.isArray(saved.betLog) ? saved.betLog : [];
@@ -46,6 +82,7 @@ function renderBook(saved) {
     now.textContent = todayRows.length
         ? `오늘은 ${won(todayStart)}으로 시작해서 손익 ${won(todayProfit)}입니다.`
         : '오늘 손익이 없습니다.';
+    if (earn) earn.textContent = earnText(books);
     list.textContent = '';
     if (bookView.kind === 'day') renderDay(list, books, logs, bookView.date);
     else if (bookView.kind === 'month') renderMonth(list, books, bookView.key);
@@ -83,36 +120,57 @@ function renderMonths(list, books) {
 
 function renderMonth(list, books, key) {
     addBack(list, () => { bookView = { kind: 'months' }; });
-    const days = [];
-    books.forEach((row, index) => {
+    const days = new Map();
+    books.forEach((row) => {
         if (!row || String(row.date || '').slice(0, 7) !== key) return;
-        days.push({ row, index });
+        const bucket = days.get(row.date) || { date: row.date, profit: 0 };
+        bucket.profit += Math.floor(Number(row.profit) || 0);
+        days.set(row.date, bucket);
     });
-    days.reverse().forEach(({ row, index }) => {
+    const keys = [...days.keys()].sort().reverse();
+    keys.forEach((date) => {
+        const bucket = days.get(date);
         const line = document.createElement('p');
         line.className = 'day';
         const open = document.createElement('button');
         open.type = 'button';
-        open.textContent = `${dayLabel(row.date)} ${won(row.start)}으로 시작, 손익 ${won(row.profit)}`;
-        open.addEventListener('click', () => { bookView = { kind: 'day', date: row.date }; chrome.storage.local.get(null, renderBook); });
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.textContent = '지우기';
-        del.addEventListener('click', () => dropBook(index));
-        line.append(open, del);
+        open.textContent = `${dayLabel(date)} 손익 ${signWon(bucket.profit)}`;
+        open.addEventListener('click', () => { bookView = { kind: 'day', date }; chrome.storage.local.get(null, renderBook); });
+        line.appendChild(open);
         list.appendChild(line);
     });
-    if (days.length === 0) list.append('이 달 기록이 없습니다.');
+    if (!keys.length) list.append('이 달 기록이 없습니다.');
 }
 
 function renderDay(list, books, logs, date) {
     addBack(list, () => { bookView = { kind: 'month', key: String(date).slice(0, 7) }; });
-    const sessions = books.filter((row) => row && row.date === date);
-    const start = sessions.length ? Math.floor(Number(sessions[0].start) || 0) : 0;
-    const profit = sessions.reduce((sum, row) => sum + Math.floor(Number(row.profit) || 0), 0);
+    const sessions = [];
+    books.forEach((row, index) => {
+        if (row && row.date === date) sessions.push({ row, index });
+    });
+    const start = sessions.length ? Math.floor(Number(sessions[0].row.start) || 0) : 0;
+    const profit = sessions.reduce((sum, item) => sum + Math.floor(Number(item.row.profit) || 0), 0);
     const head = document.createElement('p');
-    head.textContent = `${dayLabel(date)}은 ${won(start)}으로 시작해서 손익 ${won(profit)}입니다.`;
+    head.textContent = `${dayLabel(date)}은 ${won(start)}으로 시작해서 손익 ${signWon(profit)}입니다.`;
     list.appendChild(head);
+    sessions.forEach(({ row, index }, nth) => {
+        const block = document.createElement('p');
+        block.className = 'day';
+        const text = document.createElement('span');
+        text.textContent = [
+            `${nth + 1}번${row.open ? ' 진행 중' : ''}`,
+            `시작 보유 ${won(row.start)}`,
+            `순익 ${signWon(row.profit)}`,
+            `합산 ${won(rowEnd(row))}`,
+            `시간 ${row.open ? '진행 중' : spanText(row.elapsed)}`,
+        ].join('\n');
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '지우기';
+        del.addEventListener('click', () => dropBook(index));
+        block.append(text, del);
+        list.appendChild(block);
+    });
     const matched = logs.filter((row) => row && row.date === date);
     if (!matched.length) {
         const empty = document.createElement('p');

@@ -62,6 +62,8 @@ class RemoteDeskTest(unittest.TestCase):
         })
         self.assertTrue(told['sessionsSet'])
         self.assertEqual(told['sessions'][0]['profit'], -5000)
+        self.assertEqual(told['sessions'][0]['end'], 5000)
+        self.assertEqual(told['sessions'][0]['hit50'], 0)
         self.assertEqual(told['telegramToken'], '123:abc')
         self.assertFalse(told['telegramGoal'])
         kept = desk.command({'betAmount': 10000})
@@ -70,6 +72,27 @@ class RemoteDeskTest(unittest.TestCase):
         told = desk.report({'memos': [{'title': '쪽지', 'body': '안녕', 'at': ''}]})
         self.assertEqual(told['memos'][0]['body'], '안녕')
         self.assertEqual(told['telegramToken'], '123:abc')
+
+    def test_session_keeps_time_and_sum(self):
+        told = desk.command({
+            'sessions': [{
+                'date': '2026-12-17',
+                'start': 1000000,
+                'profit': 50000,
+                'wagered': 80000,
+                'end': 1050000,
+                'elapsed': 3600000,
+                'hit50': 1200000,
+                'hit100': 0,
+                'open': False,
+            }],
+        })
+        row = told['sessions'][0]
+        self.assertEqual(row['end'], 1050000)
+        self.assertEqual(row['elapsed'], 3600000)
+        self.assertEqual(row['hit50'], 1200000)
+        self.assertEqual(row['hit100'], 0)
+        self.assertFalse(row['open'])
 
     def test_old_snapshot_does_not_stop_a_newer_start(self):
         started = desk.command({'action': 'begin'})

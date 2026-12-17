@@ -1,3 +1,5 @@
+import { renderDeskBook } from './desk-book.js';
+
 const PICKS = [
     ['daily_mix', '오늘 6조합 종합'],
     ['daily1', '오늘1'],
@@ -16,6 +18,7 @@ const PICKS = [
 
 let desk = null;
 let socket = null;
+let betRows = [];
 
 function won(n) {
     return `${Math.floor(Number(n) || 0).toLocaleString('ko-KR')}원`;
@@ -106,13 +109,22 @@ function fields() {
 }
 
 function copySessions(list) {
-    return (Array.isArray(list) ? list : []).map((row) => ({
-        date: String(row.date || '').slice(0, 10),
-        start: Math.max(0, Math.floor(Number(row.start) || 0)),
-        profit: Math.floor(Number(row.profit) || 0),
-        wagered: Math.max(0, Math.floor(Number(row.wagered) || 0)),
-        open: !!row.open,
-    })).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
+    return (Array.isArray(list) ? list : []).map((row) => {
+        const start = Math.max(0, Math.floor(Number(row.start) || 0));
+        const profit = Math.floor(Number(row.profit) || 0);
+        const endRaw = Math.floor(Number(row.end));
+        return {
+            date: String(row.date || '').slice(0, 10),
+            start,
+            profit,
+            wagered: Math.max(0, Math.floor(Number(row.wagered) || 0)),
+            end: Number.isFinite(endRaw) ? endRaw : start + profit,
+            elapsed: Math.max(0, Math.floor(Number(row.elapsed) || 0)),
+            hit50: Math.max(0, Math.floor(Number(row.hit50) || 0)),
+            hit100: Math.max(0, Math.floor(Number(row.hit100) || 0)),
+            open: !!row.open,
+        };
+    }).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
 }
 
 function keptRemote() {
@@ -150,14 +162,15 @@ function paint(state) {
     const live = document.getElementById('desk-live');
     const ago = state.computerAt ? Date.now() / 1000 - state.computerAt : 999;
     const computer = ago < 20 ? '게임 컴퓨터 연결됨' : '게임 컴퓨터가 꺼져 있음';
-    const doing = state.running ? '돌아가는 중' : state.paused ? '잠시 멈춤' : '멈춰 있음';
+    const winOn = !!(state.running && state.stopAfterWin);
+    const doing = winOn ? '맞으면 멈춤 진행 중' : state.running ? '돌아가는 중' : state.paused ? '잠시 멈춤' : '멈춰 있음';
     live.textContent = `${computer} · ${doing} · ${state.betState || '대기'} · 수익 ${won(state.sessionProfit)}`;
     const color = document.getElementById('desk-color');
     color.textContent = state.color === 'RED' ? '빨강' : state.color === 'BLACK' ? '검정' : '쉼';
     color.className = state.color === 'RED' ? 'desk-color red' : state.color === 'BLACK' ? 'desk-color black' : 'desk-color';
     const bet = document.getElementById('desk-bet');
     if (bet) {
-        bet.textContent = state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
+        bet.textContent = winOn ? '맞으면 멈춤 진행 중' : state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
         bet.classList.toggle('blink', !!state.running);
     }
     const elapsed = document.getElementById('desk-elapsed');
@@ -198,7 +211,10 @@ function paint(state) {
     if (winStop) {
         winStop.hidden = !martinRun;
         winStop.classList.toggle('on', !!state.stopAfterWin);
+        winStop.textContent = state.stopAfterWin ? '맞으면 멈춤 중' : '맞으면 멈춤';
     }
+    const winNote = document.getElementById('desk-win-note');
+    if (winNote) winNote.hidden = !winOn;
     const streakOn = !!state.streakStopOn;
     const streakBox = document.getElementById('desk-streak-on');
     streakBox.querySelector('[data-on="0"]').classList.toggle('on', !streakOn);
@@ -233,12 +249,6 @@ function paint(state) {
     paintMemos(state);
 }
 
-function dayText(key) {
-    const parts = String(key || '').split('-');
-    if (parts.length !== 3) return key || '';
-    return `${Number(parts[1])}월 ${Number(parts[2])}일`;
-}
-
 function paintSessions(state) {
     const now = document.getElementById('desk-book-now');
     const roll = document.getElementById('desk-roll');
@@ -267,26 +277,7 @@ function paintSessions(state) {
             roll.textContent = left === 0 ? `롤링 ${pct}%. 환전할 수 있습니다.` : `롤링 ${pct}%. 환전까지 ${won(left)} 남았습니다.`;
         }
     }
-    box.textContent = '';
-    if (!sessions.length) {
-        box.textContent = '아직 손익이 없습니다.';
-        return;
-    }
-    sessions.map((row, index) => ({ row, index })).reverse().forEach(({ row, index }) => {
-        const line = document.createElement('p');
-        line.className = 'desk-book-line';
-        const text = document.createElement('span');
-        text.textContent = `${dayText(row.date)} ${won(row.start)}으로 시작, 손익 ${won(row.profit)}`;
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'drop';
-        del.textContent = '지우기';
-        del.addEventListener('click', () => {
-            send({ sessions: sessions.filter((_, i) => i !== index) });
-        });
-        line.append(text, del);
-        box.appendChild(line);
-    });
+    renderDeskBook({ sessions, betRows, send });
 }
 
 function paintTelegram(state) {
@@ -352,8 +343,10 @@ async function loadLines() {
         const res = await fetch('/api/bet-log', { cache: 'no-store' });
         const data = await res.json();
         const rows = Array.isArray(data.rows) ? data.rows : [];
+        betRows = rows;
         paintLines(document.getElementById('desk-log'), rows.slice(0, 8));
         paintLines(document.getElementById('desk-lines'), rows.slice(0, 40));
+        if (desk) paintSessions(desk);
     } catch (e) { /* 기록이 안 오면 다음 번에 다시 본다 */ }
 }
 
@@ -492,7 +485,10 @@ export function initDesk(ioSocket) {
         if (winStop && desk) {
             winStop.hidden = !(desk.running && desk.betMode === 'martin');
             winStop.classList.toggle('on', !!desk.stopAfterWin);
+            winStop.textContent = desk.stopAfterWin ? '맞으면 멈춤 중' : '맞으면 멈춤';
         }
+        const winNote = document.getElementById('desk-win-note');
+        if (winNote && desk) winNote.hidden = !(desk.running && desk.stopAfterWin);
         const elapsed = document.getElementById('desk-elapsed');
         if (elapsed && desk) elapsed.textContent = clockText(desk.sessionStartedAt, desk.sessionPausedAt);
         send({ action });
@@ -503,7 +499,13 @@ export function initDesk(ioSocket) {
             if (!desk || !desk.running || desk.betMode !== 'martin') return;
             const next = !desk.stopAfterWin;
             desk.stopAfterWin = next;
+            desk.betState = next ? '맞으면 멈춤 진행 중' : '진행';
             winStopBtn.classList.toggle('on', next);
+            winStopBtn.textContent = next ? '맞으면 멈춤 중' : '맞으면 멈춤';
+            const note = document.getElementById('desk-win-note');
+            if (note) note.hidden = !next;
+            const bet = document.getElementById('desk-bet');
+            if (bet) bet.textContent = next ? '맞으면 멈춤 진행 중' : '배팅중';
             send({ action: 'winStop', stopAfterWin: next });
         });
     }

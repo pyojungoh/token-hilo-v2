@@ -236,18 +236,71 @@ function betTexts(saved) {
     return { nowBet: '없음', nextBet: money(nextAmountOf(saved, step)) };
 }
 
-async function beginSession() {
-    const saved = await chrome.storage.local.get({ running: false, books: [], bookStart: 0 });
-    if (saved.running) return false;
-    const books = Array.isArray(saved.books) ? saved.books : [];
-    books.forEach((row) => { if (row && row.open) row.open = false; });
+function playedMs(saved, now) {
+    const started = Math.floor(Number(saved.sessionStartedAt) || 0);
+    if (!started) return 0;
+    const held = Math.floor(Number(saved.sessionPausedAt) || 0);
+    const end = held > started ? held : (now || Date.now());
+    return Math.max(0, end - started);
+}
+
+function startMoney(saved) {
+    const money = Math.floor(Number(saved.tableMoney));
+    if (saved.tableMoney !== null && saved.tableMoney !== undefined && Number.isSafeInteger(money) && money >= 0) return money;
+    return Math.max(0, Math.floor(Number(saved.bookStart) || 0));
+}
+
+function stampOpen(row, saved, now) {
+    const profit = Math.floor(Number(saved.sessionProfit) || 0);
+    const elapsed = playedMs(saved, now);
+    row.profit = profit;
+    row.wagered = Math.max(0, Math.floor(Number(saved.sessionWagered) || 0));
+    row.end = Math.floor(Number(row.start) || 0) + profit;
+    row.elapsed = elapsed;
+    if (!Math.floor(Number(row.hit50) || 0) && profit >= 50000) row.hit50 = elapsed || 1;
+    if (!Math.floor(Number(row.hit100) || 0) && profit >= 100000) row.hit100 = elapsed || 1;
+}
+
+function closeBooks(books, saved, now) {
+    const list = Array.isArray(books) ? books : [];
+    let last = -1;
+    list.forEach((row, i) => { if (row && row.open) last = i; });
+    list.forEach((row, i) => {
+        if (!row || !row.open) return;
+        if (i === last) stampOpen(row, saved, now);
+        row.open = false;
+    });
+    return list;
+}
+
+function todayKey() {
     const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+async function beginSession() {
+    const saved = await chrome.storage.local.get({
+        running: false,
+        books: [],
+        bookStart: 0,
+        tableMoney: null,
+        sessionProfit: 0,
+        sessionWagered: 0,
+        sessionStartedAt: 0,
+        sessionPausedAt: 0,
+    });
+    if (saved.running) return false;
+    const books = closeBooks(saved.books, saved, Date.now());
+    const start = startMoney(saved);
     books.push({
-        date,
-        start: Math.floor(Number(saved.bookStart) || 0),
+        date: todayKey(),
+        start,
         profit: 0,
         wagered: 0,
+        end: start,
+        elapsed: 0,
+        hit50: 0,
+        hit100: 0,
         open: true,
     });
     await chrome.storage.local.set({
@@ -263,6 +316,7 @@ async function beginSession() {
         sessionStartedAt: Date.now(),
         sessionPausedAt: 0,
         stopAfterWin: false,
+        bookStart: start,
         books,
     });
     return true;
@@ -299,9 +353,14 @@ async function resumeSession() {
 }
 
 async function resetSession() {
-    const saved = await chrome.storage.local.get({ books: [] });
-    const books = Array.isArray(saved.books) ? saved.books : [];
-    books.forEach((row) => { if (row && row.open) row.open = false; });
+    const saved = await chrome.storage.local.get({
+        books: [],
+        sessionProfit: 0,
+        sessionWagered: 0,
+        sessionStartedAt: 0,
+        sessionPausedAt: 0,
+    });
+    const books = closeBooks(saved.books, saved, Date.now());
     await chrome.storage.local.set({
         running: false,
         paused: false,
@@ -661,6 +720,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         run(msg.kind, msg.amount, msg.color).then(sendResponse).catch(() => sendResponse({ ok: false, reason: '실행 실패' }));
         return true;
     }
+    if (msg.type === 'session-begin') {
+        beginSession().then((ok) => sendResponse({ ok: !!ok })).catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.type === 'session-reset') {
+        resetSession().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+        return true;
+    }
     if (msg.type === 'open-menu') {
         showMenu(sender.tab);
         return;
@@ -894,13 +961,22 @@ function pushDesk() {
 
 function cleanSessions(list) {
     if (!Array.isArray(list)) return [];
-    return list.slice(-120).map((row) => ({
-        date: String((row && row.date) || '').slice(0, 10),
-        start: Math.max(0, Math.floor(Number(row && row.start) || 0)),
-        profit: Math.floor(Number(row && row.profit) || 0),
-        wagered: Math.max(0, Math.floor(Number(row && row.wagered) || 0)),
-        open: !!(row && row.open),
-    })).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
+    return list.slice(-120).map((row) => {
+        const start = Math.max(0, Math.floor(Number(row && row.start) || 0));
+        const profit = Math.floor(Number(row && row.profit) || 0);
+        const endRaw = Math.floor(Number(row && row.end));
+        return {
+            date: String((row && row.date) || '').slice(0, 10),
+            start,
+            profit,
+            wagered: Math.max(0, Math.floor(Number(row && row.wagered) || 0)),
+            end: Number.isFinite(endRaw) ? endRaw : start + profit,
+            elapsed: Math.max(0, Math.floor(Number(row && row.elapsed) || 0)),
+            hit50: Math.max(0, Math.floor(Number(row && row.hit50) || 0)),
+            hit100: Math.max(0, Math.floor(Number(row && row.hit100) || 0)),
+            open: !!(row && row.open),
+        };
+    }).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
 }
 
 function cleanPlan(list) {
@@ -1019,7 +1095,7 @@ function applyDesk(data) {
                 else if (fresh && data.action === 'winStop') {
                     await chrome.storage.local.set({
                         stopAfterWin: !!data.stopAfterWin,
-                        betState: data.stopAfterWin ? '맞으면 멈춤' : '진행',
+                        betState: data.stopAfterWin ? '맞으면 멈춤 진행 중' : '진행',
                     });
                 }
             } finally {
@@ -1038,17 +1114,26 @@ let bookBusy = false;
 function syncBook() {
     if (bookBusy) return;
     bookBusy = true;
-    chrome.storage.local.get({ books: [], sessionProfit: 0, sessionWagered: 0 }, (saved) => {
+    chrome.storage.local.get({
+        books: [],
+        sessionProfit: 0,
+        sessionWagered: 0,
+        sessionStartedAt: 0,
+        sessionPausedAt: 0,
+    }, (saved) => {
         const books = Array.isArray(saved.books) ? saved.books : [];
         const open = [...books].reverse().find((row) => row && row.open);
-        const profit = Math.floor(Number(saved.sessionProfit) || 0);
-        const wagered = Math.floor(Number(saved.sessionWagered) || 0);
-        if (!open || (open.profit === profit && open.wagered === wagered)) {
+        if (!open) {
             bookBusy = false;
             return;
         }
-        open.profit = profit;
-        open.wagered = wagered;
+        const before = [open.profit, open.wagered, open.end, open.elapsed, open.hit50, open.hit100].join(',');
+        stampOpen(open, saved, Date.now());
+        const after = [open.profit, open.wagered, open.end, open.elapsed, open.hit50, open.hit100].join(',');
+        if (before === after) {
+            bookBusy = false;
+            return;
+        }
         chrome.storage.local.set({ books }, () => { bookBusy = false; });
     });
 }

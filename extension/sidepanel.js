@@ -163,7 +163,8 @@ function showPick(saved) {
         button.classList.toggle('on', on);
     });
     const live = document.getElementById('live');
-    const word = saved.running ? '배팅중' : saved.paused ? '일시정지' : '대기중';
+    const winOn = !!(saved.running && saved.stopAfterWin);
+    const word = winOn ? '맞으면 멈춤 진행 중' : saved.running ? '배팅중' : saved.paused ? '일시정지' : '대기중';
     live.textContent = word;
     live.classList.toggle('on', !!saved.running);
     live.classList.toggle('blink', !!saved.running);
@@ -228,10 +229,14 @@ function showSettings(saved) {
     runEl.textContent = saved.running ? (martinRun ? '지금 멈춤' : '일시정지') : saved.paused ? '이어하기' : '시작';
     runEl.classList.toggle('on', !!saved.running);
     const winStopEl = document.getElementById('win-stop');
+    const winOn = !!(saved.running && saved.stopAfterWin);
     if (winStopEl) {
         winStopEl.hidden = !martinRun;
-        winStopEl.classList.toggle('on', !!saved.stopAfterWin);
+        winStopEl.classList.toggle('on', winOn);
+        winStopEl.textContent = winOn ? '맞으면 멈춤 중' : '맞으면 멈춤';
     }
+    const winNote = document.getElementById('win-stop-note');
+    if (winNote) winNote.hidden = !winOn;
     const pair = betPair(saved);
     document.getElementById('now-amount').textContent = pair.now;
     document.getElementById('next-amount').textContent = pair.next;
@@ -349,26 +354,7 @@ runEl.addEventListener('click', () => {
             });
             return;
         }
-        const start = whole(bookStartEl.value, 0);
-        const books = Array.isArray(saved.books) ? saved.books : [];
-        books.forEach((row) => { if (row && row.open) row.open = false; });
-        books.push({ date: todayKey(), start, profit: 0, wagered: 0, open: true });
-        chrome.storage.local.set({
-            running: true,
-            martinStep: 0,
-            sessionProfit: 0,
-            sessionWagered: 0,
-            betLock: 0,
-            bettingNow: false,
-            betState: '시작',
-            lastBet: null,
-            sessionStartedAt: Date.now(),
-            sessionPausedAt: 0,
-            stopAfterWin: false,
-            paused: false,
-            bookStart: start,
-            books,
-        });
+        chrome.runtime.sendMessage({ type: 'session-begin' });
     });
 });
 
@@ -378,31 +364,13 @@ document.getElementById('win-stop').addEventListener('click', () => {
         const next = !saved.stopAfterWin;
         chrome.storage.local.set({
             stopAfterWin: next,
-            betState: next ? '맞으면 멈춤' : '진행',
+            betState: next ? '맞으면 멈춤 진행 중' : '진행',
         });
     });
 });
 
 document.getElementById('reset').addEventListener('click', () => {
-    chrome.storage.local.get({ books: [] }, (saved) => {
-        const books = Array.isArray(saved.books) ? saved.books : [];
-        books.forEach((row) => { if (row && row.open) row.open = false; });
-        chrome.storage.local.set({
-            running: false,
-            paused: false,
-            martinStep: 0,
-            sessionProfit: 0,
-            sessionWagered: 0,
-            betLock: 0,
-            bettingNow: false,
-            betState: '초기화',
-            lastBet: null,
-            sessionStartedAt: 0,
-            sessionPausedAt: 0,
-            stopAfterWin: false,
-            books,
-        });
-    });
+    chrome.runtime.sendMessage({ type: 'session-reset' });
 });
 
 document.querySelectorAll('[data-mode]').forEach((button) => {
