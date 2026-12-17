@@ -52,8 +52,47 @@ def history(before=None, limit=None, live_only=False):
     return tracker.history(before, limit, live_only)
 
 
+# 접속할 때마다 몇 초씩 다시 계산하지 않도록, 마지막으로 만든 payload 를 보관해 바로 보낸다.
+# 모바일(/m)은 쓰는 것만 담은 가벼운 판을 받는다 (방: 'lite' / 나머지는 'full').
+_cache = {'full': None, 'lite': None}
+_cache_lock = threading.Lock()
+
+
+def _lite(p):
+    ox = p.get('ox_panels') or {}
+    hist = ox.get('history') or {}
+    keep = [k for k in hist if k.startswith('daily')]
+    lox = {k: ox[k] for k in keep if k in ox}
+    lox['current'] = {k: (ox.get('current') or {}).get(k) for k in keep}
+    lox['history'] = {k: hist[k] for k in keep}
+    lox['labels'] = ox.get('labels') or {}
+    lox['daily_meta'] = ox.get('daily_meta') or []
+    return {'ox_panels': lox, 'next': p.get('next'), 'final': p.get('final'),
+            'server_time': p.get('server_time')}
+
+
+def _refresh():
+    p = payload()
+    lite = _lite(p)
+    with _cache_lock:
+        _cache['full'], _cache['lite'] = p, lite
+    return p, lite
+
+
+def cached(lite=False):
+    """보관한 payload (없으면 지금 만듦). 시계 맞춤용 server_time 만 새로."""
+    with _cache_lock:
+        p = _cache['lite' if lite else 'full']
+    if p is None:
+        full, lt = _refresh()
+        p = lt if lite else full
+    return dict(p, server_time=time.time())
+
+
 def _emit():
-    socketio.emit('prediction', payload())
+    full, lite = _refresh()
+    socketio.emit('prediction', full, to='full')
+    socketio.emit('prediction', lite, to='lite')
 
 
 def research_now():

@@ -1,7 +1,7 @@
 """브라우저 Socket.IO 이벤트. 접속 즉시 전체 스냅샷을 보낸다."""
 import time
 
-from flask_socketio import emit
+from flask_socketio import emit, join_room
 
 from services import bet_log, cash_ledger, remote_desk
 from services.analysis import picture_notes
@@ -19,8 +19,10 @@ def _snapshot(state):
 def register(socketio, state):
     @socketio.on('connect')
     def on_connect(auth=None):
+        lite = bool((auth or {}).get('lite')) if isinstance(auth, dict) else False
+        join_room('lite' if lite else 'full')
+        emit('prediction', prediction_service.cached(lite))
         emit('snapshot', _snapshot(state))
-        emit('prediction', prediction_service.payload())
         emit('desk', remote_desk.public())
 
     @socketio.on('desk_set')
@@ -43,8 +45,9 @@ def register(socketio, state):
 
     @socketio.on('request_snapshot')
     def on_request_snapshot(_data=None):
+        lite = bool((_data or {}).get('lite')) if isinstance(_data, dict) else False
         emit('snapshot', _snapshot(state))
-        emit('prediction', prediction_service.payload())
+        emit('prediction', prediction_service.cached(lite))
 
     @socketio.on('calibrate_event')
     def on_calibrate(data=None):

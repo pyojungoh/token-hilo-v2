@@ -38,7 +38,7 @@ def get_state():
     snap = state.snapshot()
     snap['picture_notes'] = {'notes': picture_notes.list_notes()}
     snap['cash_ledger'] = cash_ledger.report()
-    snap['prediction'] = prediction_service.payload()
+    snap['prediction'] = prediction_service.cached(request.args.get('lite') == '1')
     return _no_store(snap)
 
 

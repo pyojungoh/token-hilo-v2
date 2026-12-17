@@ -386,12 +386,19 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         labels[key] = f'오늘{j + 1} · {lab}'
         daily_meta.append({'key': key, 'label': lab, 'bets': pk['bets'], 'wins': pk['wins'],
                            'ge4': pk['ge4'], 'max_lose': pk['max_lose']})
+    def _mix6(cols):
+        """6조합 다수결. 단, 픽이 3개만 나왔는데 2:1로 갈리면 쉼. 동점도 쉼."""
+        got = [c for c in cols if c in ('RED', 'BLACK')]
+        if len(got) == 3 and len(set(got)) == 2:
+            return None
+        return _major(got)
+
     mix = []
     for i, a in enumerate(acts):
-        m = _major([dec(daily_cols[k][i]) for k in daily_keys])
+        m = _mix6([dec(daily_cols[k][i]) for k in daily_keys])
         mix.append(('O' if m == dec(a) else 'X') if m else '')
-    current['daily_mix'] = _major([current[k] for k in daily_keys])
-    labels['daily_mix'] = '오늘 6조합 종합 (다수결, 동점이면 쉼)'
+    current['daily_mix'] = _mix6([current[k] for k in daily_keys])
+    labels['daily_mix'] = '오늘 6조합 종합 (다수결 · 3개 중 2:1·동점이면 쉼)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):

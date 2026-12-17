@@ -105,6 +105,6 @@ subscribe((state) => {
 });
 
 renderConnection('connecting');
-initDesk(connect({ onConnectionChange: renderConnection }));
+initDesk(connect({ onConnectionChange: renderConnection, lite: true }));
 setInterval(() => renderCountdown(getState()), 100);
 window.addEventListener('resize', fitTopbar);
