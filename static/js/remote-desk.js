@@ -21,6 +21,17 @@ function won(n) {
     return `${Math.floor(Number(n) || 0).toLocaleString('ko-KR')}원`;
 }
 
+function clockText(started) {
+    const t = Math.floor(Number(started) || 0);
+    if (!t) return '시작 전';
+    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h) return `${h}시간 ${m}분 ${s}초`;
+    return `${m}분 ${s}초`;
+}
+
 function nextAmount(state) {
     const base = Math.floor(Number(state.betAmount));
     if (!Number.isSafeInteger(base) || base < 5000) return null;
@@ -65,6 +76,16 @@ function paint(state) {
         bet.textContent = state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
         bet.classList.toggle('blink', !!state.running);
     }
+    const elapsed = document.getElementById('desk-elapsed');
+    if (elapsed) elapsed.textContent = clockText(state.sessionStartedAt);
+    const money = document.getElementById('desk-money');
+    if (money) {
+        money.textContent = state.tableMoney === null || state.tableMoney === undefined
+            ? '보유 금액을 읽는 중'
+            : `보유 ${won(state.tableMoney)}`;
+    }
+    const now = document.getElementById('desk-now');
+    if (now) now.textContent = state.nowBet && state.nowBet !== '없음' ? `현재 배팅 ${state.nowBet}` : '현재 배팅 없음';
     const book = document.getElementById('desk-book');
     if (book) {
         const start = Math.floor(Number(state.bookStart) || 0);
@@ -73,8 +94,8 @@ function paint(state) {
             ? `${start.toLocaleString('ko-KR')}원으로 시작해서 손익 ${profit.toLocaleString('ko-KR')}원입니다.`
             : `손익 ${profit.toLocaleString('ko-KR')}원입니다.`;
     }
-    const coming = nextAmount(state);
-    document.getElementById('desk-next').textContent = coming === null ? '금액 확인' : `다음 배팅 ${won(coming)}`;
+    const coming = state.nextBet || (nextAmount(state) === null ? '금액 확인' : won(nextAmount(state)));
+    document.getElementById('desk-next').textContent = `다음 배팅 ${coming}`;
     const run = document.getElementById('desk-run');
     run.textContent = state.running ? '일시정지' : state.paused ? '이어하기' : '시작';
     const streakOn = !!state.streakStopOn;
@@ -99,6 +120,12 @@ function paint(state) {
     write('desk-lose', state.stopLose || 0);
     write('desk-streak', state.streakStopN || 4);
 }
+
+setInterval(() => {
+    if (!desk) return;
+    const elapsed = document.getElementById('desk-elapsed');
+    if (elapsed) elapsed.textContent = clockText(desk.sessionStartedAt);
+}, 1000);
 
 export function initDesk(ioSocket) {
     socket = ioSocket;

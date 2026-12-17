@@ -143,11 +143,30 @@ function addBack(list, go) {
 }
 
 function logLine(row) {
-    const color = row.color === 'RED' ? '빨강' : row.color === 'BLACK' ? '검정' : '쉼';
+    const color = row.color === 'RED' ? '🔴' : row.color === 'BLACK' ? '⚫' : '⬜';
     const amount = won(row.amount);
-    if (!row.result) return `${row.when || ''} ${row.gameID}회 ${color}에 ${amount}을 걸었습니다. 그때 수익 ${won(row.profit)}.`;
-    const result = row.result === 'RED' ? '빨강' : row.result === 'BLACK' ? '검정' : '조커';
+    const when = row.when || '';
+    if (row.sent === false) return `${when} ❌ ${color} ${amount} 안 들어감`;
+    if (!row.result) return `${when} ✅ ${color} ${amount} 걸림`;
+    const result = row.result === 'RED' ? '🔴' : row.result === 'BLACK' ? '⚫' : '🃏';
     const delta = Math.floor(Number(row.delta) || 0);
-    const word = delta > 0 ? '이김' : '짐';
-    return `${row.when || ''} ${row.gameID}회 ${color}에 ${amount}. 결과는 ${result}. ${won(Math.abs(delta))} ${word}. 그때 수익 ${won(row.profit)}.`;
+    const sign = delta > 0 ? `+${delta.toLocaleString('ko-KR')}` : delta.toLocaleString('ko-KR');
+    return `${when} ✅ ${color} ${amount} → ${result} ${sign}원`;
+}
+
+function renderLiveLog(saved) {
+    const box = document.getElementById('live-log');
+    if (!box) return;
+    const logs = (Array.isArray(saved.betLog) ? saved.betLog : []).slice(-8).reverse();
+    box.textContent = '';
+    if (!logs.length) {
+        box.textContent = '아직 없습니다.';
+        return;
+    }
+    logs.forEach((row) => {
+        const line = document.createElement('p');
+        line.className = 'memo';
+        line.textContent = logLine(row);
+        box.appendChild(line);
+    });
 }

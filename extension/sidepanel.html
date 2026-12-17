@@ -8,6 +8,7 @@
 <body>
     <nav class="tabs">
         <button type="button" data-tab="setup" class="on">설정</button>
+        <button type="button" data-tab="martin">마틴</button>
         <button type="button" data-tab="book">손익</button>
         <button type="button" data-tab="watch">분석</button>
         <button type="button" data-tab="telegram">텔레그램</button>
@@ -23,6 +24,12 @@
         <p id="live">대기중</p>
         <p id="meta"></p>
         <div id="ox"></div>
+        <p class="next-label">걸린 시간</p>
+        <p id="elapsed">시작 전</p>
+        <p class="next-label">보유 금액</p>
+        <p id="table-money">읽는 중</p>
+        <p class="next-label">현재 배팅</p>
+        <p id="now-amount">없음</p>
         <p class="next-label">다음 배팅</p>
         <p id="next-amount">-</p>
         <label>어떤 칸을 받을지
@@ -53,6 +60,18 @@
             <input id="stop-lose" type="number" min="0" step="1000">
         </label>
         <div class="row">
+            <label>몇 분 후 멈춤
+                <input id="stop-min" type="number" min="1" step="1">
+            </label>
+            <div class="switch-wrap">
+                <span>시간 멈춤</span>
+                <div class="switch" id="stop-timer">
+                    <button type="button" data-on="0" class="on">OFF</button>
+                    <button type="button" data-on="1">ON</button>
+                </div>
+            </div>
+        </div>
+        <div class="row">
             <label>몇 연패에 멈춤
                 <input id="streak-n" type="number" min="1" step="1">
             </label>
@@ -64,9 +83,22 @@
                 </div>
             </div>
         </div>
-        <p class="note">일시정지는 금액과 연패를 남겨 둡니다. 초기화는 수익과 연패를 비웁니다. 금액이 화면과 다르면 배팅하지 않습니다.</p>
+        <p class="note">일시정지는 금액과 연패를 남겨 둡니다. 초기화는 수익과 연패와 걸린 시간을 비웁니다. 시간 멈춤을 켜면 시작부터 그 분이 되면 멈춥니다. 게임 창을 내리거나 가려도 배팅은 계속합니다.</p>
+        <p class="group">기록</p>
+        <div id="live-log">아직 없습니다.</div>
         <p class="group">쪽지</p>
         <div id="memos">새 쪽지 없음</div>
+    </section>
+
+    <section data-pane="martin" hidden>
+        <p class="group">마틴 방법</p>
+        <div class="switch" id="martin-custom">
+            <button type="button" data-on="0" class="on">일반</button>
+            <button type="button" data-on="1">직접</button>
+        </div>
+        <p id="martin-help"></p>
+        <div id="martin-plan"></div>
+        <p class="note">일반은 지면 두 배입니다. 직접은 아래 칸 금액만 씁니다. 설정에서 마틴을 켠 뒤에 적용됩니다.</p>
     </section>
 
     <section data-pane="book" hidden>
@@ -98,6 +130,7 @@
         <iframe id="watch-frame" title="분석 화면"></iframe>
     </section>
     <script src="book-view.js"></script>
+    <script src="martin-view.js"></script>
     <script src="sidepanel.js"></script>
 </body>
 </html>

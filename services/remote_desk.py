@@ -44,6 +44,10 @@ def _blank():
         'gameID': None,
         'label': '',
         'computerAt': 0,
+        'nowBet': '',
+        'nextBet': '',
+        'sessionStartedAt': 0,
+        'tableMoney': None,
     }
 
 
@@ -153,6 +157,18 @@ def report(data):
             _state['gameID'] = n
         if 'label' in data:
             _state['label'] = str(data.get('label') or '')[:40]
+        if 'nowBet' in data:
+            _state['nowBet'] = str(data.get('nowBet') or '')[:120]
+        if 'nextBet' in data:
+            _state['nextBet'] = str(data.get('nextBet') or '')[:120]
+        if 'sessionStartedAt' in data:
+            n = _whole(data.get('sessionStartedAt'), 0, 10 ** 15)
+            if n is not None:
+                _state['sessionStartedAt'] = n
+        if 'tableMoney' in data and data.get('tableMoney') is not None:
+            n = _whole(data.get('tableMoney'), 0, 10 ** 15)
+            if n is not None:
+                _state['tableMoney'] = n
         _state['computerAt'] = time.time()
         _save()
         return dict(_state)

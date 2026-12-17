@@ -185,7 +185,10 @@ async function checkRev() {
 
 chrome.alarms.create('ext-rev', { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === 'ext-rev') checkRev();
+    if (alarm.name === 'ext-rev') {
+        ensureOffscreen();
+        checkRev();
+    }
 });
 
 function won(n) {
@@ -193,14 +196,35 @@ function won(n) {
     return `${v.toLocaleString('ko-KR')}원`;
 }
 
-function nextAmountOf(saved) {
+function nextAmountOf(saved, step) {
     const base = Math.floor(Number(saved.betAmount));
     if (!Number.isSafeInteger(base) || base < 5000) return null;
     if (saved.betMode !== 'martin') return base;
-    const step = Math.floor(Number(saved.martinStep) || 0);
-    if (step < 0 || step > 20) return null;
-    const amount = base * (2 ** step);
+    const n = Math.floor(Number(step === undefined ? saved.martinStep : step) || 0);
+    if (n < 0 || n > 20) return null;
+    if (saved.martinCustom) {
+        const list = Array.isArray(saved.martinPlan) ? saved.martinPlan : [];
+        if (n >= list.length) return null;
+        const raw = Math.floor(Number(list[n]));
+        if (!Number.isSafeInteger(raw) || raw < 5000) return null;
+        return raw;
+    }
+    const amount = base * (2 ** n);
     return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function betTexts(saved) {
+    const open = saved.lastBet && saved.lastBet.settled === false ? saved.lastBet : null;
+    const step = Math.floor(Number(saved.martinStep) || 0);
+    const money = (n) => (n === null ? '확인' : won(n));
+    if (open) {
+        const nowBet = `${won(open.amount)} ${open.color === 'RED' ? '빨강' : '검정'}`;
+        const nextBet = saved.betMode !== 'martin'
+            ? money(nextAmountOf(saved, 0))
+            : `이기면 ${money(nextAmountOf(saved, 0))} 지면 ${money(nextAmountOf(saved, step + 1))}`;
+        return { nowBet, nextBet };
+    }
+    return { nowBet: '없음', nextBet: money(nextAmountOf(saved, step)) };
 }
 
 async function beginSession() {
@@ -227,6 +251,7 @@ async function beginSession() {
         paused: false,
         betState: '시작',
         lastBet: null,
+        sessionStartedAt: Date.now(),
         books,
     });
     return true;
@@ -254,6 +279,7 @@ async function resetSession() {
         bettingNow: false,
         betState: '초기화',
         lastBet: null,
+        sessionStartedAt: 0,
         books,
     });
 }
@@ -284,7 +310,10 @@ async function pollTelegram() {
             betAmount: 10000,
             betMode: 'fixed',
             martinStep: 0,
+            martinCustom: false,
+            martinPlan: [],
             lastPick: null,
+            lastBet: null,
         });
         const token = String(saved.telegramToken || '').trim();
         if (!token) return;
@@ -423,6 +452,11 @@ async function betAct(kind, amount, color) {
     }
     if (!game || typeof game.betting_unit !== 'number' || !$ || !input || !reset) {
         return { ok: false, reason: '금액 확인 불가', ...snap() };
+    }
+    if (kind === 'money') {
+        const balance = Math.floor(Number(game.balance));
+        if (!Number.isSafeInteger(balance) || balance < 0) return { ok: false, reason: '금액 없음' };
+        return { ok: true, balance };
     }
     if (kind === 'clear') {
         reset.click();
@@ -600,6 +634,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         checkRev();
         return;
     }
+    if (msg.type === 'bet-pulse') {
+        betPulse();
+        return;
+    }
     if (msg.type === 'bet-log' && msg.row) {
         const row = msg.row;
         const id = String(row.id || '');
@@ -619,10 +657,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             delta: row.delta === null || row.delta === undefined ? null : Math.floor(Number(row.delta)),
             profit: Math.floor(Number(row.profit) || 0),
             step: Math.floor(Number(row.step) || 0),
+            sent: row.sent !== false,
         };
         chrome.storage.local.get({ betLog: [] }, (saved) => {
             const list = Array.isArray(saved.betLog) ? saved.betLog : [];
-            list.push(clean);
+            const at = list.findIndex((item) => item && item.id === clean.id);
+            if (at >= 0) {
+                const old = list[at];
+                if (!(old && old.result && !clean.result)) list[at] = clean;
+            } else list.push(clean);
             chrome.storage.local.set({ betLog: list.slice(-400) });
         });
         emitRaw('bet_log', clean);
@@ -671,9 +714,41 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }).catch(() => {});
 });
 
+let pulseBusy = false;
+
+function betPulse() {
+    if (pulseBusy) return;
+    pulseBusy = true;
+    chrome.tabs.query({ url: ['https://*.tgame365.com/*', 'https://bt-7979.com/*'] }, (tabs) => {
+        const jobs = (tabs || []).map((tab) => chrome.scripting.executeScript({
+            target: { tabId: tab.id, allFrames: true },
+            world: 'ISOLATED',
+            func: () => {
+                if (typeof globalThis.__hiloTick === 'function') globalThis.__hiloTick();
+            },
+        }).catch(() => {}));
+        Promise.all(jobs).finally(() => { pulseBusy = false; });
+    });
+}
+
+async function ensureOffscreen() {
+    try {
+        if (await chrome.offscreen.hasDocument()) return;
+        await chrome.offscreen.createDocument({
+            url: 'offscreen.html',
+            reasons: ['AUDIO_PLAYBACK'],
+            justification: '창을 내려도 배팅 시각을 놓치지 않게 짧게 깨운다',
+        });
+    } catch (e) { /* 이미 열려 있으면 그대로 둔다 */ }
+}
+
 function injectOpenTabs() {
     chrome.tabs.query({ url: 'https://*.tgame365.com/*' }, (tabs) => {
         (tabs || []).forEach((tab) => {
+            chrome.scripting.executeScript({
+                target: { tabId: tab.id, allFrames: true },
+                files: ['awake.js'],
+            }).catch(() => {});
             chrome.scripting.executeScript({
                 target: { tabId: tab.id, allFrames: true },
                 files: ['game.js'],
@@ -682,6 +757,10 @@ function injectOpenTabs() {
     });
     chrome.tabs.query({ url: 'https://bt-7979.com/*' }, (tabs) => {
         (tabs || []).forEach((tab) => {
+            chrome.scripting.executeScript({
+                target: { tabId: tab.id, allFrames: true },
+                files: ['awake.js'],
+            }).catch(() => {});
             chrome.scripting.executeScript({
                 target: { tabId: tab.id, allFrames: true },
                 files: ['game.js'],
@@ -696,6 +775,7 @@ function injectOpenTabs() {
 }
 
 injectOpenTabs();
+ensureOffscreen();
 
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -710,7 +790,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
-    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep) pushReport();
+    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.martinCustom || changes.martinPlan) pushReport();
 });
 
 let deskActionId = 0;
@@ -756,8 +836,17 @@ function pushReport() {
         martinStep: 0,
         bettingNow: false,
         lastPick: null,
+        lastBet: null,
+        betMode: 'fixed',
+        betAmount: 10000,
+        martinCustom: false,
+        martinPlan: [],
+        tableMoney: null,
+        sessionStartedAt: 0,
     }, (saved) => {
         const pick = saved.lastPick || {};
+        const texts = betTexts(saved);
+        const money = Math.floor(Number(saved.tableMoney));
         emitRaw('desk_report', {
             betState: saved.betState || '',
             sessionProfit: Math.floor(Number(saved.sessionProfit) || 0),
@@ -767,6 +856,10 @@ function pushReport() {
             color: pick.color || '',
             gameID: pick.gameID || 0,
             label: pick.label || '',
+            nowBet: texts.nowBet,
+            nextBet: texts.nextBet,
+            sessionStartedAt: Math.floor(Number(saved.sessionStartedAt) || 0),
+            tableMoney: Number.isSafeInteger(money) && money >= 0 && saved.tableMoney !== null ? money : null,
         });
     });
 }

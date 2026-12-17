@@ -26,13 +26,19 @@ class BetLogTest(unittest.TestCase):
             'id': 'b', 'gameID': 10, 'color': 'RED', 'amount': 5000,
             'result': 'BLACK', 'delta': -5000, 'profit': -6000, 'date': '2026-12-17', 'when': '12월 17일 01:01',
         })
-        self.assertIsNone(bet_log.add({
+        text = bet_log.as_text()
+        self.assertIn('5,000원', text)
+        self.assertIn('→', text)
+        self.assertIn('❌', bet_log.add({
+            'id': 'c', 'gameID': 11, 'color': 'BLACK', 'amount': 5000,
+            'result': '', 'sent': False, 'delta': None, 'profit': -6000, 'date': '2026-12-17',
+        })['line'])
+        again = bet_log.add({
             'id': 'b', 'gameID': 10, 'color': 'RED', 'amount': 5000,
             'result': 'BLACK', 'delta': -5000, 'profit': -6000, 'date': '2026-12-17',
-        }))
-        text = bet_log.as_text()
-        self.assertIn('5000원', text.replace(',', ''))
-        self.assertIn('짐', text)
+        })
+        self.assertEqual(again['id'], 'b')
+        self.assertEqual(len(bet_log.recent(10)), 3)
         self.assertEqual(bet_log.day_sum('2026-12-17'), -5000)
         months = bet_log.months()
         self.assertEqual(months[0]['key'], '2026-12')

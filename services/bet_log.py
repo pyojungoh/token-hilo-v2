@@ -40,18 +40,18 @@ def _money(n):
 
 
 def line_text(row):
-    color = {'RED': '빨강', 'BLACK': '검정'}.get(row.get('color'), '쉼')
+    color = {'RED': '🔴', 'BLACK': '⚫'}.get(row.get('color'), '⬜')
     amount = _money(row.get('amount') or 0)
     when = row.get('when') or ''
-    game_id = row.get('gameID') or ''
-    profit = _money(row.get('profit') or 0)
+    if row.get('sent') is False:
+        return f'{when} ❌ {color} {amount} 안 들어감'
     result = row.get('result') or ''
     if not result:
-        return f'{when} {game_id}회 {color}에 {amount}을 걸었습니다. 그때 수익 {profit}.'
-    result_name = {'RED': '빨강', 'BLACK': '검정', 'JOKER': '조커'}.get(result, result)
+        return f'{when} ✅ {color} {amount} 걸림'
+    mark = {'RED': '🔴', 'BLACK': '⚫', 'JOKER': '🃏'}.get(result, '⬜')
     delta = int(row.get('delta') or 0)
-    word = '이김' if delta > 0 else '짐'
-    return f'{when} {game_id}회 {color}에 {amount}. 결과는 {result_name}. {_money(abs(delta))} {word}. 그때 수익 {profit}.'
+    sign = f'+{delta:,}' if delta > 0 else f'{delta:,}'
+    return f'{when} ✅ {color} {amount} → {mark} {sign}원'
 
 
 def add(data):
@@ -86,12 +86,19 @@ def add(data):
         'delta': delta,
         'profit': profit,
         'step': step,
+        'sent': data.get('sent') is not False,
     }
     row['line'] = line_text(row)
     with _lock:
         rows = _read()
-        if any(old.get('id') == row_id for old in rows):
-            return None
+        for i, old in enumerate(rows):
+            if old.get('id') != row_id:
+                continue
+            if old.get('result') and not row.get('result'):
+                return old
+            rows[i] = row
+            _write(rows)
+            return row
         rows.append(row)
         _write(rows)
     return row
@@ -105,14 +112,20 @@ def remove(row_id):
     return {'ok': True}
 
 
+def _show(rows):
+    for row in rows:
+        row['line'] = line_text(row)
+    return rows
+
+
 def recent(limit=80):
     limit = max(1, min(int(limit or 80), 400))
     rows = _read()
-    return list(reversed(rows[-limit:]))
+    return _show(list(reversed(rows[-limit:])))
 
 
 def day(date):
-    return [row for row in reversed(_read()) if row.get('date') == date]
+    return _show([row for row in reversed(_read()) if row.get('date') == date])
 
 
 def day_sum(date):
@@ -147,4 +160,4 @@ def as_text():
     rows = _read()
     if not rows:
         return '아직 배팅 기록이 없습니다.\n'
-    return '\n'.join(row.get('line') or line_text(row) for row in rows) + '\n'
+    return '\n'.join(line_text(row) for row in rows) + '\n'

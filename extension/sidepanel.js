@@ -38,6 +38,13 @@ const DEFAULTS = {
     betLog: [],
     streakStopOn: false,
     streakStopN: 4,
+    stopTimerOn: false,
+    stopTimerMin: 60,
+    sessionStartedAt: 0,
+    tableMoney: null,
+    lastBet: null,
+    martinCustom: false,
+    martinPlan: [],
     telegramToken: '',
     telegramChat: '',
     telegramGoal: true,
@@ -55,6 +62,7 @@ const stopWinEl = document.getElementById('stop-win');
 const stopLoseEl = document.getElementById('stop-lose');
 const bookStartEl = document.getElementById('book-start');
 const streakEl = document.getElementById('streak-n');
+const stopMinEl = document.getElementById('stop-min');
 const tokenEl = document.getElementById('tg-token');
 const chatEl = document.getElementById('tg-chat');
 
@@ -79,14 +87,47 @@ function esc(text) {
     }[ch]));
 }
 
-function nextAmount(saved) {
+function nextAmount(saved, step) {
     const base = Math.floor(Number(saved.betAmount));
     if (!Number.isSafeInteger(base) || base < 5000) return null;
     if (saved.betMode !== 'martin') return base;
-    const step = Math.floor(Number(saved.martinStep) || 0);
-    if (step < 0 || step > 20) return null;
-    const amount = base * (2 ** step);
+    const n = Math.floor(Number(step === undefined ? saved.martinStep : step) || 0);
+    if (n < 0 || n > 20) return null;
+    if (saved.martinCustom) {
+        const list = Array.isArray(saved.martinPlan) ? saved.martinPlan : [];
+        if (n >= list.length) return null;
+        const raw = Math.floor(Number(list[n]));
+        if (!Number.isSafeInteger(raw) || raw < 5000) return null;
+        return raw;
+    }
+    const amount = base * (2 ** n);
     return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function clockText(started) {
+    const t = Math.floor(Number(started) || 0);
+    if (!t) return '시작 전';
+    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h) return `${h}시간 ${m}분 ${s}초`;
+    return `${m}분 ${s}초`;
+}
+
+function betPair(saved) {
+    const open = saved.lastBet && saved.lastBet.settled === false ? saved.lastBet : null;
+    const step = Math.floor(Number(saved.martinStep) || 0);
+    const money = (n) => (n === null ? '확인' : won(n));
+    if (open) {
+        const now = `${won(open.amount)} ${open.color === 'RED' ? '빨강' : '검정'}`;
+        const next = saved.betMode !== 'martin'
+            ? money(nextAmount(saved, 0))
+            : `이기면 ${money(nextAmount(saved, 0))} · 지면 ${money(nextAmount(saved, step + 1))}`;
+        return { now, next };
+    }
+    const coming = nextAmount(saved, step);
+    return { now: '없음', next: coming === null ? '금액 확인' : won(coming) };
 }
 
 function whole(value, fallback) {
@@ -179,8 +220,12 @@ function showSettings(saved) {
         : '매번 같은 금액을 씁니다.';
     runEl.textContent = saved.running ? '일시정지' : saved.paused ? '이어하기' : '시작';
     runEl.classList.toggle('on', !!saved.running);
-    const coming = nextAmount(saved);
-    document.getElementById('next-amount').textContent = coming === null ? '금액 확인' : won(coming);
+    const pair = betPair(saved);
+    document.getElementById('now-amount').textContent = pair.now;
+    document.getElementById('next-amount').textContent = pair.next;
+    document.getElementById('elapsed').textContent = clockText(saved.sessionStartedAt);
+    const moneyEl = document.getElementById('table-money');
+    moneyEl.textContent = saved.tableMoney === null || saved.tableMoney === undefined ? '읽는 중' : won(saved.tableMoney);
     const profit = Math.floor(Number(saved.sessionProfit) || 0);
     document.getElementById('bet-state').textContent = `${saved.betState || '대기'} · 수익 ${won(profit)}`;
     if (document.activeElement !== amountEl) amountEl.value = saved.betAmount || 10000;
@@ -188,6 +233,8 @@ function showSettings(saved) {
     if (document.activeElement !== stopLoseEl) stopLoseEl.value = saved.stopLose || 0;
     if (document.activeElement !== bookStartEl) bookStartEl.value = saved.bookStart || 0;
     if (document.activeElement !== streakEl) streakEl.value = saved.streakStopN || 4;
+    if (stopMinEl && document.activeElement !== stopMinEl) stopMinEl.value = saved.stopTimerMin || 60;
+    paintSwitch('stop-timer', !!saved.stopTimerOn);
     if (document.activeElement !== tokenEl) tokenEl.value = saved.telegramToken || '';
     if (document.activeElement !== chatEl) chatEl.value = saved.telegramChat || '';
     paintSwitch('streak-on', !!saved.streakStopOn);
@@ -240,6 +287,8 @@ function paint(saved) {
     showBook(saved);
     showToday(saved);
     showMemos(saved);
+    if (typeof renderMartin === 'function') renderMartin(saved);
+    if (typeof renderLiveLog === 'function') renderLiveLog(saved);
 }
 
 document.querySelectorAll('.tabs button').forEach((button) => {
@@ -283,6 +332,7 @@ runEl.addEventListener('click', () => {
             bettingNow: false,
             betState: '시작',
             lastBet: null,
+            sessionStartedAt: Date.now(),
             paused: false,
             bookStart: start,
             books,
@@ -304,6 +354,7 @@ document.getElementById('reset').addEventListener('click', () => {
             bettingNow: false,
             betState: '초기화',
             lastBet: null,
+            sessionStartedAt: 0,
             books,
         });
     });
@@ -336,6 +387,21 @@ document.getElementById('streak-on').addEventListener('click', (event) => {
     if (!button) return;
     chrome.storage.local.set({ streakStopOn: button.getAttribute('data-on') === '1' });
 });
+document.getElementById('stop-timer').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-on]');
+    if (!button) return;
+    chrome.storage.local.set({ stopTimerOn: button.getAttribute('data-on') === '1' });
+});
+stopMinEl.addEventListener('change', () => {
+    const n = whole(stopMinEl.value, 60);
+    chrome.storage.local.set({ stopTimerMin: n < 1 ? 1 : n });
+});
+setInterval(() => {
+    chrome.storage.local.get({ sessionStartedAt: 0 }, (saved) => {
+        const el = document.getElementById('elapsed');
+        if (el) el.textContent = clockText(saved.sessionStartedAt);
+    });
+}, 1000);
 tokenEl.addEventListener('change', () => chrome.storage.local.set({ telegramToken: tokenEl.value.trim() }));
 chatEl.addEventListener('change', () => chrome.storage.local.set({ telegramChat: chatEl.value.trim() }));
 

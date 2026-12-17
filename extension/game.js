@@ -44,7 +44,14 @@ function logBet(row) {
     const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     chrome.runtime.sendMessage({
         type: 'bet-log',
-        row: { ...row, at, date, when, id: `${at}-${row.gameID}-${row.result || 'bet'}` },
+        row: {
+            ...row,
+            at,
+            date,
+            when,
+            id: `b-${row.gameID}`,
+            sent: row.sent !== false,
+        },
     }).catch(() => {});
 }
 
@@ -75,14 +82,29 @@ function paint(saved) {
     if (button) button.classList.add(MARK);
 }
 
-function nextAmount(saved) {
+function nextAmount(saved, step) {
     const base = Math.floor(Number(saved.betAmount));
     if (!Number.isSafeInteger(base) || base < 5000) return null;
     if (saved.betMode !== 'martin') return base;
-    const step = Math.floor(Number(saved.martinStep) || 0);
-    if (step < 0 || step > 20) return null;
-    const amount = base * (2 ** step);
+    const n = Math.floor(Number(step === undefined ? saved.martinStep : step) || 0);
+    if (n < 0 || n > 20) return null;
+    if (saved.martinCustom) {
+        const list = Array.isArray(saved.martinPlan) ? saved.martinPlan : [];
+        if (n >= list.length) return null;
+        const raw = Math.floor(Number(list[n]));
+        if (!Number.isSafeInteger(raw) || raw < 5000) return null;
+        return raw;
+    }
+    const amount = base * (2 ** n);
     return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function timerDue(saved) {
+    if (!saved.stopTimerOn) return false;
+    const mins = Math.floor(Number(saved.stopTimerMin) || 0);
+    const started = Math.floor(Number(saved.sessionStartedAt) || 0);
+    if (mins < 1 || !started) return false;
+    return Date.now() - started >= mins * 60000;
 }
 
 function addedProfit(amount, rateText) {
@@ -114,6 +136,11 @@ const SAVED_KEYS = {
     streakStopOn: false,
     streakStopN: 4,
     knownResults: [],
+    stopTimerOn: false,
+    stopTimerMin: 60,
+    sessionStartedAt: 0,
+    martinCustom: false,
+    martinPlan: [],
 };
 
 async function settle(saved) {
@@ -199,9 +226,17 @@ async function place(saved) {
     if (pick.color !== 'RED' && pick.color !== 'BLACK') return;
     if (!pick.gameID) return;
     if (saved.betLock === pick.gameID || (saved.lastBet && saved.lastBet.gameID === pick.gameID)) return;
+    if (timerDue(saved)) {
+        await storageSet({ running: false, paused: true, betState: '시간이 되어 멈춤', bettingNow: false });
+        await callPage('clear', 0, '');
+        return;
+    }
     const amount = nextAmount(saved);
     if (amount === null || amount > RED_MAX) {
-        await storageSet({ running: false, paused: true, betState: '한도를 넘어 멈춤' });
+        const why = saved.betMode === 'martin' && saved.martinCustom && amount === null
+            ? '정한 금액이 없어 멈춤'
+            : '한도를 넘어 멈춤';
+        await storageSet({ running: false, paused: true, betState: why });
         await callPage('clear', 0, '');
         return;
     }
@@ -234,6 +269,16 @@ async function place(saved) {
         await callPage('clear', 0, '');
         await storageSet({ betLock: 0 });
         if (committed.reason === '금액 불일치') {
+            logBet({
+                gameID: pick.gameID,
+                color: pick.color,
+                amount,
+                result: '',
+                sent: false,
+                delta: null,
+                profit: Math.floor(Number(saved.sessionProfit) || 0),
+                step: Math.floor(Number(saved.martinStep) || 0),
+            });
             await storageSet({ running: false, paused: true, betState: '금액이 달라 멈춤' });
         }
         return;
@@ -267,22 +312,47 @@ async function place(saved) {
     }
 }
 
+let moneyAt = 0;
+let lastMoney = null;
+
+async function rememberMoney() {
+    const now = Date.now();
+    if (now - moneyAt < 2000) return;
+    moneyAt = now;
+    const snap = await callPage('money', 0, '');
+    if (!snap || !snap.ok || !Number.isSafeInteger(snap.balance)) return;
+    if (snap.balance === lastMoney) return;
+    lastMoney = snap.balance;
+    await storageSet({ tableMoney: snap.balance });
+}
+
+async function stopForTime() {
+    await storageSet({ running: false, paused: true, betState: '시간이 되어 멈춤', bettingNow: false });
+    await callPage('clear', 0, '');
+}
+
 async function tick() {
     if (!isHilo() || busy) return;
-    const saved = await storageGet(SAVED_KEYS);
-    paint(saved);
-    if (!saved.running) {
-        if (!stopCleared) {
-            stopCleared = true;
-            await callPage('clear', 0, '');
-        }
-        return;
-    }
-    stopCleared = false;
     busy = true;
     try {
+        const saved = await storageGet(SAVED_KEYS);
+        paint(saved);
+        rememberMoney();
+        if (!saved.running) {
+            if (!stopCleared) {
+                stopCleared = true;
+                await callPage('clear', 0, '');
+            }
+            return;
+        }
+        if (timerDue(saved)) {
+            await stopForTime();
+            return;
+        }
+        stopCleared = false;
         const settled = await settle(saved);
-        if (settled.running && !settled.waitResult) await place(settled);
+        if (settled.running && !settled.waitResult && !timerDue(settled)) await place(settled);
+        else if (timerDue(settled)) await stopForTime();
     } finally {
         busy = false;
     }
@@ -290,6 +360,7 @@ async function tick() {
 
 if (!globalThis.__hiloGameLoop) {
     globalThis.__hiloGameLoop = true;
+    globalThis.__hiloTick = tick;
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
         if (changes.running && changes.running.newValue === false) {

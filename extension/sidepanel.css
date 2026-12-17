@@ -24,8 +24,8 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 .note { margin: 14px 0 0; color: #778; font-size: 12px; }
 #memos { margin-top: 6px; }
 .memo { margin: 0 0 8px; padding: 8px; background: #222; border-radius: 8px; white-space: pre-wrap; font-size: 13px; }
-.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-.tabs button { flex: 1; padding: 8px 2px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; font-size: 12px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs button { flex: 1 1 30%; padding: 8px 2px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; font-size: 12px; }
 .tabs button.on { border-color: #ffd54f; color: #141820; background: #ffd54f; }
 .colors { display: flex; gap: 6px; }
 .colors button { flex: 1; padding: 14px 4px; border: 1px solid #444; border-radius: 10px; background: #222; color: #90a4ae; font: 700 18px/1 sans-serif; }
@@ -39,7 +39,9 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 #live { margin: 8px 0 0; font-weight: 700; }
 #live.on { color: #ffd54f; }
 .next-label { margin: 12px 0 0; color: #9aa; font-size: 12px; }
+#elapsed, #table-money, #now-amount { margin: 0; font-size: 20px; font-weight: 700; }
 #next-amount { margin: 0; font-size: 28px; font-weight: 700; }
+#live-log .memo { font-size: 13px; }
 #ox { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; min-height: 18px; }
 .ox { width: 16px; height: 16px; border-radius: 3px; text-align: center; font-size: 11px; line-height: 16px; }
 .ox.o { background: #2e7d32; color: #fff; }
