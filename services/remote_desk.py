@@ -224,10 +224,14 @@ def command(data):
             if key in data:
                 _state[key] = bool(data.get(key))
                 _state['telegramSet'] = True
-        if 'running' in data:
-            _state['running'] = bool(data.get('running'))
-        if 'paused' in data:
-            _state['paused'] = bool(data.get('paused'))
+        # 컴퓨터가 예전에 읽어 둔 멈춤을 나중에 보내면, 폰에서 누른 시작을 끄지 않는다.
+        if 'deskActionId' in data and ('running' in data or 'paused' in data):
+            sent = _whole(data.get('deskActionId'), 0, 10 ** 15)
+            if sent is not None and sent >= int(_state.get('actionId') or 0):
+                if 'running' in data:
+                    _state['running'] = bool(data.get('running'))
+                if 'paused' in data:
+                    _state['paused'] = bool(data.get('paused'))
         action = data.get('action') if data.get('action') in _ACTIONS else ''
         if action:
             _state.update(_ACTIONS[action])

@@ -836,6 +836,7 @@ function pushDesk() {
         telegramGoal: true,
         telegramMiss: true,
         telegramEmergency: true,
+        deskActionId: 0,
     }, (saved) => emitRaw('desk_set', {
         pickKey: saved.pickKey || 'daily_mix',
         betMode: saved.betMode === 'martin' ? 'martin' : 'fixed',
@@ -859,6 +860,7 @@ function pushDesk() {
         telegramGoal: saved.telegramGoal !== false,
         telegramMiss: saved.telegramMiss !== false,
         telegramEmergency: saved.telegramEmergency !== false,
+        deskActionId: Math.max(deskActionId, Math.floor(Number(saved.deskActionId) || 0)),
     }));
 }
 

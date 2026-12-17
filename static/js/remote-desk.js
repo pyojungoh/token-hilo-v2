@@ -133,8 +133,14 @@ function telegramPayload() {
 }
 
 function send(extra) {
-    if (!socket || !desk) return;
-    socket.emit('desk_set', { ...fields(), ...extra });
+    if (!socket) {
+        const live = document.getElementById('desk-live');
+        if (live) live.textContent = '연결을 기다리는 중';
+        return;
+    }
+    let body = {};
+    try { body = fields(); } catch (e) { body = {}; }
+    socket.emit('desk_set', { ...body, ...extra });
 }
 
 function paint(state) {
@@ -434,10 +440,14 @@ export function initDesk(ioSocket) {
         });
     });
     document.getElementById('desk-run').addEventListener('click', () => {
-        if (!desk) return;
-        if (desk.running) send({ action: 'pause' });
-        else if (desk.paused) send({ action: 'resume' });
-        else send({ action: 'begin' });
+        const run = document.getElementById('desk-run');
+        const action = desk && desk.running ? 'pause' : desk && desk.paused ? 'resume' : 'begin';
+        if (desk) {
+            desk.running = action !== 'pause';
+            desk.paused = action === 'pause';
+        }
+        if (run) run.textContent = action === 'pause' ? '이어하기' : '일시정지';
+        send({ action });
     });
     document.getElementById('desk-reset').addEventListener('click', () => send({ action: 'reset' }));
     document.getElementById('desk-streak-on').addEventListener('click', (event) => {

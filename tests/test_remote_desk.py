@@ -71,6 +71,20 @@ class RemoteDeskTest(unittest.TestCase):
         self.assertEqual(told['memos'][0]['body'], '안녕')
         self.assertEqual(told['telegramToken'], '123:abc')
 
+    def test_old_snapshot_does_not_stop_a_newer_start(self):
+        started = desk.command({'action': 'begin'})
+        self.assertTrue(started['running'])
+        kept = desk.command({'running': False, 'paused': False, 'deskActionId': 0})
+        self.assertTrue(kept['running'])
+        self.assertFalse(kept['paused'])
+        stopped = desk.command({
+            'running': False,
+            'paused': True,
+            'deskActionId': started['actionId'],
+        })
+        self.assertFalse(stopped['running'])
+        self.assertTrue(stopped['paused'])
+
     def test_report_does_not_start(self):
         desk.command({'action': 'pause'})
         told = desk.report({'betState': '배팅 중', 'sessionProfit': 5000, 'bettingNow': True, 'color': 'RED'})
