@@ -94,3 +94,14 @@
 .m-page .m-tp-flow { font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 4px; white-space: nowrap; }
 .m-page .m-tp-flow.up { color: #0b2a17; background: #58d68d; }
 .m-page .m-tp-flow.down { color: #2a0b0b; background: #ff6b6b; }
+
+/* 상단고정바 접기: 접으면 6조합 칩·종합 OX 줄을 숨기고, 종합 픽만 작게 */
+.m-top-toggle {
+    flex: 0 0 auto; margin-left: 6px; padding: 2px 9px; border-radius: 6px;
+    border: 1px solid #3a4150; background: #1b2029; color: #cfd6e4; font-size: 13px; line-height: 1.4;
+}
+.m-mix-mini { display: none; flex: 0 0 auto; margin-left: 6px; }
+.m-mix-mini .m-tp-c { font-size: 12px; padding: 1px 8px; }
+body.m-top-collapsed .m-top-picks,
+body.m-top-collapsed .m-top-ox { display: none !important; }
+body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #9aa3b5; }

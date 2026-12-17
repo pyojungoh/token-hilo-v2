@@ -55,7 +55,35 @@ function flowTag(cells) {
     return '';
 }
 
+// 상단고정바 접기/펼치기 (이 브라우저에 기억)
+function setTopCollapsed(on) {
+    document.body.classList.toggle('m-top-collapsed', on);
+    const btn = document.getElementById('m-top-toggle');
+    if (btn) {
+        btn.textContent = on ? '▼' : '▲';
+        btn.setAttribute('aria-expanded', on ? 'false' : 'true');
+    }
+    try { localStorage.setItem('m-top-collapsed', on ? '1' : '0'); } catch (e) { /* 저장 안 돼도 동작 */ }
+    fitTopbar();
+}
+function initTopToggle() {
+    let on = false;
+    try { on = localStorage.getItem('m-top-collapsed') === '1'; } catch (e) { on = false; }
+    setTopCollapsed(on);
+    document.getElementById('m-top-toggle')?.addEventListener('click', () => {
+        setTopCollapsed(!document.body.classList.contains('m-top-collapsed'));
+    });
+}
+// 접었을 때 보이는 6조합 종합 지금 픽
+function renderMixMini(state, stale) {
+    const el = document.getElementById('m-mix-mini');
+    if (!el) return;
+    const cur = state.prediction?.ox_panels?.current || {};
+    el.innerHTML = `종합 ${chip(stale ? 'WAIT' : cur.daily_mix)}`;
+}
+
 function renderTopPicks(state, stale) {
+    renderMixMini(state, stale);
     const el = document.getElementById('m-top-picks');
     if (!el) return;
     const ox = state.prediction?.ox_panels || {};
@@ -105,6 +133,7 @@ subscribe((state) => {
 });
 
 renderConnection('connecting');
+initTopToggle();
 initDesk(connect({ onConnectionChange: renderConnection, lite: true }));
 setInterval(() => renderCountdown(getState()), 100);
 window.addEventListener('resize', fitTopbar);
