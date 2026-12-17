@@ -367,7 +367,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     src_keys = ['pred', 'leader_streak', 'leader_rate', 'cold', 'cold_all'] + list(names)
     src_label = {'pred': '예측', 'leader_streak': '1위연승', 'leader_rate': '1위승률',
                  'cold': '꼴찌≤39', 'cold_all': '꼴찌전체'}
-    picked = pick_today(src_keys, src_rows, acts) if src_rows else []
+    since = (nxt or {}).get('gameID') or ((colored[-1].get('gameID') or 0) + 1 if colored else None)
+    picked = pick_today(src_keys, src_rows, acts, since=since) if src_rows else []
     now_row = ((enc(pred_now), enc(ls_now), enc(lr_now), enc(cold_now), enc(cold_all_now))
                + tuple(enc(bn_now.get(n)) for n in names))
     daily_keys = []
@@ -470,6 +471,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['current'] = current
     out['history'] = history
     out['labels'] = labels
+    out['daily_since'] = picked[0].get('since_gid') if picked else None
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
     tail = colored[-hist_n:]
     out['gids'] = [r.get('gameID') for r in tail]

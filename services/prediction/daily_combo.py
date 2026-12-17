@@ -244,12 +244,16 @@ def _colors(cols, comb):
         yield first if first and all(v == first for v in vals) else 0
 
 
-def pick_today(src_keys, src_rows, acts, now=None):
+def pick_today(src_keys, src_rows, acts, now=None, since=None):
     """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
     day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
     sig = (REPICK,) + tuple(src_keys)
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
-        return _cache['picked']
+        cached = _cache['picked']
+        if cached and cached[0].get('since_gid') is None and since:
+            cached[0]['since_gid'] = since   # 예전에 저장된 것엔 시작 회차가 없어 지금으로 채운다
+            _save_pick()
+        return cached
     rows = src_rows[-WINDOW:]
     ac = acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
@@ -268,6 +272,7 @@ def pick_today(src_keys, src_rows, acts, now=None):
         picked.append({'sources': [src_keys[i] for i in comb], 'idx': list(comb),
                        'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins})
     if picked:
+        picked[0]['since_gid'] = since   # 이 회차부터는 화면에 떴던 픽으로 채점, 그 전은 이 6개로 다시 계산한 과거
         picked[0]['mix_rule'] = rule
         picked[0]['swapped'] = swapped
         if mix_before and mix_after:

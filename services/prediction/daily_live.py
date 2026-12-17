@@ -2,7 +2,8 @@
 
 회차 결과가 나오기 전에 마지막으로 보낸 오늘1~6·종합 픽을 회차별로 얼려 두고,
 결과가 나온 뒤 OX 줄은 다시 계산한 픽이 아니라 이 얼린 픽으로 O/X/빈칸을 정한다.
-(픽이 쉼이었으면 결과가 어떻게 나와도 빈칸)"""
+(픽이 쉼이었으면 결과가 어떻게 나와도 빈칸)
+분석기를 바꾸면 바꾼 회차 전 칸은 새 6개로 다시 계산한 과거 기록을 보여 준다."""
 import json
 import os
 import threading
@@ -85,8 +86,10 @@ def apply(ox, recent=50):
     hist = ox.get('history') or {}
     keys = [k for k in hist if k.startswith('daily')]
     fixed = 0
+    since = ox.get('daily_since') or 0
     with _lock:
-        live = {g: _live[g] for g in gids if g in _live}
+        # 분석기를 바꾼 회차 전까지는 새 6개로 다시 계산한 과거를 그대로 보여 준다
+        live = {g: _live[g] for g in gids if g in _live and g >= since}
         dirty = _dirty
     if dirty:
         with _lock:
