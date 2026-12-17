@@ -22,9 +22,10 @@ MAX_LOSE_OK = 4        # 고정: 각 조합은 1000판 동안 최대 4연패 이
 FLOW_MIN_RECENT = 12   # flow 모드: 최근 100판에 12판 이상 건 조합만
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
 RECENT = 100        # 종합 5연패 검사는 최근 100판
+MIX_MIN_BETS = 300   # 종합 규칙을 바꿔도 1000판에 300판 이상은 걸어야 함
 MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-18 01:04'
+REPICK = '2026-12-18 01:10 (종합 픽 너무 적으면 조합 교체)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -233,7 +234,7 @@ def choose_mix_rule(colsets, acts):
                 for pure in (False, True):
                     rule = {'same': same, 'diff': diff, 'skip21': skip21, 'pure': pure}
                     st = _mix_with(colsets, acts, rule)
-                    if -st[2] < MIN_BETS:
+                    if -st[2] < MIX_MIN_BETS:   # 픽이 너무 드문 규칙은 안 씀 → 대신 조합을 바꿔 끼운다
                         continue
                     tried.append((rule, st, _mix_with(rc, ra, rule)))
     ok = [t for t in tried if t[2][0] <= MIX_MAX_OK]
