@@ -41,6 +41,7 @@ const DEFAULTS = {
     stopTimerOn: false,
     stopTimerMin: 60,
     sessionStartedAt: 0,
+    sessionPausedAt: 0,
     tableMoney: null,
     lastBet: null,
     martinCustom: false,
@@ -106,10 +107,12 @@ function nextAmount(saved, step) {
     return Number.isSafeInteger(amount) ? amount : null;
 }
 
-function clockText(started) {
+function clockText(started, pausedAt) {
     const t = Math.floor(Number(started) || 0);
     if (!t) return '시작 전';
-    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    const held = Math.floor(Number(pausedAt) || 0);
+    const end = held > t ? held : Date.now();
+    const sec = Math.max(0, Math.floor((end - t) / 1000));
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
@@ -225,7 +228,7 @@ function showSettings(saved) {
     const pair = betPair(saved);
     document.getElementById('now-amount').textContent = pair.now;
     document.getElementById('next-amount').textContent = pair.next;
-    document.getElementById('elapsed').textContent = clockText(saved.sessionStartedAt);
+    document.getElementById('elapsed').textContent = clockText(saved.sessionStartedAt, saved.sessionPausedAt);
     const moneyEl = document.getElementById('table-money');
     moneyEl.textContent = saved.tableMoney === null || saved.tableMoney === undefined ? '읽는 중' : won(saved.tableMoney);
     const profit = Math.floor(Number(saved.sessionProfit) || 0);
@@ -312,13 +315,30 @@ pickEl.addEventListener('change', () => {
 });
 
 runEl.addEventListener('click', () => {
-    chrome.storage.local.get({ running: false, paused: false, books: [] }, (saved) => {
+    chrome.storage.local.get({ running: false, paused: false, books: [], sessionStartedAt: 0, sessionPausedAt: 0 }, (saved) => {
+        const started = Math.floor(Number(saved.sessionStartedAt) || 0);
+        const held = Math.floor(Number(saved.sessionPausedAt) || 0);
         if (saved.running) {
-            chrome.storage.local.set({ running: false, paused: true, betState: '일시정지', bettingNow: false });
+            chrome.storage.local.set({
+                running: false,
+                paused: true,
+                betState: '일시정지',
+                bettingNow: false,
+                sessionPausedAt: held || (started ? Date.now() : 0),
+            });
             return;
         }
         if (saved.paused) {
-            chrome.storage.local.set({ running: true, paused: false, betState: '이어하기', bettingNow: false });
+            const now = Date.now();
+            const elapsed = started && held > started ? held - started : 0;
+            chrome.storage.local.set({
+                running: true,
+                paused: false,
+                betState: '이어하기',
+                bettingNow: false,
+                sessionStartedAt: started ? now - elapsed : 0,
+                sessionPausedAt: 0,
+            });
             return;
         }
         const start = whole(bookStartEl.value, 0);
@@ -335,6 +355,7 @@ runEl.addEventListener('click', () => {
             betState: '시작',
             lastBet: null,
             sessionStartedAt: Date.now(),
+            sessionPausedAt: 0,
             paused: false,
             bookStart: start,
             books,
@@ -357,6 +378,7 @@ document.getElementById('reset').addEventListener('click', () => {
             betState: '초기화',
             lastBet: null,
             sessionStartedAt: 0,
+            sessionPausedAt: 0,
             books,
         });
     });
@@ -399,9 +421,9 @@ stopMinEl.addEventListener('change', () => {
     chrome.storage.local.set({ stopTimerMin: n < 1 ? 1 : n });
 });
 setInterval(() => {
-    chrome.storage.local.get({ sessionStartedAt: 0 }, (saved) => {
+    chrome.storage.local.get({ sessionStartedAt: 0, sessionPausedAt: 0 }, (saved) => {
         const el = document.getElementById('elapsed');
-        if (el) el.textContent = clockText(saved.sessionStartedAt);
+        if (el) el.textContent = clockText(saved.sessionStartedAt, saved.sessionPausedAt);
     });
 }, 1000);
 tokenEl.addEventListener('change', () => chrome.storage.local.set({ telegramToken: tokenEl.value.trim() }));

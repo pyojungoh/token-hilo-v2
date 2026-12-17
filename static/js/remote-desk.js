@@ -21,10 +21,12 @@ function won(n) {
     return `${Math.floor(Number(n) || 0).toLocaleString('ko-KR')}원`;
 }
 
-function clockText(started) {
+function clockText(started, pausedAt) {
     const t = Math.floor(Number(started) || 0);
     if (!t) return '시작 전';
-    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    const held = Math.floor(Number(pausedAt) || 0);
+    const end = held > t ? held : Date.now();
+    const sec = Math.max(0, Math.floor((end - t) / 1000));
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
@@ -159,7 +161,7 @@ function paint(state) {
         bet.classList.toggle('blink', !!state.running);
     }
     const elapsed = document.getElementById('desk-elapsed');
-    if (elapsed) elapsed.textContent = clockText(state.sessionStartedAt);
+    if (elapsed) elapsed.textContent = clockText(state.sessionStartedAt, state.sessionPausedAt);
     const money = document.getElementById('desk-money');
     if (money) {
         money.textContent = state.tableMoney === null || state.tableMoney === undefined
@@ -435,7 +437,7 @@ function paintMartin(state) {
 setInterval(() => {
     if (!desk) return;
     const elapsed = document.getElementById('desk-elapsed');
-    if (elapsed) elapsed.textContent = clockText(desk.sessionStartedAt);
+    if (elapsed) elapsed.textContent = clockText(desk.sessionStartedAt, desk.sessionPausedAt);
 }, 1000);
 
 export function initDesk(ioSocket) {
@@ -454,10 +456,29 @@ export function initDesk(ioSocket) {
         const run = document.getElementById('desk-run');
         const action = desk && desk.running ? 'pause' : desk && desk.paused ? 'resume' : 'begin';
         if (desk) {
-            desk.running = action !== 'pause';
-            desk.paused = action === 'pause';
+            const started = Math.floor(Number(desk.sessionStartedAt) || 0);
+            const held = Math.floor(Number(desk.sessionPausedAt) || 0);
+            if (action === 'pause') {
+                desk.sessionPausedAt = held || (started ? Date.now() : 0);
+                desk.running = false;
+                desk.paused = true;
+            } else if (action === 'resume') {
+                const now = Date.now();
+                const elapsed = started && held > started ? held - started : 0;
+                desk.sessionStartedAt = started ? now - elapsed : 0;
+                desk.sessionPausedAt = 0;
+                desk.running = true;
+                desk.paused = false;
+            } else {
+                desk.sessionStartedAt = Date.now();
+                desk.sessionPausedAt = 0;
+                desk.running = true;
+                desk.paused = false;
+            }
         }
         if (run) run.textContent = action === 'pause' ? '이어하기' : '일시정지';
+        const elapsed = document.getElementById('desk-elapsed');
+        if (elapsed && desk) elapsed.textContent = clockText(desk.sessionStartedAt, desk.sessionPausedAt);
         send({ action });
     });
     document.getElementById('desk-reset').addEventListener('click', () => send({ action: 'reset' }));

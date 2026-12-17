@@ -47,6 +47,7 @@ def _blank():
         'nowBet': '',
         'nextBet': '',
         'sessionStartedAt': 0,
+        'sessionPausedAt': 0,
         'tableMoney': None,
         'stopTimerOn': False,
         'stopTimerMin': 60,
@@ -272,6 +273,10 @@ def report(data):
             n = _whole(data.get('sessionStartedAt'), 0, 10 ** 15)
             if n is not None:
                 _state['sessionStartedAt'] = n
+        if 'sessionPausedAt' in data:
+            n = _whole(data.get('sessionPausedAt'), 0, 10 ** 15)
+            if n is not None:
+                _state['sessionPausedAt'] = n
         if 'tableMoney' in data and data.get('tableMoney') is not None:
             n = _whole(data.get('tableMoney'), 0, 10 ** 15)
             if n is not None:

@@ -261,17 +261,39 @@ async function beginSession() {
         betState: '시작',
         lastBet: null,
         sessionStartedAt: Date.now(),
+        sessionPausedAt: 0,
         books,
     });
     return true;
 }
 
 async function pauseSession() {
-    await chrome.storage.local.set({ running: false, paused: true, betState: '일시정지', bettingNow: false });
+    const saved = await chrome.storage.local.get({ sessionStartedAt: 0, sessionPausedAt: 0 });
+    const started = Math.floor(Number(saved.sessionStartedAt) || 0);
+    const held = Math.floor(Number(saved.sessionPausedAt) || 0);
+    await chrome.storage.local.set({
+        running: false,
+        paused: true,
+        betState: '일시정지',
+        bettingNow: false,
+        sessionPausedAt: held || (started ? Date.now() : 0),
+    });
 }
 
 async function resumeSession() {
-    await chrome.storage.local.set({ running: true, paused: false, betState: '이어하기', bettingNow: false });
+    const saved = await chrome.storage.local.get({ sessionStartedAt: 0, sessionPausedAt: 0 });
+    const started = Math.floor(Number(saved.sessionStartedAt) || 0);
+    const held = Math.floor(Number(saved.sessionPausedAt) || 0);
+    const now = Date.now();
+    const elapsed = started && held > started ? held - started : 0;
+    await chrome.storage.local.set({
+        running: true,
+        paused: false,
+        betState: '이어하기',
+        bettingNow: false,
+        sessionStartedAt: started ? now - elapsed : 0,
+        sessionPausedAt: 0,
+    });
 }
 
 async function resetSession() {
@@ -289,6 +311,7 @@ async function resetSession() {
         betState: '초기화',
         lastBet: null,
         sessionStartedAt: 0,
+        sessionPausedAt: 0,
         books,
     });
 }
@@ -799,7 +822,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
-    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
+    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
 });
 
 let deskActionId = 0;
@@ -913,6 +936,7 @@ function pushReport() {
         martinPlan: [],
         tableMoney: null,
         sessionStartedAt: 0,
+        sessionPausedAt: 0,
         memos: [],
     }, (saved) => {
         const pick = saved.lastPick || {};
@@ -930,6 +954,7 @@ function pushReport() {
             nowBet: texts.nowBet,
             nextBet: texts.nextBet,
             sessionStartedAt: Math.floor(Number(saved.sessionStartedAt) || 0),
+            sessionPausedAt: Math.floor(Number(saved.sessionPausedAt) || 0),
             tableMoney: Number.isSafeInteger(money) && money >= 0 && saved.tableMoney !== null ? money : null,
             memos: cleanMemos(saved.memos),
         });

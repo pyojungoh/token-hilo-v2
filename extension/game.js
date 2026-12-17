@@ -99,6 +99,18 @@ function nextAmount(saved, step) {
     return Number.isSafeInteger(amount) ? amount : null;
 }
 
+async function holdClock(patch) {
+    const saved = await storageGet({ sessionStartedAt: 0, sessionPausedAt: 0 });
+    const started = Math.floor(Number(saved.sessionStartedAt) || 0);
+    const held = Math.floor(Number(saved.sessionPausedAt) || 0);
+    await storageSet({
+        ...patch,
+        running: false,
+        paused: true,
+        sessionPausedAt: held || (started ? Date.now() : 0),
+    });
+}
+
 function timerDue(saved) {
     if (!saved.stopTimerOn) return false;
     const mins = Math.floor(Number(saved.stopTimerMin) || 0);
@@ -139,6 +151,7 @@ const SAVED_KEYS = {
     stopTimerOn: false,
     stopTimerMin: 60,
     sessionStartedAt: 0,
+    sessionPausedAt: 0,
     martinCustom: false,
     martinPlan: [],
 };
@@ -207,6 +220,7 @@ async function settle(saved) {
         betState,
         lastBet: next.lastBet,
         bettingNow: false,
+        sessionPausedAt: running ? 0 : (Math.floor(Number(saved.sessionPausedAt) || 0) || (Math.floor(Number(saved.sessionStartedAt) || 0) ? Date.now() : 0)),
     });
     if (!running) await callPage('clear', 0, '');
     logBet({
@@ -227,7 +241,7 @@ async function place(saved) {
     if (!pick.gameID) return;
     if (saved.betLock === pick.gameID || (saved.lastBet && saved.lastBet.gameID === pick.gameID)) return;
     if (timerDue(saved)) {
-        await storageSet({ running: false, paused: true, betState: '시간이 되어 멈춤', bettingNow: false });
+        await holdClock({ betState: '시간이 되어 멈춤', bettingNow: false });
         await callPage('clear', 0, '');
         return;
     }
@@ -236,14 +250,14 @@ async function place(saved) {
         const why = saved.betMode === 'martin' && saved.martinCustom && amount === null
             ? '정한 금액이 없어 멈춤'
             : '한도를 넘어 멈춤';
-        await storageSet({ running: false, paused: true, betState: why });
+        await holdClock({ betState: why });
         await callPage('clear', 0, '');
         return;
     }
     const stopLose = Math.floor(Number(saved.stopLose) || 0);
     const profitNow = Math.floor(Number(saved.sessionProfit) || 0);
     if (stopLose > 0 && profitNow - amount <= -stopLose) {
-        await storageSet({ running: false, paused: true, betState: '목표에 못 미쳐서 멈춤' });
+        await holdClock({ betState: '목표에 못 미쳐서 멈춤' });
         tell('miss', '다음 판을 지면 손해 한도를 넘어서 멈췄습니다.');
         await callPage('clear', 0, '');
         return;
@@ -255,7 +269,7 @@ async function place(saved) {
         const wait = ['시간 아님', '잠김', '처리중', '응답 없음', '실행 실패', '프레임 없음'];
         if (wait.includes(armed.reason)) return;
         await callPage('clear', 0, '');
-        await storageSet({ running: false, paused: true, betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
+        await holdClock({ betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
         return;
     }
     const again = await storageGet({ running: false });
@@ -279,7 +293,7 @@ async function place(saved) {
                 profit: Math.floor(Number(saved.sessionProfit) || 0),
                 step: Math.floor(Number(saved.martinStep) || 0),
             });
-            await storageSet({ running: false, paused: true, betState: '금액이 달라 멈춤' });
+            await holdClock({ betState: '금액이 달라 멈춤' });
         }
         return;
     }
@@ -308,7 +322,7 @@ async function place(saved) {
     });
     if (!committed.ok) {
         await callPage('clear', 0, '');
-        await storageSet({ betState: '정정이 안 되어 멈춤', running: false, paused: true });
+        await holdClock({ betState: '정정이 안 되어 멈춤' });
     }
 }
 
@@ -327,7 +341,7 @@ async function rememberMoney() {
 }
 
 async function stopForTime() {
-    await storageSet({ running: false, paused: true, betState: '시간이 되어 멈춤', bettingNow: false });
+    await holdClock({ betState: '시간이 되어 멈춤', bettingNow: false });
     await callPage('clear', 0, '');
 }
 

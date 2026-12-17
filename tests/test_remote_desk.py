@@ -85,6 +85,16 @@ class RemoteDeskTest(unittest.TestCase):
         self.assertFalse(stopped['running'])
         self.assertTrue(stopped['paused'])
 
+    def test_pause_keeps_the_frozen_clock(self):
+        desk.command({'action': 'begin'})
+        told = desk.report({'sessionStartedAt': 1000, 'sessionPausedAt': 46000, 'betState': '일시정지'})
+        self.assertEqual(told['sessionPausedAt'], 46000)
+        kept = desk.report({'betState': '대기'})
+        self.assertEqual(kept['sessionPausedAt'], 46000)
+        again = desk.report({'sessionPausedAt': 0, 'sessionStartedAt': 5000})
+        self.assertEqual(again['sessionPausedAt'], 0)
+        self.assertEqual(again['sessionStartedAt'], 5000)
+
     def test_report_does_not_start(self):
         desk.command({'action': 'pause'})
         told = desk.report({'betState': '배팅 중', 'sessionProfit': 5000, 'bettingNow': True, 'color': 'RED'})
