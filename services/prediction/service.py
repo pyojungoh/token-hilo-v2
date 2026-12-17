@@ -10,7 +10,7 @@ from core.realtime import socketio
 from services.orchestra.jobs import from_context
 from services.prediction.llm_report import report
 from services.prediction.llm_service import LlmService
-from services.prediction import streak_gate
+from services.prediction import daily_live, streak_gate
 from services.prediction.tracker import PredictionTracker
 from services.research.service import ResearchService
 from services.review.service import ReviewService
@@ -67,12 +67,23 @@ def _lite(p):
     lox['history'] = {k: hist[k] for k in keep}
     lox['labels'] = ox.get('labels') or {}
     lox['daily_meta'] = ox.get('daily_meta') or []
+    lox['live_fixed'] = ox.get('live_fixed', 0)
     return {'ox_panels': lox, 'next': p.get('next'), 'final': p.get('final'),
             'server_time': p.get('server_time')}
 
 
 def _refresh():
     p = payload()
+    ox = p.get('ox_panels') or {}
+    try:
+        nxt = (p.get('next') or {}).get('gameID')
+        cur = ox.get('current') or {}
+        keys = [k for k in cur if k.startswith('daily')]
+        if nxt and nxt not in set(ox.get('gids') or []):
+            daily_live.freeze(nxt, cur, keys)
+        daily_live.apply(ox)
+    except Exception as e:
+        print(f'[daily_live] 오류: {e}')
     lite = _lite(p)
     with _cache_lock:
         _cache['full'], _cache['lite'] = p, lite

@@ -470,6 +470,10 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['current'] = current
     out['history'] = history
     out['labels'] = labels
+    # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
+    tail = colored[-hist_n:]
+    out['gids'] = [r.get('gameID') for r in tail]
+    out['acts'] = ''.join('R' if r['actual'] == 'RED' else 'B' for r in tail)
     out['daily_meta'] = daily_meta
     return out
 
