@@ -190,10 +190,27 @@ def rule_text(rule):
     return ' · '.join(parts) or '다수결'
 
 
+COLD_STREAK = 3   # 고정 규칙: 자기 픽 기준 3연패 중인 조합은 종합에서 뺀다 (이기면 다시 넣음)
+
+
+def streak_masks(colsets, acts, n=COLD_STREAK):
+    """회차마다 '그 직전까지 자기 픽으로 n연패 이상'인 조합 번호 집합, 그리고 다음 회차용 집합."""
+    lose = [0] * len(colsets)
+    out = []
+    for i, t in enumerate(acts):
+        out.append({j for j, l in enumerate(lose) if l >= n})
+        for j, cs in enumerate(colsets):
+            v = cs[i]
+            if v:
+                lose[j] = 0 if v == t else lose[j] + 1
+    return out, {j for j, l in enumerate(lose) if l >= n}
+
+
 def _mix_with(colsets, acts, rule):
+    masks, _now = streak_masks(colsets, acts)
     bets = []
     for i, t in enumerate(acts):
-        c = mix_pick([cs[i] for cs in colsets], rule)
+        c = mix_pick([0 if j in masks[i] else cs[i] for j, cs in enumerate(colsets)], rule)
         if c:
             bets.append(c == t)
     n, l4, mx = _bet_stats(bets)
