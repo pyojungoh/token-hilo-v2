@@ -399,18 +399,33 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
     drop_j = {j for j, pk in enumerate(picked) if set(pk['sources']) & REGIME_DROP}
     smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts)
+    # 고정 규칙: 고른 뒤(since 회차부터) 자기 최고 연패(고를 때 1000판 최대 연패)를 넘으면 그 조합은 그 뒤로 안 씀
+    since_g = (picked[0].get('since_gid') if picked else None) or 0
+    gid_list = [r.get('gameID') or 0 for r in colored]
+    retired_at = {}
+    for j, (k, pk) in enumerate(zip(daily_keys, picked)):
+        lose = 0
+        for i, cell in enumerate(daily_series[k]):
+            if gid_list[i] < since_g or not cell:
+                continue
+            lose = 0 if cell == 'O' else lose + 1
+            if lose > (pk.get('max_lose') or 0):
+                retired_at[j] = i + 1   # 다음 판부터 뺌
+                break
+    retired_keys = [daily_keys[j] for j in retired_at]
     mix = []
     for i, a in enumerate(acts):
-        cols6 = [0 if j in smask[i] else daily_cols[k][i] for j, k in enumerate(daily_keys)]
+        cols6 = [0 if (j in smask[i] or retired_at.get(j, 10 ** 9) <= i) else daily_cols[k][i]
+                 for j, k in enumerate(daily_keys)]
         if drop_j and two_two(acts, i):
             cols6 = [0 if j in drop_j else c for j, c in enumerate(cols6)]
         m = dec(mix_pick(cols6, mrule))
         mix.append(('O' if m == dec(a) else 'X') if m else '')
-    cur6 = [0 if j in smask_now else enc(current[k]) for j, k in enumerate(daily_keys)]
+    cur6 = [0 if (j in smask_now or j in retired_at) else enc(current[k]) for j, k in enumerate(daily_keys)]
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
     current['daily_mix'] = dec(mix_pick(cur6, mrule))
-    labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 3연패 중인 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
+    labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 3연패 중·최고연패 넘은 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):
@@ -482,6 +497,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['history'] = history
     out['labels'] = labels
     out['daily_since'] = picked[0].get('since_gid') if picked else None
+    out['daily_retired'] = retired_keys
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
     tail = colored[-hist_n:]
     out['gids'] = [r.get('gameID') for r in tail]
