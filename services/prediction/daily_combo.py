@@ -12,7 +12,7 @@ WINDOW = 1000
 MIN_BETS = 150       # 1000판 중 15% 이상 거는 조합만
 TOP_N = 6
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-17 10:54'
+REPICK = '2026-12-17 10:54 (같은 조합 하나만)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -57,7 +57,25 @@ def _search(cols, acts):
                 continue
             scored.append(((mx, l4 * 100.0 / n, -n), comb, n, l4, mx, sum(bets)))
     scored.sort(key=lambda s: s[0])
-    return scored[:TOP_N]
+    # 이름만 다르고 거는 판·색이 완전히 같은 조합(예: 모양 교집합 = 색 모양 ∩ 정꺽 모양)은 하나만 남긴다
+    out, seen = [], set()
+    for item in scored:
+        comb = item[1]
+        key = tuple(_colors(cols, comb))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(item)
+        if len(out) >= TOP_N:
+            break
+    return out
+
+
+def _colors(cols, comb):
+    cs = [cols[i] for i in comb]
+    for vals in zip(*cs):
+        first = vals[0]
+        yield first if first and all(v == first for v in vals) else 0
 
 
 def pick_today(src_keys, src_rows, acts, now=None):
