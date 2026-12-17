@@ -98,7 +98,7 @@ function renderTopPicks(state, stale) {
         // 규칙에 걸린 조합도 색은 그대로 보여 주고, 종합에는 안 들어간다는 표시만 작게
         const why = (ox.daily_excluded || {})[k];
         const pick = stale ? 'WAIT' : cur[k];
-        return `<div class="m-tp${why ? ' is-ex' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-top"><span class="m-tp-l">${(SHORT[k] || k).replace('오늘', '')}</span>${chip(pick)}</div><div class="m-tp-sub">${why ? `<span class="m-tp-ex">종합X</span>` : `${rate} ${nowShort(cells)}`}</div></div>`;
+        return `<div class="m-tp${why ? ' is-ex' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-top"><span class="m-tp-l">${(SHORT[k] || k).replace('오늘', '')}</span>${chip(pick)}</div><div class="m-tp-sub">${why === '사망' ? '<span class="m-tp-dead">사망</span>' : why ? '<span class="m-tp-ex">종합X</span>' : `${rate} ${nowShort(cells)}`}</div></div>`;
     }).join('');
 }
 

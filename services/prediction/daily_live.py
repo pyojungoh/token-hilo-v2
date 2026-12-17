@@ -87,8 +87,9 @@ def apply(ox, recent=50):
     keys = [k for k in hist if k.startswith('daily')]
     fixed = 0
     since = ox.get('daily_since') or 0
+    since_keys = ox.get('daily_since_keys') or {}
     with _lock:
-        # 분석기를 바꾼 회차 전까지는 새 6개로 다시 계산한 과거를 그대로 보여 준다
+        # 분석기를 바꾼 회차 전까지는 새 조합으로 다시 계산한 과거를 그대로 보여 준다
         live = {g: _live[g] for g in gids if g in _live and g >= since}
         dirty = _dirty
     if dirty:
@@ -102,7 +103,7 @@ def apply(ox, recent=50):
         off = len(cells) - len(gids)
         for i, g in enumerate(gids):
             snap = live.get(g)
-            if snap is None or k not in snap or i + off < 0:
+            if snap is None or k not in snap or i + off < 0 or g < (since_keys.get(k) or 0):
                 continue
             c = snap[k]
             a = 'RED' if acts[i] == 'R' else 'BLACK'

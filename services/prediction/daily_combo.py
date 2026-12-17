@@ -28,6 +28,8 @@ MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면
 REPICK = '2026-12-18 07:34'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
+# '그 분석기만 바꿔줘': (표시, [바꿀 자리 0부터]) — 표시를 바꾸면 그 자리만 다음 후보로 한 번 바꾼다
+REPLACE = ('2026-12-18 08:51', [4])
 
 # 서버가 다시 시작돼도(배포 등) 오늘 고른 6개가 바뀌지 않게 파일에 남긴다
 try:
@@ -299,6 +301,10 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
         if cached and cached[0].get('since_gid') is None and since:
             cached[0]['since_gid'] = since   # 예전에 저장된 것엔 시작 회차가 없어 지금으로 채운다
             _save_pick()
+        if cached and REPLACE[0] not in (cached[0].get('replaced') or []):
+            _replace_slots(cached, REPLACE[1], src_keys, src_rows, acts, since)
+            cached[0]['replaced'] = (cached[0].get('replaced') or []) + [REPLACE[0]]
+            _save_pick()
         return cached
     rows = src_rows[-WINDOW:]
     ac = acts[-WINDOW:]
@@ -352,6 +358,35 @@ def two_two(acts, i, k=2):
             cur = 1
     runs = runs[1:]   # 맨 앞 줄은 잘렸을 수 있어 뺌
     return cur <= 2 and len(runs) >= k and all(x == 2 for x in runs[-k:])
+
+
+def _replace_slots(picked, slots, src_keys, src_rows, acts, since):
+    """정한 자리만 지금 최근 1000판 후보 중 아직 안 쓰는(결과도 겹치지 않는) 다음 조합으로 바꾼다."""
+    rows = src_rows[-WINDOW:]
+    ac = acts[-WINDOW:]
+    cols = [[row[i] for row in rows] for i in range(len(src_keys))]
+    pool = _search(cols, ac)
+    used_idx = {tuple(pk['idx']) for pk in picked}
+    used_cols = {tuple(_colors(cols, pk['idx'])) for pk in picked}
+    for slot in slots:
+        if slot >= len(picked):
+            continue
+        for _key, comb, n, l4, mx, wins, ccols in pool:
+            if tuple(comb) in used_idx or ccols in used_cols:
+                continue
+            rb = [v == t for v, t in zip(ccols[-RECENT:], ac[-RECENT:]) if v]
+            rn, _rl4, rmx = _bet_stats(rb)
+            new = {'sources': [src_keys[i] for i in comb], 'idx': list(comb),
+                   'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins,
+                   'recent_bets': rn, 'recent_wins': sum(rb), 'recent_max': rmx, 'own_since': since}
+            if slot == 0:   # 첫 칸엔 공통 정보가 붙어 있어 그대로 옮긴다
+                for key in ('since_gid', 'mix_rule', 'swapped', 'mix_check', 'replaced'):
+                    if key in picked[0]:
+                        new[key] = picked[0][key]
+            picked[slot] = new
+            used_idx.add(tuple(comb))
+            used_cols.add(ccols)
+            break
 
 
 def combo_color(row, idx):

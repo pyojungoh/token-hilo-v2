@@ -408,8 +408,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     retired_at = {}
     for j, (k, pk) in enumerate(zip(daily_keys, picked)):
         lose = 0
+        start_g = max(since_g, pk.get('own_since') or 0)   # 혼자 바꿔 넣은 조합은 넣은 때부터
         for i, cell in enumerate(daily_series[k]):
-            if gid_list[i] < since_g or not cell:
+            if gid_list[i] < start_g or not cell:
                 continue
             lose = 0 if cell == 'O' else lose + 1
             if lose > (pk.get('max_lose') or 0):
@@ -428,7 +429,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     excluded_now = {}
     for j, k in enumerate(daily_keys):
         if j in retired_at:
-            excluded_now[k] = '최고연패 넘음'
+            excluded_now[k] = '사망'
         elif j in smask_now:
             excluded_now[k] = '3연패 중'
         elif regime_now and j in drop_j:
@@ -437,7 +438,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
     current['daily_mix'] = dec(mix_pick(cur6, mrule))
-    labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 3연패 중·최고연패 넘은 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
+    labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 3연패 중·사망(최고연패 넘은) 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):
@@ -515,6 +516,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['labels'] = labels
     out['daily_since'] = picked[0].get('since_gid') if picked else None
     out['daily_retired'] = retired_keys
+    out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}
     out['daily_excluded'] = excluded_now
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
     tail = colored[-hist_n:]
