@@ -45,6 +45,8 @@ const DEFAULTS = {
     lastBet: null,
     martinCustom: false,
     martinPlan: [],
+    martinBooks: [],
+    martinBookId: '',
     telegramToken: '',
     telegramChat: '',
     telegramGoal: true,

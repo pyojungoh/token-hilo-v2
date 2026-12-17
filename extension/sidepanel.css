@@ -36,12 +36,15 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 @keyframes hilo-blink { 50% { opacity: 0.2; } }
 #watch-today { margin: 0 0 8px; font-weight: 700; }
 .day button { margin: 4px 6px 0 0; padding: 6px 8px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; }
+.day button.on { border-color: #ffd54f; color: #ffd54f; }
 #live { margin: 8px 0 0; font-weight: 700; }
 #live.on { color: #ffd54f; }
 .next-label { margin: 12px 0 0; color: #9aa; font-size: 12px; }
 #elapsed, #table-money, #now-amount { margin: 0; font-size: 20px; font-weight: 700; }
 #next-amount { margin: 0; font-size: 28px; font-weight: 700; }
 #live-log .memo { font-size: 13px; }
+#martin-books { margin-top: 6px; }
+#martin-save { width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 10px; background: #2e7d32; color: #fff; font: 700 14px/1 sans-serif; cursor: pointer; }
 #ox { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; min-height: 18px; }
 .ox { width: 16px; height: 16px; border-radius: 3px; text-align: center; font-size: 11px; line-height: 16px; }
 .ox.o { background: #2e7d32; color: #fff; }
