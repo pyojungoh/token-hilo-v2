@@ -3,6 +3,7 @@ const MARK = 'hilo-pick-mark';
 const RED_MAX = 50000000;
 
 let busy = false;
+let tickAgain = false;
 let stopCleared = true;
 
 function ensureStyle() {
@@ -157,23 +158,28 @@ const SAVED_KEYS = {
     martinPlan: [],
 };
 
+function rememberedColor(saved, gameID) {
+    const known = Array.isArray(saved.knownResults) ? saved.knownResults : [];
+    const row = known.find((item) => item && Number(item.gameID) === Number(gameID));
+    const color = row && row.actual;
+    return color === 'RED' || color === 'BLACK' || color === 'JOKER' ? color : '';
+}
+
 async function settle(saved) {
     const bet = saved.lastBet;
     const pick = saved.lastPick || {};
-    if (!bet || bet.settled || !pick.gameID || bet.gameID === pick.gameID) return saved;
-    const known = Array.isArray(saved.knownResults) ? saved.knownResults : [];
-    const remembered = known.find((row) => row && Number(row.gameID) === Number(bet.gameID));
-    const found = remembered && (remembered.actual === 'RED' || remembered.actual === 'BLACK' || remembered.actual === 'JOKER')
-        ? { ok: true, color: remembered.actual }
-        : await callPage('result', bet.gameID, '');
-    if (!found.ok || (found.color !== 'RED' && found.color !== 'BLACK' && found.color !== 'JOKER')) {
+    if (!bet || bet.settled) return saved;
+    const color = rememberedColor(saved, bet.gameID);
+    if (!color) {
+        const moved = pick.gameID && Number(bet.gameID) !== Number(pick.gameID);
         const needsResult = saved.betMode === 'martin' || saved.stopWin > 0 || saved.stopLose > 0;
-        if (needsResult) {
-            await storageSet({ betState: '결과를 아직 못 읽어 기다림' });
+        if (moved && needsResult) {
+            await storageSet({ betState: '우리 페이지 결과를 기다림' });
             return { ...saved, waitResult: true };
         }
         return saved;
     }
+    const found = { color };
     const win = found.color === bet.color;
     let profit = Math.floor(Number(saved.sessionProfit) || 0);
     if (win) {
@@ -351,8 +357,13 @@ async function stopForTime() {
 }
 
 async function tick() {
-    if (!isHilo() || busy) return;
+    if (!isHilo()) return;
+    if (busy) {
+        tickAgain = true;
+        return;
+    }
     busy = true;
+    tickAgain = false;
     try {
         const saved = await storageGet(SAVED_KEYS);
         paint(saved);
@@ -374,6 +385,10 @@ async function tick() {
         else if (timerDue(settled)) await stopForTime();
     } finally {
         busy = false;
+        if (tickAgain) {
+            tickAgain = false;
+            tick();
+        }
     }
 }
 
@@ -387,6 +402,7 @@ if (!globalThis.__hiloGameLoop) {
             callPage('clear', 0, '');
             storageSet({ bettingNow: false });
         }
+        if (changes.knownResults || changes.lastPick) tick();
         if (changes.lastPick) storageGet({ lastPick: null }).then(paint);
     });
     setInterval(tick, 400);
