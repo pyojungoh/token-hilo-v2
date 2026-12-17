@@ -5,7 +5,7 @@ from config import (
 )
 from services.prediction.agreement import agreement
 from services.prediction.analyzers import ANALYZERS, LABELS
-from services.prediction.daily_combo import DEFAULT_RULE, combo_color, mix_pick, pick_today, rule_text
+from services.prediction.daily_combo import DEFAULT_RULE, REGIME_DROP, combo_color, two_two, mix_pick, pick_today, rule_text
 from services.prediction.bet_record import bet_record
 from services.prediction.ensemble import analyzer_rates
 from services.prediction.history import build_rows, page
@@ -397,12 +397,19 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         return _major(got)
 
     mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
+    drop_j = {j for j, pk in enumerate(picked) if set(pk['sources']) & REGIME_DROP}
     mix = []
     for i, a in enumerate(acts):
-        m = dec(mix_pick([daily_cols[k][i] for k in daily_keys], mrule))
+        cols6 = [daily_cols[k][i] for k in daily_keys]
+        if drop_j and two_two(acts, i):
+            cols6 = [0 if j in drop_j else c for j, c in enumerate(cols6)]
+        m = dec(mix_pick(cols6, mrule))
         mix.append(('O' if m == dec(a) else 'X') if m else '')
-    current['daily_mix'] = dec(mix_pick([enc(current[k]) for k in daily_keys], mrule))
-    labels['daily_mix'] = f'오늘 6조합 종합 ({rule_text(mrule)})'
+    cur6 = [enc(current[k]) for k in daily_keys]
+    if drop_j and two_two(acts, len(acts)):
+        cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
+    current['daily_mix'] = dec(mix_pick(cur6, mrule))
+    labels['daily_mix'] = f'오늘 6조합 종합 ({rule_text(mrule)} · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):

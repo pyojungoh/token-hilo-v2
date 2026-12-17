@@ -306,6 +306,27 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
     return picked
 
 
+# 2장 줄 반복 구간(직전 완성된 줄 2개 이상이 연달아 2장, 지금 줄 2장 이하)에선
+# 그 구간에서 꾸준히 약했던 '꼴찌≤39'가 든 조합을 종합에서 뺀다
+REGIME_DROP = {'cold'}
+
+
+def two_two(acts, i, k=2):
+    """acts[:i](1/-1) 기준으로 지금이 2장 줄 반복 구간인지."""
+    seq = acts[max(0, i - 40):i]
+    if len(seq) < 2:
+        return False
+    runs, cur = [], 1
+    for a, b in zip(seq, seq[1:]):
+        if a == b:
+            cur += 1
+        else:
+            runs.append(cur)
+            cur = 1
+    runs = runs[1:]   # 맨 앞 줄은 잘렸을 수 있어 뺌
+    return cur <= 2 and len(runs) >= k and all(x == 2 for x in runs[-k:])
+
+
 def combo_color(row, idx):
     """한 회차 소스 튜플에서 조합 색(1/-1) 또는 0."""
     first = row[idx[0]]
