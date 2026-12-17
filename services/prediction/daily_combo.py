@@ -1,6 +1,7 @@
 """오늘의 조합: 하루 한 번(또는 '분석기 바꿔줘' 때), 최근 1000판으로 '실제 베팅 기준 4연패 이상'이 가장 적었던 조합 6개를 고른다.
 순서: 최대 연패가 짧은 것 → 4연패+ 비율이 적은 것 → 많이 거는 것.
-6개는 그대로 두고, 6개 종합이 최근 100판에서 5연패 이상이면 종합 규칙(같은 색 몇 개 이상·차이·반대 없음)을 다시 연구해 5연패 없는 규칙으로 바꾼다.
+6개 종합이 최근 100판에서 5연패 이상이면 ① 종합 규칙(같은 색 몇 개 이상·차이·반대 없음)을 다시 연구,
+'3개 중 2:1이면 쉼'은 항상 고정. ② 그래도 안 되면 6개 중 일부를 상위 후보로 바꿔 끼운다.
 
 조합 = 소스(예측·1순위연승·1순위승률·꼴찌≤39·꼴찌전체·분석기 21개) 중 2~3개가 모두 같은 색일 때만 거는 규칙.
 ※ 과거 1000판에서 좋았던 조합이 다음 날에도 좋다는 보장은 없다(시험 결과 다음 1000판은 동전 수준).
@@ -14,9 +15,9 @@ MIN_BETS = 150       # 1000판 중 15% 이상 거는 조합만
 TOP_N = 6
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
 RECENT = 100        # 종합 5연패 검사는 최근 100판
-MIX_MAX_OK = 4      # 6조합 종합이 최근 1000판에서 5연패 이상이면 종합 규칙을 다시 연구
+MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-17 14:30'
+REPICK = '2026-12-17 14:39 (2:1 쉼 고정 + 조합 바꿔 끼우기)'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 
@@ -152,7 +153,7 @@ def choose_mix_rule(colsets, acts):
     tried = []
     for same in range(1, 6):
         for diff in range(1, 5):
-            for skip21 in (True, False):
+            for skip21 in (True,):   # 3개 중 2:1이면 쉼 = 고정 규칙 (풀지 않음)
                 for pure in (False, True):
                     rule = {'same': same, 'diff': diff, 'skip21': skip21, 'pure': pure}
                     st = _mix_with(colsets, acts, rule)
@@ -169,13 +170,20 @@ def choose_mix_rule(colsets, acts):
     return best[0], best[1]
 
 
+def _recent_key(colsets, acts):
+    """기본 종합 규칙으로 (최근 100판 최대 연패, 최근 100판 4연패+, 1000판 최대 연패, 1000판 4연패+, -건 판)."""
+    r = _mix_with([cs[-RECENT:] for cs in colsets], acts[-RECENT:], DEFAULT_RULE)
+    w = _mix_with(colsets, acts, DEFAULT_RULE)
+    return (r[0], r[1], w[0], w[1], w[2])
+
+
 def _choose_set(pool, acts):
-    """상위 6개로 시작 → 종합이 5연패 이상이면 한 자리씩 다른 후보로 바꿔 끼워 가며
-    종합 (최대 연패, 4연패+ 횟수)가 가장 작은 6개를 찾는다."""
+    """종합 규칙만으로 최근 100판 5연패를 못 없애면: 상위 6개에서 한 자리씩 다른 후보(상위 40개)로
+    바꿔 끼워 보며, 기본 종합 규칙으로 최근 100판 최대 연패가 4 이하가 되는 6개를 찾는다(가장 적게 바꾸는 쪽)."""
     chosen = list(range(min(TOP_N, len(pool))))
-    best = _mix_stats([pool[i][-1] for i in chosen], acts)
+    best = _recent_key([pool[i][-1] for i in chosen], acts)
     for _round in range(10):
-        if best[0] <= MIX_MAX_OK and _round > 0:
+        if best[0] <= MIX_MAX_OK:
             break
         improved = False
         for slot in range(len(chosen)):
@@ -183,7 +191,7 @@ def _choose_set(pool, acts):
                 if cand in chosen:
                     continue
                 trial = chosen[:slot] + [cand] + chosen[slot + 1:]
-                st = _mix_stats([pool[i][-1] for i in trial], acts)
+                st = _recent_key([pool[i][-1] for i in trial], acts)
                 if st < best:
                     best, chosen, improved = st, trial, True
         if not improved:
@@ -212,12 +220,19 @@ def pick_today(src_keys, src_rows, acts, now=None):
     top6 = pool[:TOP_N]
     mix_before = _mix_stats([p[-1] for p in top6], ac) if top6 else None
     rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac) if top6 else (DEFAULT_RULE, None)
+    swapped = False
+    if top6 and _mix_with([p[-1][-RECENT:] for p in top6], ac[-RECENT:], rule)[0] > MIX_MAX_OK:
+        # 규칙(2:1 쉼 고정)만으로 안 되면 조합을 바꿔 끼운다
+        top6, _st = _choose_set(pool, ac)
+        rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac)
+        swapped = True
     picked = []
     for _key, comb, n, l4, mx, wins, _cols in top6:
         picked.append({'sources': [src_keys[i] for i in comb], 'idx': list(comb),
                        'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins})
     if picked:
         picked[0]['mix_rule'] = rule
+        picked[0]['swapped'] = swapped
         if mix_before and mix_after:
             picked[0]['mix_check'] = {'before_max': mix_before[0], 'before_ge4': mix_before[1],
                                       'before_bets': -mix_before[2], 'after_max': mix_after[0],
