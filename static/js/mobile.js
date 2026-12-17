@@ -94,10 +94,10 @@ function renderTopPicks(state, stale) {
         const c25 = cells.filter((x) => x === 'O' || x === 'X').slice(-25);
         const r25 = c25.length ? c25.filter((x) => x === 'O').length / c25.length : null;
         const rate = r25 === null ? '-' : `<b class="${r25 > 0.5 ? 'good' : 'bad'}">${Math.round(r25 * 100)}%</b>`;
-        // 고른 뒤 자기 최고 연패를 넘은 조합은 종합에서 빠짐 → '제외'
-        const retired = (ox.daily_retired || []).includes(k);
-        const pick = retired ? 'OFF' : (stale ? 'WAIT' : cur[k]);
-        return `<div class="m-tp${retired ? ' is-off' : ''}"><div class="m-tp-top"><span class="m-tp-l">${(SHORT[k] || k).replace('오늘', '')}</span>${chip(pick)}</div><div class="m-tp-sub">${rate} ${nowShort(cells)}</div></div>`;
+        // 규칙에 걸린 조합도 색은 그대로 보여 주고, 종합에는 안 들어간다는 표시만 작게
+        const why = (ox.daily_excluded || {})[k];
+        const pick = stale ? 'WAIT' : cur[k];
+        return `<div class="m-tp${why ? ' is-ex' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-top"><span class="m-tp-l">${(SHORT[k] || k).replace('오늘', '')}</span>${chip(pick)}</div><div class="m-tp-sub">${why ? `<span class="m-tp-ex">종합X</span>` : `${rate} ${nowShort(cells)}`}</div></div>`;
     }).join('');
 }
 

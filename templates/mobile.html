@@ -39,7 +39,7 @@
         <nav class="m-tabs">
             <button type="button" data-m="see" class="on">분석</button>
             <button type="button" data-m="desk">메뉴</button>
-            <a href="/log">기록</a>
+            <button type="button" data-m="log">기록</button>
         </nav>
         <div id="m-see">
         <section class="panel m-sec">
@@ -58,6 +58,10 @@
         </section>
 
         </div>
+        <section id="m-log" class="panel m-sec" hidden>
+            <h3>배팅 기록 <small>최근 80줄 · 실시간</small></h3>
+            <div id="m-log-lines">불러오는 중</div>
+        </section>
         <section id="m-desk" class="panel m-sec" hidden>
             <p id="desk-live">게임 컴퓨터를 기다리는 중</p>
             <div class="desk-row desk-runbar">

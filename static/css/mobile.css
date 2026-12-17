@@ -161,3 +161,7 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 /* 종합 OX: 고정바 밖(분석·메뉴 버튼 위), 이름은 작게 */
 .m-page .m-main > .m-top-ox { border-top: 0; padding-top: 0; margin: 0 auto 8px; }
 .m-page .m-main > .m-top-ox .oxp-name { font-size: 9px; font-weight: 400; color: #6f7680; }
+
+/* 종합에서 빠진 조합: 색은 보이되 흐리게 + '종합X' */
+.m-page .m-tp.is-ex .m-tp-c { opacity: 0.45; }
+.m-page .m-tp-ex { color: #f5c542; font-weight: 800; }

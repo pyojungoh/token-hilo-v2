@@ -68,6 +68,7 @@ def _lite(p):
     lox['labels'] = ox.get('labels') or {}
     lox['daily_meta'] = ox.get('daily_meta') or []
     lox['daily_retired'] = ox.get('daily_retired') or []
+    lox['daily_excluded'] = ox.get('daily_excluded') or {}
     lox['live_fixed'] = ox.get('live_fixed', 0)
     # 모바일 OX 줄(최근 50칸)에 조커 회차를 'J' 칸으로 끼워 넣는다
     gids = ox.get('gids') or []

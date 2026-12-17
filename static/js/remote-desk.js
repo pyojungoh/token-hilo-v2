@@ -351,6 +351,7 @@ async function loadLines() {
         betRows = rows;
         paintLines(document.getElementById('desk-log'), rows.slice(0, 8));
         paintLines(document.getElementById('desk-lines'), rows.slice(0, 40));
+        paintLines(document.getElementById('m-log-lines'), rows);
         if (desk) paintSessions(desk);
     } catch (e) { /* 기록이 안 오면 다음 번에 다시 본다 */ }
 }
@@ -454,8 +455,17 @@ export function initDesk(ioSocket) {
             document.querySelectorAll('.m-tabs button').forEach((item) => item.classList.toggle('on', item === button));
             document.getElementById('m-see').hidden = name !== 'see';
             document.getElementById('m-desk').hidden = name !== 'desk';
+            const logBox = document.getElementById('m-log');
+            if (logBox) logBox.hidden = name !== 'log';
+            if (name === 'log' || name === 'desk') loadLines();
         });
     });
+    // 기록 탭: 새 줄이 생기면 바로 다시 불러온다
+    socket.on('bet_log', () => loadLines());
+    setInterval(() => {
+        const logBox = document.getElementById('m-log');
+        if (logBox && !logBox.hidden) loadLines();
+    }, 5000);
     document.getElementById('desk-run').addEventListener('click', () => {
         const run = document.getElementById('desk-run');
         const action = desk && desk.running ? 'pause' : desk && desk.paused ? 'resume' : 'begin';

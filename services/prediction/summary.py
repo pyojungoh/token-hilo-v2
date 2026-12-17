@@ -421,6 +421,15 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             cols6 = [0 if j in drop_j else c for j, c in enumerate(cols6)]
         m = dec(mix_pick(cols6, mrule))
         mix.append(('O' if m == dec(a) else 'X') if m else '')
+    regime_now = bool(drop_j) and two_two(acts, len(acts))
+    excluded_now = {}
+    for j, k in enumerate(daily_keys):
+        if j in retired_at:
+            excluded_now[k] = '최고연패 넘음'
+        elif j in smask_now:
+            excluded_now[k] = '3연패 중'
+        elif regime_now and j in drop_j:
+            excluded_now[k] = '2장 줄 구간'
     cur6 = [0 if (j in smask_now or j in retired_at) else enc(current[k]) for j, k in enumerate(daily_keys)]
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
@@ -498,6 +507,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['labels'] = labels
     out['daily_since'] = picked[0].get('since_gid') if picked else None
     out['daily_retired'] = retired_keys
+    out['daily_excluded'] = excluded_now
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
     tail = colored[-hist_n:]
     out['gids'] = [r.get('gameID') for r in tail]
