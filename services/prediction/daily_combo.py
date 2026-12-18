@@ -193,7 +193,7 @@ def rule_text(rule):
     return ' · '.join(parts) or '다수결'
 
 
-COLD_STREAK = 3   # 고정 규칙: 자기 픽 기준 3연패 중인 조합은 종합에서 뺀다 (이기면 다시 넣음)
+COLD_STREAK = 2   # 고정 규칙: 자기 픽 기준 2연패 중인 조합은 종합에서 뺀다 (이기면 다시 넣음) — 3→2로 바꿈
 
 
 def streak_masks(colsets, acts, n=COLD_STREAK):
