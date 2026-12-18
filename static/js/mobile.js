@@ -1,5 +1,5 @@
 // 모바일 간단 보기(/m): 상단바 · 시간 막대 · 카드 그래프 · 정/꺽 그래프 · 예측기 4종 OX만.
-import { getState, subscribe } from './store.js';
+import { apply, getState, subscribe } from './store.js';
 import { connect } from './realtime.js';
 import { initDesk } from './remote-desk.js';
 import { renderConnection } from './views/connection-view.js';
@@ -221,6 +221,21 @@ subscribe((state) => {
 
 renderConnection('connecting');
 initTopToggle();
+// 소켓 알림을 놓쳐도 픽이 화면에 늦게 뜨지 않게: 2초마다 서버에 지금 픽을 물어 다르면 바로 바꾼다
+async function pollPick() {
+    try {
+        const res = await fetch('/api/state?lite=1', { cache: 'no-store' });
+        if (!res.ok) return;
+        const d = await res.json();
+        const p = d.prediction;
+        const cur = getState().prediction;
+        const sameRound = p?.next?.gameID === cur?.next?.gameID;
+        const samePick = JSON.stringify(p?.ox_panels?.current || {}) === JSON.stringify(cur?.ox_panels?.current || {});
+        if (p && !(sameRound && samePick)) apply({ prediction: p, server_time: d.server_time });
+        if (d.results && d.latest_round !== getState().latest_round) apply({ results: d.results, flow: d.flow, latest_round: d.latest_round, next_round: d.next_round });
+    } catch (e) { /* 다음 번에 다시 */ }
+}
+setInterval(pollPick, 2000);
 const socket = connect({ onConnectionChange: renderConnection, lite: true });
 initDesk(socket);
 setInterval(() => renderCountdown(getState()), 100);
