@@ -66,9 +66,9 @@
 .book-card label { display: block; margin-top: 8px; }
 .book-actions { display: flex; gap: 6px; margin: 8px 0 0; }
 .book-actions button { flex: 0 0 auto; width: auto; min-height: 0; padding: 5px 10px; border: 1px solid #3a4150; border-radius: 7px; background: #1c212b; color: #eee; font-size: 12px; font-weight: 600; }
-.log-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; margin: 0; padding: 7px 2px; border-bottom: 1px solid #2a3140; }
-.log-line span { min-width: 0; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
-.log-line button { width: auto; min-height: 0; padding: 3px 7px; border: 1px solid #3a4150; border-radius: 6px; background: #1c212b; color: #cfd5de; font-size: 11px; white-space: nowrap; }
+.log-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0; padding: 7px 0; border-bottom: 1px solid #2a3140; }
+.log-line span { flex: 1 1 100%; min-width: 0; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.log-line button { flex: 0 0 auto; margin-left: auto; width: auto; min-height: 0; padding: 3px 7px; border: 1px solid #3a4150; border-radius: 6px; background: #1c212b; color: #cfd5de; font-size: 11px; white-space: nowrap; }
 #desk-reset-ask .desk-row { flex-wrap: wrap; }
 #desk-reset-ask .desk-row button { flex: 1 1 30%; min-height: 40px; padding: 8px 6px; font-size: 13px; }
 #desk-reset-ask { margin: 8px 0; padding: 8px; border: 1px solid #f5c542; border-radius: 8px; }
