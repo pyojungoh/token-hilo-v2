@@ -149,3 +149,9 @@ def apply(ox, recent=50):
         ox[k] = cells[-recent:]
     ox['live_fixed'] = fixed
     return ox
+
+
+def recv_gids(gids):
+    """그 회차에 리시버가 켜진 채로 픽을 보여 줬던 회차 번호 목록."""
+    with _lock:
+        return [g for g in gids if (_live.get(g) or {}).get('daily_recv_on')]

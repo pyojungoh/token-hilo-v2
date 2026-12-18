@@ -5,6 +5,7 @@ from config import (
 )
 from services.prediction.agreement import agreement
 from services.prediction.analyzers import ANALYZERS, LABELS
+from services.prediction import receiver
 from services.prediction.cross_rules import KEYS as X_KEYS, LABELS as X_LABELS, cross_picks
 from services.prediction.daily_combo import DEFAULT_RULE, REGIME_DROP, combo_color, streak_masks, two_two, mix_pick, pick_today, rule_text
 from services.prediction.bet_record import bet_record
@@ -438,6 +439,21 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
     current['daily_mix'] = dec(mix_pick(cur6, mrule))
+    # 리시버: 멈춤·사망 조합까지 5개 전부 다수결(고정 규칙 그대로) → 반대 색
+    _opp = {'RED': 'BLACK', 'BLACK': 'RED'}
+    recv_series = []
+    for i, a in enumerate(acts):
+        m = dec(mix_pick([daily_cols[k][i] for k in daily_keys], mrule))
+        r = _opp.get(m)
+        recv_series.append(('O' if r == dec(a) else 'X') if r else '')
+    recv_now = _opp.get(dec(mix_pick([enc(current[k]) for k in daily_keys], mrule)))
+    normal_now = current['daily_mix']
+    rv = receiver.get()
+    current['daily_mix_normal'] = normal_now
+    current['daily_mix_recv'] = recv_now
+    current['daily_recv_on'] = bool(rv.get('on'))
+    if rv.get('on'):
+        current['daily_mix'] = recv_now
     labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 2연패 중·사망(최고연패 넘은) 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
 
     def ox(c, actual):
@@ -471,12 +487,18 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['merge6'] = merge6_series
     full.update(daily_series)
     full['daily_mix'] = mix
+    full['mix_normal'] = list(mix)          # 정상 종합 (리시버 상관없이)
+    full['mix_recv'] = recv_series          # 리시버였다면
+    current['mix_normal'] = normal_now
+    current['mix_recv'] = recv_now
+    labels['mix_normal'] = '정상 종합 (리시버 상관없이)'
+    labels['mix_recv'] = '리시버 (5개 전부 다수결의 반대)'
     # 두 그래프 연동 기록용 분석기 3개
     for xi, xk in enumerate(X_KEYS):
         full[xk] = [('O' if row[xi] == r['actual'] else 'X') if row[xi] else '' for row, r in zip(x_rows, colored)]
         current[xk] = x_now[xi]
         labels[xk] = X_LABELS[xk]
-    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix'] + X_KEYS
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix', 'mix_normal', 'mix_recv'] + X_KEYS
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0
@@ -516,6 +538,11 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['labels'] = labels
     out['daily_since'] = picked[0].get('since_gid') if picked else None
     out['daily_retired'] = retired_keys
+    # 리시버 상태 + 정상 줄 흐름 (최근 20판: 4연패+ 2번 → 리시버 켜기 고려 / 3연승+ 2번 → 정상 흐름 회복 중)
+    nm20 = full['mix_normal'][-20:]
+    out['receiver'] = {'on': bool(rv.get('on')), 'at': rv.get('at'), 'gid': rv.get('gid'),
+                       'suggest_on': receiver.runs(nm20, 'X', 4) >= 2,
+                       'normal_recovering': receiver.runs(nm20, 'O', 3) >= 2}
     # 분위기: 분석기 21개 픽을 모두 합친 최근 30판 / 100판 승률
     a0 = 5
     a1 = 5 + len(names)

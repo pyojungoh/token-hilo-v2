@@ -5,6 +5,7 @@
   ⚠️ 분위기 나빠짐: 분석기 21개 전체 최근 20판 승률이 100판보다 8%p 넘게 낮음
   💀 사망       : 오늘 조합이 고른 뒤 자기 최고 연패를 넘음
   🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
+  🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 리시버도 안 맞음
   🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
   ✅ 분위기 회복 : 경고 뒤 분석기 20판이 100판 수준으로 돌아오고 종합 최근 10번 5승 이상
   ⏰ 교체 후 1시간 / 📊 30분마다 정기 보고
@@ -127,6 +128,16 @@ def check(ox, desk):
                 msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
             elif keys and alive <= 2 and ok('swap'):
                 msgs.append(f"🔁 교체 고려: 종합에 쓰는 조합 {alive}개뿐 (사망·2연패 {len(excluded)}개)")
+        # 리시버
+        rv = ox.get('receiver') or {}
+        if not rv.get('on') and rv.get('suggest_on') and ok('recv_on'):
+            msgs.append('🔄 리시버 ON 고려: 정상 종합이 최근 20판 안에 4연패 이상을 2번')
+        if rv.get('on'):
+            if rv.get('normal_recovering') and ok('recv_off'):
+                msgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
+            rt, rn = _streak(_bets((hist.get('mix_recv') or {}).get('cells') or []))
+            if rt == 'X' and rn >= 4 and ok('recv_bad'):
+                msgs.append(f'⚠️ 리시버도 안 맞음: 리시버 {rn}연패')
         # 사용자 기준 '회복 분위기' = 경고 뒤 종합 연승이 갑자기 올라올 때 (3연승)
         if _st['warned'] and t == 'O' and n >= 3 and not _st.get('streak_sent'):
             _st['streak_sent'] = True

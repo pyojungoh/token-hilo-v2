@@ -25,11 +25,12 @@ let labelCache = {}; // 서버가 주는 이름 (오늘의 조합처럼 날마�
 const nameOf = (k) => LABEL[k] || labelCache[k] || k;
 let topColdOpen = true; // 모바일 상단 꼴찌줄 펼침 상태
 
-function cellsHtml(cells, gids = null, betSet = null) {
+function cellsHtml(cells, gids = null, betSet = null, recvSet = null) {
     // gids 가 있으면 O/X 대신 회차 번호 뒤 3자리 (색으로 맞음/틀림 구분)
     // betSet 이 있으면: 실제로 배팅이 들어간 판은 진하게, 픽만 있고 안 건 판은 흐리게(nobet)
     const num = (i) => (gids && gids[i] != null ? String(gids[i]).slice(-3) : null);
-    const nb = (i) => (betSet && gids && gids[i] != null && !betSet.has(gids[i]) ? ' nobet' : '');
+    const nb = (i) => (betSet && gids && gids[i] != null && !betSet.has(gids[i]) ? ' nobet' : '')
+        + (recvSet && gids && recvSet.has(gids[i]) ? ' recv' : '');
     return cells
         .map((c, i) => [c, num(i), nb(i)])
         .reverse()
@@ -75,7 +76,7 @@ function rowHtml(key, p, cur, big = false) {
     return (
         '<div class="oxp-row">' +
         `<div class="oxp-label">${head}</div>` +
-        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key], key === 'daily_mix' && p.bet_gids ? new Set(p.bet_gids) : null)}</div>` +
+        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key], key === 'daily_mix' && p.bet_gids ? new Set(p.bet_gids) : null, key === 'daily_mix' && p.recv_gids ? new Set(p.recv_gids) : null)}</div>` +
         '</div>'
     );
 }
@@ -197,7 +198,7 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     // betsOnly: 실제로 배팅이 들어간 판만 (배팅 기록 기준)
     const src = betsOnly ? p.real_bets : null;
     const view = src
-        ? { ...p, daily_mix: src.cells, cell_gids: { ...(p.cell_gids || {}), daily_mix: src.gids }, bet_gids: null }
+        ? { ...p, daily_mix: src.cells, cell_gids: { ...(p.cell_gids || {}), daily_mix: src.gids }, bet_gids: null, recv_gids: src.recv || [] }
         : p;
     el.innerHTML = keys.map((k) => rowHtml(k, view, cur, true)).join('');
     bindMore(el);

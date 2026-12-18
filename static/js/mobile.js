@@ -17,7 +17,7 @@ function fitTopbar() {
 }
 const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5', 'daily6'];
 // 아래 박스: 오늘의 조합 + 종합 + 두 그래프 연동 기록용 3개
-const OX_KEYS = [...TOP_KEYS, 'daily_mix', 'x_cm', 'x_lm', 'x_pm'];
+const OX_KEYS = [...TOP_KEYS, 'daily_mix', 'mix_normal', 'mix_recv', 'x_cm', 'x_lm', 'x_pm'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
@@ -180,6 +180,41 @@ function renderMood(state) {
         + (swap ? '<span class="mm-swap">교체 고려</span>' : '');
 }
 
+// 리시버: 종합 칸 옆 켜기/끄기 버튼 + 상태
+let recvBusy = false;
+function renderRecv(state) {
+    const box = document.getElementById('m-top-ox');
+    const rv = state.prediction?.ox_panels?.receiver || {};
+    if (!box) return;
+    box.classList.toggle('recv-on', !!rv.on);
+    const label = box.querySelector('.oxp-label');
+    if (!label) return;
+    let btn = label.querySelector('.m-recv-btn');
+    if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'm-recv-btn';
+        btn.addEventListener('click', async () => {
+            if (recvBusy) return;
+            recvBusy = true;
+            const on = !btn.classList.contains('on');
+            btn.textContent = '…';
+            try {
+                await fetch('/api/receiver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+                await pollPick();
+            } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+            recvBusy = false;
+        });
+        label.prepend(btn);
+    }
+    btn.classList.toggle('on', !!rv.on);
+    btn.textContent = rv.on ? '리시버 ON' : '리시버 OFF';
+    let note = label.querySelector('.m-recv-note');
+    if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
+    note.textContent = rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : '');
+    note.className = `m-recv-note ${rv.on ? 'good' : 'warn'}`;
+}
+
 // 종합 규칙 설명은 고정바가 아니라 본문(분석·메뉴 버튼 위)에 작게
 function renderMixRule(state) {
     const el = document.getElementById('m-mix-rule');
@@ -204,6 +239,7 @@ subscribe((state) => {
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state), true);
+        renderRecv(state);
         renderMixRule(state);
         renderMood(state);
     }
@@ -213,6 +249,7 @@ subscribe((state) => {
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state), true);
+        renderRecv(state);
         renderMixRule(state);
         renderMood(state);
     }

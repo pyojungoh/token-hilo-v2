@@ -53,6 +53,12 @@ def get_state():
     return _no_store(snap)
 
 
+@bp.post('/api/receiver')
+def receiver_set():
+    data = request.get_json(silent=True) or {}
+    return _no_store(prediction_service.set_receiver(bool(data.get('on'))))
+
+
 @bp.get('/api/daily-live')
 def daily_live_audit():
     """종합 픽 기록 점검: 회차별로 픽이 언제 바뀌었는지, 마감·잠금 시각, 채점에 쓴 픽."""

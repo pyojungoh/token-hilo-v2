@@ -62,7 +62,7 @@ LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을
 def _lite(p):
     ox = p.get('ox_panels') or {}
     hist = ox.get('history') or {}
-    keep = [k for k in hist if k.startswith('daily') or k.startswith('x_')]
+    keep = [k for k in hist if k.startswith('daily') or k.startswith('x_') or k.startswith('mix_')]
     lox = {k: ox[k] for k in keep if k in ox}
     lox['current'] = {k: (ox.get('current') or {}).get(k) for k in keep}
     lox['history'] = {k: hist[k] for k in keep}
@@ -70,6 +70,7 @@ def _lite(p):
     lox['daily_meta'] = ox.get('daily_meta') or []
     lox['daily_retired'] = ox.get('daily_retired') or []
     lox['mood'] = ox.get('mood') or {}
+    lox['receiver'] = ox.get('receiver') or {}
     # 실제로 배팅이 들어간 회차 (종합 OX 에서 건 판은 진하게, 픽만 있고 안 건 판은 흐리게)
     try:
         from services import bet_log
@@ -78,7 +79,8 @@ def _lite(p):
         # 상단 고정바 OX: 실제로 배팅이 들어간 판만 (배팅 기록 그대로, 오래된 것 → 최근)
         done = sorted((r for r in rows if r.get('result')), key=lambda r: r['gameID'])[-50:]
         lox['real_bets'] = {'cells': ['O' if r['color'] == r['result'] else 'X' for r in done],
-                            'gids': [r['gameID'] for r in done]}
+                            'gids': [r['gameID'] for r in done],
+                            'recv': daily_live.recv_gids([r['gameID'] for r in done])}
     except Exception:
         lox['bet_gids'] = []
     lox['daily_excluded'] = ox.get('daily_excluded') or {}
@@ -168,6 +170,24 @@ def cached(lite=False):
 
 def _emit():
     _refresh(emit=True)
+
+
+def set_receiver(on):
+    """리시버 켜기/끄기 → 바로 새 픽을 다시 계산해 화면·배팅 컴퓨터에 보낸다."""
+    from services.prediction import receiver
+    nxt = None
+    try:
+        nxt = (tracker.payload_lite().get('next') or {}).get('gameID')
+    except Exception:
+        pass
+    st = receiver.set_on(on, nxt)
+    try:
+        from services import bet_log
+        bet_log.add_event(f"리시버 {'ON' if on else 'OFF'}", nxt or 0)
+    except Exception as e:
+        print(f'[receiver] 기록 오류: {e}')
+    _emit()
+    return st
 
 
 def research_now():
