@@ -99,7 +99,10 @@ function renderTopPicks(state, stale) {
         // 규칙에 걸린 조합도 색은 그대로 보여 주고, 종합에는 안 들어간다는 표시만 작게
         const why = (ox.daily_excluded || {})[k];
         const pick = stale ? 'WAIT' : cur[k];
-        return `<div class="m-tp${why ? ' is-ex' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-top"><span class="m-tp-l">${(SHORT[k] || k).replace('오늘', '')}</span>${chip(pick)}</div><div class="m-tp-sub">${why === '사망' ? '<span class="m-tp-dead">사망</span>' : why ? '<span class="m-tp-ex">종합X</span>' : `${rate} ${nowShort(cells)}`}</div></div>`;
+        // 상태 점: 초록 = 종합에 들어감 · 노랑 = 2연패 등으로 종합 빠짐 · 빨강 = 사망
+        const dot = why === '사망' ? 'dead' : why ? 'off' : 'ok';
+        const no = String((SHORT[k] || k).replace('오늘', '')).padStart(2, '0');
+        return `<div class="m-tp${why ? ' is-ex' : ''}${why === '사망' ? ' is-dead' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-head"><span class="m-tp-l">${no}</span><i class="m-tp-dot ${dot}"></i></div>${chip(pick)}<div class="m-tp-sub">${why === '사망' ? '<span class="m-tp-dead">사망</span>' : why ? `<span class="m-tp-ex">${why === '2연패 중' ? '2연패' : '종합X'}</span>` : `${rate} ${nowShort(cells)}`}</div></div>`;
     }).join('');
 }
 
@@ -168,8 +171,9 @@ function renderRepickLog(state) {
     const hm = (t) => (t ? new Date(t * 1000 + 9 * 3600 * 1000).toISOString().slice(11, 16) : '-');
     const avgTxt = ['normal', 'lose'].filter((k) => avg[k]).map((k) => {
         const a = avg[k];
-        return `<span class="rp-avg ${k}">${k === 'lose' ? '연패 조합' : '정상 조합'} 평균 <b>${mins(a.minutes)}</b> · ${a.rounds}판`
-            + `${a.first_dead_rounds ? ` · 첫 사망 ${a.first_dead_rounds}판째` : ''} <small>(${a.n}번)</small></span>`;
+        // 시안 배치: 정상/연패 평균을 카드 2개로
+        return `<div class="rp-avg ${k}"><small>${k === 'lose' ? '연패 조합' : '정상 조합'} 평균</small><b>${mins(a.minutes)} · ${Math.round(a.rounds)}판</b>`
+            + `<em>${a.first_dead_rounds ? `첫 사망 ${Math.round(a.first_dead_rounds)}판째 · ` : ''}${a.n}번</em></div>`;
     }).join('');
     const body = rows.map((r) => {
         const s = (r.mode === 'lose' ? r.recv : r.shown) || {};
@@ -179,7 +183,7 @@ function renderRepickLog(state) {
             + `<td>${mins(r.minutes)}<small>${r.rounds || 0}판</small></td>`
             + `<td>${rate}</td><td>사망 ${r.dead_max || 0}${r.first_dead_round ? `<small>${r.first_dead_round}판째 첫 사망</small>` : ''}</td></tr>`;
     }).join('');
-    el.innerHTML = '<h3>분석기 교체 기록 <small>교체할 때마다 자동 기록</small></h3>'
+    el.innerHTML = '<h3><span class="h-en rp-en">REPICK LOG</span> 분석기 교체 기록 <small>교체할 때마다 자동 기록</small></h3>'
         + (avgTxt ? `<div class="rp-avgs">${avgTxt}</div>` : '')
         + (rows.length ? `<table class="rp-table"><thead><tr><th>시작</th><th>종류</th><th>쓴 시간</th><th>결과</th><th>사망</th></tr></thead><tbody>${body}</tbody></table>`
             : '<p class="muted">다음 교체부터 쌓여요</p>');
@@ -214,14 +218,20 @@ function renderMood(state) {
     else if (longs >= 2) flow = '<b class="mm-warn">긴줄多</b>';
     const down = d20 != null && d100 != null && d20 - d100 <= -0.05;
     const swap = (down && mr != null && mr <= 0.4) || (mr != null && mixBets.length >= 6 && mr <= 0.3);
-    el.innerHTML = `<span class="mm-t">분위기</span>`
-        + `<span class="mm-i">분석기 <b>${pct(a20)}</b>${moodArrow(a20, a100)}<small>최근 가중 · 100판 ${pct(a100)}</small></span>`
-        + `<span class="mm-i">오늘조합 <b>${pct(d20)}</b>${moodArrow(d20, d100)}<small>100판 ${pct(d100)}</small></span>`
-        + `<span class="mm-i">종합 <b class="${mixCls}">${mw}승${ml}패</b><small>최근 10번 · ${nowShort(ox.history?.daily_mix?.cells)}</small></span>`
-        + `<span class="mm-i">판흐름 ${flow}<small>20장 퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}</small></span>`
-        + (!ox.receiver?.on && (ox.daily_retired || []).length >= 3
-            ? `<span class="mm-swap mm-must">교체하세요 (사망 ${(ox.daily_retired || []).length}개)</span>`
-            : (swap ? '<span class="mm-swap">교체 고려</span>' : ''));
+    // 시안 배치: 4칸 타일 (분석기 · 오늘조합 · 종합 10번 · 판흐름)
+    const tone = (r) => (r == null ? '' : r <= 0.45 ? 'bad' : r >= 0.55 ? 'good' : '');
+    const flowWord = flow.replace(/<[^>]+>/g, '');
+    const tile = (k, v, sub, cls) => `<div class="mm-tile ${cls || ''}"><small>${k}</small><b>${v}</b><em>${sub}</em></div>`;
+    const swapHtml = !ox.receiver?.on && (ox.daily_retired || []).length >= 3
+        ? `<span class="mm-swap mm-must">교체하세요 (사망 ${(ox.daily_retired || []).length}개)</span>`
+        : (swap ? '<span class="mm-swap">교체 고려</span>' : '');
+    el.innerHTML = '<div class="mm-tiles">'
+        + tile('분석기', `${pct(a20)}${moodArrow(a20, a100)}`, `100판 ${pct(a100)}`, tone(a20))
+        + tile('오늘조합', `${pct(d20)}${moodArrow(d20, d100)}`, `100판 ${pct(d100)}`, tone(d20))
+        + tile('종합 10번', `${mw}-${ml}`, `지금 ${nowShort(ox.history?.daily_mix?.cells) || '-'}`, mixCls === 'mm-up' ? 'good' : mixCls === 'mm-down' ? 'bad' : '')
+        + tile('판흐름', flowWord, `퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}`, flowWord === '보통' ? '' : 'warn')
+        + '</div>'
+        + (swapHtml ? `<div class="mm-swaps">${swapHtml}</div>` : '');
 }
 
 // 리시버: 종합 칸 옆 켜기/끄기 버튼 + 상태

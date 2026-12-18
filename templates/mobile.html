@@ -18,13 +18,15 @@
     <header class="topbar">
         <div class="topbar-main">
             <div class="mini" aria-label="이번 회차 요약">
-                <span class="mini-round"><small>다음</small> <b id="mini-round">-</b></span>
-                <span id="mini-count" class="mini-count">-</span>
-                <div class="cycle-bar m-mini-cycle" title="회차 진행 · 노란 칸 = 배팅 구간">
-                    <div id="cycle-fill" class="cycle-fill"></div>
-                    <div id="bet-window" class="cycle-window"></div>
-                    <div id="bet-start-mark" class="cycle-mark start"></div>
-                    <div id="bet-close-mark" class="cycle-mark"></div>
+                <span class="mini-round"><small>NEXT</small><b id="mini-round">-</b></span>
+                <div class="m-cyc">
+                    <div class="cycle-bar m-mini-cycle" title="회차 진행 · 노란 칸 = 배팅 구간">
+                        <div id="cycle-fill" class="cycle-fill"></div>
+                        <div id="bet-window" class="cycle-window"></div>
+                        <div id="bet-start-mark" class="cycle-mark start"></div>
+                        <div id="bet-close-mark" class="cycle-mark"></div>
+                    </div>
+                    <span class="m-cyc-t"><small>BET</small> <span id="mini-count" class="mini-count">-</span></span>
                 </div>
             </div>
             <span id="mini-streak" class="mini-streak" hidden></span>
@@ -51,24 +53,24 @@
         <div id="m-see">
         <div id="m-mood" class="m-mood" aria-label="지금 분위기"></div>
         <section class="panel m-sec">
-            <h3>카드 그래프 <small id="home-color-count"></small></h3>
+            <h3><span class="h-en">CARD FLOW</span> 카드 그래프 <small id="home-color-count"></small><small class="h-now">◀ NOW · 왼쪽이 최신</small></h3>
             <div class="ms-box home-graph"><div id="color-strip" class="jk-graph"></div></div>
         </section>
 
         <section class="panel m-sec">
-            <h3>정/꺽 그래프 <small id="home-match-count"></small></h3>
+            <h3><span class="h-en">MATCH FLOW</span> 정/꺽 그래프 <small id="home-match-count"></small><small class="h-now">◀ NOW</small></h3>
             <div class="ms-box home-graph"><div id="home-match-strip" class="jk-graph"></div></div>
         </section>
 
         <section class="panel m-sec">
-            <h3>OX판 <small>정상 종합 · 리시버 · 분석기 1~5 · 종합 · 왼쪽 = 최신</small></h3>
+            <h3><span class="h-en">OX BOARD</span> <small>정상 종합 · 리시버 · 분석기 1~5 · 종합 · 50회차 · 왼쪽 = 최신</small></h3>
             <div id="ox-mobile" class="ox-panels"></div>
         </section>
 
         </div>
         <section id="m-log" class="panel m-sec" hidden>
             <div id="m-repick" class="m-repick"></div>
-            <h3>배팅 기록 <small>전체 · 스크롤</small></h3>
+            <h3><span class="h-en">BET LOG</span> 배팅 기록 <small>전체 · 스크롤</small></h3>
             <div id="m-log-lines" class="log-scroll">불러오는 중</div>
         </section>
         <section id="m-desk" class="panel m-sec" hidden>
@@ -96,19 +98,20 @@
                     <button type="button" data-reset="cancel">그만두기</button>
                 </div>
             </div>
-            <table class="desk-table">
-                <tbody>
-                    <tr class="desk-row-now"><td colspan="2"><div id="desk-now-card" class="desk-now-card">현재 배팅 없음</div></td></tr>
-                    <tr><th>상태</th><td><span id="desk-bet">대기중</span></td></tr>
-                    <tr><th>진행 시간</th><td id="desk-elapsed">시작 전</td></tr>
-                    <tr><th>보유</th><td id="desk-money" class="num">읽는 중</td></tr>
-                    <tr><th>시작할 때 보유</th><td id="desk-open" class="num">시작 전</td></tr>
-                    <tr hidden><th>현재 배팅</th><td id="desk-now" class="num">없음</td></tr>
-                    <tr><th>손익</th><td id="desk-book" class="num">-</td></tr>
-                    <tr class="desk-row-pick"><th>다음 픽</th><td><span id="desk-color" class="desk-color">쉼</span></td></tr>
-                    <tr><th>다음 배팅</th><td id="desk-next" class="desk-next num">-</td></tr>
-                </tbody>
-            </table>
+            <!-- 시안 배치: 현재 배팅 카드 · 상태 · 2×2 칸 · 다음 픽 (id 전부 그대로) -->
+            <div id="desk-now-card" class="desk-now-card">현재 배팅 없음</div>
+            <div class="dk-status"><span class="dk-k">상태</span><span id="desk-bet">대기중</span></div>
+            <div class="dk-grid">
+                <div class="dk-cell"><span class="dk-k">진행 시간</span><b id="desk-elapsed">시작 전</b></div>
+                <div class="dk-cell"><span class="dk-k">손익</span><b id="desk-book" class="num">-</b></div>
+                <div class="dk-cell"><span class="dk-k">보유</span><b id="desk-money" class="num">읽는 중</b></div>
+                <div class="dk-cell"><span class="dk-k">시작할 때 보유</span><b id="desk-open" class="num dim">시작 전</b></div>
+            </div>
+            <span id="desk-now" hidden>없음</span>
+            <div class="dk-next">
+                <div class="dk-next-l"><span class="dk-k">다음 픽</span><span id="desk-color" class="desk-color">쉼</span></div>
+                <div class="dk-next-r"><span class="dk-k">다음 배팅</span><div id="desk-next" class="desk-next num">-</div></div>
+            </div>
             <nav class="desk-tabs">
                 <button type="button" data-desk-tab="setup" class="on">설정</button>
                 <button type="button" data-desk-tab="martin">마틴</button>

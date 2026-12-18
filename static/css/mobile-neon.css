@@ -265,7 +265,115 @@ body.m-page .topbar .m-top-ox .oxp-big.v-black { color: #0b0d12; text-shadow: no
 body.m-page .topbar .m-top-ox .oxp-big.v-black .oxp-gid { color: #3a3f5c; }
 /* 종합 줄: 큰 픽은 한 줄을 통째로 쓰고(맨 위), 리시버·자동·표시·성적은 그 아래 한 줄로.
    (좁은 폰에서 '블랙'이 한 글자씩 깨지던 문제 — 원래 화면에도 있던 문제) */
-body.m-page .topbar .m-top-ox .oxp-label { flex-wrap: wrap; row-gap: 6px; }
-body.m-page .topbar .m-top-ox .oxp-big { order: -1; flex: 1 1 100%; white-space: nowrap; }
 /* 좁은 칸에서 회차 3자리가 잘리지 않게 글자 간격만 살짝 줄임 */
 body.m-page .m-top-ox .br-cell, body.m-page .m-top-recv .br-cell { letter-spacing: -0.4px; }
+
+/* ═══ 시안 배치 1: 고정바 첫 줄 (NEXT 회차 · 시간 막대 · BET 남은 시간) ═══ */
+body.m-page .topbar-main .mini { flex-wrap: nowrap; gap: 10px; align-items: center; }
+body.m-page .mini-round { display: flex; flex-direction: column; line-height: 1; flex: 0 0 auto; }
+body.m-page .mini-round small { font: 700 9px/1 Orbitron, sans-serif; letter-spacing: 0.2em; color: var(--muted); margin-bottom: 2px; }
+body.m-page .topbar-main .mini-round b { font-size: 16px; font-weight: 900; }
+body.m-page .m-cyc { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+body.m-page .m-cyc .m-mini-cycle { margin: 0; width: 100%; min-width: 0; height: 6px; }
+body.m-page .m-cyc-t { font: 700 10px/1 Orbitron, 'Noto Sans KR', sans-serif; color: var(--neon-c); white-space: nowrap; }
+body.m-page .m-cyc-t small { color: var(--muted); letter-spacing: 0.15em; font-size: 9px; }
+body.m-page .m-cyc-t .mini-count { font-size: 11px; }
+body.m-page .m-cyc-t .mini-count.closed { color: var(--red); }
+
+/* ═══ 시안 배치 2: 분석기 5개 네온 카드 ═══ */
+body.m-page .m-top-picks { gap: 4px; }
+body.m-page .m-tp { align-items: stretch; padding: 4px 5px; gap: 2px; border-radius: 5px; }
+body.m-page .m-tp-head { display: flex; align-items: center; justify-content: space-between; }
+body.m-page .m-tp-head .m-tp-l { font: 700 9px/1 Orbitron, sans-serif; color: var(--muted); }
+body.m-page .m-tp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--jung); box-shadow: 0 0 5px var(--jung); }
+body.m-page .m-tp-dot.off { background: var(--neon-y); box-shadow: 0 0 5px var(--neon-y); }
+body.m-page .m-tp-dot.dead { background: var(--red); box-shadow: 0 0 5px var(--red); }
+body.m-page .m-tp > .m-tp-c { font-size: 13px; padding: 2px 0; border-radius: 4px; }
+body.m-page .m-tp .m-tp-sub { text-align: left; }
+body.m-page .m-tp.is-dead { background: #120a10; border-color: #3a2030; }
+body.m-page .m-tp:has(.m-tp-c.v-red):not(.is-ex) { border-color: rgba(255, 51, 85, 0.6); }
+body.m-page .m-tp:has(.m-tp-c.v-black):not(.is-ex) { border-color: rgba(0, 229, 255, 0.5); }
+
+/* ═══ 시안 배치 3: FINAL PICK — 왼쪽 리시버/자동 세로, 가운데 큰 픽, 오른쪽 성적 ═══ */
+body.m-page .topbar .m-top-ox .oxp-label {
+    display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; grid-auto-rows: auto;
+    align-items: center; column-gap: 8px; row-gap: 4px; flex-wrap: nowrap;
+}
+body.m-page .topbar .m-top-ox .m-recv-btn { grid-column: 1; grid-row: 1; height: 30px; font-size: 11px; }
+body.m-page .topbar .m-top-ox .m-auto-btn { grid-column: 1; grid-row: 2; height: 30px; font-size: 11px; }
+body.m-page .topbar .m-top-ox .oxp-big {
+    order: 0; grid-column: 2; grid-row: 1 / span 2; align-self: stretch;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    position: relative; padding: 12px 6px 4px; white-space: nowrap; min-height: 64px;
+}
+body.m-page .topbar .m-top-ox .oxp-big::before {
+    content: 'FINAL PICK'; position: absolute; top: 4px; left: 8px;
+    font: 700 8px/1 Orbitron, sans-serif; letter-spacing: 0.15em; color: #ff9be9; text-shadow: none;
+}
+body.m-page .topbar .m-top-ox .oxp-big.v-black::before { color: #7a5a8a; }
+body.m-page .topbar .m-top-ox .oxp-label > small { grid-column: 3; grid-row: 1; text-align: right; font-size: 11px; }
+body.m-page .topbar .m-top-ox .m-mode-tag { grid-column: 3; grid-row: 2; justify-self: end; }
+/* 고정바에선 1000판 버튼 숨김 (분석 탭 OX판의 '종합' 줄에서 똑같이 열 수 있음) */
+body.m-page .topbar .m-top-ox .oxp-more { display: none; }
+body.m-page .topbar .m-top-ox .m-recv-note { grid-column: 1 / -1; grid-row: 3; text-align: center; }
+body.m-page .topbar .m-top-ox .m-recv-note:empty { display: none; }
+body.m-page .m-top-ox .br-cell, body.m-page .m-top-recv .br-cell { font-size: 7.5px; }
+
+/* ═══ 시안 배치 4: 분위기 4칸 타일 ═══ */
+body.m-page .m-mood { display: block; padding: 0; border: 0; background: transparent; }
+body.m-page .mm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+body.m-page .mm-tile { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 6px; border: 1px solid #23263a; border-radius: 6px; background: #0e0f1a; }
+body.m-page .mm-tile small { font-size: 9px; color: var(--muted); white-space: nowrap; }
+body.m-page .mm-tile b { font: 900 15px/1.15 Orbitron, 'Noto Sans KR', sans-serif; color: #e8ecff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.m-page .mm-tile b span { font-size: 12px; }
+body.m-page .mm-tile em { font-style: normal; font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.m-page .mm-tile em b { font: inherit; }
+body.m-page .mm-tile.good { border-color: rgba(43, 255, 136, 0.45); }
+body.m-page .mm-tile.good > b { color: var(--jung); }
+body.m-page .mm-tile.bad { border-color: rgba(255, 51, 85, 0.45); }
+body.m-page .mm-tile.bad > b { color: #ff5c77; }
+body.m-page .mm-tile.warn > b { color: var(--neon-m); font-family: 'Noto Sans KR', sans-serif; font-size: 14px; }
+body.m-page .mm-swaps { margin-top: 6px; display: flex; justify-content: flex-end; }
+
+/* ═══ 시안 배치 5: 구역 제목 (영문 네온 + 한글) ═══ */
+body.m-page .m-sec h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; color: #c3c8e6; font-size: 13px; }
+body.m-page .m-sec h3 .h-en { font: 900 13px/1.2 Orbitron, sans-serif; letter-spacing: 0.12em; color: var(--neon-c); text-shadow: 0 0 8px rgba(0, 229, 255, 0.4); }
+body.m-page .m-sec h3 .h-now { margin-left: auto; color: var(--neon-c); font-weight: 700; }
+
+/* ═══ 시안 배치 6: 메뉴 위쪽 (현재 배팅 카드 · 상태 · 2×2 · 다음 픽) ═══ */
+body.m-page #m-desk > .desk-now-card { margin-top: 10px; padding: 12px 14px; border-width: 2px; }
+body.m-page .desk-now-card small { font: 700 9px/1 Orbitron, sans-serif; letter-spacing: 0.18em; color: #7fd8e6; }
+body.m-page .dnc-round b { font-size: 26px; }
+body.m-page .dnc-mid { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+body.m-page .dnc-mid .dnc-color { padding: 2px 10px; border: 1px solid currentColor; border-radius: 4px; font-size: 18px; }
+body.m-page .dnc-amt b { font-size: 20px; }
+body.m-page .dk-k { font-size: 11px; color: var(--muted); }
+body.m-page .dk-status { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid #23263a; border-radius: 8px; background: #0e0f1a; }
+body.m-page .dk-status #desk-bet { margin: 0; font-size: 17px; font-weight: 900; }
+body.m-page .dk-grid { margin-top: 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+body.m-page .dk-cell { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid #23263a; border-radius: 6px; background: #0e0f1a; }
+body.m-page .dk-cell b { font: 900 16px/1.2 Orbitron, 'Noto Sans KR', sans-serif; color: #e8ecff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.m-page .dk-cell b.dim { color: var(--muted); }
+body.m-page .dk-cell b .plus, body.m-page #desk-book .plus { color: var(--jung); }
+body.m-page .dk-cell b .minus, body.m-page #desk-book .minus { color: #ff5c77; }
+body.m-page .dk-next { margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #23263a; border-radius: 8px; background: #0e0f1a; }
+body.m-page .dk-next-l, body.m-page .dk-next-r { display: flex; flex-direction: column; gap: 2px; }
+body.m-page .dk-next-r { align-items: flex-end; }
+body.m-page .dk-next .desk-color { margin: 0; font: 900 22px/1.1 'Noto Sans KR', sans-serif; }
+body.m-page .dk-next .desk-next { margin: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; }
+body.m-page .dk-next .desk-next .win b { color: var(--jung); }
+body.m-page .dk-next .desk-next .lose b { color: #ff5c77; }
+
+/* ═══ 시안 배치 7: 기록 탭 (교체 기록 평균 카드 · 배팅 기록 줄) ═══ */
+body.m-page .m-repick h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+body.m-page .m-repick .rp-en { color: var(--neon-m); text-shadow: 0 0 8px rgba(255, 43, 214, 0.4); }
+body.m-page .rp-avgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex-direction: initial; }
+body.m-page .rp-avg { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 6px; border: 1px solid rgba(0, 229, 255, 0.5); background: #06141a; }
+body.m-page .rp-avg.lose { border-color: var(--neon-p); background: #140b22; }
+body.m-page .rp-avg small { font-size: 10px; color: #7fd8e6; }
+body.m-page .rp-avg.lose small { color: #d9b8ff; }
+body.m-page .rp-avg b { font: 900 15px/1.2 Orbitron, 'Noto Sans KR', sans-serif; color: var(--neon-c); white-space: nowrap; }
+body.m-page .rp-avg.lose b { color: #d9b8ff; }
+body.m-page .rp-avg em { font-style: normal; font-size: 9px; color: var(--muted); }
+body.m-page .log-line { border-bottom: 1px solid #1a1c2c; color: #c3c8e6; }
+body.m-page .log-line button { background: transparent; border: 1px solid #3a3f5c; color: var(--muted); }

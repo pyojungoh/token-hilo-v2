@@ -180,17 +180,17 @@ function paintNowCard(state) {
         if (!lastBet || lastBet.gid !== gid) lastBet = { gid, red, black, amt, seenAt: Date.now() };
         const g = gid ? String(gid).slice(-3) : '-';
         card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
-        card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
-            + `<span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span>`
-            + `<span class="dnc-amt"><small>걸린 금액</small><b>${amt ? `${amt}원` : nb}</b></span>`;
+        card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
+            + `<span class="dnc-mid"><small>NOW BET</small><span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span></span>`
+            + `<span class="dnc-amt"><small>STAKE</small><b>${amt ? `${amt}원` : nb}</b></span>`;
         return;
     }
     if (flash && Date.now() < flash.until) {
         const g = flash.gid ? String(flash.gid).slice(-3) : '-';
         card.className = `desk-now-card flash ${flash.win ? 'win' : 'fail'}`;
-        card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
+        card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
             + `<span class="dnc-result">${flash.win ? 'WIN' : 'FAIL'}${flash.joker ? '<small>조커</small>' : ''}</span>`
-            + `<span class="dnc-amt"><small>걸린 금액</small><b>${flash.amt ? `${flash.amt}원` : '-'}</b></span>`;
+            + `<span class="dnc-amt"><small>STAKE</small><b>${flash.amt ? `${flash.amt}원` : '-'}</b></span>`;
         return;
     }
     card.className = 'desk-now-card none';
