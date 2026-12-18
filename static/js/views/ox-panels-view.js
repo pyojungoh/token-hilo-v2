@@ -197,9 +197,11 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     const cur = stale ? Object.fromEntries(keys.map((k) => [k, 'WAIT'])) : (p.current || {});
     // betsOnly: 종합 픽이 없던 판(빈칸)은 아예 빼고, 픽이 있었던 판만 이어서 보여 준다
     // betsOnly: 실제로 배팅이 들어간 판만 (배팅 기록 기준)
-    const src = betsOnly ? (p.top_normal || p.real_bets) : null;
+    // betsOnly === 'recv': 리시버로 종합 칸에 실제 떴던 판만
+    const src = betsOnly ? (betsOnly === 'recv' ? (p.top_recv || { cells: [], gids: [] }) : (p.top_normal || p.real_bets)) : null;
+    const k0 = keys[0];
     const view = src
-        ? { ...p, daily_mix: src.cells, cell_gids: { ...(p.cell_gids || {}), daily_mix: src.gids }, bet_gids: null, recv_gids: [] }
+        ? { ...p, [k0]: src.cells, cell_gids: { ...(p.cell_gids || {}), [k0]: src.gids }, bet_gids: null, recv_gids: [] }
         : p;
     el.innerHTML = keys.map((k) => rowHtml(k, view, cur, true)).join('');
     bindMore(el);

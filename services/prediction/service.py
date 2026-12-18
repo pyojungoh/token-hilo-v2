@@ -101,14 +101,25 @@ def _lite(p):
         recv = set(rb.get('recv') or [])
         real = {g: c for g, c in zip(rb.get('gids') or [], rb.get('cells') or []) if g not in recv}
         lo = min(real) if real else None
+        rshown = set(daily_live.recv_gids(gids)) if gids else set()   # 리시버 켠 채로 픽을 보여 준 판
         seq = {}
         if gids and len(mc) == len(gids):
             for g, c in zip(gids, mc):
-                if c in ('O', 'X') and (lo is None or g >= lo):
+                if c in ('O', 'X') and g not in rshown and (lo is None or g >= lo):
                     seq[g] = 'S'
         seq.update(real)
         order = sorted(seq)[-50:]
         lox['top_normal'] = {'cells': [seq[g] for g in order], 'gids': order}
+        # 고정바 리시버 OX: 리시버 ON 으로 종합 칸에 실제로 떴던 판만 (안 뜬 판은 아예 안 넣음).
+        # 실제 배팅된 판은 배팅 결과, 떴지만 안 걸린 판은 '쉼'(S)
+        rseq = {}
+        if gids and len(mc) == len(gids):
+            for g, c in zip(gids, mc):
+                if g in rshown and c in ('O', 'X'):
+                    rseq[g] = 'S'
+        rseq.update({g: c for g, c in zip(rb.get('gids') or [], rb.get('cells') or []) if g in recv})
+        rorder = sorted(rseq)[-50:]
+        lox['top_recv'] = {'cells': [rseq[g] for g in rorder], 'gids': rorder}
     except Exception:
         pass
     if gids:

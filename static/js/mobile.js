@@ -241,7 +241,7 @@ subscribe((state) => {
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state), true);
-        if (state.prediction?.ox_panels?.receiver?.on) renderOxList(state, 'm-top-recv', ['mix_recv'], isStale(state));
+        if (state.prediction?.ox_panels?.receiver?.on) renderOxList(state, 'm-top-recv', ['mix_recv'], isStale(state), 'recv');
         else { const rb = document.getElementById('m-top-recv'); if (rb) rb.innerHTML = ''; }
         renderRecv(state);
         renderMixRule(state);
@@ -253,7 +253,7 @@ subscribe((state) => {
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state), true);
-        if (state.prediction?.ox_panels?.receiver?.on) renderOxList(state, 'm-top-recv', ['mix_recv'], isStale(state));
+        if (state.prediction?.ox_panels?.receiver?.on) renderOxList(state, 'm-top-recv', ['mix_recv'], isStale(state), 'recv');
         else { const rb = document.getElementById('m-top-recv'); if (rb) rb.innerHTML = ''; }
         renderRecv(state);
         renderMixRule(state);
