@@ -94,6 +94,23 @@ def _lite(p):
     if gids and len(mc) == len(gids):
         pairs = [(g, c) for g, c in zip(gids, mc) if c in ('O', 'X')][-50:]
         lox['mix_bets'] = {'cells': [c for _g, c in pairs], 'gids': [g for g, _c in pairs]}
+    # 상단 고정바 정상 종합 OX: 종합 픽이 있던 판 + 실제 배팅 판.
+    # 정상 픽으로 실제 배팅된 판은 배팅 결과, 안 들어간 판(리시버로 건 판 포함)은 '쉼'(S)
+    try:
+        rb = lox.get('real_bets') or {}
+        recv = set(rb.get('recv') or [])
+        real = {g: c for g, c in zip(rb.get('gids') or [], rb.get('cells') or []) if g not in recv}
+        lo = min(real) if real else None
+        seq = {}
+        if gids and len(mc) == len(gids):
+            for g, c in zip(gids, mc):
+                if c in ('O', 'X') and (lo is None or g >= lo):
+                    seq[g] = 'S'
+        seq.update(real)
+        order = sorted(seq)[-50:]
+        lox['top_normal'] = {'cells': [seq[g] for g in order], 'gids': order}
+    except Exception:
+        pass
     if gids:
         for k in keep:
             cells = hist[k].get('cells') or []

@@ -234,3 +234,5 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .m-top-recv .oxp-row { margin: 0; }
 .m-page .m-top-recv .oxp-label { margin-bottom: 3px; color: #c4b5fd; font-weight: 800; font-size: 12px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 .m-page .m-top-recv .br-cell { font-size: 9px; }
+
+.m-page .br-cell.rest { background: #2a2e36; color: #8a909a; font-size: 8px; font-weight: 700; }
