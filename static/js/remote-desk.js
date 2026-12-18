@@ -163,6 +163,12 @@ function send(extra) {
 let lastBet = null;   // 지금 걸려 있는 배팅 {gid, red, black, amt}
 let flash = null;     // 결과 표시 {win, joker, gid, amt, until}
 const FLASH_MS = 4000;
+const FLASH_FRESH_MS = 90000;   // 배팅을 본 지 90초 안에 나온 결과만 보여 준다 (지난 결과가 다시 뜨지 않게)
+const flashed = new Set();      // 이미 보여 준 회차
+// 다른 화면·앱에 갔다 오면 그동안의 결과는 보여 주지 않는다
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { lastBet = null; flash = null; if (desk) paintNowCard(desk); }
+});
 function paintNowCard(state) {
     const card = document.getElementById('desk-now-card');
     if (!card) return;
@@ -171,7 +177,7 @@ function paintNowCard(state) {
         const red = /빨/.test(nb); const black = /검/.test(nb);
         const amt = (nb.match(/([\d,]+)\s*원/) || [])[1];
         const gid = state.gameID || null;
-        if (!lastBet || lastBet.gid !== gid) lastBet = { gid, red, black, amt };
+        if (!lastBet || lastBet.gid !== gid) lastBet = { gid, red, black, amt, seenAt: Date.now() };
         const g = gid ? String(gid).slice(-3) : '-';
         card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
         card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
@@ -194,9 +200,15 @@ function paintNowCard(state) {
 // 배팅 기록에 결과가 들어오면: 방금 걸었던 회차의 맞음/틀림을 잠깐 표시
 function checkBetResult() {
     if (!lastBet || !lastBet.gid) return;
+    if (document.hidden || flashed.has(lastBet.gid) || Date.now() - lastBet.seenAt > FLASH_FRESH_MS) {
+        if (document.hidden || Date.now() - lastBet.seenAt > FLASH_FRESH_MS) lastBet = null;
+        return;
+    }
     const row = betRows.find((r) => Number(r.gameID) === Number(lastBet.gid) && r.result);
     if (!row) return;
     const color = row.color || (lastBet.red ? 'RED' : lastBet.black ? 'BLACK' : null);
+    flashed.add(lastBet.gid);
+    if (flashed.size > 200) flashed.clear();
     flash = { win: row.result === color, joker: row.result === 'JOKER', gid: lastBet.gid, amt: lastBet.amt, until: Date.now() + FLASH_MS };
     lastBet = null;
     paintNowCard(desk);
