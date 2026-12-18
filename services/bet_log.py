@@ -18,7 +18,6 @@ _DEAD_NAMES = {
     'daily3': '오늘3',
     'daily4': '오늘4',
     'daily5': '오늘5',
-    'daily6': '오늘6',
 }
 
 

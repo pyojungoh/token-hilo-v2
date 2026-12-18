@@ -2,13 +2,12 @@ import { askReset, renderDeskBook } from './desk-book.js';
 import { loadFullLog } from './desk-log.js';
 
 const PICKS = [
-    ['daily_mix', '오늘 6조합 종합'],
+    ['daily_mix', '오늘 5조합 종합'],
     ['daily1', '오늘1'],
     ['daily2', '오늘2'],
     ['daily3', '오늘3'],
     ['daily4', '오늘4'],
     ['daily5', '오늘5'],
-    ['daily6', '오늘6'],
     ['pred', '예측픽'],
     ['leader_streak', '1순위 (연승)'],
     ['leader_rate', '1순위 (승률)'],

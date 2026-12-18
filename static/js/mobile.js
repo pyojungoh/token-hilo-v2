@@ -15,7 +15,7 @@ function fitTopbar() {
     const bar = document.querySelector('.topbar');
     if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
-const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5', 'daily6'];
+const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5'];
 // 아래 박스: 오늘의 조합 + 종합 + 두 그래프 연동 기록용 3개
 // [고정] 분석 탭 OX판: 정상 종합·리시버가 항상 맨 위. 카드 꺾임 관련 줄(x_)은 넣지 않음
 const OX_KEYS = ['mix_normal', 'mix_recv', ...TOP_KEYS, 'daily_mix'];
@@ -23,7 +23,7 @@ let lastResultsRef = null;
 let lastPredictionRef;
 
 // 상단 고정바: 6종 지금 픽을 가로로 (아래 박스와 같은 순서)
-const SHORT = { daily1: '오늘1', daily2: '오늘2', daily3: '오늘3', daily4: '오늘4', daily5: '오늘5', daily6: '오늘6' };
+const SHORT = { daily1: '오늘1', daily2: '오늘2', daily3: '오늘3', daily4: '오늘4', daily5: '오늘5' };
 function chip(c) {
     if (c === 'OFF') return '<span class="pd-color none m-tp-c off">제외</span>';
     if (c === 'WAIT') return '<span class="pd-color none m-tp-c wait">대기</span>';
