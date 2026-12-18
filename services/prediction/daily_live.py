@@ -42,12 +42,19 @@ def _save():
         print(f'[daily_live] 저장 실패: {e}')
 
 
-def freeze(gid, current, keys):
-    """아직 결과 안 난 다음 회차(gid)의 지금 픽을 덮어써 둔다 (마지막 것이 남음)."""
+def freeze(gid, current, keys, closed=False):
+    """아직 결과 안 난 다음 회차(gid)의 지금 픽을 덮어써 둔다 (마지막 것이 남음).
+    closed=True(배팅 마감 지남)면 덮어쓰지 않는다. 마감 전까지 픽이 한 번도 안 왔으면 '쉼'으로 남긴다."""
     global _dirty
     if not gid:
         return
     snap = {k: (current or {}).get(k) for k in keys}
+    if closed:
+        with _lock:
+            if gid not in _live:
+                _live[gid] = {k: None for k in keys}
+                _dirty = True
+        return
     with _lock:
         if _live.get(gid) != snap:
             _live[gid] = snap
@@ -91,21 +98,23 @@ def apply(ox, recent=50):
     with _lock:
         # 분석기를 바꾼 회차 전까지는 새 조합으로 다시 계산한 과거를 그대로 보여 준다
         live = {g: _live[g] for g in gids if g in _live and g >= since}
+        has_since = bool(since)
         dirty = _dirty
     if dirty:
         with _lock:
             _save()
-    if not live or len(acts) != len(gids):
+    if not has_since or len(acts) != len(gids):
         ox['live_fixed'] = 0
         return ox
     for k in keys:
         cells = list(hist[k]['cells'])
         off = len(cells) - len(gids)
         for i, g in enumerate(gids):
-            snap = live.get(g)
-            if snap is None or k not in snap or i + off < 0 or g < (since_keys.get(k) or 0):
+            if i + off < 0 or g < since or g < (since_keys.get(k) or 0):
                 continue
-            c = snap[k]
+            snap = live.get(g)
+            # 바꾼 뒤인데 얼린 픽이 없으면(화면에 픽이 안 뜬 판) 빈칸
+            c = snap.get(k) if snap else None
             a = 'RED' if acts[i] == 'R' else 'BLACK'
             cell = ('O' if c == a else 'X') if c in ('RED', 'BLACK') else ''
             if cells[i + off] != cell:

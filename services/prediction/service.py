@@ -90,8 +90,15 @@ def _fix_ox(ox, nxt):
     try:
         cur = ox.get('current') or {}
         keys = [k for k in cur if k.startswith('daily')]
+        closed = False
+        try:
+            tm = _state.get_timing() if _state else {}
+            if tm and int(tm.get('last_round') or 0) + 1 == int(nxt or 0):
+                closed = time.time() > float(tm.get('next_bet_close_at') or 1e18)
+        except Exception:
+            closed = False
         if nxt and nxt not in set(ox.get('gids') or []):
-            daily_live.freeze(nxt, cur, keys)
+            daily_live.freeze(nxt, cur, keys, closed=closed)
         daily_live.apply(ox)
     except Exception as e:
         print(f'[daily_live] 오류: {e}')
