@@ -25,7 +25,7 @@ RECENT = 100        # 종합 5연패 검사는 최근 100판
 MIX_MIN_BETS = 300   # 종합 규칙을 바꿔도 1000판에 300판 이상은 걸어야 함
 MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
-REPICK = '2026-12-18 07:34'
+REPICK = '2026-12-18 09:50'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
 # '그 분석기만 바꿔줘': (표시, [바꿀 자리 0부터]) — 표시를 바꾸면 그 자리만 다음 후보로 한 번 바꾼다
@@ -330,6 +330,7 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
         picked[0]['since_gid'] = since   # 이 회차부터는 화면에 떴던 픽으로 채점, 그 전은 이 6개로 다시 계산한 과거
         picked[0]['mix_rule'] = rule
         picked[0]['swapped'] = swapped
+        picked[0]['replaced'] = [REPLACE[0]]   # 새로 고른 묶음엔 예전 '한 자리 교체'를 다시 하지 않는다
         if mix_before and mix_after:
             picked[0]['mix_check'] = {'before_max': mix_before[0], 'before_ge4': mix_before[1],
                                       'before_bets': -mix_before[2], 'after_max': mix_after[0],
