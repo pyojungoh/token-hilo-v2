@@ -263,3 +263,27 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .m-top-recv .oxp-label small { font-size: 10px; }
 .m-page .m-top-recv .oxp-more { font-size: 9px; padding: 1px 4px; }
 .m-page .m-top-recv .br-cell { font-size: 8px; }
+
+/* 분석·메뉴·기록 버튼: 고정바 OX 밑에 고정 */
+.m-page .topbar .m-tabs-top { width: 100%; max-width: 640px; margin: 6px auto 0; }
+.m-page .topbar .m-tabs-top button { padding: 5px 4px; font-size: 12px; }
+/* 메뉴 상태: 아이콘 + 색 */
+.m-page .desk-st { display: inline-flex; align-items: center; gap: 5px; }
+.m-page .desk-st-ic { font-size: 15px; }
+.m-page .desk-st.run { color: #4ade80; }
+.m-page .desk-st.pause { color: #ef4444 !important; }
+.m-page .desk-st.idle { color: #9aa0a8; }
+.m-page .desk-st.win { color: #f5c542; }
+/* 현재 배팅 카드 */
+.m-page .desk-row-now td { padding: 6px 0 !important; }
+.m-page .desk-now-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 2px solid #3a4150; background: #161a22; }
+.m-page .desk-now-card.none { justify-content: center; color: #8a909a; font-weight: 700; font-size: 13px; }
+.m-page .desk-now-card.red { border-color: #ef4444; background: rgba(239, 68, 68, 0.12); }
+.m-page .desk-now-card.black { border-color: #9ca3af; background: rgba(156, 163, 175, 0.1); }
+.m-page .desk-now-card small { display: block; font-size: 9px; color: #9aa0a8; font-weight: 600; }
+.m-page .dnc-round b { font-size: 20px; }
+.m-page .dnc-color { font-size: 18px; font-weight: 900; }
+.m-page .desk-now-card.red .dnc-color { color: #f87171; }
+.m-page .desk-now-card.black .dnc-color { color: #e5e7eb; }
+.m-page .dnc-amt { text-align: right; }
+.m-page .dnc-amt b { font-size: 20px; }

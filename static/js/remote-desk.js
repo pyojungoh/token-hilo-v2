@@ -173,7 +173,12 @@ function paint(state) {
     color.className = state.color === 'RED' ? 'desk-color red' : state.color === 'BLACK' ? 'desk-color black' : 'desk-color';
     const bet = document.getElementById('desk-bet');
     if (bet) {
-        bet.textContent = winOn ? '맞으면 멈춤 진행 중' : state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
+        // 상태 아이콘화: ▶ 배팅중(초록) · ⏸ 일시정지(빨강) · ⏹ 대기중(회색)
+        const kind = winOn ? 'win' : state.running ? 'run' : state.paused ? 'pause' : 'idle';
+        const icon = { win: '🎯', run: '▶', pause: '⏸', idle: '⏹' }[kind];
+        const txt = winOn ? '맞으면 멈춤 진행 중' : state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
+        bet.innerHTML = `<span class="desk-st-ic">${icon}</span>${txt}`;
+        bet.className = `desk-st ${kind}`;
         bet.classList.toggle('blink', !!state.running);
     }
     const elapsed = document.getElementById('desk-elapsed');
@@ -198,6 +203,23 @@ function paint(state) {
         now.innerHTML = nb
             ? nb.replace(/(빨강|빨)/, '<b class="desk-c red">$1</b>').replace(/(검정|검)/, '<b class="desk-c black">$1</b>')
             : '없음';
+    }
+    // 현재 배팅 카드: 회차 · 색 · 걸린 금액
+    const card = document.getElementById('desk-now-card');
+    if (card) {
+        const nb = state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
+        if (!nb) {
+            card.className = 'desk-now-card none';
+            card.textContent = '현재 배팅 없음';
+        } else {
+            const red = /빨/.test(nb); const black = /검/.test(nb);
+            const amt = (nb.match(/([\d,]+)\s*원/) || [])[1];
+            const g = state.gameID ? String(state.gameID).slice(-3) : '-';
+            card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
+            card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
+                + `<span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span>`
+                + `<span class="dnc-amt"><small>걸린 금액</small><b>${amt ? `${amt}원` : nb}</b></span>`;
+        }
     }
     const book = document.getElementById('desk-book');
     if (book) {
@@ -463,6 +485,7 @@ export function initDesk(ioSocket) {
             const name = button.getAttribute('data-m');
             document.querySelectorAll('.m-tabs button').forEach((item) => item.classList.toggle('on', item === button));
             document.getElementById('m-see').hidden = name !== 'see';
+            try { window.scrollTo({ top: 0 }); } catch (e) { /* 무시 */ }
             document.getElementById('m-desk').hidden = name !== 'desk';
             const logBox = document.getElementById('m-log');
             if (logBox) logBox.hidden = name !== 'log';

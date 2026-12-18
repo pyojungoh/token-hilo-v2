@@ -35,15 +35,15 @@
         <div id="m-top-picks" class="m-top-picks" aria-label="오늘의 조합 지금 픽"></div>
         <div id="m-top-ox" class="m-top-ox ox-panels" aria-label="오늘 조합 종합"></div>
         <div id="m-top-recv" class="m-top-recv ox-panels" aria-label="리시버 OX"></div>
-    </header>
-
-    <main class="m-main">
-        <p id="m-mix-rule" class="m-mix-rule"></p>
-        <nav class="m-tabs">
+        <nav class="m-tabs m-tabs-top">
             <button type="button" data-m="see" class="on">분석</button>
             <button type="button" data-m="desk">메뉴</button>
             <button type="button" data-m="log">기록</button>
         </nav>
+    </header>
+
+    <main class="m-main">
+        <p id="m-mix-rule" class="m-mix-rule"></p>
         <div id="m-see">
         <div id="m-mood" class="m-mood" aria-label="지금 분위기"></div>
         <section class="panel m-sec">
@@ -93,11 +93,12 @@
             </div>
             <table class="desk-table">
                 <tbody>
+                    <tr class="desk-row-now"><td colspan="2"><div id="desk-now-card" class="desk-now-card">현재 배팅 없음</div></td></tr>
                     <tr><th>상태</th><td><span id="desk-bet">대기중</span></td></tr>
                     <tr><th>진행 시간</th><td id="desk-elapsed">시작 전</td></tr>
                     <tr><th>보유</th><td id="desk-money" class="num">읽는 중</td></tr>
                     <tr><th>시작할 때 보유</th><td id="desk-open" class="num">시작 전</td></tr>
-                    <tr><th>현재 배팅</th><td id="desk-now" class="num">없음</td></tr>
+                    <tr hidden><th>현재 배팅</th><td id="desk-now" class="num">없음</td></tr>
                     <tr><th>손익</th><td id="desk-book" class="num">-</td></tr>
                     <tr class="desk-row-pick"><th>다음 픽</th><td><span id="desk-color" class="desk-color">쉼</span></td></tr>
                     <tr><th>다음 배팅</th><td id="desk-next" class="desk-next num">-</td></tr>
