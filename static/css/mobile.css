@@ -181,10 +181,19 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .m-last15:empty { display: none; }
 
 /* 종합 OX: 고정바 밖(분석·메뉴 버튼 위), 이름은 작게 */
-.m-page .m-main > .m-top-ox { border-top: 0; padding-top: 0; margin: 0 auto 8px; }
-.m-page .m-main > .m-top-ox .oxp-name { font-size: 9px; font-weight: 400; color: #6f7680; }
 
 /* 종합에서 빠진 조합: 색은 보이되 흐리게 + '종합X' */
 .m-page .m-tp.is-ex .m-tp-c { opacity: 0.45; }
 .m-page .m-tp-ex { color: #f5c542; font-weight: 800; }
 .m-page .m-tp-dead { color: #ff6b6b; font-weight: 900; }
+
+/* 고정바 종합: 이름(규칙) 숨기고, 픽 칩을 좌우 꽉 차게 + 옆에 성적·1000판 */
+.m-page .topbar .m-top-ox { margin-top: 4px; padding-top: 4px; }
+.m-page .topbar .m-top-ox .oxp-name { display: none; }
+.m-page .topbar .m-top-ox .oxp-label { flex-wrap: nowrap; margin-bottom: 3px; }
+.m-page .topbar .m-top-ox .oxp-big { flex: 1 1 auto; min-width: 0; font-size: clamp(18px, 5vw, 26px); padding: 4px 0; }
+.m-page .topbar .m-top-ox .oxp-label small { flex: 0 0 auto; white-space: nowrap; font-size: 11px; }
+.m-page .topbar .m-top-ox .oxp-more { flex: 0 0 auto; }
+/* 종합 규칙 설명: 본문 맨 위 작게 */
+.m-page .m-mix-rule { max-width: 640px; margin: 0 auto 6px; font-size: 10px; line-height: 1.35; color: #6f7680; }
+.m-page .m-mix-rule:empty { display: none; }

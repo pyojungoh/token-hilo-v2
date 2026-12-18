@@ -125,6 +125,13 @@ function renderLast15(state) {
     }).join('');
 }
 
+// 종합 규칙 설명은 고정바가 아니라 본문(분석·메뉴 버튼 위)에 작게
+function renderMixRule(state) {
+    const el = document.getElementById('m-mix-rule');
+    const lab = state.prediction?.ox_panels?.labels?.daily_mix;
+    if (el) el.textContent = lab ? `종합 규칙: ${lab.replace(/^오늘 \d+조합 종합 \(/, '').replace(/\)$/, '')}` : '';
+}
+
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
 function isStale(state) {
     const g = Number(state.prediction?.next?.gameID);
@@ -142,6 +149,7 @@ subscribe((state) => {
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
+        renderMixRule(state);
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
@@ -149,6 +157,7 @@ subscribe((state) => {
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
+        renderMixRule(state);
     }
     fitTopbar();
 });
