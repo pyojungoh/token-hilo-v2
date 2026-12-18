@@ -111,7 +111,9 @@ function fields() {
 
 function copySessions(list) {
     return (Array.isArray(list) ? list : []).map((row) => {
-        const start = Math.max(0, Math.floor(Number(row.start) || 0));
+        const start = row.start === null || row.start === undefined || row.start === ''
+            ? null
+            : Math.max(0, Math.floor(Number(row.start) || 0));
         const profit = Math.floor(Number(row.profit) || 0);
         const endRaw = Math.floor(Number(row.end));
         return {
@@ -199,9 +201,16 @@ function paint(state) {
     }
     const book = document.getElementById('desk-book');
     if (book) {
-        const profit = Math.floor(Number(state.sessionProfit) || 0);
-        const sign = profit > 0 ? '+' : '';
-        book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
+        const startN = state.sessionStart === null || state.sessionStart === undefined ? null : Math.floor(Number(state.sessionStart));
+        const moneyN = state.tableMoney === null || state.tableMoney === undefined ? null : Math.floor(Number(state.tableMoney));
+        const going = !!(state.running || state.paused || Math.floor(Number(state.sessionStartedAt) || 0));
+        if (!going || startN === null || moneyN === null || !Number.isFinite(startN) || !Number.isFinite(moneyN)) {
+            book.textContent = going ? '모름' : '-';
+        } else {
+            const profit = moneyN - startN;
+            const sign = profit > 0 ? '+' : '';
+            book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
+        }
     }
     const coming = state.nextBet || (nextAmount(state) === null ? '금액 확인' : won(nextAmount(state)));
     // '이기면 5,000원 지면 80,000원' → 두 줄로 나눠 보이기
@@ -269,7 +278,9 @@ function paintSessions(state) {
         else {
             const start = todayRows[0].start;
             const profit = todayRows.reduce((sum, row) => sum + row.profit, 0);
-            now.textContent = `오늘은 ${won(start)}으로 시작해서 손익 ${won(profit)}입니다.`;
+            now.textContent = start === null
+                ? `오늘은 시작할 때 보유를 못 읽었습니다. 손익 ${won(profit)}입니다.`
+                : `오늘은 시작할 때 ${won(start)}에서 손익 ${won(profit)}입니다.`;
         }
     }
     if (roll) {

@@ -120,6 +120,47 @@ class RemoteDeskTest(unittest.TestCase):
         dropped = desk.command({'action': 'reset', 'saveBook': False})
         self.assertEqual(len(dropped['sessions']), 1)
 
+    def test_reset_does_not_invent_start_from_end_balance(self):
+        desk.command({'bookStart': 2000000, 'action': 'begin'})
+        desk.report({'tableMoney': 1530000, 'sessionStartedAt': 1000, 'sessionProfit': 10, 'sessionWagered': 5000})
+        saved = desk.command({'action': 'reset', 'saveBook': True})
+        self.assertEqual(saved['sessions'], [])
+
+    def test_first_balance_before_a_bet_becomes_the_start(self):
+        desk.command({'action': 'begin'})
+        self.assertIsNone(desk.public()['sessionStart'])
+        told = desk.report({'tableMoney': 1400000, 'sessionWagered': 0, 'sessionProfit': 0, 'bettingNow': False})
+        self.assertEqual(told['sessionStart'], 1400000)
+        desk.report({'tableMoney': 1410000, 'sessionWagered': 5000, 'sessionProfit': 10000})
+        saved = desk.command({'action': 'reset', 'saveBook': True})
+        self.assertEqual(saved['sessions'][-1]['start'], 1400000)
+        self.assertEqual(saved['sessions'][-1]['end'], 1410000)
+        self.assertEqual(saved['sessions'][-1]['profit'], 10000)
+
+    def test_later_balance_does_not_replace_the_start(self):
+        desk.report({'tableMoney': 1400000})
+        desk.command({'action': 'begin'})
+        kept = desk.command({'sessionStart': 0, 'sessionStartedAt': 1000, 'running': True, 'deskActionId': 1})
+        self.assertEqual(kept['sessionStart'], 1400000)
+        desk.report({'tableMoney': 1390000, 'sessionStartedAt': 1000, 'sessionWagered': 5000, 'sessionProfit': -10000})
+        saved = desk.command({'action': 'reset', 'saveBook': True})
+        self.assertEqual(saved['sessions'][-1]['start'], 1400000)
+        self.assertEqual(saved['sessions'][-1]['end'], 1390000)
+        self.assertEqual(saved['sessions'][-1]['profit'], -10000)
+
+    def test_old_books_do_not_replace_the_saved_close(self):
+        desk.report({'tableMoney': 1400000})
+        desk.command({'action': 'begin'})
+        desk.report({'tableMoney': 1450000, 'sessionStartedAt': 1000})
+        saved = desk.command({'action': 'reset', 'saveBook': True})
+        self.assertEqual(saved['sessions'][-1]['profit'], 50000)
+        pushed = desk.command({
+            'deskActionId': saved['actionId'],
+            'sessions': [{'date': saved['sessions'][-1]['date'], 'start': 2000000, 'profit': 0, 'end': 1450000, 'open': False}],
+        })
+        self.assertEqual(pushed['sessions'][-1]['start'], 1400000)
+        self.assertEqual(pushed['sessions'][-1]['profit'], 50000)
+
     def test_old_snapshot_does_not_stop_a_newer_start(self):
         started = desk.command({'action': 'begin'})
         self.assertTrue(started['running'])

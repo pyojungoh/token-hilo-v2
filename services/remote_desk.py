@@ -9,6 +9,7 @@ from config import DESK_FILE
 
 _lock = threading.Lock()
 _state = None
+_book_guard = None
 
 _COMMANDS = (
     'pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose',
@@ -94,9 +95,10 @@ def _save():
 
 
 def force_reload():
-    global _state
+    global _state, _book_guard
     with _lock:
         _state = None
+        _book_guard = None
         _load()
 
 
@@ -133,7 +135,7 @@ def _sessions(value):
         date = str(item.get('date') or '')[:10]
         if len(date) != 10 or date[4] != '-' or date[7] != '-':
             continue
-        start = _whole(item.get('start'), 0, 1000000000) or 0
+        start = _whole(item.get('start'), 0, 1000000000)
         profit = _whole(item.get('profit'), -1000000000, 1000000000)
         wagered = _whole(item.get('wagered'), 0, 1000000000) or 0
         end = _whole(item.get('end'), -1000000000, 1000000000)
@@ -144,7 +146,7 @@ def _sessions(value):
             'start': start,
             'profit': profit,
             'wagered': wagered,
-            'end': start + profit if end is None else end,
+            'end': (0 if start is None else start) + profit if end is None else end,
             'elapsed': _whole(item.get('elapsed'), 0, 10 ** 12) or 0,
             'hit50': _whole(item.get('hit50'), 0, 10 ** 12) or 0,
             'hit100': _whole(item.get('hit100'), 0, 10 ** 12) or 0,
@@ -180,11 +182,22 @@ def _books(value):
     return out
 
 
+def _same_close(rows, guard):
+    for row in rows or []:
+        if row.get('open'):
+            continue
+        if row.get('start') == guard.get('start') and row.get('end') == guard.get('end') and row.get('profit') == guard.get('profit'):
+            return True
+    return False
+
+
 def _finish_book(save_book):
-    """초기화 때 손익 한 줄을 보유 금액으로 닫는다. 충전금액은 쓰지 않는다."""
+    """초기화 때 손익은 시작할 때 보유와 지금 보유만으로 닫는다. 충전금액과 배팅 합은 쓰지 않는다."""
+    global _book_guard
     save = True if save_book is None else bool(save_book)
     rows = [row for row in (_state.get('sessions') or []) if not row.get('open')]
     started = int(_state.get('sessionStartedAt') or 0)
+    _book_guard = None
     if not save or not started:
         _state['sessions'] = rows
         if rows or _state.get('sessionsSet'):
@@ -194,17 +207,13 @@ def _finish_book(save_book):
     money = _state.get('tableMoney')
     start_n = start if isinstance(start, int) else None
     money_n = money if isinstance(money, int) else None
-    if start_n is None and money_n is None:
+    if start_n is None or money_n is None:
         _state['sessions'] = rows
+        if rows or _state.get('sessionsSet'):
+            _state['sessionsSet'] = True
         return
-    if start_n is None:
-        start_n = money_n
-    if money_n is None:
-        profit = int(_state.get('sessionProfit') or 0)
-        end = start_n + profit
-    else:
-        end = money_n
-        profit = end - start_n
+    end = money_n
+    profit = end - start_n
     paused = int(_state.get('sessionPausedAt') or 0)
     end_at = paused if paused > started else int(time.time() * 1000)
     day = datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
@@ -221,6 +230,7 @@ def _finish_book(save_book):
     })
     _state['sessions'] = rows[-120:]
     _state['sessionsSet'] = True
+    _book_guard = dict(_state['sessions'][-1])
 
 
 def command(data):
@@ -264,8 +274,15 @@ def command(data):
             _state['martinBooks'] = _books(data.get('martinBooks'))
             _state['martinBooksSet'] = True
         if isinstance(data.get('sessions'), list):
-            _state['sessions'] = _sessions(data.get('sessions'))
-            _state['sessionsSet'] = True
+            incoming = _sessions(data.get('sessions'))
+            # 컴퓨터가 예전 시작 금액으로 방금 닫은 손익을 덮지 않게 한다.
+            if _book_guard and data.get('deskActionId') is not None and not _same_close(incoming, _book_guard):
+                incoming = None
+            if incoming is not None:
+                _state['sessions'] = incoming
+                _state['sessionsSet'] = True
+                if _book_guard and _same_close(incoming, _book_guard):
+                    globals()['_book_guard'] = None
         if 'telegramToken' in data:
             _state['telegramToken'] = str(data.get('telegramToken') or '').strip()[:120]
             _state['telegramSet'] = True
@@ -290,20 +307,24 @@ def command(data):
             sent = _whole(data.get('deskActionId'), 0, 10 ** 15)
             if sent is not None and sent >= int(_state.get('actionId') or 0):
                 _state['stopAfterWin'] = bool(data.get('stopAfterWin'))
-        if 'sessionStart' in data:
+        action = data.get('action') if data.get('action') in _ACTIONS else ''
+        live = bool(_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0))
+        frozen = isinstance(_state.get('sessionStart'), int)
+        if 'sessionStart' in data and data.get('action') != 'reset':
             if data.get('sessionStart') is None:
                 started = _whole(data.get('sessionStartedAt'), 0, 10 ** 15)
-                if data.get('action') == 'reset' or (started == 0 and data.get('running') is False):
+                if started == 0 and data.get('running') is False and not live:
                     _state['sessionStart'] = None
-            else:
+            elif not (live and frozen):
                 n = _whole(data.get('sessionStart'), 0, 10 ** 15)
-                if n is not None:
+                bets = int(_state.get('sessionWagered') or 0) or int(_state.get('sessionProfit') or 0)
+                if n is not None and (not live or not bets):
                     _state['sessionStart'] = n
-        action = data.get('action') if data.get('action') in _ACTIONS else ''
         if action == 'begin':
             money = _state.get('tableMoney')
-            if isinstance(money, int) and money >= 0:
-                _state['sessionStart'] = money
+            _state['sessionStart'] = money if isinstance(money, int) and money >= 0 else None
+            _state['sessionStartedAt'] = int(time.time() * 1000)
+            _state['sessionPausedAt'] = 0
         elif action == 'reset':
             _finish_book(data.get('saveBook'))
             _state['sessionStart'] = None
@@ -351,7 +372,8 @@ def report(data):
             _state['nextBet'] = str(data.get('nextBet') or '')[:120]
         if 'sessionStartedAt' in data:
             n = _whole(data.get('sessionStartedAt'), 0, 10 ** 15)
-            if n is not None:
+            live = bool(_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0))
+            if n is not None and not (live and n == 0):
                 _state['sessionStartedAt'] = n
         if 'sessionPausedAt' in data:
             n = _whole(data.get('sessionPausedAt'), 0, 10 ** 15)
@@ -361,6 +383,15 @@ def report(data):
             n = _whole(data.get('tableMoney'), 0, 10 ** 15)
             if n is not None:
                 _state['tableMoney'] = n
+                # 시작할 때 보유를 못 읽었고 아직 한 판도 안 걸었으면, 처음 읽은 보유를 시작으로 둔다.
+                if (
+                    _state.get('sessionStart') is None
+                    and int(_state.get('sessionStartedAt') or 0)
+                    and int(_state.get('sessionWagered') or 0) == 0
+                    and int(_state.get('sessionProfit') or 0) == 0
+                    and not _state.get('bettingNow')
+                ):
+                    _state['sessionStart'] = n
         if isinstance(data.get('memos'), list):
             _state['memos'] = _memos(data.get('memos'))
         _state['computerAt'] = time.time()

@@ -251,12 +251,17 @@ function readBalance(saved) {
 }
 
 function stampOpen(row, saved, now) {
-    const profit = Math.floor(Number(saved.sessionProfit) || 0);
+    const started = readBalance({ tableMoney: saved.sessionStart });
+    const money = readBalance(saved);
     const elapsed = playedMs(saved, now);
-    row.profit = profit;
     row.wagered = Math.max(0, Math.floor(Number(saved.sessionWagered) || 0));
-    row.end = Math.floor(Number(row.start) || 0) + profit;
     row.elapsed = elapsed;
+    if (started !== null) row.start = started;
+    if (started !== null && money !== null) {
+        row.end = money;
+        row.profit = money - started;
+    }
+    const profit = Math.floor(Number(row.profit) || 0);
     if (!Math.floor(Number(row.hit50) || 0) && profit >= 50000) row.hit50 = elapsed || 1;
     if (!Math.floor(Number(row.hit100) || 0) && profit >= 100000) row.hit100 = elapsed || 1;
 }
@@ -288,11 +293,26 @@ async function beginSession() {
         sessionWagered: 0,
         sessionStartedAt: 0,
         sessionPausedAt: 0,
+        sessionStart: null,
     });
-    if (saved.running) return false;
-    const books = closeBooks(saved.books, saved, Date.now());
     const balance = readBalance(saved);
-    const start = balance === null ? 0 : balance;
+    const frozen = readBalance({ tableMoney: saved.sessionStart });
+    if (saved.running) {
+        if (frozen !== null) return false;
+        if (balance === null) return false;
+        if (Math.floor(Number(saved.sessionWagered) || 0) || Math.floor(Number(saved.sessionProfit) || 0)) return false;
+        const books = Array.isArray(saved.books) ? saved.books.slice() : [];
+        const open = [...books].reverse().find((row) => row && row.open);
+        if (open) {
+            open.start = balance;
+            open.end = balance;
+            open.profit = 0;
+        }
+        await chrome.storage.local.set({ sessionStart: balance, books });
+        return true;
+    }
+    const books = closeBooks(saved.books, saved, Date.now());
+    const start = frozen !== null ? frozen : balance;
     books.push({
         date: todayKey(),
         start,
@@ -316,7 +336,7 @@ async function beginSession() {
         lastBet: null,
         sessionStartedAt: Date.now(),
         sessionPausedAt: 0,
-        sessionStart: balance,
+        sessionStart: start,
         stopAfterWin: false,
         books,
     });
@@ -360,13 +380,14 @@ function closeWithBalance(books, saved, now) {
     if (last < 0) return list.filter((row) => row && !row.open);
     const row = list[last];
     const started = readBalance({ tableMoney: saved.sessionStart });
-    if (started !== null) row.start = started;
     const money = readBalance(saved);
-    stampOpen(row, saved, now);
-    if (money !== null) {
-        row.end = money;
-        row.profit = money - Math.floor(Number(row.start) || 0);
+    if (started === null || money === null) {
+        return list.filter((item) => item && !item.open);
     }
+    stampOpen(row, saved, now);
+    row.start = started;
+    row.end = money;
+    row.profit = money - started;
     row.open = false;
     return list.filter((item, i) => item && (i === last || !item.open));
 }
@@ -930,8 +951,36 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
+    if (changes.tableMoney) rememberStart(changes.tableMoney.newValue);
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
 });
+
+function rememberStart(value) {
+    const money = readBalance({ tableMoney: value });
+    if (money === null) return;
+    chrome.storage.local.get({
+        running: false,
+        paused: false,
+        sessionStart: null,
+        sessionWagered: 0,
+        sessionProfit: 0,
+        bettingNow: false,
+        books: [],
+    }, (saved) => {
+        if (!(saved.running || saved.paused)) return;
+        if (readBalance({ tableMoney: saved.sessionStart }) !== null) return;
+        if (saved.bettingNow) return;
+        if (Math.floor(Number(saved.sessionWagered) || 0) || Math.floor(Number(saved.sessionProfit) || 0)) return;
+        const books = Array.isArray(saved.books) ? saved.books.slice() : [];
+        const open = [...books].reverse().find((row) => row && row.open);
+        if (open) {
+            open.start = money;
+            open.end = money;
+            open.profit = 0;
+        }
+        chrome.storage.local.set({ sessionStart: money, books });
+    });
+}
 
 let deskActionId = 0;
 let applyingDesk = false;
@@ -1004,7 +1053,10 @@ function pushDesk() {
 function cleanSessions(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(-120).map((row) => {
-        const start = Math.max(0, Math.floor(Number(row && row.start) || 0));
+        const startRaw = row && row.start;
+        const start = startRaw === null || startRaw === undefined || startRaw === ''
+            ? null
+            : Math.max(0, Math.floor(Number(startRaw) || 0));
         const profit = Math.floor(Number(row && row.profit) || 0);
         const endRaw = Math.floor(Number(row && row.end));
         return {
@@ -1012,7 +1064,7 @@ function cleanSessions(list) {
             start,
             profit,
             wagered: Math.max(0, Math.floor(Number(row && row.wagered) || 0)),
-            end: Number.isFinite(endRaw) ? endRaw : start + profit,
+            end: Number.isFinite(endRaw) ? endRaw : (start === null ? profit : start + profit),
             elapsed: Math.max(0, Math.floor(Number(row && row.elapsed) || 0)),
             hit50: Math.max(0, Math.floor(Number(row && row.hit50) || 0)),
             hit100: Math.max(0, Math.floor(Number(row && row.hit100) || 0)),
@@ -1128,6 +1180,10 @@ function applyDesk(data) {
             patch.telegramEmergency = data.telegramEmergency !== false;
         }
         if (fresh) patch.deskActionId = actionId;
+        if (fresh && data.action === 'begin' && data.sessionStart !== undefined) {
+            const start = Math.floor(Number(data.sessionStart));
+            patch.sessionStart = data.sessionStart === null || !Number.isSafeInteger(start) || start < 0 ? null : start;
+        }
         chrome.storage.local.set(patch, async () => {
             try {
                 if (fresh && data.action === 'begin') await beginSession();
@@ -1162,6 +1218,8 @@ function syncBook() {
         sessionWagered: 0,
         sessionStartedAt: 0,
         sessionPausedAt: 0,
+        sessionStart: null,
+        tableMoney: null,
     }, (saved) => {
         const books = Array.isArray(saved.books) ? saved.books : [];
         const open = [...books].reverse().find((row) => row && row.open);

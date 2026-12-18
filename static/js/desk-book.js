@@ -51,8 +51,8 @@ export function sessionPreview(state) {
     const money = state && state.tableMoney;
     const startN = start === null || start === undefined ? null : Math.floor(Number(start));
     const moneyN = money === null || money === undefined ? null : Math.floor(Number(money));
-    let profit = Math.floor(Number(state && state.sessionProfit) || 0);
-    let end = startN === null ? moneyN : startN + profit;
+    let profit = null;
+    let end = moneyN;
     if (startN !== null && moneyN !== null) {
         end = moneyN;
         profit = moneyN - startN;
@@ -77,9 +77,9 @@ export function askReset(state) {
     const cell = (value, known) => (known ? won(value) : '모름');
     box.hidden = false;
     box.querySelector('[data-preview="start"]').textContent = cell(preview.start, preview.startKnown);
-    box.querySelector('[data-preview="end"]').textContent = cell(preview.end, preview.moneyKnown || preview.startKnown);
-    box.querySelector('[data-preview="profit"]').textContent = signWon(preview.profit);
-    box.querySelector('[data-preview="sum"]').textContent = cell(preview.end, preview.moneyKnown || preview.startKnown);
+    box.querySelector('[data-preview="end"]').textContent = cell(preview.end, preview.moneyKnown);
+    box.querySelector('[data-preview="profit"]').textContent = preview.profit === null ? '모름' : signWon(preview.profit);
+    box.querySelector('[data-preview="sum"]').textContent = cell(preview.end, preview.moneyKnown);
     box.querySelector('[data-preview="time"]').textContent = spanText(preview.elapsed);
     return new Promise((resolve) => {
         const done = (answer) => {
@@ -122,9 +122,9 @@ function bookCard(row, index, rows, send) {
     const profit = Math.floor(Number(row.profit) || 0);
     card.innerHTML = `<p class="book-date">${dayText(row.date)}${row.open ? ' · 진행 중' : ''}</p>
         <dl>
-            <div><dt>시작 보유</dt><dd>${won(row.start)}</dd></div>
-            <div><dt>순익</dt><dd class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${signWon(profit)}</dd></div>
-            <div><dt>합산</dt><dd>${won(rowEnd(row))}</dd></div>
+            <div><dt>시작할 때 보유</dt><dd>${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)}</dd></div>
+            <div><dt>수익·손실</dt><dd class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${signWon(profit)}</dd></div>
+            <div><dt>초기화할 때 보유</dt><dd>${won(rowEnd(row))}</dd></div>
             <div><dt>시간</dt><dd>${row.open ? '진행 중' : spanText(row.elapsed)}</dd></div>
         </dl>`;
     const act = document.createElement('p');
@@ -154,9 +154,9 @@ function editCard(row, index, rows, send) {
     end.inputMode = 'numeric';
     end.value = String(rowEnd(row));
     const startLabel = document.createElement('label');
-    startLabel.append('시작 보유', start);
+    startLabel.append('시작할 때 보유', start);
     const endLabel = document.createElement('label');
-    endLabel.append('합산', end);
+    endLabel.append('초기화할 때 보유', end);
     const act = document.createElement('p');
     act.className = 'book-actions';
     const save = document.createElement('button');

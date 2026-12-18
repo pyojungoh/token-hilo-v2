@@ -273,9 +273,11 @@ function showToday(saved) {
         el.textContent = '오늘 손익이 없습니다.';
         return;
     }
-    const start = Math.floor(Number(rows[0].start) || 0);
+    const start = rows[0].start;
     const profit = rows.reduce((sum, row) => sum + Math.floor(Number(row.profit) || 0), 0);
-    el.textContent = `오늘은 ${won(start)}으로 시작해서 손익 ${won(profit)}입니다.`;
+    el.textContent = start === null || start === undefined
+        ? `오늘은 시작할 때 보유를 못 읽었습니다. 손익 ${won(profit)}입니다.`
+        : `오늘은 시작할 때 ${won(start)}에서 손익 ${won(profit)}입니다.`;
 }
 
 function showMemos(saved) {

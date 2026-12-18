@@ -148,10 +148,12 @@ function renderDay(list, books, logs, date) {
     books.forEach((row, index) => {
         if (row && row.date === date) sessions.push({ row, index });
     });
-    const start = sessions.length ? Math.floor(Number(sessions[0].row.start) || 0) : 0;
+    const start = sessions.length ? sessions[0].row.start : null;
     const profit = sessions.reduce((sum, item) => sum + Math.floor(Number(item.row.profit) || 0), 0);
     const head = document.createElement('p');
-    head.textContent = `${dayLabel(date)}은 ${won(start)}으로 시작해서 손익 ${signWon(profit)}입니다.`;
+    head.textContent = start === null || start === undefined
+        ? `${dayLabel(date)}은 시작할 때 보유를 못 읽었습니다. 손익 ${signWon(profit)}입니다.`
+        : `${dayLabel(date)}은 시작할 때 ${won(start)}에서 손익 ${signWon(profit)}입니다.`;
     list.appendChild(head);
     sessions.forEach(({ row, index }, nth) => {
         const block = document.createElement('p');
@@ -159,9 +161,9 @@ function renderDay(list, books, logs, date) {
         const text = document.createElement('span');
         text.textContent = [
             `${nth + 1}번${row.open ? ' 진행 중' : ''}`,
-            `시작 보유 ${won(row.start)}`,
-            `순익 ${signWon(row.profit)}`,
-            `합산 ${won(rowEnd(row))}`,
+            `시작할 때 보유 ${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)}`,
+            `수익·손실 ${signWon(row.profit)}`,
+            `초기화할 때 보유 ${won(rowEnd(row))}`,
             `시간 ${row.open ? '진행 중' : spanText(row.elapsed)}`,
         ].join('\n');
         const del = document.createElement('button');
