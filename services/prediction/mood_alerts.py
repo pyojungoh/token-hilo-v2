@@ -5,6 +5,7 @@
   ⚠️ 분위기 나빠짐: 분석기 21개 전체 최근 20판 승률이 100판보다 8%p 넘게 낮음
   💀 사망       : 오늘 조합이 고른 뒤 자기 최고 연패를 넘음
   🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
+  🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
   ✅ 분위기 회복 : 경고 뒤 분석기 20판이 100판 수준으로 돌아오고 종합 최근 10번 5승 이상
   ⏰ 교체 후 1시간 / 📊 30분마다 정기 보고
 같은 종류는 10분에 한 번만, 교체 직후 10분은 교체 알림을 보내지 않는다."""
@@ -126,6 +127,13 @@ def check(ox, desk):
                 msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
             elif keys and alive <= 2 and ok('swap'):
                 msgs.append(f"🔁 교체 고려: 종합에 쓰는 조합 {alive}개뿐 (사망·2연패 {len(excluded)}개)")
+        # 사용자 기준 '회복 분위기' = 경고 뒤 종합 연승이 갑자기 올라올 때 (3연승)
+        if _st['warned'] and t == 'O' and n >= 3 and not _st.get('streak_sent'):
+            _st['streak_sent'] = True
+            msgs.append(f"🔥 연승 올라옴: 경고 뒤 종합 {n}연승 · 분석기 20판 {_pct(a20)} (100판 {_pct(a100)})\n"
+                        "(기록용: 과거엔 이 뒤 20판이 평소와 비슷했음 — 예측 아님)")
+        if not _st['warned']:
+            _st['streak_sent'] = False
         if (_st['warned'] and a20 is not None and a100 is not None and a20 >= a100 - 0.02
                 and len(mb10) >= 6 and w10 >= 5):
             if ok('recover'):
