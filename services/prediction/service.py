@@ -94,32 +94,18 @@ def _lite(p):
     if gids and len(mc) == len(gids):
         pairs = [(g, c) for g, c in zip(gids, mc) if c in ('O', 'X')][-50:]
         lox['mix_bets'] = {'cells': [c for _g, c in pairs], 'gids': [g for g, _c in pairs]}
-    # 상단 고정바 정상 종합 OX: 종합 픽이 있던 판 + 실제 배팅 판.
-    # 정상 픽으로 실제 배팅된 판은 배팅 결과, 안 들어간 판(리시버로 건 판 포함)은 '쉼'(S)
+    # 상단 고정바 OX: 종합 칸에 레드/블랙 픽이 떴던 판은 전부 그 픽의 O/X (배팅 여부와 상관없음).
+    # 리시버 ON 으로 뜬 판은 리시버 OX(보라색)로, 나머지는 정상 종합 OX 로. 픽이 안 뜬 판은 안 넣음.
     try:
-        rb = lox.get('real_bets') or {}
-        recv = set(rb.get('recv') or [])
-        real = {g: c for g, c in zip(rb.get('gids') or [], rb.get('cells') or []) if g not in recv}
-        lo = min(real) if real else None
-        rshown = set(daily_live.recv_gids(gids)) if gids else set()   # 리시버 켠 채로 픽을 보여 준 판
-        seq = {}
+        rshown = set(daily_live.recv_gids(gids)) if gids else set()
+        norm, rcv = [], []
         if gids and len(mc) == len(gids):
             for g, c in zip(gids, mc):
-                if c in ('O', 'X') and g not in rshown and (lo is None or g >= lo):
-                    seq[g] = 'S'
-        seq.update(real)
-        order = sorted(seq)[-50:]
-        lox['top_normal'] = {'cells': [seq[g] for g in order], 'gids': order}
-        # 고정바 리시버 OX: 리시버 ON 으로 종합 칸에 실제로 떴던 판만 (안 뜬 판은 아예 안 넣음).
-        # 실제 배팅된 판은 배팅 결과, 떴지만 안 걸린 판은 '쉼'(S)
-        rseq = {}
-        if gids and len(mc) == len(gids):
-            for g, c in zip(gids, mc):
-                if g in rshown and c in ('O', 'X'):
-                    rseq[g] = 'S'
-        rseq.update({g: c for g, c in zip(rb.get('gids') or [], rb.get('cells') or []) if g in recv})
-        rorder = sorted(rseq)[-50:]
-        lox['top_recv'] = {'cells': [rseq[g] for g in rorder], 'gids': rorder}
+                if c in ('O', 'X'):
+                    (rcv if g in rshown else norm).append((g, c))
+        norm, rcv = norm[-50:], rcv[-50:]
+        lox['top_normal'] = {'cells': [c for _g, c in norm], 'gids': [g for g, _c in norm]}
+        lox['top_recv'] = {'cells': [c for _g, c in rcv], 'gids': [g for g, _c in rcv]}
     except Exception:
         pass
     if gids:
