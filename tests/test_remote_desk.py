@@ -106,6 +106,20 @@ class RemoteDeskTest(unittest.TestCase):
         self.assertEqual(cleared['bookStart'], 2000000)
         self.assertEqual(cleared['sessionStartedAt'], 0)
 
+    def test_reset_saves_balance_not_deposit(self):
+        desk.report({'tableMoney': 1500000, 'sessionStartedAt': 1000, 'sessionProfit': 10, 'sessionWagered': 5000})
+        desk.command({'bookStart': 2000000, 'action': 'begin'})
+        desk.report({'tableMoney': 1530000, 'sessionStartedAt': 1000, 'sessionProfit': 10})
+        saved = desk.command({'action': 'reset', 'saveBook': True})
+        self.assertEqual(saved['bookStart'], 2000000)
+        self.assertEqual(saved['sessions'][-1]['start'], 1500000)
+        self.assertEqual(saved['sessions'][-1]['end'], 1530000)
+        self.assertEqual(saved['sessions'][-1]['profit'], 30000)
+        desk.report({'tableMoney': 1530000, 'sessionStartedAt': 2000})
+        desk.command({'action': 'begin'})
+        dropped = desk.command({'action': 'reset', 'saveBook': False})
+        self.assertEqual(len(dropped['sessions']), 1)
+
     def test_old_snapshot_does_not_stop_a_newer_start(self):
         started = desk.command({'action': 'begin'})
         self.assertTrue(started['running'])

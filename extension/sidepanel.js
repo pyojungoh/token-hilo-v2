@@ -368,7 +368,8 @@ document.getElementById('win-stop').addEventListener('click', () => {
 });
 
 document.getElementById('reset').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'session-reset' });
+    if (!window.confirm('이번 판을 손익에 저장하고 초기화할까요?')) return;
+    chrome.runtime.sendMessage({ type: 'session-reset', saveBook: true });
 });
 
 document.querySelectorAll('[data-mode]').forEach((button) => {

@@ -59,8 +59,8 @@
 
         </div>
         <section id="m-log" class="panel m-sec" hidden>
-            <h3>배팅 기록 <small>최근 80줄 · 실시간</small></h3>
-            <div id="m-log-lines">불러오는 중</div>
+            <h3>배팅 기록 <small>전체 · 스크롤</small></h3>
+            <div id="m-log-lines" class="log-scroll">불러오는 중</div>
         </section>
         <section id="m-desk" class="panel m-sec" hidden>
             <p id="desk-live">게임 컴퓨터를 기다리는 중</p>
@@ -70,6 +70,23 @@
                 <button type="button" id="desk-reset">초기화</button>
             </div>
             <p id="desk-win-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
+            <div id="desk-reset-ask" hidden>
+                <p>이번 판을 손익에 이렇게 저장할까요?</p>
+                <table class="desk-table">
+                    <tbody>
+                        <tr><th>시작 보유</th><td data-preview="start">-</td></tr>
+                        <tr><th>끝난 보유</th><td data-preview="end">-</td></tr>
+                        <tr><th>순익</th><td data-preview="profit">-</td></tr>
+                        <tr><th>합산</th><td data-preview="sum">-</td></tr>
+                        <tr><th>시간</th><td data-preview="time">-</td></tr>
+                    </tbody>
+                </table>
+                <div class="desk-row">
+                    <button type="button" data-reset="save">저장하고 초기화</button>
+                    <button type="button" data-reset="drop">저장 안 함</button>
+                    <button type="button" data-reset="cancel">그만두기</button>
+                </div>
+            </div>
             <table class="desk-table">
                 <tbody>
                     <tr><th>상태</th><td><span id="desk-bet">대기중</span></td></tr>
@@ -128,8 +145,7 @@
                     <button type="button" data-on="1">ON</button>
                 </div>
                 </div>
-            <p class="group">기록 <a href="/log">전체 보기</a></p>
-            <div id="desk-log">아직 없습니다.</div>
+            <p class="group"><button type="button" class="log-open">로그 보기</button></p>
             <p class="group">쪽지</p>
             <div id="desk-memos">새 쪽지 없음</div>
             </div>
@@ -147,8 +163,7 @@
                 <p id="desk-roll"></p>
                 <p id="desk-earn"></p>
                 <div id="desk-sessions"></div>
-                <p class="group">배팅 줄</p>
-                <div id="desk-lines">아직 없습니다.</div>
+                <p class="group"><button type="button" class="log-open">로그 보기</button></p>
             </div>
             <div data-desk-pane="telegram" hidden>
                 <label>봇 암호

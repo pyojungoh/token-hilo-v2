@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from config import BET_LOG_FILE
@@ -9,6 +10,16 @@ from config import BET_LOG_FILE
 _lock = threading.Lock()
 _KEEP = 20000
 _KST = timezone(timedelta(hours=9))
+_dead_ready = False
+_dead_seen = set()
+_DEAD_NAMES = {
+    'daily1': '오늘1',
+    'daily2': '오늘2',
+    'daily3': '오늘3',
+    'daily4': '오늘4',
+    'daily5': '오늘5',
+    'daily6': '오늘6',
+}
 
 
 def _read():
@@ -55,6 +66,12 @@ def when_text(row):
 
 
 def line_text(row):
+    if row.get('note'):
+        return str(row.get('note'))
+    if row.get('kind') == 'event':
+        when = when_text(row)
+        text = str(row.get('text') or '기록')
+        return f'{when} {text}'.strip()
     color = {'RED': '🔴', 'BLACK': '⚫'}.get(row.get('color'), '⬜')
     amount = _money(row.get('amount') or 0)
     when = when_text(row)
@@ -69,9 +86,44 @@ def line_text(row):
     return f'{when} ✅ {color} {amount} → {mark} {sign}원'
 
 
+def add_event(text, game_id=0):
+    """멈춤이나 사망처럼 배팅이 아닌 한 줄을 남긴다."""
+    text = str(text or '').strip()[:80]
+    if not text:
+        return None
+    at = int(time.time() * 1000)
+    day = datetime.fromtimestamp(at / 1000, _KST)
+    return add({
+        'id': f'e-{at}-{game_id or 0}',
+        'kind': 'event',
+        'text': text,
+        'at': at,
+        'date': day.strftime('%Y-%m-%d'),
+        'when': f'{day.month}월 {day.day}일 {day:%H:%M:%S}',
+        'gameID': int(game_id or 0),
+    })
+
+
+def note_deaths(excluded):
+    """오늘 조합이 처음 사망으로 바뀐 때만 기록한다. 처음 본 상태는 적지 않는다."""
+    global _dead_ready
+    now = {key for key, why in (excluded or {}).items() if why == '사망' and key in _DEAD_NAMES}
+    if not _dead_ready:
+        _dead_seen.clear()
+        _dead_seen.update(now)
+        _dead_ready = True
+        return
+    for key in sorted(now - _dead_seen):
+        add_event(f'{_DEAD_NAMES[key]} 사망')
+    _dead_seen.clear()
+    _dead_seen.update(now)
+
+
 def add(data):
     """한 줄을 넣고 저장본을 돌려준다. 같은 번호가 있으면 넣지 않는다."""
     data = data if isinstance(data, dict) else {}
+    if data.get('kind') == 'event':
+        return _add_event(data)
     row_id = str(data.get('id') or '').strip()[:80]
     try:
         game_id = int(data.get('gameID'))
@@ -119,6 +171,57 @@ def add(data):
     return row
 
 
+def _add_event(data):
+    row_id = str(data.get('id') or '').strip()[:80]
+    text = str(data.get('text') or '').strip()[:80]
+    if not row_id or not text:
+        return None
+    try:
+        at = int(data.get('at') or 0)
+        game_id = int(data.get('gameID') or 0)
+    except (TypeError, ValueError):
+        return None
+    row = {
+        'id': row_id,
+        'kind': 'event',
+        'text': text,
+        'at': at,
+        'date': str(data.get('date') or '')[:10],
+        'when': str(data.get('when') or '')[:40],
+        'gameID': game_id,
+        'note': str(data.get('note') or '')[:120],
+    }
+    if not row['note']:
+        row.pop('note')
+    row['line'] = line_text(row)
+    with _lock:
+        rows = _read()
+        if any(old.get('id') == row_id for old in rows):
+            return next(old for old in rows if old.get('id') == row_id)
+        rows.append(row)
+        _write(rows)
+    return row
+
+
+def edit(row_id, data):
+    """적어 둔 줄을 고친다. 고친 문장이 있으면 그 문장을 보여 준다."""
+    row_id = str(row_id or '').strip()
+    data = data if isinstance(data, dict) else {}
+    note = str(data.get('note') or data.get('line') or '').strip()[:120]
+    if not row_id or not note:
+        return None
+    with _lock:
+        rows = _read()
+        for row in rows:
+            if row.get('id') != row_id:
+                continue
+            row['note'] = note
+            row['line'] = line_text(row)
+            _write(rows)
+            return row
+    return None
+
+
 def remove(row_id):
     row_id = str(row_id or '').strip()
     with _lock:
@@ -127,9 +230,33 @@ def remove(row_id):
     return {'ok': True}
 
 
+def _lose4_ids():
+    """진 판이 네 번 이어진 지점부터, 다시 맞기 전까지 표시한다."""
+    marked = set()
+    streak = 0
+    for row in _read():
+        if row.get('kind') == 'event':
+            if '연패' in str(row.get('text') or row.get('note') or ''):
+                marked.add(row.get('id'))
+            continue
+        result = row.get('result')
+        if result not in ('RED', 'BLACK', 'JOKER'):
+            continue
+        won = result == row.get('color') and result != 'JOKER'
+        if won:
+            streak = 0
+            continue
+        streak += 1
+        if streak >= 4:
+            marked.add(row.get('id'))
+    return marked
+
+
 def _show(rows):
+    marked = _lose4_ids()
     for row in rows:
         row['line'] = line_text(row)
+        row['lose4'] = row.get('id') in marked
     return rows
 
 

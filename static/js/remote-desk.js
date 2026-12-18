@@ -1,4 +1,5 @@
-import { renderDeskBook } from './desk-book.js';
+import { askReset, renderDeskBook } from './desk-book.js';
+import { loadFullLog } from './desk-log.js';
 
 const PICKS = [
     ['daily_mix', '오늘 6조합 종합'],
@@ -282,7 +283,7 @@ function paintSessions(state) {
             roll.textContent = left === 0 ? `롤링 ${pct}%. 환전할 수 있습니다.` : `롤링 ${pct}%. 환전까지 ${won(left)} 남았습니다.`;
         }
     }
-    renderDeskBook({ sessions, betRows, send });
+    renderDeskBook({ sessions, send });
 }
 
 function paintTelegram(state) {
@@ -345,14 +346,11 @@ function paintLines(box, rows) {
 
 async function loadLines() {
     try {
-        const res = await fetch('/api/bet-log', { cache: 'no-store' });
+        const res = await fetch('/api/bet-log?all=1', { cache: 'no-store' });
         const data = await res.json();
         const rows = Array.isArray(data.rows) ? data.rows : [];
         betRows = rows;
-        paintLines(document.getElementById('desk-log'), rows.slice(0, 8));
-        paintLines(document.getElementById('desk-lines'), rows.slice(0, 40));
-        paintLines(document.getElementById('m-log-lines'), rows);
-        if (desk) paintSessions(desk);
+        await loadFullLog(loadLines);
     } catch (e) { /* 기록이 안 오면 다음 번에 다시 본다 */ }
 }
 
@@ -534,7 +532,9 @@ export function initDesk(ioSocket) {
             send({ action: 'winStop', stopAfterWin: next });
         });
     }
-    document.getElementById('desk-reset').addEventListener('click', () => {
+    document.getElementById('desk-reset').addEventListener('click', async () => {
+        const answer = await askReset(desk);
+        if (answer === 'cancel') return;
         if (desk) {
             desk.sessionStart = null;
             desk.sessionStartedAt = 0;
@@ -543,7 +543,13 @@ export function initDesk(ioSocket) {
             desk.paused = false;
             paint(desk);
         }
-        send({ action: 'reset' });
+        send({ action: 'reset', saveBook: answer !== 'drop' });
+    });
+    document.querySelectorAll('.log-open').forEach((button) => {
+        button.addEventListener('click', () => {
+            const tab = document.querySelector('.m-tabs [data-m="log"]');
+            if (tab) tab.click();
+        });
     });
     document.getElementById('desk-streak-on').addEventListener('click', (event) => {
         const button = event.target.closest('[data-on]');

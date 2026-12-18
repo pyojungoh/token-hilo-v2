@@ -97,6 +97,11 @@ def _refresh():
         daily_live.apply(ox)
     except Exception as e:
         print(f'[daily_live] 오류: {e}')
+    try:
+        from services import bet_log
+        bet_log.note_deaths(ox.get('daily_excluded'))
+    except Exception as e:
+        print(f'[bet_log] 사망 기록 오류: {e}')
     lite = _lite(p)
     with _cache_lock:
         _cache['full'], _cache['lite'] = p, lite

@@ -16,6 +16,8 @@ def _no_store(data):
 
 @bp.get('/api/bet-log')
 def bet_log_list():
+    if request.args.get('all') == '1':
+        return _no_store({'rows': bet_log.all_rows()})
     return _no_store({'rows': bet_log.recent(80)})
 
 
@@ -26,6 +28,15 @@ def bet_log_file():
         'Content-Disposition': 'attachment; filename="bet-log.txt"',
         'Cache-Control': 'no-store',
     })
+
+
+@bp.post('/api/bet-log/<row_id>')
+def bet_log_edit(row_id):
+    body = request.get_json(silent=True) or {}
+    row = bet_log.edit(row_id, body)
+    if not row:
+        return _no_store({'ok': False})
+    return _no_store({'ok': True, 'row': row})
 
 
 @bp.delete('/api/bet-log/<row_id>')

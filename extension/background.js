@@ -353,15 +353,37 @@ async function resumeSession() {
     });
 }
 
-async function resetSession() {
+function closeWithBalance(books, saved, now) {
+    const list = Array.isArray(books) ? books : [];
+    let last = -1;
+    list.forEach((row, i) => { if (row && row.open) last = i; });
+    if (last < 0) return list.filter((row) => row && !row.open);
+    const row = list[last];
+    const started = readBalance({ tableMoney: saved.sessionStart });
+    if (started !== null) row.start = started;
+    const money = readBalance(saved);
+    stampOpen(row, saved, now);
+    if (money !== null) {
+        row.end = money;
+        row.profit = money - Math.floor(Number(row.start) || 0);
+    }
+    row.open = false;
+    return list.filter((item, i) => item && (i === last || !item.open));
+}
+
+async function resetSession(saveBook) {
     const saved = await chrome.storage.local.get({
         books: [],
         sessionProfit: 0,
         sessionWagered: 0,
         sessionStartedAt: 0,
         sessionPausedAt: 0,
+        sessionStart: null,
+        tableMoney: null,
     });
-    const books = closeBooks(saved.books, saved, Date.now());
+    const books = saveBook === false
+        ? (Array.isArray(saved.books) ? saved.books : []).filter((row) => row && !row.open)
+        : closeWithBalance(saved.books, saved, Date.now());
     await chrome.storage.local.set({
         running: false,
         paused: false,
@@ -727,7 +749,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return true;
     }
     if (msg.type === 'session-reset') {
-        resetSession().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+        resetSession(msg.saveBook !== false).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
         return true;
     }
     if (msg.type === 'open-menu') {
@@ -748,6 +770,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const gameID = Math.floor(Number(row.gameID));
         const amount = Math.floor(Number(row.amount));
         const color = row.color === 'RED' || row.color === 'BLACK' ? row.color : '';
+        if (row.kind === 'event') {
+            const text = String(row.text || '').trim().slice(0, 80);
+            if (!id || !text) return;
+            emitRaw('bet_log', {
+                id,
+                kind: 'event',
+                text,
+                at: Math.floor(Number(row.at) || Date.now()),
+                date: String(row.date || '').slice(0, 10),
+                when: String(row.when || '').slice(0, 40),
+                gameID: Math.max(0, gameID || 0),
+            });
+            return;
+        }
         if (!id || !gameID || !amount || !color) return;
         const clean = {
             id,
@@ -1097,7 +1133,7 @@ function applyDesk(data) {
                 if (fresh && data.action === 'begin') await beginSession();
                 else if (fresh && data.action === 'resume') await resumeSession();
                 else if (fresh && data.action === 'pause') await pauseSession();
-                else if (fresh && data.action === 'reset') await resetSession();
+                else if (fresh && data.action === 'reset') await resetSession(data.saveBook !== false);
                 else if (fresh && data.action === 'winStop') {
                     await chrome.storage.local.set({
                         stopAfterWin: !!data.stopAfterWin,

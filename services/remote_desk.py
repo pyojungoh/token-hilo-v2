@@ -3,6 +3,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 
 from config import DESK_FILE
 
@@ -179,6 +180,49 @@ def _books(value):
     return out
 
 
+def _finish_book(save_book):
+    """초기화 때 손익 한 줄을 보유 금액으로 닫는다. 충전금액은 쓰지 않는다."""
+    save = True if save_book is None else bool(save_book)
+    rows = [row for row in (_state.get('sessions') or []) if not row.get('open')]
+    started = int(_state.get('sessionStartedAt') or 0)
+    if not save or not started:
+        _state['sessions'] = rows
+        if rows or _state.get('sessionsSet'):
+            _state['sessionsSet'] = True
+        return
+    start = _state.get('sessionStart')
+    money = _state.get('tableMoney')
+    start_n = start if isinstance(start, int) else None
+    money_n = money if isinstance(money, int) else None
+    if start_n is None and money_n is None:
+        _state['sessions'] = rows
+        return
+    if start_n is None:
+        start_n = money_n
+    if money_n is None:
+        profit = int(_state.get('sessionProfit') or 0)
+        end = start_n + profit
+    else:
+        end = money_n
+        profit = end - start_n
+    paused = int(_state.get('sessionPausedAt') or 0)
+    end_at = paused if paused > started else int(time.time() * 1000)
+    day = datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+    rows.append({
+        'date': day,
+        'start': max(0, start_n),
+        'profit': profit,
+        'wagered': max(0, int(_state.get('sessionWagered') or 0)),
+        'end': end,
+        'elapsed': max(0, end_at - started),
+        'hit50': 0,
+        'hit100': 0,
+        'open': False,
+    })
+    _state['sessions'] = rows[-120:]
+    _state['sessionsSet'] = True
+
+
 def command(data):
     """폰이나 컴퓨터 메뉴가 바꾼 설정. action 이 있으면 한 번만 올라간다."""
     data = data if isinstance(data, dict) else {}
@@ -261,6 +305,7 @@ def command(data):
             if isinstance(money, int) and money >= 0:
                 _state['sessionStart'] = money
         elif action == 'reset':
+            _finish_book(data.get('saveBook'))
             _state['sessionStart'] = None
             _state['sessionStartedAt'] = 0
             _state['sessionPausedAt'] = 0

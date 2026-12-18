@@ -51,6 +51,14 @@
 #desk-win-note { margin: 6px 0 0; color: #f5c542; font-weight: 700; }
 #desk-win-note[hidden] { display: none; }
 #desk-earn { margin: 6px 0; color: #ffd54f; font-size: 13px; line-height: 1.45; }
+.log-scroll { max-height: 58vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.log-open { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #2a3140; color: #f5c542; font-weight: 700; }
+.lose4, .lose4 span { background: #6a3410; color: #ffe0b2; }
+.desk-book-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.desk-book-table th, .desk-book-table td { padding: 6px 4px; border-bottom: 1px solid #2a3140; text-align: left; vertical-align: top; }
+.desk-book-table button { margin: 2px 0; padding: 4px 6px; }
+#desk-reset-ask { margin: 8px 0; padding: 8px; border: 1px solid #f5c542; border-radius: 8px; }
+#desk-reset-ask[hidden] { display: none; }
 .desk-detail { margin: 8px 0; padding: 8px; border: 1px solid #3a4150; border-radius: 8px; }
 .desk-detail p { margin: 0 0 6px; white-space: pre-line; font-size: 13px; }
 .desk-detail button.drop { padding: 6px 10px; border-radius: 8px; border: 1px solid #3a4150; background: #1c212b; color: #eee; }

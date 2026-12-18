@@ -54,6 +54,24 @@ class BetLogTest(unittest.TestCase):
         self.assertIn('01:02:03', row['line'])
         self.assertEqual(len(bet_log.all_rows()), 1)
 
+    def test_event_and_four_loss_mark(self):
+        for i, result in enumerate(('BLACK', 'BLACK', 'BLACK', 'BLACK')):
+            bet_log.add({
+                'id': f'b{i}', 'gameID': 20 + i, 'color': 'RED', 'amount': 5000,
+                'result': result, 'delta': -5000, 'profit': -5000, 'at': 1765900923000 + i,
+            })
+        event = bet_log.add({
+            'id': 'e1', 'kind': 'event', 'text': '4연패로 멈춤',
+            'at': 1765900924000, 'date': '2026-12-18', 'gameID': 23,
+        })
+        self.assertIn('4연패로 멈춤', event['line'])
+        rows = {row['id']: row for row in bet_log.all_rows()}
+        self.assertTrue(rows['b3']['lose4'])
+        self.assertFalse(rows['b2']['lose4'])
+        self.assertTrue(rows['e1']['lose4'])
+        edited = bet_log.edit('e1', {'note': '고친 줄'})
+        self.assertEqual(edited['line'], '고친 줄')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -11,14 +11,14 @@
     <main>
         <p class="log-nav"><a href="/m">모바일로</a></p>
         <h1>배팅 기록</h1>
-        <p class="log-note">핸드폰 화면을 꺼도 컴퓨터 배팅은 이어집니다. 여기에는 건 판이 시, 분, 초까지 빠짐없이 쌓입니다. 새로고침하면 방금 건 판까지 나옵니다.</p>
-        <p class="log-count">{{ count }}줄</p>
-        {% if not rows %}
-        <p>아직 배팅 기록이 없습니다.</p>
-        {% endif %}
+        <p class="log-note">전체 기록이 이 칸 안에서 스크롤됩니다. 4연패가 된 줄은 배경색이 있습니다.</p>
+        <p class="log-count" id="log-count">{{ count }}줄</p>
+        <div id="m-log-lines" class="log-scroll">
         {% for row in rows %}
-        <p class="log-line">{{ row.line }}</p>
+        <p class="log-line{% if row.lose4 %} lose4{% endif %}">{{ row.line }}</p>
         {% endfor %}
+        </div>
     </main>
+    <script type="module" src="{{ url_for('static', filename='js/log-page.js') }}"></script>
 </body>
 </html>
