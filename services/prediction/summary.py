@@ -423,13 +423,16 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     since_g = (picked[0].get('since_gid') if picked else None) or 0
     gid_list = [r.get('gameID') or 0 for r in colored]
     retired_at = {}
+    lose_mode = bool(picked) and picked[0].get('mode') == 'lose'
+    # 연패 모드: 조합은 '뒤집어서' 고른 것이라, 원래 픽의 연승(=뒤집었을 때 연패)이 자기 최고를 넘으면 사망
+    bad = 'O' if lose_mode else 'X'
     for j, (k, pk) in enumerate(zip(daily_keys, picked)):
         lose = 0
         start_g = max(since_g, pk.get('own_since') or 0)   # 혼자 바꿔 넣은 조합은 넣은 때부터
         for i, cell in enumerate(daily_series[k]):
             if gid_list[i] < start_g or not cell:
                 continue
-            lose = 0 if cell == 'O' else lose + 1
+            lose = lose + 1 if cell == bad else 0
             if lose > (pk.get('max_lose') or 0):
                 retired_at[j] = i + 1   # 다음 판부터 뺌
                 break
@@ -470,7 +473,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     current['daily_recv_on'] = bool(rv.get('on'))
     if rv.get('on'):
         current['daily_mix'] = recv_now
-    labels['daily_mix'] = f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 2연패 중·사망(최고연패 넘은) 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
+    labels['daily_mix'] = ('[연패 조합 · 리시버용] ' if lose_mode else '') + f'오늘 {len(daily_keys)}조합 종합 ({rule_text(mrule)} · 2연패 중·사망(최고연패 넘은) 조합 뺌 · 2장 줄 구간엔 꼴찌≤39 조합 뺌)'
 
     def ox(c, actual):
         if c not in ('RED', 'BLACK'):
@@ -553,6 +556,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['history'] = history
     out['labels'] = labels
     out['daily_since'] = picked[0].get('since_gid') if picked else None
+    out['daily_mode'] = (picked[0].get('mode') if picked else None) or 'normal'
     out['daily_retired'] = retired_keys
     # 리시버 상태 + 정상 줄 흐름 (최근 20판: 4연패+ 2번 → 리시버 켜기 고려 / 3연승+ 2번 → 정상 흐름 회복 중)
     nm20 = full['mix_normal'][-20:]

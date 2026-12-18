@@ -1,7 +1,12 @@
-/* 손익: 표로 보고, 고치고, 지운다. 시작은 보유 금액이다. */
+/* 손익: 날짜별로 묶어서 본다. 위에 오늘·이번 달·전체 요약, 아래에 날짜 카드(누르면 그날 판 목록).
+   한 판 = 시작 → 초기화. 하루 = 판을 시작한 날(한국 시간, 자정 기준). 입금·출금은 손익에 섞지 않고 따로 보여 준다. */
 
 let last = null;
 let editing = -1;
+let range = '7';          // 오늘 | 7 | 30 | all
+const openDays = new Set();
+let cash = null;          // 입출금 기록 (/api/cash-ledger)
+let cashAt = 0;
 
 function signWon(n) {
     const value = Math.floor(Number(n) || 0);
@@ -13,6 +18,11 @@ function signWon(n) {
 
 function won(n) {
     return `${Math.floor(Number(n) || 0).toLocaleString('ko-KR')}원`;
+}
+
+function cls(n) {
+    const v = Math.floor(Number(n) || 0);
+    return v > 0 ? 'plus' : v < 0 ? 'minus' : '';
 }
 
 function spanText(ms) {
@@ -34,15 +44,35 @@ function rowEnd(row) {
 function earnText(sessions) {
     const line = (mark, key) => {
         const hit = sessions.filter((row) => Math.floor(Number(row[key]) || 0) > 0);
-        if (!hit.length) return `${mark}을 번 기록이 아직 없습니다.`;
+        if (!hit.length) return '';
         const avg = Math.round(hit.reduce((sum, row) => sum + Math.floor(Number(row[key]) || 0), 0) / hit.length);
         return `${mark}은 ${hit.length}번 기록에서 평균 ${spanText(avg)} 걸렸습니다.`;
     };
-    return `${line('5만 원', 'hit50')} ${line('10만 원', 'hit100')}`;
+    return [line('5만 원', 'hit50'), line('10만 원', 'hit100')].filter(Boolean).join(' ');
 }
 
 function redraw() {
     if (last) renderDeskBook(last);
+}
+
+function kstDay(ms) {
+    const d = new Date((Number(ms) || Date.now()) + 9 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+}
+
+function clock(ms) {
+    if (!ms) return '';
+    const d = new Date(Number(ms) + 9 * 3600 * 1000);
+    return d.toISOString().slice(11, 16);
+}
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+function dayText(key) {
+    const parts = String(key || '').split('-');
+    if (parts.length !== 3) return key || '';
+    const wd = new Date(`${key}T12:00:00Z`).getUTCDay();
+    const w = Number.isFinite(wd) ? WEEK[wd] : '';
+    return `${Number(parts[1])}월 ${Number(parts[2])}일${w ? ` (${w})` : ''}`;
 }
 
 export function sessionPreview(state) {
@@ -93,11 +123,56 @@ export function askReset(state) {
     });
 }
 
+async function loadCash() {
+    if (Date.now() - cashAt < 60000) return;
+    cashAt = Date.now();
+    try {
+        const res = await fetch('/api/cash-ledger', { cache: 'no-store' });
+        cash = await res.json();
+        redraw();
+    } catch (e) { /* 입출금은 못 읽으면 안 보여 줌 */ }
+}
+
+// 날짜별 묶음: 판 수·이익/손실 판·총 시간·첫 시작 보유·마지막 끝 보유·손익 합
+function groupDays(rows) {
+    const days = new Map();
+    rows.forEach((row, index) => {
+        const key = row.date || kstDay(row.startedAt);
+        if (!days.has(key)) days.set(key, []);
+        days.get(key).push({ row, index });
+    });
+    return [...days.entries()].map(([date, items]) => {
+        items.sort((a, b) => (Number(a.row.startedAt) || a.index) - (Number(b.row.startedAt) || b.index));
+        const done = items.filter((it) => !it.row.open);
+        const profit = done.reduce((s, it) => s + Math.floor(Number(it.row.profit) || 0), 0);
+        const time = done.reduce((s, it) => s + Math.floor(Number(it.row.elapsed) || 0), 0);
+        const first = items[0] && items[0].row;
+        const lastRow = done.length ? done[done.length - 1].row : null;
+        return {
+            date,
+            items,
+            n: done.length,
+            up: done.filter((it) => Number(it.row.profit) > 0).length,
+            down: done.filter((it) => Number(it.row.profit) < 0).length,
+            profit,
+            time,
+            start: first && first.start !== null && first.start !== undefined ? first.start : null,
+            end: lastRow ? rowEnd(lastRow) : null,
+            open: items.some((it) => it.row.open),
+        };
+    }).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+function sumCard(label, value, sub) {
+    return `<div class="bk-sum"><small>${label}</small><b class="${cls(value)}">${signWon(value)}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+}
+
 export function renderDeskBook({ sessions, send }) {
     last = { sessions, send };
     const box = document.getElementById('desk-sessions');
     const earn = document.getElementById('desk-earn');
     if (!box) return;
+    loadCash();
     const rows = Array.isArray(sessions) ? sessions : [];
     if (earn) earn.textContent = earnText(rows);
     box.textContent = '';
@@ -105,30 +180,76 @@ export function renderDeskBook({ sessions, send }) {
         box.textContent = '아직 손익이 없습니다.';
         return;
     }
-    rows.map((row, index) => ({ row, index })).reverse().forEach(({ row, index }) => {
-        box.appendChild(editing === index ? editCard(row, index, rows, send) : bookCard(row, index, rows, send));
+    const days = groupDays(rows);
+    const today = kstDay(Date.now());
+    const month = today.slice(0, 7);
+    const sumOf = (list) => list.reduce((s, d) => s + d.profit, 0);
+    const tDay = days.find((d) => d.date === today);
+    const mDays = days.filter((d) => d.date.startsWith(month));
+    // 이번 달 입금·출금 (손익엔 안 섞음)
+    let cashLine = '';
+    if (cash && Array.isArray(cash.rows)) {
+        const mine = cash.rows.filter((r) => kstDay((Number(r.at) || 0) * 1000).startsWith(month));
+        const din = mine.filter((r) => r.kind === 'in').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const dout = mine.filter((r) => r.kind === 'out').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        if (din || dout) cashLine = `입금 ${won(din)} · 출금 ${won(dout)}`;
+    }
+    const head = document.createElement('div');
+    head.className = 'bk-head';
+    head.innerHTML = `<div class="bk-sums">${sumCard('오늘', tDay ? tDay.profit : 0, tDay ? `${tDay.n}판` : '0판')}`
+        + `${sumCard('이번 달', sumOf(mDays), cashLine || `${mDays.length}일`)}`
+        + `${sumCard('전체', sumOf(days), `${days.length}일 · ${rows.filter((r) => !r.open).length}판`)}</div>`
+        + '<div class="bk-range">'
+        + [['today', '오늘'], ['7', '7일'], ['30', '30일'], ['all', '전체']]
+            .map(([k, t]) => `<button type="button" data-range="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')
+        + '</div>';
+    head.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { range = b.dataset.range; redraw(); }));
+    box.appendChild(head);
+    const shown = range === 'all' ? days : range === 'today' ? days.filter((d) => d.date === today) : days.slice(0, Number(range));
+    if (!shown.length) {
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = '이 기간엔 손익이 없습니다.';
+        box.appendChild(p);
+    }
+    shown.forEach((d) => box.appendChild(dayCard(d, rows, send, d.date === today)));
+}
+
+function dayCard(d, rows, send, isToday) {
+    const card = document.createElement('details');
+    card.className = 'bk-day';
+    card.open = openDays.has(d.date) || (isToday && !openDays.has(`x${d.date}`));
+    card.addEventListener('toggle', () => {
+        if (card.open) { openDays.add(d.date); openDays.delete(`x${d.date}`); } else { openDays.delete(d.date); openDays.add(`x${d.date}`); }
     });
+    const sum = document.createElement('summary');
+    sum.innerHTML = `<div class="bk-day-top"><span class="bk-date">${dayText(d.date)}${d.open ? ' <i class="bk-live">진행 중</i>' : ''}</span>`
+        + `<b class="bk-profit ${cls(d.profit)}">${signWon(d.profit)}</b></div>`
+        + `<div class="bk-day-sub"><span>${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}</span>`
+        + `<span>${d.start === null ? '-' : won(d.start)} → ${d.end === null ? '-' : won(d.end)}</span></div>`;
+    card.appendChild(sum);
+    const list = document.createElement('div');
+    list.className = 'bk-list';
+    d.items.forEach(({ row, index }, i) => {
+        list.appendChild(editing === index ? editCard(row, index, rows, send) : sessionRow(row, index, i + 1, rows, send));
+    });
+    card.appendChild(list);
+    return card;
 }
 
-function dayText(key) {
-    const parts = String(key || '').split('-');
-    if (parts.length !== 3) return key || '';
-    return `${Number(parts[1])}월 ${Number(parts[2])}일`;
-}
-
-function bookCard(row, index, rows, send) {
-    const card = document.createElement('article');
-    card.className = 'book-card';
+function sessionRow(row, index, no, rows, send) {
+    const el = document.createElement('div');
+    el.className = 'bk-row';
     const profit = Math.floor(Number(row.profit) || 0);
-    card.innerHTML = `<p class="book-date">${dayText(row.date)}${row.open ? ' · 진행 중' : ''}</p>
-        <dl>
-            <div><dt>시작할 때 보유</dt><dd>${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)}</dd></div>
-            <div><dt>수익·손실</dt><dd class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${signWon(profit)}</dd></div>
-            <div><dt>초기화할 때 보유</dt><dd>${won(rowEnd(row))}</dd></div>
-            <div><dt>시간</dt><dd>${row.open ? '진행 중' : spanText(row.elapsed)}</dd></div>
-        </dl>`;
-    const act = document.createElement('p');
-    act.className = 'book-actions';
+    const bets = Number(row.bets) ? `${row.bets}번 ${row.wins || 0}승${row.losses || 0}패${row.maxLose ? ` · 최장 ${row.maxLose}연패` : ''}` : '';
+    el.innerHTML = `<div class="bk-row-main"><span class="bk-no">#${no}</span>`
+        + `<span class="bk-time">${clock(row.startedAt) || ''}${row.open ? ' 진행 중' : ` · ${spanText(row.elapsed)}`}</span>`
+        + `<b class="${cls(profit)}">${row.open ? '-' : signWon(profit)}</b>`
+        + '<button type="button" class="bk-more" aria-label="고치기·지우기">⋯</button></div>'
+        + `<div class="bk-row-sub"><span>${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)} → ${won(rowEnd(row))}</span>`
+        + `<span>${bets}</span></div>`
+        + '<p class="book-actions" hidden></p>';
+    const act = el.querySelector('.book-actions');
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.textContent = '고치기';
@@ -138,8 +259,8 @@ function bookCard(row, index, rows, send) {
     del.textContent = '지우기';
     del.addEventListener('click', () => send({ sessions: rows.filter((_, i) => i !== index) }));
     act.append(edit, del);
-    card.appendChild(act);
-    return card;
+    el.querySelector('.bk-more').addEventListener('click', (e) => { e.preventDefault(); act.hidden = !act.hidden; });
+    return el;
 }
 
 function editCard(row, index, rows, send) {

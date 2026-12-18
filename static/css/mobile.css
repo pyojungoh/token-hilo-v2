@@ -297,3 +297,36 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .desk-now-card.win .dnc-result { color: #4ade80; }
 .m-page .desk-now-card.fail .dnc-result { color: #f87171; }
 @keyframes dnc-pop { from { transform: scale(0.96); } to { transform: scale(1); } }
+
+/* 손익: 요약 + 날짜별 카드 */
+.m-page .bk-sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.m-page .bk-sum { padding: 8px 6px; border: 1px solid #2a3140; border-radius: 10px; background: #141820; text-align: center; min-width: 0; }
+.m-page .bk-sum small { display: block; font-size: 10px; color: #9aa0a8; font-weight: 700; }
+.m-page .bk-sum b { display: block; font-size: 15px; font-weight: 900; white-space: nowrap; }
+.m-page .bk-sum em { display: block; font-style: normal; font-size: 9px; color: #8a909a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-page .bk-range { display: flex; gap: 4px; margin: 8px 0 4px; }
+.m-page .bk-range button { flex: 1; padding: 4px; border: 1px solid #3a4150; border-radius: 7px; background: #1c212b; color: #d7dbe3; font-size: 11px; font-weight: 700; }
+.m-page .bk-range button.on { background: #f5c542; color: #1c212b; border-color: #f5c542; }
+.m-page .bk-day { margin: 6px 0; border: 1px solid #2a3140; border-radius: 10px; background: #141820; overflow: hidden; }
+.m-page .bk-day > summary { list-style: none; padding: 8px 10px; cursor: pointer; }
+.m-page .bk-day > summary::-webkit-details-marker { display: none; }
+.m-page .bk-day-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.m-page .bk-date { color: #f5c542; font-weight: 800; font-size: 13px; }
+.m-page .bk-live { font-style: normal; font-size: 10px; color: #4ade80; border: 1px solid #22c55e; border-radius: 5px; padding: 0 4px; }
+.m-page .bk-profit { font-size: 18px; font-weight: 900; }
+.m-page .bk-day-sub { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: #9aa0a8; margin-top: 2px; flex-wrap: wrap; }
+.m-page .bk-day-sub em { font-style: normal; }
+.m-page .plus { color: #66bb6a; }
+.m-page .minus { color: #ff8a80; }
+.m-page .bk-list { border-top: 1px solid #2a3140; padding: 2px 8px 6px; }
+.m-page .bk-row { padding: 5px 0; border-bottom: 1px dashed #262c38; }
+.m-page .bk-row:last-child { border-bottom: 0; }
+.m-page .bk-row-main { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.m-page .bk-row-main b { margin-left: auto; font-weight: 800; }
+.m-page .bk-no { color: #8a909a; font-weight: 800; font-size: 11px; }
+.m-page .bk-time { color: #d7dbe3; font-size: 12px; }
+.m-page .bk-more { border: 0; background: transparent; color: #9aa0a8; font-size: 16px; padding: 0 4px; }
+.m-page .bk-row-sub { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; color: #8a909a; }
+.m-page .bk-row .book-actions { margin: 4px 0 0; }
+/* 연패 조합 모드 표시 */
+.m-page .m-mode-tag { flex: 0 0 auto; padding: 1px 5px; border-radius: 5px; background: #7c3aed; color: #fff; font-size: 10px; font-weight: 800; white-space: nowrap; }

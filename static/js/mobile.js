@@ -250,6 +250,11 @@ function renderRecv(state) {
     ab.classList.toggle('release', !!rv.pickoff);
     ab.classList.toggle('on', !rv.pickoff && !!rv.auto);
     ab.textContent = rv.pickoff ? '교체완료' : (rv.auto ? '자동 ON' : '자동 OFF');
+    // 연패 조합 모드(리시버용)면 작은 표시
+    let tag = label.querySelector('.m-mode-tag');
+    const loseMode = state.prediction?.ox_panels?.daily_mode === 'lose';
+    if (loseMode && !tag) { tag = document.createElement('span'); tag.className = 'm-mode-tag'; tag.textContent = '연패 조합'; ab.after(tag); }
+    if (!loseMode && tag) tag.remove();
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
     note.textContent = rv.pickoff ? '분석기 교체 후 교체완료'

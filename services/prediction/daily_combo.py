@@ -25,6 +25,10 @@ RECENT = 100        # 종합 5연패 검사는 최근 100판
 MIX_MIN_BETS = 300   # 종합 규칙을 바꿔도 1000판에 300판 이상은 걸어야 함
 MIX_MAX_OK = 4      # 6조합 종합이 최근 100판에서 5연패 이상이면 다시 연구
 # '분석기 바꿔줘' 할 때 바꾸는 값 (바꾸면 그 자리에서 최근 1000판으로 다시 고름)
+# 교체 종류: 'normal' = 잘 맞는 조합 / 'lose' = '연패 분석기로 교체해줘' — 연패를 많이 하는 조합 5개
+#   (리시버로 뒤집어 쓰는 용도. 같은 1000판에서 '뒤집었을 때' 기준으로 똑같은 규칙(최대 4연패 이하·흐름순)으로 고른다
+#    = 원래 픽은 많이 지고, 연승은 4번을 넘지 않은 조합)
+REPICK_KIND = 'normal'
 REPICK = '2026-12-18 21:36'
 
 _cache = {'day': None, 'sig': None, 'picked': None}
@@ -289,7 +293,7 @@ def _colors(cols, comb):
 def pick_today(src_keys, src_rows, acts, now=None, since=None):
     """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
     day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
-    sig = (REPICK,) + tuple(k for k in src_keys if not k.startswith('x_'))
+    sig = (REPICK, REPICK_KIND) + tuple(k for k in src_keys if not k.startswith('x_'))
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
         cached = _cache['picked']
         if cached and len(cached) > TOP_N:
@@ -307,7 +311,9 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
             _save_pick()
         return cached
     rows = src_rows[-WINDOW:]
-    ac = acts[-WINDOW:]
+    mode = 'lose' if REPICK_KIND == 'lose' else 'normal'
+    # 연패 모드: 실제 결과를 뒤집어서 고른다 (뒤집어 잘 맞는 조합 = 원래 픽은 연패가 많은 조합)
+    ac = [-t for t in acts[-WINDOW:]] if mode == 'lose' else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
     pool = _search(cols, ac)
     top6 = pool[:TOP_N]
@@ -328,6 +334,7 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
                        'recent_bets': rn, 'recent_wins': sum(rb), 'recent_max': rmx})
     if picked:
         picked[0]['since_gid'] = since   # 이 회차부터는 화면에 떴던 픽으로 채점, 그 전은 이 6개로 다시 계산한 과거
+        picked[0]['mode'] = mode
         picked[0]['mix_rule'] = rule
         picked[0]['swapped'] = swapped
         picked[0]['replaced'] = [REPLACE[0]]   # 새로 고른 묶음엔 예전 '한 자리 교체'를 다시 하지 않는다
@@ -364,7 +371,8 @@ def two_two(acts, i, k=2):
 def _replace_slots(picked, slots, src_keys, src_rows, acts, since):
     """정한 자리만 지금 최근 1000판 후보 중 아직 안 쓰는(결과도 겹치지 않는) 다음 조합으로 바꾼다."""
     rows = src_rows[-WINDOW:]
-    ac = acts[-WINDOW:]
+    lose = bool(picked) and picked[0].get('mode') == 'lose'
+    ac = [-t for t in acts[-WINDOW:]] if lose else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
     pool = _search(cols, ac)
     used_idx = {tuple(pk['idx']) for pk in picked}
@@ -381,7 +389,7 @@ def _replace_slots(picked, slots, src_keys, src_rows, acts, since):
                    'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins,
                    'recent_bets': rn, 'recent_wins': sum(rb), 'recent_max': rmx, 'own_since': since}
             if slot == 0:   # 첫 칸엔 공통 정보가 붙어 있어 그대로 옮긴다
-                for key in ('since_gid', 'mix_rule', 'swapped', 'mix_check', 'replaced'):
+                for key in ('since_gid', 'mix_rule', 'swapped', 'mix_check', 'replaced', 'mode'):
                     if key in picked[0]:
                         new[key] = picked[0][key]
             picked[slot] = new

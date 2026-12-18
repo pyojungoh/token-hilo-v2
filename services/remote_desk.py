@@ -127,9 +127,12 @@ def _plan(value):
     return plan
 
 
+SESSIONS_KEEP = 3000   # 손익 판 기록 보관 수 (예전 120 → 일별·전체 합산용으로 늘림)
+
+
 def _sessions(value):
     out = []
-    for item in value[-120:]:
+    for item in value[-SESSIONS_KEEP:]:
         if not isinstance(item, dict):
             continue
         date = str(item.get('date') or '')[:10]
@@ -151,8 +154,57 @@ def _sessions(value):
             'hit50': _whole(item.get('hit50'), 0, 10 ** 12) or 0,
             'hit100': _whole(item.get('hit100'), 0, 10 ** 12) or 0,
             'open': bool(item.get('open')),
+            # 일별 정리용: 시작·끝 시각(ms), 그 판의 배팅 횟수·승·패·최장 연패
+            'startedAt': _whole(item.get('startedAt'), 0, 10 ** 14) or 0,
+            'endedAt': _whole(item.get('endedAt'), 0, 10 ** 14) or 0,
+            'bets': _whole(item.get('bets'), 0, 10 ** 6) or 0,
+            'wins': _whole(item.get('wins'), 0, 10 ** 6) or 0,
+            'losses': _whole(item.get('losses'), 0, 10 ** 6) or 0,
+            'maxLose': _whole(item.get('maxLose'), 0, 10 ** 6) or 0,
         })
     return out
+
+
+_EXTRA = ('startedAt', 'endedAt', 'bets', 'wins', 'losses', 'maxLose')
+
+
+def _keep_extra(incoming, old_rows):
+    """게임 컴퓨터가 보낸 손익 목록엔 새 칸(시각·배팅 횟수)이 없을 수 있어, 같은 판이면 서버 값을 이어 붙인다."""
+    idx = {}
+    for row in old_rows or []:
+        idx.setdefault((row.get('date'), row.get('start'), row.get('end'), row.get('profit')), row)
+    for row in incoming:
+        old = idx.get((row.get('date'), row.get('start'), row.get('end'), row.get('profit')))
+        if not old:
+            continue
+        for k in _EXTRA:
+            if not row.get(k) and old.get(k):
+                row[k] = old[k]
+    return incoming
+
+
+def _bet_stats(started_ms, end_ms):
+    """배팅 기록에서 그 판 시간 안의 배팅: (횟수, 승, 패, 최장 연패)."""
+    try:
+        from services import bet_log
+        rows = bet_log.all_rows()
+    except Exception:
+        return 0, 0, 0, 0
+    picked = []
+    for r in rows:
+        at = int(r.get('at') or 0)
+        if at and at < 10 ** 12:
+            at *= 1000   # 초 단위로 온 기록
+        if not at or at < started_ms or at > end_ms + 60000 or not r.get('result') or r.get('kind') == 'event':
+            continue
+        picked.append((at, r.get('result') == r.get('color')))
+    picked.sort()
+    wins = sum(1 for _a, w in picked if w)
+    cur = mx = 0
+    for _a, w in picked:
+        cur = 0 if w else cur + 1
+        mx = max(mx, cur)
+    return len(picked), wins, len(picked) - wins, mx
 
 
 def _memos(value):
@@ -216,7 +268,9 @@ def _finish_book(save_book):
     profit = end - start_n
     paused = int(_state.get('sessionPausedAt') or 0)
     end_at = paused if paused > started else int(time.time() * 1000)
-    day = datetime.now(timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+    # 하루 기준 = 판을 시작한 날 (한국 시간, 자정)
+    day = datetime.fromtimestamp(started / 1000, timezone(timedelta(hours=9))).strftime('%Y-%m-%d')
+    nb, nw, nl, nmx = _bet_stats(started, end_at)
     rows.append({
         'date': day,
         'start': max(0, start_n),
@@ -227,8 +281,14 @@ def _finish_book(save_book):
         'hit50': 0,
         'hit100': 0,
         'open': False,
+        'startedAt': started,
+        'endedAt': end_at,
+        'bets': nb,
+        'wins': nw,
+        'losses': nl,
+        'maxLose': nmx,
     })
-    _state['sessions'] = rows[-120:]
+    _state['sessions'] = rows[-SESSIONS_KEEP:]
     _state['sessionsSet'] = True
     _book_guard = dict(_state['sessions'][-1])
 
@@ -279,6 +339,7 @@ def command(data):
             if _book_guard and data.get('deskActionId') is not None and not _same_close(incoming, _book_guard):
                 incoming = None
             if incoming is not None:
+                incoming = _keep_extra(incoming, _state.get('sessions'))
                 _state['sessions'] = incoming
                 _state['sessionsSet'] = True
                 if _book_guard and _same_close(incoming, _book_guard):
