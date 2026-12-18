@@ -215,3 +215,6 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .mm-flat { color: #9aa0a8; font-weight: 900; }
 .m-page .mm-warn { color: #f5c542; }
 .m-page .mm-swap { margin-left: auto; padding: 1px 8px; border-radius: 10px; background: #f5c542; color: #1a1400; font-weight: 800; }
+
+/* 종합 OX: 픽은 있었지만 실제 배팅이 안 들어간 판은 흐리게 + 점선 */
+.m-page .br-cell.nobet { opacity: 0.3; outline: 1px dashed #9aa0a8; outline-offset: -1px; }

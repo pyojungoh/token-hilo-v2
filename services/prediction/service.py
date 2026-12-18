@@ -70,6 +70,12 @@ def _lite(p):
     lox['daily_meta'] = ox.get('daily_meta') or []
     lox['daily_retired'] = ox.get('daily_retired') or []
     lox['mood'] = ox.get('mood') or {}
+    # 실제로 배팅이 들어간 회차 (종합 OX 에서 건 판은 진하게, 픽만 있고 안 건 판은 흐리게)
+    try:
+        from services import bet_log
+        lox['bet_gids'] = [r.get('gameID') for r in bet_log.recent(200) if r.get('gameID')]
+    except Exception:
+        lox['bet_gids'] = []
     lox['daily_excluded'] = ox.get('daily_excluded') or {}
     lox['live_fixed'] = ox.get('live_fixed', 0)
     # 모바일 OX 줄(최근 50칸)에 조커 회차를 'J' 칸으로 끼워 넣는다

@@ -25,15 +25,17 @@ let labelCache = {}; // 서버가 주는 이름 (오늘의 조합처럼 날마�
 const nameOf = (k) => LABEL[k] || labelCache[k] || k;
 let topColdOpen = true; // 모바일 상단 꼴찌줄 펼침 상태
 
-function cellsHtml(cells, gids = null) {
+function cellsHtml(cells, gids = null, betSet = null) {
     // gids 가 있으면 O/X 대신 회차 번호 뒤 3자리 (색으로 맞음/틀림 구분)
+    // betSet 이 있으면: 실제로 배팅이 들어간 판은 진하게, 픽만 있고 안 건 판은 흐리게(nobet)
     const num = (i) => (gids && gids[i] != null ? String(gids[i]).slice(-3) : null);
+    const nb = (i) => (betSet && gids && gids[i] != null && !betSet.has(gids[i]) ? ' nobet' : '');
     return cells
-        .map((c, i) => [c, num(i)])
+        .map((c, i) => [c, num(i), nb(i)])
         .reverse()
-        .map(([c, n]) => {
-            if (c === 'O') return `<span class="br-cell win${n ? ' num' : ''}">${n || 'O'}</span>`;
-            if (c === 'X') return `<span class="br-cell lose${n ? ' num' : ''}">${n || 'X'}</span>`;
+        .map(([c, n, x]) => {
+            if (c === 'O') return `<span class="br-cell win${n ? ' num' : ''}${x}">${n || 'O'}</span>`;
+            if (c === 'X') return `<span class="br-cell lose${n ? ' num' : ''}${x}">${n || 'X'}</span>`;
             if (c === 'J' && n) return `<span class="br-cell joker num">${n}</span>`;
             if (c === 'J') return '<span class="br-cell joker">J</span>';
             return '<span class="br-cell blank"></span>';
@@ -73,7 +75,7 @@ function rowHtml(key, p, cur, big = false) {
     return (
         '<div class="oxp-row">' +
         `<div class="oxp-label">${head}</div>` +
-        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key])}</div>` +
+        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key], key === 'daily_mix' && p.bet_gids ? new Set(p.bet_gids) : null)}</div>` +
         '</div>'
     );
 }
