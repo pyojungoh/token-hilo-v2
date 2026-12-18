@@ -73,7 +73,8 @@ def _lite(p):
     # 모바일 OX 줄(최근 50칸)에 조커 회차를 'J' 칸으로 끼워 넣는다
     gids = ox.get('gids') or []
     jok = set(ox.get('jokers') or [])
-    if gids and jok:
+    lox['cell_gids'] = {}
+    if gids:
         for k in keep:
             cells = hist[k].get('cells') or []
             if len(cells) != len(gids):
@@ -81,6 +82,7 @@ def _lite(p):
             seq = list(zip(gids, cells)) + [(g, 'J') for g in jok if gids[0] <= g <= gids[-1]]
             seq.sort(key=lambda t: t[0])
             lox[k] = [c for _g, c in seq[-50:]]
+            lox['cell_gids'][k] = [g for g, _c in seq[-50:]]   # 칸마다 회차 번호 (뒤 3자리 표시용)
     return {'ox_panels': lox, 'next': p.get('next'), 'final': p.get('final'),
             'server_time': p.get('server_time')}
 

@@ -197,3 +197,8 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 /* 종합 규칙 설명: 본문 맨 위 작게 */
 .m-page .m-mix-rule { max-width: 640px; margin: 0 auto 6px; font-size: 10px; line-height: 1.35; color: #6f7680; }
 .m-page .m-mix-rule:empty { display: none; }
+
+/* 회차 뒤 3자리 표시: 칸 크기는 그대로, 글자만 작게 */
+.m-page .br-cell.num { font-size: 7px; letter-spacing: -0.3px; font-weight: 700; overflow: hidden; }
+.m-page .m-l15 { font-size: 7px; letter-spacing: -0.3px; overflow: hidden; color: #fff; }
+.m-page .m-l15.b { color: #0b0d12; }

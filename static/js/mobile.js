@@ -119,7 +119,7 @@ function renderLast15(state) {
     const cards = (state.results || []).slice(0, 15);
     el.innerHTML = cards.map((c, i) => {
         const cls = c.joker ? 'j' : c.color === 'RED' ? 'r' : c.color === 'BLACK' ? 'b' : 'n';
-        const txt = c.joker ? 'J' : '';
+        const txt = String(c.gameID ?? '').slice(-3);
         const cmp = i === 14 ? ' cmp' : '';
         return `<span class="m-l15 ${cls}${cmp}" title="${c.gameID}회차">${txt}</span>`;
     }).join('');

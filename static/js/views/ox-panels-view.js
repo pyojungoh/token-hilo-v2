@@ -25,13 +25,16 @@ let labelCache = {}; // 서버가 주는 이름 (오늘의 조합처럼 날마�
 const nameOf = (k) => LABEL[k] || labelCache[k] || k;
 let topColdOpen = true; // 모바일 상단 꼴찌줄 펼침 상태
 
-function cellsHtml(cells) {
+function cellsHtml(cells, gids = null) {
+    // gids 가 있으면 O/X 대신 회차 번호 뒤 3자리 (색으로 맞음/틀림 구분)
+    const num = (i) => (gids && gids[i] != null ? String(gids[i]).slice(-3) : null);
     return cells
-        .slice()
+        .map((c, i) => [c, num(i)])
         .reverse()
-        .map((c) => {
-            if (c === 'O') return '<span class="br-cell win">O</span>';
-            if (c === 'X') return '<span class="br-cell lose">X</span>';
+        .map(([c, n]) => {
+            if (c === 'O') return `<span class="br-cell win${n ? ' num' : ''}">${n || 'O'}</span>`;
+            if (c === 'X') return `<span class="br-cell lose${n ? ' num' : ''}">${n || 'X'}</span>`;
+            if (c === 'J' && n) return `<span class="br-cell joker num">${n}</span>`;
             if (c === 'J') return '<span class="br-cell joker">J</span>';
             return '<span class="br-cell blank"></span>';
         })
@@ -70,7 +73,7 @@ function rowHtml(key, p, cur, big = false) {
     return (
         '<div class="oxp-row">' +
         `<div class="oxp-label">${head}</div>` +
-        `<div class="br-cells">${cellsHtml(cells)}</div>` +
+        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key])}</div>` +
         '</div>'
     );
 }
