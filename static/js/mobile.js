@@ -125,6 +125,54 @@ function renderLast15(state) {
     }).join('');
 }
 
+// 분위기 표시줄 (지난 흐름 설명용, 다음 판 예측 아님)
+// 30판 승률이 100판보다 5%p 넘게 높으면 ↗, 낮으면 ↘, 아니면 →
+function moodArrow(r30, r100) {
+    if (r30 == null || r100 == null) return '<span class="mm-flat">-</span>';
+    const d = r30 - r100;
+    if (d >= 0.05) return '<span class="mm-up">↗</span>';
+    if (d <= -0.05) return '<span class="mm-down">↘</span>';
+    return '<span class="mm-flat">→</span>';
+}
+function pct(r) { return r == null ? '-' : `${Math.round(r * 100)}%`; }
+function betRate(keys, ox, n) {
+    let tot = 0; let hit = 0;
+    keys.forEach((k) => {
+        (ox.history?.[k]?.cells || []).slice(-n).forEach((x) => {
+            if (x === 'O' || x === 'X') { tot += 1; if (x === 'O') hit += 1; }
+        });
+    });
+    return tot ? hit / tot : null;
+}
+function renderMood(state) {
+    const el = document.getElementById('m-mood');
+    if (!el) return;
+    const ox = state.prediction?.ox_panels;
+    if (!ox) { el.innerHTML = ''; return; }
+    const md = ox.mood || {};
+    const a30 = md.ana30?.rate ?? null; const a100 = md.ana100?.rate ?? null;
+    const keys = TOP_KEYS.filter((k) => ox.history?.[k]);
+    const d30 = betRate(keys, ox, 30); const d100 = betRate(keys, ox, 100);
+    const mixCells = (ox.history?.daily_mix?.cells || []).slice(-30).filter((x) => x === 'O' || x === 'X');
+    const mw = mixCells.filter((x) => x === 'O').length; const ml = mixCells.length - mw;
+    const mr = mixCells.length ? mw / mixCells.length : null;
+    // 판 흐름: 최근 30장(조커 뺌) 퐁당 비율·긴 줄
+    const cols = (state.results || []).filter((c) => !c.joker && (c.color === 'RED' || c.color === 'BLACK')).slice(0, 30).map((c) => c.color);
+    let runs = []; let cur = 1;
+    for (let i = 1; i < cols.length; i += 1) { if (cols[i] === cols[i - 1]) cur += 1; else { runs.push(cur); cur = 1; } }
+    if (cols.length) runs.push(cur);
+    const pong = runs.length ? runs.filter((r) => r === 1).length / runs.length : 0;
+    const longs = runs.filter((r) => r >= 4).length;
+    const flow = pong >= 0.6 ? '<b class="mm-warn">퐁당多</b>' : longs > 2 ? '<b class="mm-warn">긴줄多</b>' : '보통';
+    const swap = d30 != null && d100 != null && d30 - d100 <= -0.05 && mr != null && mr <= 0.4;
+    el.innerHTML = `<span class="mm-t">분위기</span>`
+        + `<span class="mm-i">분석기 <b>${pct(a30)}</b>${moodArrow(a30, a100)}<small>100판 ${pct(a100)}</small></span>`
+        + `<span class="mm-i">오늘조합 <b>${pct(d30)}</b>${moodArrow(d30, d100)}<small>100판 ${pct(d100)}</small></span>`
+        + `<span class="mm-i">종합 <b>${mw}승${ml}패</b><small>30판 ${nowShort(ox.history?.daily_mix?.cells)}</small></span>`
+        + `<span class="mm-i">판흐름 ${flow}<small>퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}</small></span>`
+        + (swap ? '<span class="mm-swap">교체 고려</span>' : '');
+}
+
 // 종합 규칙 설명은 고정바가 아니라 본문(분석·메뉴 버튼 위)에 작게
 function renderMixRule(state) {
     const el = document.getElementById('m-mix-rule');
@@ -150,6 +198,7 @@ subscribe((state) => {
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
         renderMixRule(state);
+        renderMood(state);
     }
     if (state.prediction !== lastPredictionRef) {
         lastPredictionRef = state.prediction;
@@ -158,6 +207,7 @@ subscribe((state) => {
         renderTopPicks(state, isStale(state));
         renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
         renderMixRule(state);
+        renderMood(state);
     }
     fitTopbar();
 });

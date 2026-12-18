@@ -202,3 +202,16 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .br-cell.num { font-size: 7px; letter-spacing: -0.3px; font-weight: 700; overflow: hidden; }
 .m-page .m-l15 { font-size: 7px; letter-spacing: -0.3px; overflow: hidden; color: #fff; }
 .m-page .m-l15.b { color: #0b0d12; }
+
+/* 분위기 표시줄 (카드 그래프 위) */
+.m-page .m-mood { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 640px; margin: 0 auto 8px; padding: 6px 8px; border: 1px solid #2a2e38; border-radius: 8px; background: #151922; font-size: 11px; color: #c9cfda; }
+.m-page .m-mood:empty { display: none; }
+.m-page .mm-t { font-weight: 800; color: #f5c542; }
+.m-page .mm-i { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.m-page .mm-i b { font-size: 13px; color: #fff; }
+.m-page .mm-i small { font-size: 9px; color: #7d8595; margin-left: 2px; }
+.m-page .mm-up { color: #58d68d; font-weight: 900; }
+.m-page .mm-down { color: #ff6b6b; font-weight: 900; }
+.m-page .mm-flat { color: #9aa0a8; font-weight: 900; }
+.m-page .mm-warn { color: #f5c542; }
+.m-page .mm-swap { margin-left: auto; padding: 1px 8px; border-radius: 10px; background: #f5c542; color: #1a1400; font-weight: 800; }

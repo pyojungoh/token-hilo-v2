@@ -516,6 +516,19 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['labels'] = labels
     out['daily_since'] = picked[0].get('since_gid') if picked else None
     out['daily_retired'] = retired_keys
+    # 분위기: 분석기 21개 픽을 모두 합친 최근 30판 / 100판 승률
+    a0 = 5
+    a1 = 5 + len(names)
+
+    def _ana(n):
+        tot = hit = 0
+        for row, t in zip(src_rows[-n:], acts[-n:]):
+            for v in row[a0:a1]:
+                if v:
+                    tot += 1
+                    hit += v == t
+        return {'n': tot, 'rate': round(hit / tot, 3) if tot else None}
+    out['mood'] = {'ana30': _ana(30), 'ana100': _ana(100)}
     out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}
     out['daily_excluded'] = excluded_now
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
