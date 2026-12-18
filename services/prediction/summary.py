@@ -458,14 +458,20 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
     current['daily_mix'] = dec(mix_pick(cur6, mrule))
-    # 리시버: 멈춤·사망 조합까지 5개 전부 다수결(고정 규칙 그대로) → 반대 색
+    # 리시버: 멈춤·사망 조합까지 5개 전부 '그냥 다수결' → 반대 색.
+    # [사용자 규칙] 리시버는 5개가 전부 같은 색일 때도, 3개 중 2:1일 때도 건다 (종합의 쉼 규칙 안 씀). 동점만 쉼.
     _opp = {'RED': 'BLACK', 'BLACK': 'RED'}
+
+    def _plain_major(cols):
+        r = sum(1 for v in cols if v == 1)
+        b = sum(1 for v in cols if v == -1)
+        return 0 if r == b else (1 if r > b else -1)
     recv_series = []
     for i, a in enumerate(acts):
-        m = dec(mix_pick([daily_cols[k][i] for k in daily_keys], mrule))
+        m = dec(_plain_major([daily_cols[k][i] for k in daily_keys]))
         r = _opp.get(m)
         recv_series.append(('O' if r == dec(a) else 'X') if r else '')
-    recv_now = _opp.get(dec(mix_pick([enc(current[k]) for k in daily_keys], mrule)))
+    recv_now = _opp.get(dec(_plain_major([enc(current[k]) for k in daily_keys])))
     normal_now = current['daily_mix']
     rv = receiver.get()
     current['daily_mix_normal'] = normal_now
@@ -511,7 +517,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     current['mix_normal'] = normal_now
     current['mix_recv'] = recv_now
     labels['mix_normal'] = '정상 종합 (리시버 상관없이)'
-    labels['mix_recv'] = '리시버 (5개 전부 다수결의 반대)'
+    labels['mix_recv'] = '리시버 (5개 전부 다수결의 반대 · 전부 같은 색·2:1도 걸고 동점만 쉼)'
     # 두 그래프 연동 기록용 분석기 3개
     for xi, xk in enumerate(X_KEYS):
         full[xk] = [('O' if row[xi] == r['actual'] else 'X') if row[xi] else '' for row, r in zip(x_rows, colored)]

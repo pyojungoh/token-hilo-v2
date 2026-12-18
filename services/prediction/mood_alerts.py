@@ -6,7 +6,8 @@
   💀 사망       : 오늘 조합이 고른 뒤 자기 최고 연패를 넘음
   🚨 교체하세요 : 사망 3개 이상이면 무조건 (교체될 때까지 10분마다, 리시버 ON 중엔 무시)
   🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
-  🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 리시버도 안 맞음
+  🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 리시버도 안 맞음 / 🔥 리시버 연승
+  ※ 리시버 ON 중에는 리시버 관련 알림과 리시버 정기 보고만 보낸다
   🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
   ✅ 분위기 회복 : 경고 뒤 상태가 '좋음'(오늘 조합 55%↑·분석기 평소 이상·사망 1개 이하·종합 10번 6승↑)일 때만
   ⏰ 교체 후 1시간 / 📊 30분마다 정기 보고
@@ -115,6 +116,46 @@ def _summary(ox, md):
     return '\n'.join(lines)
 
 
+def _recv_cells(ox):
+    """리시버로 실제 화면에 떴던 픽의 결과 (O/X, 오래된 것 → 최근)."""
+    try:
+        from services.prediction import daily_live
+        gids = ox.get('gids') or []
+        acts = ox.get('acts') or ''
+        pick = daily_live.recv_shown(gids) if gids else {}
+        if len(acts) != len(gids):
+            return []
+        return [('O' if pick[g] == ('RED' if acts[i] == 'R' else 'BLACK') else 'X') for i, g in enumerate(gids) if g in pick]
+    except Exception:
+        return []
+
+
+def _recv_summary(ox, md):
+    """리시버 ON 중 정기 보고: 리시버 상태만."""
+    cells = _recv_cells(ox)
+    since = ox.get('daily_since') or 0
+    last10 = cells[-10:]
+    w10 = last10.count('O')
+    t, n = _streak(cells)
+    cur = cells  # 화면에 떴던 리시버 픽 전체 (최근 1000판 안)
+    cur_w = cur.count('O')
+    mx = c = 0
+    for x in cur:
+        c = c + 1 if x == 'X' else 0
+        mx = max(mx, c)
+    rv = ox.get('receiver') or {}
+    mode = '연패 조합' if ox.get('daily_mode') == 'lose' else '정상 조합'
+    now_s = f"{n}{'연승' if t == 'O' else '연패'}" if n else '-'
+    state = '🔴 안 맞음' if (t == 'X' and n >= 3) or (len(last10) >= 6 and w10 <= 3) else ('🟢 잘 맞음' if len(last10) >= 6 and w10 >= 6 else '🟡 보통')
+    lines = [f"리시버 상태: {state}",
+             f"• 리시버 최근 {len(last10)}번: {w10}승 {len(last10) - w10}패 · 지금 {now_s}",
+             f"• 리시버로 뜬 판 전체: {len(cur)}번 {cur_w}승 · 최장 {mx}연패",
+             f"• {mode} · 자동 리시버 {'ON' if rv.get('auto') else 'OFF'}"]
+    if rv.get('normal_recovering'):
+        lines.append('• 정상 종합이 회복 중 (20판 안 3연승 2번) → 리시버 OFF 고려')
+    return '\n'.join(lines)
+
+
 def check(ox, desk):
     """결과마다 부른다. 조건에 맞으면 텔레그램으로 보낸다."""
     token = (desk or {}).get('telegramToken')
@@ -136,6 +177,8 @@ def check(ox, desk):
     alive = len(keys) - len(excluded)
     since = ox.get('daily_since')
     msgs = []
+    rmsgs = []   # 리시버 관련 알림 (리시버 ON 중엔 이것만 보냄)
+    recv_on = bool((ox.get('receiver') or {}).get('on'))
     with _lock:
         if since != _st['since']:
             _st.update(since=since, since_at=now, hour_sent=None, dead=set(retired))
@@ -173,7 +216,7 @@ def check(ox, desk):
         # 자동 리시버 전환 알림 (쿨다운 없이 그대로)
         try:
             from services.prediction import receiver as _rcv
-            msgs.extend(_rcv.pop_events())
+            rmsgs.extend(_rcv.pop_events())
         except Exception:
             pass
         # 리시버
@@ -182,10 +225,13 @@ def check(ox, desk):
             msgs.append('🔄 리시버 ON 고려: 정상 종합이 최근 20판 안에 4연패 이상을 2번')
         if rv.get('on'):
             if rv.get('normal_recovering') and ok('recv_off'):
-                msgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
-            rt, rn = _streak(_bets((hist.get('mix_recv') or {}).get('cells') or []))
+                rmsgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
+            rt, rn = _streak(_recv_cells(ox))
             if rt == 'X' and rn >= 4 and ok('recv_bad'):
-                msgs.append(f'⚠️ 리시버도 안 맞음: 리시버 {rn}연패')
+                rmsgs.append(f'⚠️ 리시버도 안 맞음: 리시버 {rn}연패')
+            # 리시버가 연승 중이면 한 번 알림
+            if rt == 'O' and rn >= 4 and ok('recv_good'):
+                rmsgs.append(f'🔥 리시버 {rn}연승 중')
         # 사용자 기준 '회복 분위기' = 경고 뒤 종합 연승이 갑자기 올라올 때 (3연승)
         if _st['warned'] and t == 'O' and n >= 3 and not _st.get('streak_sent'):
             _st['streak_sent'] = True
@@ -202,11 +248,19 @@ def check(ox, desk):
                 _st['warned'] = False
         if since and _st['hour_sent'] != since and now - _st['since_at'] >= 3600:
             _st['hour_sent'] = since
-            msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
+            if recv_on:
+                rmsgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _recv_summary(ox, md))
+            else:
+                msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
         if now - _st['report_at'] >= REPORT_EVERY:
             first = _st['report_at'] == 0
             _st['report_at'] = now
             if not first:
-                msgs.append('📊 정기 보고\n' + _summary(ox, md))
-    for m in msgs:
+                if recv_on:
+                    rmsgs.append('📊 리시버 정기 보고\n' + _recv_summary(ox, md))
+                else:
+                    msgs.append('📊 정기 보고\n' + _summary(ox, md))
+    # [사용자 규칙] 리시버 ON 중에는 리시버 상태에 관련된 보고만 보낸다 (멈춤·분위기·사망·교체·회복 알림은 안 보냄)
+    out = rmsgs if recv_on else msgs + rmsgs
+    for m in out:
         _send(token, chat, m)
