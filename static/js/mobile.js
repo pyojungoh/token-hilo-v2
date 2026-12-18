@@ -157,7 +157,35 @@ function renderMoodMini(state) {
     const md = state.prediction?.ox_panels?.mood || {};
     el.innerHTML = moodIcon('전체', md.ana_w ?? null, md.ana_100r ?? null) + moodIcon('조합', md.combo_w ?? null, md.combo_100r ?? null);
 }
+// 기록 탭 맨 위: 분석기 교체 기록 (얼마나 썼는지 · 그동안 결과 · 사망)
+function renderRepickLog(state) {
+    const el = document.getElementById('m-repick');
+    const lg = state.prediction?.ox_panels?.repick_log;
+    if (!el || !lg) return;
+    const rows = lg.rows || [];
+    const avg = lg.avg || {};
+    const mins = (m) => (m == null ? '-' : m >= 60 ? `${Math.floor(m / 60)}시간 ${Math.round(m % 60)}분` : `${Math.round(m)}분`);
+    const hm = (t) => (t ? new Date(t * 1000 + 9 * 3600 * 1000).toISOString().slice(11, 16) : '-');
+    const avgTxt = ['normal', 'lose'].filter((k) => avg[k]).map((k) => {
+        const a = avg[k];
+        return `<span class="rp-avg ${k}">${k === 'lose' ? '연패 조합' : '정상 조합'} 평균 <b>${mins(a.minutes)}</b> · ${a.rounds}판`
+            + `${a.first_dead_rounds ? ` · 첫 사망 ${a.first_dead_rounds}판째` : ''} <small>(${a.n}번)</small></span>`;
+    }).join('');
+    const body = rows.map((r) => {
+        const s = (r.mode === 'lose' ? r.recv : r.shown) || {};
+        const rate = s.bets ? `${s.wins}승${s.bets - s.wins}패 · 최장 ${s.max_lose}연패` : '픽 없음';
+        return `<tr class="${r.end_at ? '' : 'now'}"><td>${hm(r.start_at)}${r.end_at ? '' : ' <i>사용 중</i>'}</td>`
+            + `<td><span class="rp-mode ${r.mode}">${r.mode === 'lose' ? '연패' : '정상'}</span></td>`
+            + `<td>${mins(r.minutes)}<small>${r.rounds || 0}판</small></td>`
+            + `<td>${rate}</td><td>사망 ${r.dead_max || 0}${r.first_dead_round ? `<small>${r.first_dead_round}판째 첫 사망</small>` : ''}</td></tr>`;
+    }).join('');
+    el.innerHTML = '<h3>분석기 교체 기록 <small>교체할 때마다 자동 기록</small></h3>'
+        + (avgTxt ? `<div class="rp-avgs">${avgTxt}</div>` : '')
+        + (rows.length ? `<table class="rp-table"><thead><tr><th>시작</th><th>종류</th><th>쓴 시간</th><th>결과</th><th>사망</th></tr></thead><tbody>${body}</tbody></table>`
+            : '<p class="muted">다음 교체부터 쌓여요</p>');
+}
 function renderMood(state) {
+    renderRepickLog(state);
     renderMoodMini(state);
     const el = document.getElementById('m-mood');
     if (!el) return;
