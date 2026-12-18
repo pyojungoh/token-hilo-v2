@@ -149,27 +149,34 @@ function renderMood(state) {
     if (!el) return;
     const ox = state.prediction?.ox_panels;
     if (!ox) { el.innerHTML = ''; return; }
+    // 더 빨리 반응하게: 최근 20판을 100판과 비교 (5%p 넘게 차이 나면 화살표)
     const md = ox.mood || {};
-    const a30 = md.ana30?.rate ?? null; const a100 = md.ana100?.rate ?? null;
+    const a20 = md.ana20?.rate ?? md.ana30?.rate ?? null; const a100 = md.ana100?.rate ?? null;
     const keys = TOP_KEYS.filter((k) => ox.history?.[k]);
-    const d30 = betRate(keys, ox, 30); const d100 = betRate(keys, ox, 100);
-    const mixCells = (ox.history?.daily_mix?.cells || []).slice(-30).filter((x) => x === 'O' || x === 'X');
-    const mw = mixCells.filter((x) => x === 'O').length; const ml = mixCells.length - mw;
-    const mr = mixCells.length ? mw / mixCells.length : null;
-    // 판 흐름: 최근 30장(조커 뺌) 퐁당 비율·긴 줄
-    const cols = (state.results || []).filter((c) => !c.joker && (c.color === 'RED' || c.color === 'BLACK')).slice(0, 30).map((c) => c.color);
-    let runs = []; let cur = 1;
+    const d20 = betRate(keys, ox, 20); const d100 = betRate(keys, ox, 100);
+    // 종합: 최근 10번 건 판
+    const mixBets = (ox.history?.daily_mix?.cells || []).filter((x) => x === 'O' || x === 'X').slice(-10);
+    const mw = mixBets.filter((x) => x === 'O').length; const ml = mixBets.length - mw;
+    const mr = mixBets.length ? mw / mixBets.length : null;
+    const mixCls = mr == null ? '' : mr <= 0.3 ? 'mm-down' : mr >= 0.6 ? 'mm-up' : '';
+    // 판 흐름: 최근 20장(조커 뺌) — 퐁당과 긴 줄이 섞이면 '들쭉날쭉'
+    const cols = (state.results || []).filter((c) => !c.joker && (c.color === 'RED' || c.color === 'BLACK')).slice(0, 20).map((c) => c.color);
+    const runs = []; let cur = 1;
     for (let i = 1; i < cols.length; i += 1) { if (cols[i] === cols[i - 1]) cur += 1; else { runs.push(cur); cur = 1; } }
     if (cols.length) runs.push(cur);
     const pong = runs.length ? runs.filter((r) => r === 1).length / runs.length : 0;
     const longs = runs.filter((r) => r >= 4).length;
-    const flow = pong >= 0.6 ? '<b class="mm-warn">퐁당多</b>' : longs > 2 ? '<b class="mm-warn">긴줄多</b>' : '보통';
-    const swap = d30 != null && d100 != null && d30 - d100 <= -0.05 && mr != null && mr <= 0.4;
+    let flow = '보통';
+    if (longs >= 1 && pong >= 0.4) flow = '<b class="mm-warn">들쭉날쭉</b>';
+    else if (pong >= 0.55) flow = '<b class="mm-warn">퐁당多</b>';
+    else if (longs >= 2) flow = '<b class="mm-warn">긴줄多</b>';
+    const down = d20 != null && d100 != null && d20 - d100 <= -0.05;
+    const swap = (down && mr != null && mr <= 0.4) || (mr != null && mixBets.length >= 6 && mr <= 0.3);
     el.innerHTML = `<span class="mm-t">분위기</span>`
-        + `<span class="mm-i">분석기 <b>${pct(a30)}</b>${moodArrow(a30, a100)}<small>100판 ${pct(a100)}</small></span>`
-        + `<span class="mm-i">오늘조합 <b>${pct(d30)}</b>${moodArrow(d30, d100)}<small>100판 ${pct(d100)}</small></span>`
-        + `<span class="mm-i">종합 <b>${mw}승${ml}패</b><small>30판 ${nowShort(ox.history?.daily_mix?.cells)}</small></span>`
-        + `<span class="mm-i">판흐름 ${flow}<small>퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}</small></span>`
+        + `<span class="mm-i">분석기 <b>${pct(a20)}</b>${moodArrow(a20, a100)}<small>100판 ${pct(a100)}</small></span>`
+        + `<span class="mm-i">오늘조합 <b>${pct(d20)}</b>${moodArrow(d20, d100)}<small>100판 ${pct(d100)}</small></span>`
+        + `<span class="mm-i">종합 <b class="${mixCls}">${mw}승${ml}패</b><small>최근 10번 · ${nowShort(ox.history?.daily_mix?.cells)}</small></span>`
+        + `<span class="mm-i">판흐름 ${flow}<small>20장 퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}</small></span>`
         + (swap ? '<span class="mm-swap">교체 고려</span>' : '');
 }
 

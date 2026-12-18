@@ -528,7 +528,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
                     tot += 1
                     hit += v == t
         return {'n': tot, 'rate': round(hit / tot, 3) if tot else None}
-    out['mood'] = {'ana30': _ana(30), 'ana100': _ana(100)}
+    out['mood'] = {'ana20': _ana(20), 'ana30': _ana(30), 'ana100': _ana(100)}
     out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}
     out['daily_excluded'] = excluded_now
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
