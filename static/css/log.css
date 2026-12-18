@@ -14,13 +14,15 @@ h1 { margin: 8px 0; font-size: 22px; }
 .log-note { margin: 0 0 12px; font-size: 14px; }
 .log-count { margin: 0 0 12px; color: #f5c542; font-weight: 700; }
 .log-scroll { max-height: 70vh; overflow: auto; -webkit-overflow-scrolling: touch; }
-.log-line, .desk-book-line {
+.log-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0;
-    padding: 8px 0;
+    padding: 7px 0;
     border-bottom: 1px solid #2a3140;
-    font-size: 15px;
+    font-size: 13px;
 }
-.desk-book-line { display: flex; gap: 6px; align-items: center; }
-.desk-book-line span { flex: 1; }
-.desk-book-line button { padding: 4px 6px; }
+.log-line span { flex: 1; min-width: 0; }
+.log-line button { flex: 0 0 auto; width: auto; padding: 3px 7px; border: 1px solid #3a4150; border-radius: 6px; background: #1c212b; color: #cfd5de; font-size: 11px; }
 .lose4, .lose4 span { background: #6a3410; color: #ffe0b2; }

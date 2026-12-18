@@ -105,45 +105,60 @@ export function renderDeskBook({ sessions, send }) {
         box.textContent = '아직 손익이 없습니다.';
         return;
     }
-    const table = document.createElement('table');
-    table.className = 'desk-table desk-book-table';
-    table.innerHTML = '<thead><tr><th>날짜</th><th>시작 보유</th><th>순익</th><th>합산</th><th>시간</th><th></th></tr></thead>';
-    const body = document.createElement('tbody');
     rows.map((row, index) => ({ row, index })).reverse().forEach(({ row, index }) => {
-        const tr = document.createElement('tr');
-        if (editing === index) {
-            tr.appendChild(editRow(row, index, rows, send));
-            body.appendChild(tr);
-            return;
-        }
-        tr.innerHTML = `<td>${row.date || ''}${row.open ? ' 진행' : ''}</td><td>${won(row.start)}</td><td>${signWon(row.profit)}</td><td>${won(rowEnd(row))}</td><td>${row.open ? '진행 중' : spanText(row.elapsed)}</td>`;
-        const act = document.createElement('td');
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.textContent = '고치기';
-        edit.addEventListener('click', () => { editing = index; redraw(); });
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'drop';
-        del.textContent = '지우기';
-        del.addEventListener('click', () => send({ sessions: rows.filter((_, i) => i !== index) }));
-        act.append(edit, del);
-        tr.appendChild(act);
-        body.appendChild(tr);
+        box.appendChild(editing === index ? editCard(row, index, rows, send) : bookCard(row, index, rows, send));
     });
-    table.appendChild(body);
-    box.appendChild(table);
 }
 
-function editRow(row, index, rows, send) {
-    const cell = document.createElement('td');
-    cell.colSpan = 6;
+function dayText(key) {
+    const parts = String(key || '').split('-');
+    if (parts.length !== 3) return key || '';
+    return `${Number(parts[1])}월 ${Number(parts[2])}일`;
+}
+
+function bookCard(row, index, rows, send) {
+    const card = document.createElement('article');
+    card.className = 'book-card';
+    const profit = Math.floor(Number(row.profit) || 0);
+    card.innerHTML = `<p class="book-date">${dayText(row.date)}${row.open ? ' · 진행 중' : ''}</p>
+        <dl>
+            <div><dt>시작 보유</dt><dd>${won(row.start)}</dd></div>
+            <div><dt>순익</dt><dd class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${signWon(profit)}</dd></div>
+            <div><dt>합산</dt><dd>${won(rowEnd(row))}</dd></div>
+            <div><dt>시간</dt><dd>${row.open ? '진행 중' : spanText(row.elapsed)}</dd></div>
+        </dl>`;
+    const act = document.createElement('p');
+    act.className = 'book-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = '고치기';
+    edit.addEventListener('click', () => { editing = index; redraw(); });
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '지우기';
+    del.addEventListener('click', () => send({ sessions: rows.filter((_, i) => i !== index) }));
+    act.append(edit, del);
+    card.appendChild(act);
+    return card;
+}
+
+function editCard(row, index, rows, send) {
+    const card = document.createElement('article');
+    card.className = 'book-card';
     const start = document.createElement('input');
     start.type = 'number';
+    start.inputMode = 'numeric';
     start.value = String(Math.floor(Number(row.start) || 0));
     const end = document.createElement('input');
     end.type = 'number';
+    end.inputMode = 'numeric';
     end.value = String(rowEnd(row));
+    const startLabel = document.createElement('label');
+    startLabel.append('시작 보유', start);
+    const endLabel = document.createElement('label');
+    endLabel.append('합산', end);
+    const act = document.createElement('p');
+    act.className = 'book-actions';
     const save = document.createElement('button');
     save.type = 'button';
     save.textContent = '저장';
@@ -158,6 +173,7 @@ function editRow(row, index, rows, send) {
     cancel.type = 'button';
     cancel.textContent = '그만';
     cancel.addEventListener('click', () => { editing = -1; redraw(); });
-    cell.append('시작 보유 ', start, ' 합산 ', end, ' ', save, cancel);
-    return cell;
+    act.append(save, cancel);
+    card.append(startLabel, endLabel, act);
+    return card;
 }
