@@ -377,3 +377,17 @@ body.m-page .rp-avg.lose b { color: #d9b8ff; }
 body.m-page .rp-avg em { font-style: normal; font-size: 9px; color: var(--muted); }
 body.m-page .log-line { border-bottom: 1px solid #1a1c2c; color: #c3c8e6; }
 body.m-page .log-line button { background: transparent; border: 1px solid #3a3f5c; color: var(--muted); }
+
+/* 분석기 교체 팝업 */
+body.m-page .m-pop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(3, 3, 8, 0.78); }
+body.m-page .m-pop-box { width: 100%; max-width: 360px; padding: 16px 16px 14px; border: 2px solid var(--neon-c); border-radius: 10px; background: #0b0b14; box-shadow: 0 0 24px rgba(0, 229, 255, 0.45); color: #e8ecff; }
+body.m-page .m-pop-box.lose { border-color: var(--neon-p); box-shadow: 0 0 24px rgba(180, 107, 255, 0.5); }
+body.m-page .m-pop-k { margin: 0; font: 900 11px/1 Orbitron, sans-serif; letter-spacing: 0.15em; color: var(--neon-c); }
+body.m-page .m-pop-box.lose .m-pop-k { color: #d9b8ff; }
+body.m-page .m-pop-box h4 { margin: 8px 0 2px; font-size: 20px; font-weight: 900; }
+body.m-page .m-pop-s { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+body.m-page .m-pop-box ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+body.m-page .m-pop-box li { display: flex; gap: 8px; font-size: 12px; color: #c3c8e6; }
+body.m-page .m-pop-box li b { font: 900 11px/1.5 Orbitron, sans-serif; color: var(--neon-y); }
+body.m-page .m-pop-ok { margin-top: 12px; width: 100%; height: 44px; border: 0; border-radius: 6px; background: var(--neon-c); color: #05050a; font-size: 15px; font-weight: 900; }
+body.m-page .m-pop-box.lose .m-pop-ok { background: var(--neon-p); color: #0b0b14; }

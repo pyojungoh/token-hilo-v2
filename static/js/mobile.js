@@ -188,7 +188,43 @@ function renderRepickLog(state) {
         + (rows.length ? `<table class="rp-table"><thead><tr><th>시작</th><th>종류</th><th>쓴 시간</th><th>결과</th><th>사망</th></tr></thead><tbody>${body}</tbody></table>`
             : '<p class="muted">다음 교체부터 쌓여요</p>');
 }
+// 분석기가 바뀌면 팝업 (확인 누를 때까지). 처음 연 폰은 15분 안에 바뀐 것만 띄움
+const REPICK_ACK = 'm-repick-ack';
+function checkRepickPopup(state) {
+    const ox = state.prediction?.ox_panels;
+    const since = ox?.daily_since;
+    if (!ox || !since) return;
+    let ack = null;
+    try { ack = localStorage.getItem(REPICK_ACK); } catch (e) { ack = null; }
+    if (ack === String(since) || document.getElementById('m-repick-pop')) return;
+    const row = (ox.repick_log?.rows || [])[0];
+    const fresh = row && row.since === since && row.start_at && Date.now() / 1000 - row.start_at < 15 * 60;
+    if (!ack && !fresh) {   // 처음 연 폰: 오래전 교체는 알리지 않고 기억만
+        try { localStorage.setItem(REPICK_ACK, String(since)); } catch (e) { /* 무시 */ }
+        return;
+    }
+    const lose = ox.daily_mode === 'lose';
+    const labels = (ox.daily_meta || []).map((m, i) => `<li><b>${String(i + 1).padStart(2, '0')}</b>${m.label || ''}</li>`).join('');
+    const pop = document.createElement('div');
+    pop.id = 'm-repick-pop';
+    pop.className = 'm-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', '분석기 교체 알림');
+    pop.innerHTML = `<div class="m-pop-box ${lose ? 'lose' : ''}">`
+        + `<p class="m-pop-k">${lose ? 'REPICK · 연패 조합' : 'REPICK · 정상 조합'}</p>`
+        + `<h4>분석기가 바뀌었어요</h4>`
+        + `<p class="m-pop-s">${String(since).slice(-3)}회차부터 새 조합${lose ? ' · 리시버 ON으로 쓰세요' : ''}</p>`
+        + `<ol>${labels}</ol>`
+        + '<button type="button" class="m-pop-ok">확인</button></div>';
+    pop.querySelector('.m-pop-ok').addEventListener('click', () => {
+        try { localStorage.setItem(REPICK_ACK, String(since)); } catch (e) { /* 무시 */ }
+        pop.remove();
+    });
+    document.body.appendChild(pop);
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* 무시 */ }
+}
 function renderMood(state) {
+    checkRepickPopup(state);
     renderRepickLog(state);
     renderMoodMini(state);
     const el = document.getElementById('m-mood');
