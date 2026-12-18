@@ -106,7 +106,7 @@ def _fix_ox(ox, nxt):
         print(f'[daily_live] 오류: {e}')
     try:
         from services import bet_log
-        bet_log.note_deaths(ox.get('daily_excluded'))
+        bet_log.note_deaths(ox.get('daily_excluded'), nxt or 0)
     except Exception as e:
         print(f'[bet_log] 사망 기록 오류: {e}')
 

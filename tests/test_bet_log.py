@@ -48,10 +48,12 @@ class BetLogTest(unittest.TestCase):
 
     def test_seconds_from_saved_time(self):
         row = bet_log.add({
-            'id': 'd', 'gameID': 12, 'color': 'RED', 'amount': 5000,
+            'id': 'd', 'gameID': 10012, 'color': 'RED', 'amount': 5000,
             'result': 'RED', 'delta': 5000, 'profit': 0, 'at': 1765900923000,
         })
         self.assertIn('01:02:03', row['line'])
+        self.assertIn(' 012 ', f" {row['line']} ")
+        self.assertNotIn('10012', row['line'])
         self.assertEqual(len(bet_log.all_rows()), 1)
 
     def test_event_and_four_loss_mark(self):
@@ -65,6 +67,8 @@ class BetLogTest(unittest.TestCase):
             'at': 1765900924000, 'date': '2026-12-18', 'gameID': 23,
         })
         self.assertIn('4연패로 멈춤', event['line'])
+        self.assertIn(' 23 ', f" {event['line']} ")
+        self.assertNotIn(' 023 ', f" {event['line']} ")
         rows = {row['id']: row for row in bet_log.all_rows()}
         self.assertTrue(rows['b3']['lose4'])
         self.assertFalse(rows['b2']['lose4'])

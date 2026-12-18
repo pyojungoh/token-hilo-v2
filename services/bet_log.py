@@ -65,25 +65,41 @@ def when_text(row):
     return str(row.get('when') or '')
 
 
+def round_text(row):
+    """회차 번호의 뒤 3자리. 회차가 없으면 빈 글자."""
+    try:
+        game_id = int(row.get('gameID') or 0)
+    except (TypeError, ValueError):
+        game_id = 0
+    if game_id <= 0:
+        return ''
+    return str(game_id)[-3:]
+
+
+def _head(row):
+    when = when_text(row)
+    tag = round_text(row)
+    return f'{when} {tag}'.strip()
+
+
 def line_text(row):
     if row.get('note'):
         return str(row.get('note'))
+    head = _head(row)
     if row.get('kind') == 'event':
-        when = when_text(row)
         text = str(row.get('text') or '기록')
-        return f'{when} {text}'.strip()
+        return f'{head} {text}'.strip()
     color = {'RED': '🔴', 'BLACK': '⚫'}.get(row.get('color'), '⬜')
     amount = _money(row.get('amount') or 0)
-    when = when_text(row)
     if row.get('sent') is False:
-        return f'{when} ❌ {color} {amount} 안 들어감'
+        return f'{head} ❌ {color} {amount} 안 들어감'
     result = row.get('result') or ''
     if not result:
-        return f'{when} ✅ {color} {amount} 걸림'
+        return f'{head} ✅ {color} {amount} 걸림'
     mark = {'RED': '🔴', 'BLACK': '⚫', 'JOKER': '🃏'}.get(result, '⬜')
     delta = int(row.get('delta') or 0)
     sign = f'+{delta:,}' if delta > 0 else f'{delta:,}'
-    return f'{when} ✅ {color} {amount} → {mark} {sign}원'
+    return f'{head} ✅ {color} {amount} → {mark} {sign}원'
 
 
 def add_event(text, game_id=0):
@@ -104,7 +120,7 @@ def add_event(text, game_id=0):
     })
 
 
-def note_deaths(excluded):
+def note_deaths(excluded, game_id=0):
     """오늘 조합이 처음 사망으로 바뀐 때만 기록한다. 처음 본 상태는 적지 않는다."""
     global _dead_ready
     now = {key for key, why in (excluded or {}).items() if why == '사망' and key in _DEAD_NAMES}
@@ -114,7 +130,7 @@ def note_deaths(excluded):
         _dead_ready = True
         return
     for key in sorted(now - _dead_seen):
-        add_event(f'{_DEAD_NAMES[key]} 사망')
+        add_event(f'{_DEAD_NAMES[key]} 사망', game_id)
     _dead_seen.clear()
     _dead_seen.update(now)
 
