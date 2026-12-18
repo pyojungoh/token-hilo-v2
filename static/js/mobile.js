@@ -17,7 +17,8 @@ function fitTopbar() {
 }
 const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5', 'daily6'];
 // 아래 박스: 오늘의 조합 + 종합 + 두 그래프 연동 기록용 3개
-const OX_KEYS = [...TOP_KEYS, 'daily_mix', 'mix_normal', 'mix_recv', 'x_cm', 'x_lm', 'x_pm'];
+// [고정] 분석 탭 OX판: 정상 종합·리시버가 항상 맨 위. 카드 꺾임 관련 줄(x_)은 넣지 않음
+const OX_KEYS = ['mix_normal', 'mix_recv', ...TOP_KEYS, 'daily_mix'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
