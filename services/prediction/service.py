@@ -94,26 +94,27 @@ def _lite(p):
     if gids and len(mc) == len(gids):
         pairs = [(g, c) for g, c in zip(gids, mc) if c in ('O', 'X')][-50:]
         lox['mix_bets'] = {'cells': [c for _g, c in pairs], 'gids': [g for g, _c in pairs]}
-    # 상단 고정바 OX: 종합 칸에 레드/블랙 픽이 떴던 판은 전부 그 픽의 O/X (배팅 여부와 상관없음).
-    # 리시버 ON 으로 뜬 판은 리시버 OX(보라색)로, 나머지는 정상 종합 OX 로. 픽이 안 뜬 판은 안 넣음.
+    # [고정 규칙] 상단 고정바 OX (정상 종합 · 리시버 둘 다):
+    #   최근 50회차를 빠짐없이 순서대로. 그 칸(종합/리시버)에 레드·블랙 픽이 떴던 판만 O/X,
+    #   픽이 안 뜬 판은 빈칸. 배팅 여부와는 상관없다.
+    #   정상 = 리시버 OFF 로 뜬 종합 픽, 리시버 = 리시버 ON 으로 실제 떴던 픽(그때 픽 그대로 채점).
     try:
         rshown = set(daily_live.recv_gids(gids)) if gids else set()
         rpick = daily_live.recv_shown(gids) if gids else {}
         acts = ox.get('acts') or ''
-        norm, rcv = [], []
-        if gids and len(mc) == len(gids):
-            for g, c in zip(gids, mc):
-                if c in ('O', 'X') and g not in rshown:
-                    norm.append((g, c))
-        # 리시버 OX 는 그때 실제로 떴던 리시버 픽 그대로 채점 (분석기를 바꿔도 다시 계산하지 않음)
-        if gids and len(acts) == len(gids):
+        if gids and len(mc) == len(gids) and len(acts) == len(gids):
+            norm, rcv = [], []
             for i, g in enumerate(gids):
+                c = mc[i]
+                norm.append(c if c in ('O', 'X') and g not in rshown else '')
                 if g in rpick:
                     a = 'RED' if acts[i] == 'R' else 'BLACK'
-                    rcv.append((g, 'O' if rpick[g] == a else 'X'))
-        norm, rcv = norm[-50:], rcv[-50:]
-        lox['top_normal'] = {'cells': [c for _g, c in norm], 'gids': [g for g, _c in norm]}
-        lox['top_recv'] = {'cells': [c for _g, c in rcv], 'gids': [g for g, _c in rcv]}
+                    rcv.append('O' if rpick[g] == a else 'X')
+                else:
+                    rcv.append('')
+            win = gids[-50:]
+            lox['top_normal'] = {'cells': norm[-50:], 'gids': win}
+            lox['top_recv'] = {'cells': rcv[-50:], 'gids': win}
     except Exception:
         pass
     if gids:
