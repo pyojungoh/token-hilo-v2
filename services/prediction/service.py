@@ -82,6 +82,11 @@ def _lite(p):
     gids = ox.get('gids') or []
     jok = set(ox.get('jokers') or [])
     lox['cell_gids'] = {}
+    # 상단 고정바 종합 OX 용: 픽이 있었던 판(O/X)만 최근 50개
+    mc = (hist.get('daily_mix') or {}).get('cells') or []
+    if gids and len(mc) == len(gids):
+        pairs = [(g, c) for g, c in zip(gids, mc) if c in ('O', 'X')][-50:]
+        lox['mix_bets'] = {'cells': [c for _g, c in pairs], 'gids': [g for g, _c in pairs]}
     if gids:
         for k in keep:
             cells = hist[k].get('cells') or []

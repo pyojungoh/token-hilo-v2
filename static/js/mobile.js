@@ -203,7 +203,7 @@ subscribe((state) => {
         renderLast15(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
-        renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
+        renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state), true);
         renderMixRule(state);
         renderMood(state);
     }
@@ -212,7 +212,7 @@ subscribe((state) => {
         renderMiniTop(state);
         renderOxList(state, 'ox-mobile', OX_KEYS, isStale(state));
         renderTopPicks(state, isStale(state));
-        renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state));
+        renderOxList(state, 'm-top-ox', ['daily_mix'], isStale(state), true);
         renderMixRule(state);
         renderMood(state);
     }

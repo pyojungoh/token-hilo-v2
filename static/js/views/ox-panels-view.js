@@ -181,7 +181,7 @@ export function renderTopCold(state) {
 }
 
 // 지정한 줄만 원하는 상자에 그린다 (모바일 전용 페이지용).
-export function renderOxList(state, elId, keys, stale = false) {
+export function renderOxList(state, elId, keys, stale = false, betsOnly = false) {
     const el = document.getElementById(elId);
     if (!el) return;
     const p = state.prediction && state.prediction.ox_panels;
@@ -193,6 +193,10 @@ export function renderOxList(state, elId, keys, stale = false) {
     labelCache = p.labels || labelCache;
     // 결과가 나왔는데 새 예측이 아직이면 이전 픽을 지우고 '대기'로 둔다
     const cur = stale ? Object.fromEntries(keys.map((k) => [k, 'WAIT'])) : (p.current || {});
-    el.innerHTML = keys.map((k) => rowHtml(k, p, cur, true)).join('');
+    // betsOnly: 종합 픽이 없던 판(빈칸)은 아예 빼고, 픽이 있었던 판만 이어서 보여 준다
+    const view = betsOnly && p.mix_bets
+        ? { ...p, daily_mix: p.mix_bets.cells, cell_gids: { ...(p.cell_gids || {}), daily_mix: p.mix_bets.gids } }
+        : p;
+    el.innerHTML = keys.map((k) => rowHtml(k, view, cur, true)).join('');
     bindMore(el);
 }
