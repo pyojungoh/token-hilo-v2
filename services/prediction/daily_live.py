@@ -151,6 +151,17 @@ def apply(ox, recent=50):
     return ox
 
 
+def recv_shown(gids):
+    """리시버 켠 채로 종합 칸에 실제로 떴던 픽 {회차: 'RED'|'BLACK'}."""
+    with _lock:
+        out = {}
+        for g in gids:
+            s = _live.get(g) or {}
+            if s.get('daily_recv_on') and s.get('daily_mix') in ('RED', 'BLACK'):
+                out[g] = s['daily_mix']
+        return out
+
+
 def recv_gids(gids):
     """그 회차에 리시버가 켜진 채로 픽을 보여 줬던 회차 번호 목록."""
     with _lock:

@@ -98,11 +98,19 @@ def _lite(p):
     # 리시버 ON 으로 뜬 판은 리시버 OX(보라색)로, 나머지는 정상 종합 OX 로. 픽이 안 뜬 판은 안 넣음.
     try:
         rshown = set(daily_live.recv_gids(gids)) if gids else set()
+        rpick = daily_live.recv_shown(gids) if gids else {}
+        acts = ox.get('acts') or ''
         norm, rcv = [], []
         if gids and len(mc) == len(gids):
             for g, c in zip(gids, mc):
-                if c in ('O', 'X'):
-                    (rcv if g in rshown else norm).append((g, c))
+                if c in ('O', 'X') and g not in rshown:
+                    norm.append((g, c))
+        # 리시버 OX 는 그때 실제로 떴던 리시버 픽 그대로 채점 (분석기를 바꿔도 다시 계산하지 않음)
+        if gids and len(acts) == len(gids):
+            for i, g in enumerate(gids):
+                if g in rpick:
+                    a = 'RED' if acts[i] == 'R' else 'BLACK'
+                    rcv.append((g, 'O' if rpick[g] == a else 'X'))
         norm, rcv = norm[-50:], rcv[-50:]
         lox['top_normal'] = {'cells': [c for _g, c in norm], 'gids': [g for g, _c in norm]}
         lox['top_recv'] = {'cells': [c for _g, c in rcv], 'gids': [g for g, _c in rcv]}
