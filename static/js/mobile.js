@@ -177,7 +177,9 @@ function renderMood(state) {
         + `<span class="mm-i">오늘조합 <b>${pct(d20)}</b>${moodArrow(d20, d100)}<small>100판 ${pct(d100)}</small></span>`
         + `<span class="mm-i">종합 <b class="${mixCls}">${mw}승${ml}패</b><small>최근 10번 · ${nowShort(ox.history?.daily_mix?.cells)}</small></span>`
         + `<span class="mm-i">판흐름 ${flow}<small>20장 퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}</small></span>`
-        + (swap ? '<span class="mm-swap">교체 고려</span>' : '');
+        + ((ox.daily_retired || []).length >= 3
+            ? `<span class="mm-swap mm-must">교체하세요 (사망 ${(ox.daily_retired || []).length}개)</span>`
+            : (swap ? '<span class="mm-swap">교체 고려</span>' : ''));
 }
 
 // 리시버: 종합 칸 옆 켜기/끄기 버튼 + 상태

@@ -236,3 +236,5 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .m-top-recv .br-cell { font-size: 9px; }
 
 .m-page .br-cell.rest { background: #2a2e36; color: #8a909a; font-size: 8px; font-weight: 700; }
+
+.m-page .mm-swap.mm-must { background: #dc2626; color: #fff; font-weight: 900; }
