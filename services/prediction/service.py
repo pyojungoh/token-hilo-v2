@@ -106,6 +106,12 @@ def _fix_ox(ox, nxt):
     except Exception as e:
         print(f'[daily_live] 오류: {e}')
     try:
+        from services import remote_desk
+        from services.prediction import mood_alerts
+        mood_alerts.check(ox, remote_desk.public())
+    except Exception as e:
+        print(f'[mood_alerts] 오류: {e}')
+    try:
         from services import bet_log
         bet_log.note_deaths(ox.get('daily_excluded'), nxt or 0)
     except Exception as e:

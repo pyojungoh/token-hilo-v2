@@ -1,0 +1,143 @@
+"""분위기·교체 알림을 텔레그램으로 보낸다 (메뉴 텔레그램 칸의 봇·채팅방 사용).
+
+지난 흐름을 알려 주는 보고일 뿐, 다음 판 예측이 아니다.
+  🛑 멈춤 경고   : 종합 최근 10번 중 3승 이하, 또는 지금 4연패 이상
+  ⚠️ 분위기 나빠짐: 분석기 21개 전체 최근 20판 승률이 100판보다 8%p 넘게 낮음
+  💀 사망       : 오늘 조합이 고른 뒤 자기 최고 연패를 넘음
+  🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
+  ✅ 분위기 회복 : 경고 뒤 분석기 20판이 100판 수준으로 돌아오고 종합 최근 10번 5승 이상
+  ⏰ 교체 후 1시간 / 📊 30분마다 정기 보고
+같은 종류는 10분에 한 번만, 교체 직후 10분은 교체 알림을 보내지 않는다."""
+import threading
+import time
+
+import requests
+
+COOLDOWN = 600
+REPORT_EVERY = 1800
+_st = {'last': {}, 'dead': set(), 'warned': False, 'since': None, 'since_at': 0.0,
+       'hour_sent': None, 'report_at': 0.0}
+_lock = threading.Lock()
+
+
+def _send(token, chat, text):
+    def run():
+        try:
+            requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
+                          json={'chat_id': chat, 'text': text}, timeout=10)
+        except Exception as e:
+            print(f'[mood_alerts] 텔레그램 실패: {e}')
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _bets(cells):
+    return [x for x in cells if x in ('O', 'X')]
+
+
+def _streak(bets):
+    if not bets:
+        return '', 0
+    last = bets[-1]
+    n = 0
+    for x in reversed(bets):
+        if x != last:
+            break
+        n += 1
+    return last, n
+
+
+def _lose_runs(bets, at_least=4):
+    out = cur = 0
+    for x in bets + ['O']:
+        if x == 'X':
+            cur += 1
+        else:
+            out += cur >= at_least
+            cur = 0
+    return out
+
+
+def _pct(r):
+    return '-' if r is None else f'{round(r * 100)}%'
+
+
+def _summary(ox, md):
+    hist = ox.get('history') or {}
+    keys = [k for k in hist if k.startswith('daily') and k != 'daily_mix']
+    parts = []
+    for i, k in enumerate(keys, 1):
+        b = _bets(hist[k]['cells'][-20:])
+        w = b.count('O')
+        tag = (ox.get('daily_excluded') or {}).get(k)
+        parts.append(f"{i}:{w}/{len(b)}" + (f"({tag})" if tag else ''))
+    mb = _bets(hist.get('daily_mix', {}).get('cells', [])[-30:])
+    t, n = _streak(mb)
+    return (f"분석기 20판 {_pct((md.get('ana20') or {}).get('rate'))} / 100판 {_pct((md.get('ana100') or {}).get('rate'))}\n"
+            f"오늘조합(20판 승/건) {' · '.join(parts)}\n"
+            f"종합 30판 {mb.count('O')}승{len(mb) - mb.count('O')}패 · 지금 {n}{'연승' if t == 'O' else '연패'}")
+
+
+def check(ox, desk):
+    """결과마다 부른다. 조건에 맞으면 텔레그램으로 보낸다."""
+    token = (desk or {}).get('telegramToken')
+    chat = (desk or {}).get('telegramChat')
+    if not token or not chat or not ox:
+        return
+    now = time.time()
+    hist = ox.get('history') or {}
+    md = ox.get('mood') or {}
+    a20 = (md.get('ana20') or {}).get('rate')
+    a100 = (md.get('ana100') or {}).get('rate')
+    mix_cells = (hist.get('daily_mix') or {}).get('cells') or []
+    mb10 = _bets(mix_cells)[-10:]
+    w10 = mb10.count('O')
+    t, n = _streak(_bets(mix_cells))
+    retired = set(ox.get('daily_retired') or [])
+    excluded = ox.get('daily_excluded') or {}
+    keys = [k for k in hist if k.startswith('daily') and k != 'daily_mix']
+    alive = len(keys) - len(excluded)
+    since = ox.get('daily_since')
+    msgs = []
+    with _lock:
+        if since != _st['since']:
+            _st.update(since=since, since_at=now, hour_sent=None, dead=set(retired))
+        fresh = now - _st['since_at'] < COOLDOWN
+
+        def ok(kind):
+            if now - _st['last'].get(kind, 0) < COOLDOWN:
+                return False
+            _st['last'][kind] = now
+            return True
+
+        if (len(mb10) >= 6 and w10 <= 3) or (t == 'X' and n >= 4):
+            if ok('stop'):
+                msgs.append(f"🛑 멈춤 경고: 종합 최근 10번 {w10}승{len(mb10) - w10}패 · 지금 {n}{'연패' if t == 'X' else '연승'}. 쉬어 가는 걸 권해요")
+            _st['warned'] = True
+        if a20 is not None and a100 is not None and a20 - a100 <= -0.08:
+            if ok('mood'):
+                msgs.append(f"⚠️ 분위기 나빠짐: 분석기 전체 20판 {_pct(a20)} (100판 {_pct(a100)})")
+            _st['warned'] = True
+        for k in sorted(retired - _st['dead']):
+            msgs.append(f"💀 {k.replace('daily', '오늘')} 사망 (고른 뒤 자기 최고 연패를 넘음). 그 자리만 교체하거나 전체 교체 고려")
+        _st['dead'] |= retired
+        if not fresh:
+            runs20 = _lose_runs(_bets(mix_cells[-20:]))
+            if runs20 >= 2 and ok('swap'):
+                msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
+            elif keys and alive <= 2 and ok('swap'):
+                msgs.append(f"🔁 교체 고려: 종합에 쓰는 조합 {alive}개뿐 (사망·2연패 {len(excluded)}개)")
+        if (_st['warned'] and a20 is not None and a100 is not None and a20 >= a100 - 0.02
+                and len(mb10) >= 6 and w10 >= 5):
+            if ok('recover'):
+                msgs.append(f"✅ 분위기 회복: 분석기 20판 {_pct(a20)} · 종합 10번 중 {w10}승 (예측 신호는 아님)")
+            _st['warned'] = False
+        if since and _st['hour_sent'] != since and now - _st['since_at'] >= 3600:
+            _st['hour_sent'] = since
+            msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
+        if now - _st['report_at'] >= REPORT_EVERY:
+            first = _st['report_at'] == 0
+            _st['report_at'] = now
+            if not first:
+                msgs.append('📊 정기 보고\n' + _summary(ox, md))
+    for m in msgs:
+        _send(token, chat, m)
