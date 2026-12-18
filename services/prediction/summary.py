@@ -5,7 +5,7 @@ from config import (
 )
 from services.prediction.agreement import agreement
 from services.prediction.analyzers import ANALYZERS, LABELS
-from services.prediction import receiver
+from services.prediction import daily_live, receiver
 from services.prediction.cross_rules import KEYS as X_KEYS, LABELS as X_LABELS, cross_picks
 from services.prediction.daily_combo import DEFAULT_RULE, REGIME_DROP, combo_color, streak_masks, two_two, mix_pick, pick_today, rule_text
 from services.prediction.bet_record import bet_record
@@ -400,6 +400,22 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             return None
         return _major(got)
 
+    # 고정 규칙: 분석기를 바꾼 회차(since)부터는 화면에 실제로 떴던 픽으로 연패·사망·2연패 제외·종합을 판단
+    # (다시 계산한 픽이 아니라 그때 보여 준 픽 기준. 픽이 안 떴던 판은 쉼)
+    _since0 = (picked[0].get('since_gid') if picked else None) or 0
+    _gl = [r.get('gameID') or 0 for r in colored]
+    if _since0 and len(_gl) == len(acts):
+        _snap = daily_live.snapshots(_gl, _since0)
+        for k, pk in zip(daily_keys, picked):
+            st = max(_since0, pk.get('own_since') or 0)
+            cols = list(daily_cols[k])
+            for i, g in enumerate(_gl):
+                if g >= st and g in _snap:
+                    cols[i] = enc(_snap[g].get(k))
+                elif g >= st:
+                    cols[i] = 0
+            daily_cols[k] = cols
+            daily_series[k] = [('O' if c == a else 'X') if c else '' for c, a in zip(cols, acts)]
     mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
     drop_j = {j for j, pk in enumerate(picked) if set(pk['sources']) & REGIME_DROP}
     smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts)

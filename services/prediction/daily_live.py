@@ -151,6 +151,12 @@ def apply(ox, recent=50):
     return ox
 
 
+def snapshots(gids, since=0):
+    """since 회차부터 화면에 떴던(얼린) 픽 {회차: {키: 색}}. 얼린 게 없는 회차는 빠짐."""
+    with _lock:
+        return {g: dict(_live[g]) for g in gids if g and g >= since and g in _live}
+
+
 def recv_shown(gids):
     """리시버 켠 채로 종합 칸에 실제로 떴던 픽 {회차: 'RED'|'BLACK'}."""
     with _lock:
