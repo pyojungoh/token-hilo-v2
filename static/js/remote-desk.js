@@ -159,6 +159,50 @@ function send(extra) {
     socket.emit('desk_set', { ...body, ...extra });
 }
 
+// 현재 배팅 카드: 회차 · 색 · 걸린 금액. 결과가 나오면 잠깐(4초) WIN / FAIL 을 크게 보여 준다
+let lastBet = null;   // 지금 걸려 있는 배팅 {gid, red, black, amt}
+let flash = null;     // 결과 표시 {win, joker, gid, amt, until}
+const FLASH_MS = 4000;
+function paintNowCard(state) {
+    const card = document.getElementById('desk-now-card');
+    if (!card) return;
+    const nb = state && state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
+    if (nb) {
+        const red = /빨/.test(nb); const black = /검/.test(nb);
+        const amt = (nb.match(/([\d,]+)\s*원/) || [])[1];
+        const gid = state.gameID || null;
+        if (!lastBet || lastBet.gid !== gid) lastBet = { gid, red, black, amt };
+        const g = gid ? String(gid).slice(-3) : '-';
+        card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
+        card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
+            + `<span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span>`
+            + `<span class="dnc-amt"><small>걸린 금액</small><b>${amt ? `${amt}원` : nb}</b></span>`;
+        return;
+    }
+    if (flash && Date.now() < flash.until) {
+        const g = flash.gid ? String(flash.gid).slice(-3) : '-';
+        card.className = `desk-now-card flash ${flash.win ? 'win' : 'fail'}`;
+        card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
+            + `<span class="dnc-result">${flash.win ? 'WIN' : 'FAIL'}${flash.joker ? '<small>조커</small>' : ''}</span>`
+            + `<span class="dnc-amt"><small>걸린 금액</small><b>${flash.amt ? `${flash.amt}원` : '-'}</b></span>`;
+        return;
+    }
+    card.className = 'desk-now-card none';
+    card.textContent = '현재 배팅 없음';
+}
+
+// 배팅 기록에 결과가 들어오면: 방금 걸었던 회차의 맞음/틀림을 잠깐 표시
+function checkBetResult() {
+    if (!lastBet || !lastBet.gid) return;
+    const row = betRows.find((r) => Number(r.gameID) === Number(lastBet.gid) && r.result);
+    if (!row) return;
+    const color = row.color || (lastBet.red ? 'RED' : lastBet.black ? 'BLACK' : null);
+    flash = { win: row.result === color, joker: row.result === 'JOKER', gid: lastBet.gid, amt: lastBet.amt, until: Date.now() + FLASH_MS };
+    lastBet = null;
+    paintNowCard(desk);
+    setTimeout(() => paintNowCard(desk), FLASH_MS + 50);
+}
+
 function paint(state) {
     desk = state;
     const live = document.getElementById('desk-live');
@@ -203,23 +247,7 @@ function paint(state) {
             ? nb.replace(/(빨강|빨)/, '<b class="desk-c red">$1</b>').replace(/(검정|검)/, '<b class="desk-c black">$1</b>')
             : '없음';
     }
-    // 현재 배팅 카드: 회차 · 색 · 걸린 금액
-    const card = document.getElementById('desk-now-card');
-    if (card) {
-        const nb = state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
-        if (!nb) {
-            card.className = 'desk-now-card none';
-            card.textContent = '현재 배팅 없음';
-        } else {
-            const red = /빨/.test(nb); const black = /검/.test(nb);
-            const amt = (nb.match(/([\d,]+)\s*원/) || [])[1];
-            const g = state.gameID ? String(state.gameID).slice(-3) : '-';
-            card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
-            card.innerHTML = `<span class="dnc-round"><small>회차</small><b>${g}</b></span>`
-                + `<span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span>`
-                + `<span class="dnc-amt"><small>걸린 금액</small><b>${amt ? `${amt}원` : nb}</b></span>`;
-        }
-    }
+    paintNowCard(state);
     const book = document.getElementById('desk-book');
     if (book) {
         const startN = state.sessionStart === null || state.sessionStart === undefined ? null : Math.floor(Number(state.sessionStart));
@@ -382,6 +410,7 @@ async function loadLines() {
         const data = await res.json();
         const rows = Array.isArray(data.rows) ? data.rows : [];
         betRows = rows;
+        checkBetResult();
         await loadFullLog(loadLines);
     } catch (e) { /* 기록이 안 오면 다음 번에 다시 본다 */ }
 }

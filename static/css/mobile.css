@@ -287,3 +287,13 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .desk-now-card.black .dnc-color { color: #e5e7eb; }
 .m-page .dnc-amt { text-align: right; }
 .m-page .dnc-amt b { font-size: 20px; }
+
+/* 결과 잠깐 표시 (WIN / FAIL) */
+.m-page .desk-now-card.flash { animation: dnc-pop 0.25s ease-out; }
+.m-page .desk-now-card.win { border-color: #22c55e; background: rgba(34, 197, 94, 0.18); }
+.m-page .desk-now-card.fail { border-color: #ef4444; background: rgba(239, 68, 68, 0.2); }
+.m-page .dnc-result { font-size: 24px; font-weight: 900; letter-spacing: 1px; text-align: center; }
+.m-page .dnc-result small { display: block; font-size: 10px; font-weight: 700; }
+.m-page .desk-now-card.win .dnc-result { color: #4ade80; }
+.m-page .desk-now-card.fail .dnc-result { color: #f87171; }
+@keyframes dnc-pop { from { transform: scale(0.96); } to { transform: scale(1); } }
