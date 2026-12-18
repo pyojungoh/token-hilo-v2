@@ -3,12 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0f1218">
+    <meta name="theme-color" content="#0b0b14">
     <title>간단 보기 · 실시간 분석기</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/flow-graph.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+    <!-- 사이버펑크 테마 (색·글꼴만). 빼려면 아래 세 줄을 지우면 원래 모습으로 돌아감 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-neon.css') }}">
 </head>
 <body class="m-page">
     <header class="topbar">
@@ -112,48 +116,69 @@
                 <button type="button" data-desk-tab="telegram">텔레그램</button>
             </nav>
             <div data-desk-pane="setup">
-            <label>어떤 칸을 받을지
-                <select id="desk-pick"></select>
-            </label>
-            <label>충전금액
-                <input id="desk-start" type="number" min="0" step="1000">
-            </label>
-            <div class="desk-row">
-                <button type="button" data-desk-mode="fixed" class="on">일정 금액</button>
-                <button type="button" data-desk-mode="martin">마틴</button>
-            </div>
-            <label>금액
-                <input id="desk-amount" type="number" min="5000" step="1000">
-            </label>
-            <label>이만큼 따면 멈춤
-                <input id="desk-win" type="number" min="0" step="1000">
-            </label>
-            <label>이만큼 잃으면 멈춤
-                <input id="desk-lose" type="number" min="0" step="1000">
-            </label>
-            <label>몇 연패에 멈춤
-                <input id="desk-streak" type="number" min="1" step="1">
-            </label>
-            <div class="switch-wrap">
-                <span>연패 멈춤</span>
-                <div class="switch" id="desk-streak-on">
-                    <button type="button" data-on="0" class="on">OFF</button>
-                    <button type="button" data-on="1">ON</button>
+                <!-- 화면 정리만 바꿈: id·버튼·입력칸은 전부 그대로 (기능 동일) -->
+                <div class="dk-sec">
+                    <h4 class="dk-h">SOURCE</h4>
+                    <label>어떤 칸을 받을지
+                        <select id="desk-pick"></select>
+                    </label>
                 </div>
-            </div>
-            <label>몇 분 후 멈춤
-                <input id="desk-min" type="number" min="1" step="1">
-            </label>
-            <div class="switch-wrap">
-                <span>시간 멈춤</span>
-                <div class="switch" id="desk-timer">
-                    <button type="button" data-on="0" class="on">OFF</button>
-                    <button type="button" data-on="1">ON</button>
+                <div class="dk-sec">
+                    <h4 class="dk-h">STAKE</h4>
+                    <label>충전금액
+                        <input id="desk-start" type="number" min="0" step="1000">
+                    </label>
+                    <div class="desk-row">
+                        <button type="button" data-desk-mode="fixed" class="on">일정 금액</button>
+                        <button type="button" data-desk-mode="martin">마틴</button>
+                    </div>
+                    <label>금액
+                        <input id="desk-amount" type="number" min="5000" step="1000">
+                    </label>
                 </div>
+                <div class="dk-sec">
+                    <h4 class="dk-h">AUTO STOP</h4>
+                    <div class="dk-stops">
+                        <div class="dk-stop win">
+                            <label>이만큼 따면 멈춤
+                                <input id="desk-win" type="number" min="0" step="1000">
+                            </label>
+                        </div>
+                        <div class="dk-stop lose">
+                            <label>이만큼 잃으면 멈춤
+                                <input id="desk-lose" type="number" min="0" step="1000">
+                            </label>
+                        </div>
+                        <div class="dk-stop streak">
+                            <div class="switch-wrap">
+                                <span>연패 멈춤</span>
+                                <div class="switch" id="desk-streak-on">
+                                    <button type="button" data-on="0" class="on">OFF</button>
+                                    <button type="button" data-on="1">ON</button>
+                                </div>
+                            </div>
+                            <label>몇 연패에 멈춤
+                                <input id="desk-streak" type="number" min="1" step="1">
+                            </label>
+                        </div>
+                        <div class="dk-stop timer">
+                            <div class="switch-wrap">
+                                <span>시간 멈춤</span>
+                                <div class="switch" id="desk-timer">
+                                    <button type="button" data-on="0" class="on">OFF</button>
+                                    <button type="button" data-on="1">ON</button>
+                                </div>
+                            </div>
+                            <label>몇 분 후 멈춤
+                                <input id="desk-min" type="number" min="1" step="1">
+                            </label>
+                        </div>
+                    </div>
                 </div>
-            <p class="group"><button type="button" class="log-open">로그 보기</button></p>
-            <p class="group">쪽지</p>
-            <div id="desk-memos">새 쪽지 없음</div>
+                <div class="dk-sec">
+                    <div class="dk-h-row"><h4 class="dk-h">MEMO</h4><button type="button" class="log-open dk-small">로그 보기</button></div>
+                    <div id="desk-memos">새 쪽지 없음</div>
+                </div>
             </div>
             <div data-desk-pane="martin" hidden>
                 <div id="desk-martin-books"></div>
@@ -172,18 +197,30 @@
                 <p class="group"><button type="button" class="log-open">로그 보기</button></p>
             </div>
             <div data-desk-pane="telegram" hidden>
-                <label>봇 암호
-                    <input id="desk-tg-token" type="password" autocomplete="off">
-                </label>
-                <label>대화 번호
-                    <input id="desk-tg-chat" type="text" autocomplete="off">
-                </label>
-                <div class="desk-row">
-                    <button type="button" id="desk-tg-goal">목표 달성</button>
-                    <button type="button" id="desk-tg-miss">목표 미달</button>
-                    <button type="button" id="desk-tg-alert">4연패</button>
+                <!-- 화면 정리만 바꿈: id·버튼·입력칸은 전부 그대로 (기능 동일) -->
+                <div class="dk-sec">
+                    <h4 class="dk-h">BOT</h4>
+                    <label>봇 암호
+                        <input id="desk-tg-token" type="password" autocomplete="off">
+                    </label>
+                    <label>대화 번호
+                        <input id="desk-tg-chat" type="text" autocomplete="off">
+                    </label>
                 </div>
-                <p class="m-back">일시정지, 이어하기, 초기화, 상태라고 보내면 컴퓨터가 그대로 움직입니다.</p>
+                <div class="dk-sec">
+                    <h4 class="dk-h">ALERTS</h4>
+                    <p class="dk-help">켜 둔 것만 텔레그램으로 보내요.</p>
+                    <div class="desk-row dk-tg">
+                        <button type="button" id="desk-tg-goal" class="g">목표 달성</button>
+                        <button type="button" id="desk-tg-miss" class="m">목표 미달</button>
+                        <button type="button" id="desk-tg-alert" class="a">4연패</button>
+                    </div>
+                </div>
+                <div class="dk-sec">
+                    <h4 class="dk-h">COMMANDS</h4>
+                    <p class="dk-help">텔레그램으로 아래 말을 보내면 컴퓨터가 그대로 움직여요.</p>
+                    <div class="dk-cmds"><span>일시정지</span><span>이어하기</span><span>초기화</span><span>상태</span></div>
+                </div>
             </div>
             <p class="m-back">게임이 켜진 컴퓨터가 이 말을 받아 배팅합니다.</p>
         </section>
