@@ -145,6 +145,27 @@ def _fix_ox(ox, nxt):
                 closed = bool(close_at) and time.time() > close_at - LOCK_BEFORE_CLOSE
         except Exception:
             closed = False
+        # 자동 리시버: 결과가 나올 때마다 한 번 판단하고, 지금 상태(리시버/픽 OFF)를 종합 픽에 반영
+        try:
+            from services.prediction import receiver
+            gl = ox.get('gids') or []
+            ev = receiver.auto_step(gl[-1] if gl else 0, ox.get('mood'), len(ox.get('daily_retired') or []))
+            if ev:
+                from services import bet_log
+                bet_log.add_event(ev[1], nxt or 0)
+            rs = receiver.get()
+            if rs.get('pickoff'):
+                cur['daily_mix'] = None
+            elif rs.get('on'):
+                cur['daily_mix'] = cur.get('daily_mix_recv')
+            else:
+                cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
+            cur['daily_recv_on'] = bool(rs.get('on'))
+            cur['daily_pickoff'] = bool(rs.get('pickoff'))
+            ox['receiver'] = dict(ox.get('receiver') or {}, on=bool(rs.get('on')), auto=bool(rs.get('auto')),
+                                  stage=rs.get('stage'), pickoff=bool(rs.get('pickoff')))
+        except Exception as e:
+            print(f'[receiver] 자동 판단 오류: {e}')
         if nxt and nxt not in set(ox.get('gids') or []):
             daily_live.freeze(nxt, cur, keys, closed=closed, close_at=close_at)
         daily_live.apply(ox)
@@ -193,6 +214,37 @@ def cached(lite=False):
 
 def _emit():
     _refresh(emit=True)
+
+
+def set_receiver_auto(on):
+    """자동 리시버 켜기/끄기."""
+    from services.prediction import receiver
+    st = receiver.set_auto(on)
+    try:
+        from services import bet_log
+        bet_log.add_event(f"자동 리시버 {'켬' if on else '끔'}", 0)
+    except Exception as e:
+        print(f'[receiver] 기록 오류: {e}')
+    _emit()
+    return st
+
+
+def release_pickoff():
+    """교체완료: 픽 OFF 풀고 정상 종합으로 (자동 리시버는 다시 대기)."""
+    from services.prediction import receiver
+    nxt = None
+    try:
+        nxt = (tracker.payload_lite().get('next') or {}).get('gameID')
+    except Exception:
+        pass
+    st = receiver.release((nxt or 1) - 1 if nxt else None)
+    try:
+        from services import bet_log
+        bet_log.add_event('교체완료: 픽 다시 켬', nxt or 0)
+    except Exception as e:
+        print(f'[receiver] 기록 오류: {e}')
+    _emit()
+    return st
 
 
 def set_receiver(on):

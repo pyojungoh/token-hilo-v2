@@ -136,6 +136,12 @@ def check(ox, desk):
                 msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
             elif keys and alive <= 2 and ok('swap'):
                 msgs.append(f"🔁 교체 고려: 종합에 쓰는 조합 {alive}개뿐 (사망·2연패 {len(excluded)}개)")
+        # 자동 리시버 전환 알림 (쿨다운 없이 그대로)
+        try:
+            from services.prediction import receiver as _rcv
+            msgs.extend(_rcv.pop_events())
+        except Exception:
+            pass
         # 리시버
         rv = ox.get('receiver') or {}
         if not rv.get('on') and rv.get('suggest_on') and ok('recv_on'):

@@ -59,11 +59,15 @@ function pickChip(c) {
     return '<span class="oxp-pick wait">-</span>';
 }
 
+let bigGid = '';   // 지금 픽이 걸린 회차 뒤 3자리
+let bigOff = false; // 자동 리시버가 픽을 끈 상태
 function bigPick(c) {
-    if (c === 'WAIT') return '<span class="pd-color none oxp-big wait">대기</span>';
-    if (c === 'RED') return '<span class="pd-color v-red oxp-big">레드</span>';
-    if (c === 'BLACK') return '<span class="pd-color v-black oxp-big">블랙</span>';
-    return '<span class="pd-color none oxp-big">쉼</span>';
+    const g = bigGid ? `<small class="oxp-gid">${bigGid}</small>` : '';
+    if (bigOff) return `<span class="pd-color none oxp-big off">픽 OFF${g}</span>`;
+    if (c === 'WAIT') return `<span class="pd-color none oxp-big wait">대기${g}</span>`;
+    if (c === 'RED') return `<span class="pd-color v-red oxp-big">레드${g}</span>`;
+    if (c === 'BLACK') return `<span class="pd-color v-black oxp-big">블랙${g}</span>`;
+    return `<span class="pd-color none oxp-big">쉼${g}</span>`;
 }
 
 function rowHtml(key, p, cur, big = false) {
@@ -203,6 +207,11 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     const view = src
         ? { ...p, [k0]: src.cells, cell_gids: { ...(p.cell_gids || {}), [k0]: src.gids }, bet_gids: null, recv_gids: [] }
         : p;
+    const ng = state.prediction && state.prediction.next && state.prediction.next.gameID;
+    bigGid = ng ? String(ng).slice(-3) : '';
+    bigOff = !!(p.receiver && p.receiver.pickoff) && keys[0] === 'daily_mix';
     el.innerHTML = keys.map((k) => rowHtml(k, view, cur, true)).join('');
+    bigGid = '';
+    bigOff = false;
     bindMore(el);
 }

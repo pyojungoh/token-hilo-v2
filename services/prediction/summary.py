@@ -571,7 +571,31 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
                     tot += 1
                     hit += v == t
         return {'n': tot, 'rate': round(hit / tot, 3) if tot else None}
-    out['mood'] = {'ana20': _ana(20), 'ana30': _ana(30), 'ana100': _ana(100)}
+    # 판당 1표 승률 (그 판에 건 픽들 중 맞은 비율) — 같은 소스를 쓰는 조합들이 한 판에 몰려
+    # 여러 표로 세어져 널뛰던 문제를 막는다. 가중: 최근 20판에 1..20 가중치(최근일수록 무겁게)
+    def _per_round(rows):
+        out_r = []
+        for row, t in rows:
+            got = [v for v in row if v]
+            out_r.append(sum(v == t for v in got) / len(got) if got else None)
+        return out_r
+
+    def _wrate(seq, n=20):
+        xs = [x for x in seq if x is not None][-n:]
+        if not xs:
+            return None
+        ws = range(1, len(xs) + 1)
+        return round(sum(w * x for w, x in zip(ws, xs)) / sum(ws), 3)
+
+    def _plain(seq, n=100):
+        xs = [x for x in seq if x is not None][-n:]
+        return round(sum(xs) / len(xs), 3) if xs else None
+    ana_r = _per_round([(row[a0:a1], t) for row, t in zip(src_rows, acts)])
+    combo_r = _per_round([([daily_cols[k][i] for k in daily_keys], t) for i, t in enumerate(acts)]) if daily_keys else []
+    out['mood'] = {'ana20': _ana(20), 'ana30': _ana(30), 'ana100': _ana(100),
+                   'ana_w': _wrate(ana_r), 'ana_100r': _plain(ana_r),
+                   'combo_w': _wrate(combo_r), 'combo_100r': _plain(combo_r),
+                   'combo_n': len([x for x in combo_r[-100:] if x is not None])}
     out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}
     out['daily_excluded'] = excluded_now
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)

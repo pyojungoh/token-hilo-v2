@@ -145,16 +145,29 @@ function betRate(keys, ox, n) {
     });
     return tot ? hit / tot : null;
 }
+// 상단 시간 그래프 옆 아이콘: 전체(분석기)·조합 지금 승률 (최근 가중) — 연승/연패 표시 대신
+function moodIcon(name, r, r100) {
+    const cls = r == null ? '' : r <= 0.45 ? 'bad' : r >= 0.55 ? 'good' : 'mid';
+    const ar = r == null || r100 == null ? '' : r - r100 >= 0.05 ? '↗' : r - r100 <= -0.05 ? '↘' : '';
+    return `<span class="mmi ${cls}"><small>${name}</small>${pct(r)}${ar}</span>`;
+}
+function renderMoodMini(state) {
+    const el = document.getElementById('m-mood-mini');
+    if (!el) return;
+    const md = state.prediction?.ox_panels?.mood || {};
+    el.innerHTML = moodIcon('전체', md.ana_w ?? null, md.ana_100r ?? null) + moodIcon('조합', md.combo_w ?? null, md.combo_100r ?? null);
+}
 function renderMood(state) {
+    renderMoodMini(state);
     const el = document.getElementById('m-mood');
     if (!el) return;
     const ox = state.prediction?.ox_panels;
     if (!ox) { el.innerHTML = ''; return; }
     // 더 빨리 반응하게: 최근 20판을 100판과 비교 (5%p 넘게 차이 나면 화살표)
     const md = ox.mood || {};
-    const a20 = md.ana20?.rate ?? md.ana30?.rate ?? null; const a100 = md.ana100?.rate ?? null;
-    const keys = TOP_KEYS.filter((k) => ox.history?.[k]);
-    const d20 = betRate(keys, ox, 20); const d100 = betRate(keys, ox, 100);
+    const a20 = md.ana_w ?? md.ana20?.rate ?? null; const a100 = md.ana_100r ?? md.ana100?.rate ?? null;
+    // 오늘조합: 판당 1표 · 최근 20판 가중(서버 mood.combo_w). 예전 방식(조합마다 따로 셈)은 널뛰어서 바꿈
+    const d20 = md.combo_w ?? null; const d100 = md.combo_100r ?? null;
     // 종합: 최근 10번 건 판
     const mixBets = (ox.history?.daily_mix?.cells || []).filter((x) => x === 'O' || x === 'X').slice(-10);
     const mw = mixBets.filter((x) => x === 'O').length; const ml = mixBets.length - mw;
@@ -174,7 +187,7 @@ function renderMood(state) {
     const down = d20 != null && d100 != null && d20 - d100 <= -0.05;
     const swap = (down && mr != null && mr <= 0.4) || (mr != null && mixBets.length >= 6 && mr <= 0.3);
     el.innerHTML = `<span class="mm-t">분위기</span>`
-        + `<span class="mm-i">분석기 <b>${pct(a20)}</b>${moodArrow(a20, a100)}<small>100판 ${pct(a100)}</small></span>`
+        + `<span class="mm-i">분석기 <b>${pct(a20)}</b>${moodArrow(a20, a100)}<small>최근 가중 · 100판 ${pct(a100)}</small></span>`
         + `<span class="mm-i">오늘조합 <b>${pct(d20)}</b>${moodArrow(d20, d100)}<small>100판 ${pct(d100)}</small></span>`
         + `<span class="mm-i">종합 <b class="${mixCls}">${mw}승${ml}패</b><small>최근 10번 · ${nowShort(ox.history?.daily_mix?.cells)}</small></span>`
         + `<span class="mm-i">판흐름 ${flow}<small>20장 퐁당 ${Math.round(pong * 100)}% · 긴줄 ${longs}</small></span>`
@@ -212,10 +225,37 @@ function renderRecv(state) {
     }
     btn.classList.toggle('on', !!rv.on);
     btn.textContent = rv.on ? '리시버 ON' : '리시버 OFF';
+    // 자동 리시버 버튼: 평소엔 '자동' 켜기/끄기, 자동으로 픽 OFF 된 뒤엔 빨간 '교체완료'
+    let ab = label.querySelector('.m-auto-btn');
+    if (!ab) {
+        ab = document.createElement('button');
+        ab.type = 'button';
+        ab.className = 'm-auto-btn';
+        ab.addEventListener('click', async () => {
+            if (recvBusy) return;
+            recvBusy = true;
+            const release = ab.classList.contains('release');
+            const on = !ab.classList.contains('on');
+            ab.textContent = '…';
+            try {
+                await fetch(release ? '/api/receiver/release' : '/api/receiver/auto', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }),
+                });
+                await pollPick();
+            } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+            recvBusy = false;
+        });
+        btn.after(ab);
+    }
+    ab.classList.toggle('release', !!rv.pickoff);
+    ab.classList.toggle('on', !rv.pickoff && !!rv.auto);
+    ab.textContent = rv.pickoff ? '교체완료' : (rv.auto ? '자동 ON' : '자동 OFF');
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
-    note.textContent = rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : '');
-    note.className = `m-recv-note ${rv.on ? 'good' : 'warn'}`;
+    note.textContent = rv.pickoff ? '분석기 교체 후 교체완료'
+        : rv.stage === 'change' ? '변경 조건'
+            : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : '');
+    note.className = `m-recv-note ${rv.pickoff ? 'bad' : rv.on ? 'good' : 'warn'}`;
 }
 
 // 종합 규칙 설명은 고정바가 아니라 본문(분석·메뉴 버튼 위)에 작게

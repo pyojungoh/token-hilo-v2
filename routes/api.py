@@ -53,6 +53,17 @@ def get_state():
     return _no_store(snap)
 
 
+@bp.post('/api/receiver/auto')
+def receiver_auto():
+    data = request.get_json(silent=True) or {}
+    return _no_store(prediction_service.set_receiver_auto(bool(data.get('on'))))
+
+
+@bp.post('/api/receiver/release')
+def receiver_release():
+    return _no_store(prediction_service.release_pickoff())
+
+
 @bp.post('/api/receiver')
 def receiver_set():
     data = request.get_json(silent=True) or {}

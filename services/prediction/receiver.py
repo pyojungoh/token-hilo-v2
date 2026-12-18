@@ -1,5 +1,14 @@
 """리시버 모드: 켜면 종합 픽을 '오늘 조합 5개 전부(멈춤·사망도 다시 살려) 다수결'의 반대로 낸다.
-상태는 서버 파일에 저장해서 폰·PC·배팅 컴퓨터가 같은 픽을 받는다."""
+상태는 서버 파일에 저장해서 폰·PC·배팅 컴퓨터가 같은 픽을 받는다.
+
+자동 리시버 (auto=True 일 때, 결과가 나올 때마다 한 번 판단):
+  승률은 '판당 1표 · 최근 20판 가중(최근일수록 무겁게)' = mood.ana_w(분석기 전체) / mood.combo_w(오늘 조합)
+  ① 자동 ON  : 리시버 꺼짐 + 분석기·조합 둘 다 45% 이하 + 둘 다 100판보다 5%p 이상 떨어짐 + 사망 2개 이상
+               (자동으로 끈 뒤/교체완료 뒤 10판 안에는 다시 켜지 않음)
+  ② 변경 조건 : 리시버 켜짐 + 조합 45% 초과 + 분석기·조합 둘 다 올라가는 중(5판 전보다 높음)
+  ③ 자동 OFF : 변경 조건에서 조합 50% 초과 + 둘 다 올라가는 중 → 리시버 끄고 종합 픽 OFF
+               (조합만 오르고 분석기는 안 오르면 조건 아님. 변경 조건에서 조합이 45% 이하로 내려가면 ②로 돌아감)
+  픽 OFF 는 사용자가 '교체완료' 버튼을 눌러야 풀린다 (release)."""
 import json
 import os
 import threading
@@ -9,7 +18,17 @@ from config import DATA_DIR
 
 FILE = os.path.join(DATA_DIR, 'receiver.json')
 _lock = threading.Lock()
-_st = {'on': False, 'at': 0.0, 'gid': None}
+_st = {'on': False, 'at': 0.0, 'gid': None,
+       'auto': False, 'stage': 'idle', 'pickoff': False, 'cool_gid': 0, 'eval_gid': 0, 'hist': []}
+_events = []   # 텔레그램으로 보낼 자동 전환 알림
+
+ON_MAX = 0.45      # 자동 ON: 분석기·조합 둘 다 이 이하
+DROP = 0.05        # 자동 ON: 100판보다 이만큼 이상 떨어짐
+CHANGE_OVER = 0.45  # 변경 조건: 조합이 이 초과
+OFF_OVER = 0.50    # 자동 OFF: 조합이 이 초과
+DEAD_MIN = 2       # 자동 ON: 사망 조합 수
+RISE_BACK = 5      # '올라가는 중' = 5판 전보다 높음
+COOL = 10          # 자동으로 끈 뒤/교체완료 뒤 이 판 수 안에는 다시 자동 ON 안 함
 
 
 def _load():
@@ -25,23 +44,100 @@ def _load():
 _load()
 
 
+def _save():
+    try:
+        os.makedirs(os.path.dirname(FILE), exist_ok=True)
+        tmp = FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(_st, f)
+        os.replace(tmp, FILE)
+    except OSError as e:
+        print(f'[receiver] 저장 실패: {e}')
+
+
 def get():
     with _lock:
-        return dict(_st)
+        return {k: v for k, v in _st.items() if k != 'hist'}
 
 
 def set_on(on, gid=None):
     with _lock:
-        _st.update(on=bool(on), at=time.time(), gid=gid)
-        try:
-            os.makedirs(os.path.dirname(FILE), exist_ok=True)
-            tmp = FILE + '.tmp'
-            with open(tmp, 'w', encoding='utf-8') as f:
-                json.dump(_st, f)
-            os.replace(tmp, FILE)
-        except OSError as e:
-            print(f'[receiver] 저장 실패: {e}')
-        return dict(_st)
+        _st.update(on=bool(on), at=time.time(), gid=gid, stage='on' if on else 'idle')
+        _save()
+        return {k: v for k, v in _st.items() if k != 'hist'}
+
+
+def set_auto(on):
+    with _lock:
+        _st['auto'] = bool(on)
+        if not on and not _st['on']:
+            _st['stage'] = 'idle'
+        _save()
+        return {k: v for k, v in _st.items() if k != 'hist'}
+
+
+def release(gid=None):
+    """교체완료: 픽 OFF 를 풀고 정상 종합으로. 자동 리시버는 다시 대기."""
+    with _lock:
+        _st.update(pickoff=False, stage='idle', cool_gid=gid or _st.get('eval_gid') or 0, at=time.time())
+        _save()
+        return {k: v for k, v in _st.items() if k != 'hist'}
+
+
+def pop_events():
+    with _lock:
+        out = list(_events)
+        _events.clear()
+        return out
+
+
+def _rising(hist, i):
+    return len(hist) > RISE_BACK and hist[-1][i] is not None and hist[-1 - RISE_BACK][i] is not None \
+        and hist[-1][i] > hist[-1 - RISE_BACK][i]
+
+
+def _p(x):
+    return '-' if x is None else f'{round(x * 100)}%'
+
+
+def auto_step(gid, mood, dead_n):
+    """마지막 결과 회차(gid)마다 한 번: 승률 기록 + 자동 전환. 바뀐 것을 ('on'|'change'|'back'|'pickoff', 글) 로 돌려준다."""
+    mood = mood or {}
+    aw, cw = mood.get('ana_w'), mood.get('combo_w')
+    a100, c100 = mood.get('ana_100r'), mood.get('combo_100r')
+    with _lock:
+        if not gid or gid <= (_st.get('eval_gid') or 0):
+            return None
+        _st['eval_gid'] = gid
+        hist = _st['hist']
+        hist.append([gid, aw, cw])
+        del hist[:-12]
+        ev = None
+        if _st['auto'] and not _st['pickoff'] and aw is not None and cw is not None:
+            both_up = _rising(hist, 1) and _rising(hist, 2)
+            if not _st['on']:
+                if (gid - (_st.get('cool_gid') or 0) > COOL and aw <= ON_MAX and cw <= ON_MAX
+                        and a100 is not None and c100 is not None
+                        and aw - a100 <= -DROP and cw - c100 <= -DROP and dead_n >= DEAD_MIN):
+                    _st.update(on=True, at=time.time(), gid=gid + 1, stage='on')
+                    ev = ('on', f'🔄 자동 리시버 ON: 분석기 {_p(aw)}(100판 {_p(a100)}) · 조합 {_p(cw)}(100판 {_p(c100)}) · 사망 {dead_n}개')
+            else:
+                stage = _st['stage'] if _st['stage'] in ('on', 'change') else 'on'
+                if stage == 'on' and cw > CHANGE_OVER and both_up:
+                    _st['stage'] = 'change'
+                    ev = ('change', f'🟡 변경 조건: 조합 {_p(cw)} 45% 넘음 · 분석기 {_p(aw)} 같이 오르는 중 (50% 넘으면 리시버 끄고 픽 OFF)')
+                elif stage == 'change' and cw > OFF_OVER and both_up:
+                    _st.update(on=False, pickoff=True, stage='pickoff', at=time.time(), gid=gid + 1, cool_gid=gid)
+                    ev = ('pickoff', f'⛔ 자동 리시버 OFF + 픽 OFF: 조합 {_p(cw)} · 분석기 {_p(aw)}. 분석기 교체 후 교체완료 버튼을 누르세요')
+                elif stage == 'change' and cw <= CHANGE_OVER:
+                    _st['stage'] = 'on'
+                    ev = ('back', f'↩️ 변경 조건 풀림: 조합 {_p(cw)} 다시 45% 이하 (리시버 유지)')
+                else:
+                    _st['stage'] = stage
+        if ev:
+            _events.append(ev[1])
+        _save()
+        return ev
 
 
 def runs(cells, mark, at_least):

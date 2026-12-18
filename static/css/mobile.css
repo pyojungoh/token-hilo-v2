@@ -238,3 +238,28 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .br-cell.rest { background: #2a2e36; color: #8a909a; font-size: 8px; font-weight: 700; }
 
 .m-page .mm-swap.mm-must { background: #dc2626; color: #fff; font-weight: 900; }
+
+/* 상단 시간 그래프 옆 분위기 아이콘 (연승/연패 표시 대신) */
+.m-page #mini-streak { display: none !important; }
+.m-page .m-mood-mini { flex: 0 0 auto; display: inline-flex; gap: 3px; }
+.m-page .mmi { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; padding: 1px 5px; border-radius: 6px; background: #1b2029; border: 1px solid #333a46; font-size: 12px; font-weight: 900; color: #d7dbe2; min-width: 34px; }
+.m-page .mmi small { font-size: 8px; font-weight: 700; color: #9aa0a8; }
+.m-page .mmi.good { border-color: #22c55e; color: #4ade80; }
+.m-page .mmi.mid { border-color: #a3a3a3; }
+.m-page .mmi.bad { border-color: #ef4444; color: #f87171; }
+/* 픽 옆 회차 뒤 3자리 */
+.m-page .oxp-big .oxp-gid { font-size: 10px; font-weight: 700; opacity: 0.75; margin-left: 4px; vertical-align: middle; }
+.m-page .oxp-big.off { background: #3b0d0d; color: #fca5a5; }
+/* 자동 리시버 버튼 */
+.m-page .m-auto-btn { flex: 0 0 auto; padding: 2px 6px; border-radius: 6px; border: 1px solid #3a4150; background: #1b2029; color: #9aa0a8; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.m-page .m-auto-btn.on { background: #0f766e; border-color: #2dd4bf; color: #fff; }
+.m-page .m-auto-btn.release { background: #dc2626; border-color: #fca5a5; color: #fff; font-size: 12px; padding: 3px 10px; }
+.m-page .m-recv-note.bad { color: #f87171; }
+/* 리시버 박스: 모바일에서 글씨 겹침 → 더 작게, 이름은 '리시버'만 */
+.m-page .m-top-recv .oxp-label { gap: 4px; font-size: 10px; }
+.m-page .m-top-recv .oxp-name { display: none; }
+.m-page .m-top-recv .oxp-label::before { content: '리시버'; color: #c4b5fd; font-weight: 900; font-size: 11px; }
+.m-page .m-top-recv .oxp-big { font-size: 13px !important; padding: 2px 8px !important; flex: 0 0 auto !important; }
+.m-page .m-top-recv .oxp-label small { font-size: 10px; }
+.m-page .m-top-recv .oxp-more { font-size: 9px; padding: 1px 4px; }
+.m-page .m-top-recv .br-cell { font-size: 8px; }
