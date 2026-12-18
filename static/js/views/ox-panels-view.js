@@ -194,8 +194,10 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     // 결과가 나왔는데 새 예측이 아직이면 이전 픽을 지우고 '대기'로 둔다
     const cur = stale ? Object.fromEntries(keys.map((k) => [k, 'WAIT'])) : (p.current || {});
     // betsOnly: 종합 픽이 없던 판(빈칸)은 아예 빼고, 픽이 있었던 판만 이어서 보여 준다
-    const view = betsOnly && p.mix_bets
-        ? { ...p, daily_mix: p.mix_bets.cells, cell_gids: { ...(p.cell_gids || {}), daily_mix: p.mix_bets.gids } }
+    // betsOnly: 실제로 배팅이 들어간 판만 (배팅 기록 기준)
+    const src = betsOnly ? p.real_bets : null;
+    const view = src
+        ? { ...p, daily_mix: src.cells, cell_gids: { ...(p.cell_gids || {}), daily_mix: src.gids }, bet_gids: null }
         : p;
     el.innerHTML = keys.map((k) => rowHtml(k, view, cur, true)).join('');
     bindMore(el);

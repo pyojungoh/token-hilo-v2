@@ -73,7 +73,12 @@ def _lite(p):
     # 실제로 배팅이 들어간 회차 (종합 OX 에서 건 판은 진하게, 픽만 있고 안 건 판은 흐리게)
     try:
         from services import bet_log
-        lox['bet_gids'] = [r.get('gameID') for r in bet_log.recent(200) if r.get('gameID')]
+        rows = [r for r in bet_log.recent(200) if r.get('gameID') and r.get('color')]
+        lox['bet_gids'] = [r['gameID'] for r in rows]
+        # 상단 고정바 OX: 실제로 배팅이 들어간 판만 (배팅 기록 그대로, 오래된 것 → 최근)
+        done = sorted((r for r in rows if r.get('result')), key=lambda r: r['gameID'])[-50:]
+        lox['real_bets'] = {'cells': ['O' if r['color'] == r['result'] else 'X' for r in done],
+                            'gids': [r['gameID'] for r in done]}
     except Exception:
         lox['bet_gids'] = []
     lox['daily_excluded'] = ox.get('daily_excluded') or {}
