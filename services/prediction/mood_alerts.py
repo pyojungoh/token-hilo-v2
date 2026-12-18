@@ -110,7 +110,7 @@ def check(ox, desk):
             _st['last'][kind] = now
             return True
 
-        if (len(mb10) >= 6 and w10 <= 3) or (t == 'X' and n >= 4):
+        if t == 'X' and ((len(mb10) >= 6 and w10 <= 3) or n >= 4):   # 지금 지고 있을 때만 멈춤 경고
             if ok('stop'):
                 msgs.append(f"🛑 멈춤 경고: 종합 최근 10번 {w10}승{len(mb10) - w10}패 · 지금 {n}{'연패' if t == 'X' else '연승'}. 쉬어 가는 걸 권해요")
             _st['warned'] = True
