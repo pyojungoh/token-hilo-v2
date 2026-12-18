@@ -604,7 +604,27 @@ def _intervene_stats(colored):
 OX_WINDOW = 3000
 
 
-def build_payload(recs, nxt, past):
+def build_lite(recs, nxt):
+    """모바일용 가벼운 판: 다음 픽·최종 성적·OX 패널만 (전체 payload 보다 훨씬 빨리 만든다)."""
+    resolved = [r for r in recs if r.get('actual') is not None]
+    colored = [r for r in resolved if r['actual'] in ('RED', 'BLACK')]
+    played = []
+    for r in resolved:
+        if not r.get('pick') or r.get('skip'):
+            continue
+        if r.get('actual') == 'JOKER':
+            played.append(False)
+        elif r.get('hit') is not None:
+            played.append(r['hit'])
+    jokers = [r['gameID'] for r in resolved[-1500:] if r.get('actual') == 'JOKER']
+    return {
+        'next': _next(nxt),
+        'final': summarize(played, PREDICT_STATS_RECENT),
+        'ox_panels': dict(_ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt), jokers=jokers),
+    }
+
+
+def build_payload(recs, nxt, past, ox=None):
     resolved = [r for r in recs if r.get('actual') is not None]
     colored = [r for r in resolved if r['actual'] in ('RED', 'BLACK')]
     # 조커는 패로 넣어 성적·연패에 반영 (예전 hit=None 기록도 보정)
@@ -629,7 +649,8 @@ def build_payload(recs, nxt, past):
         'intervene': _intervene_stats(colored),
         'analyzers': _analyzer_rows(colored, nxt, past),
         'top_pick_hist': _leader_pick_hist(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50),
-        'ox_panels': dict(_ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt), jokers=jokers),
+        'ox_panels': ox if ox is not None else dict(
+            _ox_panels(colored[-OX_WINDOW:], [n for n, _, _ in ANALYZERS], 50, nxt), jokers=jokers),
         'agreement': agreement(colored, ANALYZERS),
         'calibration': _calibration(colored),
         # 첫 페이지(최근 N행)만 보내므로 끝부분+여유분만 행으로 만든다 (연승/연패 칸은 여유분 안에서 이어져 값 동일)

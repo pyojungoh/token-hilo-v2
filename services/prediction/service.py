@@ -37,10 +37,10 @@ def _job(n_cards):
                         research.status().get('busy'), research.brief())
 
 
-def payload():
+def payload(ox=None):
     n_cards = len(_state.cards_ascending()) if _state else 0
     cards = _state.cards_ascending() if _state else None
-    return dict(tracker.payload(), llm_status=llm.status(), llm_log=_llm_report(),
+    return dict(tracker.payload(ox=ox), llm_status=llm.status(), llm_log=_llm_report(),
                 research=research.report(cards=cards),
                 review=review.report(), job=_job(n_cards), streak_gate=streak_gate.status(),
                 winrate=winrate.report(),
@@ -85,11 +85,9 @@ def _lite(p):
             'server_time': p.get('server_time')}
 
 
-def _refresh():
-    p = payload()
-    ox = p.get('ox_panels') or {}
+def _fix_ox(ox, nxt):
+    """화면에 떴던 오늘 조합 픽을 얼려 두고(다음 회차), OX 를 그 픽으로 다시 채점."""
     try:
-        nxt = (p.get('next') or {}).get('gameID')
         cur = ox.get('current') or {}
         keys = [k for k in cur if k.startswith('daily')]
         if nxt and nxt not in set(ox.get('gids') or []):
@@ -102,9 +100,23 @@ def _refresh():
         bet_log.note_deaths(ox.get('daily_excluded'))
     except Exception as e:
         print(f'[bet_log] 사망 기록 오류: {e}')
-    lite = _lite(p)
+
+
+def _refresh(emit=False):
+    """① 모바일용 가벼운 판을 먼저 만들어 바로 보내고 ② 전체 판(분석 표 등)은 그다음에 만든다."""
+    lp = tracker.payload_lite()
+    ox = lp.get('ox_panels') or {}
+    _fix_ox(ox, (lp.get('next') or {}).get('gameID'))
+    lite = _lite(dict(lp, server_time=time.time()))
     with _cache_lock:
-        _cache['full'], _cache['lite'] = p, lite
+        _cache['lite'] = lite
+    if emit:
+        socketio.emit('prediction', lite, to='lite')
+    p = payload(ox=ox)
+    with _cache_lock:
+        _cache['full'] = p
+    if emit:
+        socketio.emit('prediction', p, to='full')
     return p, lite
 
 
@@ -119,9 +131,7 @@ def cached(lite=False):
 
 
 def _emit():
-    full, lite = _refresh()
-    socketio.emit('prediction', full, to='full')
-    socketio.emit('prediction', lite, to='lite')
+    _refresh(emit=True)
 
 
 def research_now():

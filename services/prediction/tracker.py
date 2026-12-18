@@ -45,7 +45,7 @@ from services.prediction import grade_calib
 from services.prediction.ml_model import predict as ml_predict
 from services.prediction.situation import state_of
 from services.prediction.skip import decide as decide_skip, gap_of
-from services.prediction.summary import build_payload
+from services.prediction.summary import build_lite, build_payload
 from services.prediction.supervisor import choose as supervise, recent_table
 from services.prediction.switcher import candidates, choose
 from services.prediction.vote import decide
@@ -869,9 +869,16 @@ class PredictionTracker:
             recs = sorted(self._records.values(), key=lambda r: r['gameID'])
         return page(build_rows(recs), before, limit, live_only)
 
-    def payload(self):
+    def payload(self, ox=None):
         with self._lock:
             recs = sorted(self._records.values(), key=lambda r: r['gameID'])
             nxt = self._records.get(self._latest + 1) if self._latest is not None else None
             past = self._past.items[-ENS_LOOKBACK:]
-        return build_payload(recs, nxt, past)
+        return build_payload(recs, nxt, past, ox=ox)
+
+    def payload_lite(self):
+        """모바일용: 다음 픽·최종 성적·OX 패널만."""
+        with self._lock:
+            recs = sorted(self._records.values(), key=lambda r: r['gameID'])
+            nxt = self._records.get(self._latest + 1) if self._latest is not None else None
+        return build_lite(recs, nxt)
