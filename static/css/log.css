@@ -15,14 +15,17 @@ h1 { margin: 8px 0; font-size: 22px; }
 .log-count { margin: 0 0 12px; color: #f5c542; font-weight: 700; }
 .log-scroll { max-height: 70vh; overflow: auto; -webkit-overflow-scrolling: touch; }
 .log-line {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px;
+    width: 100%;
+    box-sizing: border-box;
     margin: 0;
     padding: 7px 0;
     border-bottom: 1px solid #2a3140;
     font-size: 13px;
 }
-.log-line span { flex: 1; min-width: 0; }
-.log-line button { flex: 0 0 auto; width: auto; padding: 3px 7px; border: 1px solid #3a4150; border-radius: 6px; background: #1c212b; color: #cfd5de; font-size: 11px; }
+.log-line span { min-width: 0; overflow-wrap: anywhere; }
+.log-line button { width: auto; padding: 3px 7px; border: 1px solid #3a4150; border-radius: 6px; background: #1c212b; color: #cfd5de; font-size: 11px; white-space: nowrap; }
 .lose4, .lose4 span { background: #6a3410; color: #ffe0b2; }
