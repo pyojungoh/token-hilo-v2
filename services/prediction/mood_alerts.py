@@ -8,7 +8,7 @@
   🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
   🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 리시버도 안 맞음
   🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
-  ✅ 분위기 회복 : 경고 뒤 분석기 20판이 100판 수준으로 돌아오고 종합 최근 10번 5승 이상
+  ✅ 분위기 회복 : 경고 뒤 상태가 '좋음'(오늘 조합 55%↑·분석기 평소 이상·사망 1개 이하·종합 10번 6승↑)일 때만
   ⏰ 교체 후 1시간 / 📊 30분마다 정기 보고
 같은 종류는 10분에 한 번만, 교체 직후 10분은 교체 알림을 보내지 않는다."""
 import threading
@@ -65,20 +65,54 @@ def _pct(r):
     return '-' if r is None else f'{round(r * 100)}%'
 
 
-def _summary(ox, md):
+def _verdict(ox, md):
+    """지금 상태를 한 단어로: 좋음 / 보통 / 나쁨 (+ 이유). 숫자는 판당 1표·최근 가중 승률."""
     hist = ox.get('history') or {}
-    keys = [k for k in hist if k.startswith('daily') and k != 'daily_mix']
-    parts = []
-    for i, k in enumerate(keys, 1):
-        b = _bets(hist[k]['cells'][-20:])
-        w = b.count('O')
-        tag = (ox.get('daily_excluded') or {}).get(k)
-        parts.append(f"{i}:{w}/{len(b)}" + (f"({tag})" if tag else ''))
-    mb = _bets(hist.get('daily_mix', {}).get('cells', [])[-30:])
-    t, n = _streak(mb)
-    return (f"분석기 20판 {_pct((md.get('ana20') or {}).get('rate'))} / 100판 {_pct((md.get('ana100') or {}).get('rate'))}\n"
-            f"오늘조합(20판 승/건) {' · '.join(parts)}\n"
-            f"종합 30판 {mb.count('O')}승{len(mb) - mb.count('O')}패 · 지금 {n}{'연승' if t == 'O' else '연패'}")
+    aw, a100 = md.get('ana_w'), md.get('ana_100r')
+    cw, c100 = md.get('combo_w'), md.get('combo_100r')
+    mb10 = _bets((hist.get('daily_mix') or {}).get('cells') or [])[-10:]
+    w10 = mb10.count('O')
+    t, n = _streak(_bets((hist.get('daily_mix') or {}).get('cells') or []))
+    dead = len(ox.get('daily_retired') or [])
+    bad, good = [], []
+    if cw is not None and cw <= 0.45:
+        bad.append(f'오늘 조합 {_pct(cw)}')
+    if dead >= 2:
+        bad.append(f'사망 {dead}개')
+    if len(mb10) >= 6 and w10 <= 3:
+        bad.append(f'종합 최근 {len(mb10)}번 {w10}승')
+    if t == 'X' and n >= 3:
+        bad.append(f'종합 {n}연패 중')
+    if bad:
+        return '🔴 나쁨', bad, (aw, a100, cw, c100, mb10, w10, t, n, dead)
+    if (cw is not None and cw >= 0.55 and aw is not None and a100 is not None and aw >= a100
+            and dead <= 1 and len(mb10) >= 6 and w10 >= 6 and not (t == 'X' and n >= 2)):
+        good = [f'오늘 조합 {_pct(cw)}', f'분석기 {_pct(aw)}', f'종합 최근 {len(mb10)}번 {w10}승']
+        return '🟢 좋음', good, (aw, a100, cw, c100, mb10, w10, t, n, dead)
+    return '🟡 보통', [], (aw, a100, cw, c100, mb10, w10, t, n, dead)
+
+
+def _arrow(x, base):
+    if x is None or base is None:
+        return ''
+    return ' ↗' if x - base >= 0.05 else (' ↘' if x - base <= -0.05 else '')
+
+
+def _summary(ox, md):
+    """정기 보고: 쉬운 말로 — 상태 한 줄 + 숫자 몇 개."""
+    v, why, (aw, a100, cw, c100, mb10, w10, t, n, dead) = _verdict(ox, md)
+    excl = ox.get('daily_excluded') or {}
+    cold = sum(1 for x in excl.values() if x == '2연패 중')
+    rv = ox.get('receiver') or {}
+    mode = '연패 조합(리시버용)' if ox.get('daily_mode') == 'lose' else '정상 조합'
+    now_s = f"{n}{'연승' if t == 'O' else '연패'}" if n else '-'
+    lines = [f"지금 상태: {v}" + (f" ({', '.join(why)})" if why else ''),
+             f"• 분석기 전체 승률: {_pct(aw)}{_arrow(aw, a100)} (평소 100판 {_pct(a100)})",
+             f"• 오늘 조합 승률: {_pct(cw)}{_arrow(cw, c100)} (평소 100판 {_pct(c100)})",
+             f"• 종합 최근 {len(mb10)}번: {w10}승 {len(mb10) - w10}패 · 지금 {now_s}",
+             f"• 조합 5개 중 사망 {dead}개 · 2연패로 쉬는 중 {cold}개",
+             f"• {mode} · 리시버 {'ON' if rv.get('on') else 'OFF'}"]
+    return '\n'.join(lines)
 
 
 def check(ox, desk):
@@ -159,11 +193,13 @@ def check(ox, desk):
                         "(기록용: 과거엔 이 뒤 20판이 평소와 비슷했음 — 예측 아님)")
         if not _st['warned']:
             _st['streak_sent'] = False
-        if (_st['warned'] and a20 is not None and a100 is not None and a20 >= a100 - 0.02
-                and len(mb10) >= 6 and w10 >= 5):
-            if ok('recover'):
-                msgs.append(f"✅ 분위기 회복: 분석기 20판 {_pct(a20)} · 종합 10번 중 {w10}승 (예측 신호는 아님)")
-            _st['warned'] = False
+        # 회복: 경고 뒤, 상태가 '좋음'일 때만 (오늘 조합 55%↑ · 분석기 평소 이상 · 사망 1개 이하 · 종합 최근 10번 6승↑ · 2연패 중 아님)
+        if _st['warned']:
+            v, why, _x = _verdict(ox, md)
+            if v.startswith('🟢'):
+                if ok('recover'):
+                    msgs.append(f"✅ 분위기 회복: {', '.join(why)} (예측 신호는 아님)")
+                _st['warned'] = False
         if since and _st['hour_sent'] != since and now - _st['since_at'] >= 3600:
             _st['hour_sent'] = since
             msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
