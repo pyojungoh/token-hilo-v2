@@ -56,6 +56,7 @@ def history(before=None, limit=None, live_only=False):
 # 모바일(/m)은 쓰는 것만 담은 가벼운 판을 받는다 (방: 'lite' / 나머지는 'full').
 _cache = {'full': None, 'lite': None}
 _cache_lock = threading.Lock()
+LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을 잠글지
 
 
 def _lite(p):
@@ -93,15 +94,18 @@ def _fix_ox(ox, nxt):
     try:
         cur = ox.get('current') or {}
         keys = [k for k in cur if k.startswith('daily')]
+        # 엄격 규칙: 배팅 마감 예상 3초 전부터는 픽을 바꾸지 않는다 (그 뒤에 온 픽은 채점에 안 씀)
         closed = False
+        close_at = None
         try:
             tm = _state.get_timing() if _state else {}
             if tm and int(tm.get('last_round') or 0) + 1 == int(nxt or 0):
-                closed = time.time() > float(tm.get('next_bet_close_at') or 1e18)
+                close_at = float(tm.get('next_bet_close_at') or 0) or None
+                closed = bool(close_at) and time.time() > close_at - LOCK_BEFORE_CLOSE
         except Exception:
             closed = False
         if nxt and nxt not in set(ox.get('gids') or []):
-            daily_live.freeze(nxt, cur, keys, closed=closed)
+            daily_live.freeze(nxt, cur, keys, closed=closed, close_at=close_at)
         daily_live.apply(ox)
     except Exception as e:
         print(f'[daily_live] 오류: {e}')

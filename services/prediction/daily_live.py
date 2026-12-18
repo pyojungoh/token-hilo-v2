@@ -7,6 +7,7 @@
 import json
 import os
 import threading
+import time
 
 from config import DATA_DIR
 
@@ -42,26 +43,50 @@ def _save():
         print(f'[daily_live] 저장 실패: {e}')
 
 
-def freeze(gid, current, keys, closed=False):
+_audit = {}   # gameID -> {'close': 마감 예상 시각, 'changes': [[시각, 종합픽], ...], 'locked': 잠근 시각}
+
+
+def freeze(gid, current, keys, closed=False, close_at=None):
     """아직 결과 안 난 다음 회차(gid)의 지금 픽을 덮어써 둔다 (마지막 것이 남음).
-    closed=True(배팅 마감 지남)면 덮어쓰지 않는다. 마감 전까지 픽이 한 번도 안 왔으면 '쉼'으로 남긴다."""
+    엄격 규칙: closed=True(배팅 마감 3초 전이 지남)면 더는 바꾸지 않는다.
+    마감 전까지 픽이 한 번도 안 왔으면 '쉼'으로 남긴다. 바뀐 기록은 _audit 에 시각과 함께 남긴다."""
     global _dirty
     if not gid:
         return
     snap = {k: (current or {}).get(k) for k in keys}
-    if closed:
-        with _lock:
+    now = time.time()
+    with _lock:
+        au = _audit.setdefault(gid, {'close': close_at, 'changes': [], 'locked': None})
+        if close_at:
+            au['close'] = close_at
+        if closed:
+            if au['locked'] is None:
+                au['locked'] = now
             if gid not in _live:
                 _live[gid] = {k: None for k in keys}
+                au['changes'].append([round(now, 1), 'none(late)'])
                 _dirty = True
-        return
-    with _lock:
+            return
         if _live.get(gid) != snap:
+            old = (_live.get(gid) or {}).get('daily_mix', '-')
+            if snap.get('daily_mix') != old or not au['changes']:
+                au['changes'].append([round(now, 1), snap.get('daily_mix')])
             _live[gid] = snap
             _dirty = True
             if len(_live) > KEEP:
-                for old in sorted(_live)[:len(_live) - KEEP]:
-                    del _live[old]
+                for old_g in sorted(_live)[:len(_live) - KEEP]:
+                    del _live[old_g]
+        if len(_audit) > 300:
+            for old_g in sorted(_audit)[:len(_audit) - 300]:
+                del _audit[old_g]
+
+
+def audit(n=30):
+    """최근 n 회차: 종합 픽이 언제 어떻게 바뀌었고, 마감 예상·잠근 시각, 채점에 쓴 픽."""
+    with _lock:
+        gs = sorted(_audit)[-n:]
+        return [{'gameID': g, 'close': _audit[g]['close'], 'locked': _audit[g]['locked'],
+                 'changes': _audit[g]['changes'], 'used': (_live.get(g) or {}).get('daily_mix')} for g in gs]
 
 
 def _runs(cells, mark):

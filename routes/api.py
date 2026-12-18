@@ -53,6 +53,13 @@ def get_state():
     return _no_store(snap)
 
 
+@bp.get('/api/daily-live')
+def daily_live_audit():
+    """종합 픽 기록 점검: 회차별로 픽이 언제 바뀌었는지, 마감·잠금 시각, 채점에 쓴 픽."""
+    from services.prediction import daily_live
+    return _no_store({'rows': daily_live.audit(request.args.get('n', 30, type=int))})
+
+
 @bp.get('/api/prediction-history')
 def prediction_history():
     """?before=회차(이 회차보다 이전) &limit=행 수 &live=1(실시간 예측만)."""
