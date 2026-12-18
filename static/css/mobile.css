@@ -227,3 +227,10 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .m-recv-note.good { color: #58d68d; }
 .m-page .m-recv-note.warn { color: #f5c542; }
 .m-page .br-cell.recv { box-shadow: inset 0 -3px 0 #a78bfa; }
+
+/* 고정바 리시버 OX: 보라색 큰 네모 */
+.m-page .m-top-recv { width: 100%; max-width: 640px; margin: 6px auto 0; padding: 5px 6px 6px; border: 3px solid #a78bfa; border-radius: 10px; background: rgba(124, 58, 237, 0.12); box-sizing: border-box; }
+.m-page .m-top-recv:empty { display: none; }
+.m-page .m-top-recv .oxp-row { margin: 0; }
+.m-page .m-top-recv .oxp-label { margin-bottom: 3px; color: #c4b5fd; font-weight: 800; font-size: 12px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.m-page .m-top-recv .br-cell { font-size: 9px; }
