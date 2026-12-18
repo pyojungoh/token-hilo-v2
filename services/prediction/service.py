@@ -71,6 +71,7 @@ def _lite(p):
     lox['daily_retired'] = ox.get('daily_retired') or []
     lox['mood'] = ox.get('mood') or {}
     lox['receiver'] = ox.get('receiver') or {}
+    lox['daily_mode'] = ox.get('daily_mode') or 'normal'
     # 실제로 배팅이 들어간 회차 (종합 OX 에서 건 판은 진하게, 픽만 있고 안 건 판은 흐리게)
     try:
         from services import bet_log
