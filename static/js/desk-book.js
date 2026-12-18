@@ -243,7 +243,7 @@ function sessionRow(row, index, no, rows, send) {
     const profit = Math.floor(Number(row.profit) || 0);
     const bets = Number(row.bets) ? `${row.bets}번 ${row.wins || 0}승${row.losses || 0}패${row.maxLose ? ` · 최장 ${row.maxLose}연패` : ''}` : '';
     el.innerHTML = `<div class="bk-row-main"><span class="bk-no">#${no}</span>`
-        + `<span class="bk-time">${clock(row.startedAt) || ''}${row.open ? ' 진행 중' : ` · ${spanText(row.elapsed)}`}</span>`
+        + `<span class="bk-time">${[clock(row.startedAt), row.open ? '진행 중' : spanText(row.elapsed)].filter(Boolean).join(' · ')}</span>`
         + `<b class="${cls(profit)}">${row.open ? '-' : signWon(profit)}</b>`
         + '<button type="button" class="bk-more" aria-label="고치기·지우기">⋯</button></div>'
         + `<div class="bk-row-sub"><span>${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)} → ${won(rowEnd(row))}</span>`

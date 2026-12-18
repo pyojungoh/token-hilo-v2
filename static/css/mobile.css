@@ -330,3 +330,5 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .bk-row .book-actions { margin: 4px 0 0; }
 /* 연패 조합 모드 표시 */
 .m-page .m-mode-tag { flex: 0 0 auto; padding: 1px 5px; border-radius: 5px; background: #7c3aed; color: #fff; font-size: 10px; font-weight: 800; white-space: nowrap; }
+
+.m-page .bk-row .book-actions[hidden] { display: none !important; }
