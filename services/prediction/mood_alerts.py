@@ -4,7 +4,7 @@
   🛑 멈춤 경고   : 종합 최근 10번 중 3승 이하, 또는 지금 4연패 이상
   ⚠️ 분위기 나빠짐: 분석기 21개 전체 최근 20판 승률이 100판보다 8%p 넘게 낮음
   💀 사망       : 오늘 조합이 고른 뒤 자기 최고 연패를 넘음
-  🚨 교체하세요 : 사망 3개 이상이면 무조건 (교체될 때까지 10분마다)
+  🚨 교체하세요 : 사망 3개 이상이면 무조건 (교체될 때까지 10분마다, 리시버 ON 중엔 무시)
   🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
   🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 리시버도 안 맞음
   🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
@@ -126,7 +126,8 @@ def check(ox, desk):
         _st['dead'] |= retired
         # 고정 규칙: 사망 3개 이상이면 무조건 교체 (결국 전부 사망하므로). 교체될 때까지 10분마다 다시 알림
         dead_now = [k for k in keys if k in retired]
-        if len(dead_now) >= DEAD_SWAP and ok('dead_swap'):
+        # 리시버 ON 중에는 무시 (리시버는 사망 조합도 다시 쓰므로)
+        if not (ox.get('receiver') or {}).get('on') and len(dead_now) >= DEAD_SWAP and ok('dead_swap'):
             names = ', '.join(k.replace('daily', '') + '번' for k in sorted(dead_now))
             msgs.append(f"🚨 분석기 교체하세요: 사망 {len(dead_now)}개 ({names}). 사망 {DEAD_SWAP}개 이상이면 무조건 교체")
         if not fresh:
