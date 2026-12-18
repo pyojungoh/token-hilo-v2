@@ -564,6 +564,23 @@ async function betAct(kind, amount, color) {
     const game = typeof window.hilo === 'function' ? window.hilo() : null;
     const input = document.querySelector('#unit');
     const reset = document.querySelector('button.btn_reset');
+    if (kind === 'moneyFresh') {
+        try {
+            const res = await fetch(location.href, { cache: 'no-store', credentials: 'same-origin' });
+            const html = await res.text();
+            const match = html.match(/hilo\(\)\.ready\(\s*'[^']*'\s*,\s*'[^']*'\s*,\s*(\d+)/)
+                || html.match(/hilo\(\)\.ready\(\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*(\d+)/);
+            const balance = match ? Math.floor(Number(match[1])) : NaN;
+            if (!Number.isSafeInteger(balance) || balance < 0) return { ok: false, reason: '금액 없음' };
+            if (game) {
+                game.balance = balance;
+                if (typeof game.refresh_balance === 'function') game.refresh_balance();
+            }
+            return { ok: true, balance };
+        } catch (e) {
+            return { ok: false, reason: '금액 없음' };
+        }
+    }
     function digits(value) {
         return String(value == null ? '' : value).replace(/\D/g, '');
     }

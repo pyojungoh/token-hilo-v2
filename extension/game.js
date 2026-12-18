@@ -351,6 +351,9 @@ async function place(saved) {
 
 let moneyAt = 0;
 let lastMoney = null;
+let seenResult = 0;
+let moneyRefreshBusy = false;
+let moneyRefreshAgain = false;
 
 async function rememberMoney() {
     const now = Date.now();
@@ -361,6 +364,44 @@ async function rememberMoney() {
     if (snap.balance === lastMoney) return;
     lastMoney = snap.balance;
     await storageSet({ tableMoney: snap.balance });
+}
+
+function waitMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function refreshMoneySoon() {
+    if (moneyRefreshBusy) {
+        moneyRefreshAgain = true;
+        return;
+    }
+    moneyRefreshBusy = true;
+    try {
+        await waitMs(1500);
+        for (let i = 0; i < 3; i += 1) {
+            const snap = await callPage('moneyFresh', 0, '');
+            if (snap && snap.ok && Number.isSafeInteger(snap.balance)) {
+                lastMoney = snap.balance;
+                moneyAt = Date.now();
+                await storageSet({ tableMoney: snap.balance });
+            }
+            if (i < 2) await waitMs(1200);
+        }
+    } finally {
+        moneyRefreshBusy = false;
+        if (moneyRefreshAgain) {
+            moneyRefreshAgain = false;
+            refreshMoneySoon();
+        }
+    }
+}
+
+function noteRound(saved) {
+    const rows = Array.isArray(saved && saved.knownResults) ? saved.knownResults : [];
+    const latest = rows.length ? Math.floor(Number(rows[rows.length - 1].gameID) || 0) : 0;
+    if (!latest || latest === seenResult) return;
+    seenResult = latest;
+    refreshMoneySoon();
 }
 
 async function stopForTime() {
@@ -379,6 +420,7 @@ async function tick() {
     try {
         const saved = await storageGet(SAVED_KEYS);
         paint(saved);
+        noteRound(saved);
         rememberMoney();
         if (!saved.running) {
             if (!stopCleared) {
