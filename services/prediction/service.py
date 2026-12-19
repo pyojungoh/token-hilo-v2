@@ -183,7 +183,9 @@ def _fix_ox(ox, nxt):
             if not ok:
                 cur['daily_mix'] = None
             ss = sentry.get()
-            ox['sentry'] = {'on': bool(ss.get('on')), 'state': ss.get('state')}
+            ox['sentry'] = {'on': bool(ss.get('on')), 'state': ss.get('state'),
+                            'recv_stop': round(float(ss.get('recv_stop') or 0.55) * 100),
+                            'norm_stop': round(float(ss.get('norm_stop') or 0.45) * 100)}
             # 픽 칸 아래 한 줄 설명
             if rs.get('pickoff'):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
@@ -270,15 +272,24 @@ def set_receiver_auto(on):
     return st
 
 
-def set_sentry(on):
-    """승률감지 켜기/끄기."""
+def set_sentry(on=None, recv_stop=None, norm_stop=None):
+    """승률감지 켜기/끄기, 멈춤 기준(%) 바꾸기."""
     from services.prediction import sentry
-    st = sentry.set_on(on)
-    try:
-        from services import bet_log
-        bet_log.add_event(f"승률감지 {'켬' if on else '끔'}", 0)
-    except Exception as e:
-        print(f'[sentry] 기록 오류: {e}')
+    from services import bet_log
+    st = sentry.get()
+    if recv_stop is not None or norm_stop is not None:
+        st = sentry.set_levels(recv_stop, norm_stop)
+        try:
+            bet_log.add_event(f"승률감지 기준: 리시버 ON {round(st['recv_stop'] * 100)}% 넘으면 멈춤 · "
+                              f"OFF {round(st['norm_stop'] * 100)}% 이하면 멈춤", 0)
+        except Exception as e:
+            print(f'[sentry] 기록 오류: {e}')
+    if on is not None:
+        st = sentry.set_on(on)
+        try:
+            bet_log.add_event(f"승률감지 {'켬' if on else '끔'}", 0)
+        except Exception as e:
+            print(f'[sentry] 기록 오류: {e}')
     _emit()
     return st
 

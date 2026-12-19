@@ -354,6 +354,11 @@ function renderRecv(state) {
     sb.classList.toggle('stop', !!se.on && se.state === 'stop');
     sb.classList.toggle('finish', !!se.on && se.state === 'finish');
     sb.textContent = se.on ? '승률감지 ON' : '승률감지 OFF';
+    // 메뉴>설정의 승률감지 기준 칸 (입력 중이면 안 덮어씀)
+    [['sentry-recv', se.recv_stop ?? 55], ['sentry-norm', se.norm_stop ?? 45]].forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el && !el.dataset.sending) el.value = String(v);
+    });
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
     why.textContent = state.prediction?.ox_panels?.pick_why || '';
@@ -428,6 +433,22 @@ async function pollPick() {
     } catch (e) { /* 다음 번에 다시 */ }
 }
 setInterval(pollPick, 2000);
+// 승률감지 기준(%) 바꾸기: 칸을 바꾸면 바로 서버에 저장
+[['sentry-recv', 'recv_stop'], ['sentry-norm', 'norm_stop']].forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', async () => {
+        const n = Math.max(30, Math.min(70, Math.round(Number(el.value) || 0)));
+        if (!n) return;
+        el.value = String(n);
+        el.dataset.sending = '1';
+        try {
+            await fetch('/api/sentry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: n }) });
+            await pollPick();
+        } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+        delete el.dataset.sending;
+    });
+});
 // 기록 탭 하위 탭 (교체 기록 / 배팅 로그) — 고른 것을 이 브라우저에 기억
 function setLogTab(name) {
     document.querySelectorAll('[data-log-tab]').forEach((b) => b.classList.toggle('on', b.dataset.logTab === name));

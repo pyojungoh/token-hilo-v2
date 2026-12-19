@@ -44,3 +44,17 @@ def test_unknown_rate_keeps_state(tmp_path, monkeypatch):
     sentry.step(0.60, True, 'O')
     assert sentry.step(None, True, 'O')[0] is False
     assert '멈춤' in sentry.describe(0.6, True)
+
+
+def test_custom_levels(tmp_path, monkeypatch):
+    _fresh(tmp_path, monkeypatch)
+    sentry.set_levels(recv_stop=60, norm_stop=40)
+    assert sentry.step(0.58, True, 'O')[0] is True           # 60% 기준: 58%는 계속
+    assert sentry.step(0.61, True, 'O')[0] is False
+    assert '60%' in sentry.describe(0.61, True)
+    sentry.set_on(True)
+    assert sentry.step(0.42, False, 'O')[0] is True          # 40% 기준: 42%는 계속
+    assert sentry.step(0.40, False, 'O')[0] is False
+    sentry.set_levels(recv_stop=99, norm_stop=5)              # 범위 밖은 30~70 으로
+    assert sentry.get()['recv_stop'] == 0.70 and sentry.get()['norm_stop'] == 0.30
+    sentry.set_levels(recv_stop=55, norm_stop=45)

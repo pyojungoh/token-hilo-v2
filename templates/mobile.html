@@ -188,6 +188,22 @@
                     </div>
                 </div>
                 <div class="dk-sec">
+                    <h4 class="dk-h">WIN-RATE SENSOR</h4>
+                    <p class="dk-note">승률감지 기준 · 위 '조합' % 기준 · 넘거나 떨어지면 지금 마틴만 마저 하고 픽 멈춤</p>
+                    <div class="dk-stops">
+                        <div class="dk-stop sen-recv">
+                            <label>리시버 ON · 이 % 넘으면 멈춤
+                                <span class="pct-in"><input id="sentry-recv" type="number" min="30" max="70" step="1" inputmode="numeric"><b>%</b></span>
+                            </label>
+                        </div>
+                        <div class="dk-stop sen-norm">
+                            <label>리시버 OFF · 이 % 이하면 멈춤
+                                <span class="pct-in"><input id="sentry-norm" type="number" min="30" max="70" step="1" inputmode="numeric"><b>%</b></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="dk-sec">
                     <div class="dk-h-row"><h4 class="dk-h">MEMO</h4><button type="button" class="log-open dk-small">로그 보기</button></div>
                     <div id="desk-memos">새 쪽지 없음</div>
                 </div>

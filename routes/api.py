@@ -76,7 +76,9 @@ def daily_live_dump():
 @bp.post('/api/sentry')
 def sentry_set():
     data = request.get_json(silent=True) or {}
-    return _no_store(prediction_service.set_sentry(bool(data.get('on'))))
+    return _no_store(prediction_service.set_sentry(
+        on=bool(data['on']) if 'on' in data else None,
+        recv_stop=data.get('recv_stop'), norm_stop=data.get('norm_stop')))
 
 
 @bp.post('/api/receiver/release')

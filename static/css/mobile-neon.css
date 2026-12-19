@@ -423,3 +423,13 @@ body.m-page .topbar .m-top-ox .m-sentry-btn { grid-column: 1; grid-row: 3; heigh
 body.m-page .m-pick-why { font-size: 11px; color: #c3c8e6; line-height: 1.3; }
 body.m-page .topbar .m-top-ox .m-pick-why { grid-column: 2 / -1; grid-row: 3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.m-page .topbar .m-top-ox .m-recv-note { grid-row: 4; }
+
+/* 승률감지 기준 칸 (메뉴 > 설정) */
+body.m-page .dk-note { margin: 0 0 8px; font-size: 11px; color: var(--muted); line-height: 1.4; }
+body.m-page .dk-stop.sen-recv { border-color: rgba(180, 107, 255, 0.5); }
+body.m-page .dk-stop.sen-norm { border-color: rgba(0, 229, 255, 0.45); }
+body.m-page .pct-in { display: flex; align-items: center; gap: 6px; }
+body.m-page .pct-in input { flex: 1 1 auto; min-width: 0; text-align: right; }
+body.m-page .pct-in b { color: var(--muted); font-size: 13px; }
+body.m-page #m-desk .dk-stop.sen-recv input { color: #e5ccff; }
+body.m-page #m-desk .dk-stop.sen-norm input { color: #7df3ff; }

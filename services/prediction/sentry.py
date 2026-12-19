@@ -13,10 +13,10 @@ import threading
 from config import DATA_DIR
 
 FILE = os.path.join(DATA_DIR, 'sentry.json')
-RECV_STOP = 0.55   # 리시버 ON: 이 초과면 멈춤
-NORM_STOP = 0.45   # 리시버 OFF: 이 이하면 멈춤
+RECV_STOP = 0.55   # 리시버 ON: 이 초과면 멈춤 (기본값, 화면 메뉴>설정에서 바꿈)
+NORM_STOP = 0.45   # 리시버 OFF: 이 이하면 멈춤 (기본값)
 _lock = threading.Lock()
-_st = {'on': False, 'state': 'run'}   # state: run | finish | stop
+_st = {'on': False, 'state': 'run', 'recv_stop': RECV_STOP, 'norm_stop': NORM_STOP}   # state: run | finish | stop
 
 
 def _load():
@@ -55,11 +55,31 @@ def set_on(on):
         return dict(_st)
 
 
+def set_levels(recv_stop=None, norm_stop=None):
+    """멈춤 기준(%) 바꾸기: 30~70 사이 정수 퍼센트."""
+    with _lock:
+        for key, v in (('recv_stop', recv_stop), ('norm_stop', norm_stop)):
+            if v is None:
+                continue
+            try:
+                n = int(round(float(v)))
+            except (TypeError, ValueError):
+                continue
+            _st[key] = max(30, min(70, n)) / 100
+        _save()
+        return dict(_st)
+
+
+def _lv():
+    return float(_st.get('recv_stop') or RECV_STOP), float(_st.get('norm_stop') or NORM_STOP)
+
+
 def bad(rate, recv_on):
     """지금 조합 승률이 '멈춤' 쪽인가. 승률을 모르면 None."""
     if rate is None:
         return None
-    return rate > RECV_STOP if recv_on else rate <= NORM_STOP
+    rs, ns = _lv()
+    return rate > rs if recv_on else rate <= ns
 
 
 def step(rate, recv_on, last_bet):
@@ -93,13 +113,14 @@ def describe(rate, recv_on):
     """픽 칸에 띄울 짧은 설명."""
     with _lock:
         on, s = _st['on'], _st['state']
+        rs, ns = _lv()
     if not on:
         return ''
     p = '-' if rate is None else f'{round(rate * 100)}%'
     if recv_on:
-        line = '55% 넘으면 멈춤' if s == 'run' else '55% 이하면 다시'
+        line = f'{round(rs * 100)}% 넘으면 멈춤' if s == 'run' else f'{round(rs * 100)}% 이하면 다시'
     else:
-        line = '45% 이하면 멈춤' if s == 'run' else '45% 넘으면 다시'
+        line = f'{round(ns * 100)}% 이하면 멈춤' if s == 'run' else f'{round(ns * 100)}% 넘으면 다시'
     if s == 'stop':
         return f'승률감지 멈춤 · 조합 {p} ({line})'
     if s == 'finish':
