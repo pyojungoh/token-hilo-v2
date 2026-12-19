@@ -234,7 +234,17 @@ def check(ox, desk):
             if runs20 >= 2 and ok('swap'):
                 msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
             elif keys and alive <= 2 and ok('swap'):
-                msgs.append(f"🔁 교체 고려: 종합에 쓰는 조합 {alive}개뿐 (사망·2연패 {len(excluded)}개)")
+                # 빠진 이유를 따로 적는다 (사망이 없는데 '사망·2연패'로 묶어 써서 헷갈렸음)
+                n_dead = sum(1 for x in excluded.values() if x == '사망')
+                n_cold = sum(1 for x in excluded.values() if x == '2연패 중')
+                n_reg = len(excluded) - n_dead - n_cold
+                parts = [f'사망 {n_dead}개'] if n_dead else []
+                if n_cold:
+                    parts.append(f'2연패로 잠깐 쉬는 중 {n_cold}개')
+                if n_reg:
+                    parts.append(f'2장 줄 구간이라 뺀 {n_reg}개')
+                msgs.append(f"🔁 교체 고려: 지금 종합에 쓰는 조합 {alive}개뿐 ({' · '.join(parts)})"
+                            + ('' if n_dead else '\n사망한 조합은 없어요. 2연패 조합은 이기면 다시 들어와요'))
         # [사용자 규칙] 쉬는 구간(정상·리시버 둘 다 길게 지는 구간): 들어갈 때 한 번, 벗어날 때 한 번 (리시버 ON 이어도 보냄)
         chop, cn, cr = chop_state(ox)
         if chop and not _st.get('chop'):
