@@ -69,8 +69,16 @@ function logBet(row) {
 
 function callPage(kind, amount, color) {
     return new Promise((resolve) => {
-        chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color }, (result) => {
+        let done = false;
+        const finish = (result) => {
+            if (done) return;
+            done = true;
             resolve(result || { ok: false, reason: '응답 없음' });
+        };
+        const timer = setTimeout(() => finish({ ok: false, reason: '응답 없음' }), kind === 'moneyFresh' ? 8000 : 4000);
+        chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color }, (result) => {
+            clearTimeout(timer);
+            finish(result);
         });
     });
 }
@@ -186,6 +194,7 @@ async function settle(saved) {
         const needsResult = saved.betMode === 'martin' || saved.stopWin > 0 || saved.stopLose > 0;
         if (moved && needsResult) {
             await storageSet({ betState: '우리 페이지 결과를 기다림' });
+            chrome.runtime.sendMessage({ type: 'need-result' }).catch(() => {});
             return { ...saved, waitResult: true };
         }
         return saved;

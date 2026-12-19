@@ -53,7 +53,7 @@ function saveState(extra) {
 
 function onFrame(text) {
     if (text.startsWith('0')) {
-        ws.send('40');
+        ws.send('40' + JSON.stringify({ lite: true }));
         return;
     }
     if (text === '2') {
@@ -565,8 +565,10 @@ async function betAct(kind, amount, color) {
     const input = document.querySelector('#unit');
     const reset = document.querySelector('button.btn_reset');
     if (kind === 'moneyFresh') {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 6000);
         try {
-            const res = await fetch(location.href, { cache: 'no-store', credentials: 'same-origin' });
+            const res = await fetch(location.href, { cache: 'no-store', credentials: 'same-origin', signal: ctrl.signal });
             const html = await res.text();
             const match = html.match(/hilo\(\)\.ready\(\s*'[^']*'\s*,\s*'[^']*'\s*,\s*(\d+)/)
                 || html.match(/hilo\(\)\.ready\(\s*"[^"]*"\s*,\s*"[^"]*"\s*,\s*(\d+)/);
@@ -579,16 +581,21 @@ async function betAct(kind, amount, color) {
             return { ok: true, balance };
         } catch (e) {
             return { ok: false, reason: '금액 없음' };
+        } finally {
+            clearTimeout(timer);
         }
     }
     function digits(value) {
         return String(value == null ? '' : value).replace(/\D/g, '');
     }
     function remain() {
+        let left = 0;
         if (game && typeof game.betting_e === 'number' && game.betting_e > 0) {
-            return game.betting_e - Date.now();
+            left = game.betting_e - Date.now();
         }
-        const text = (document.querySelector('#status') || {}).textContent || '';
+        if (left > 0) return left;
+        const clock = document.querySelector('#roulette_status') || document.querySelector('#status');
+        const text = (clock && clock.textContent) || '';
         const match = text.match(/([\d.]+)\s*초/);
         return match ? Math.round(parseFloat(match[1]) * 1000) : 0;
     }
@@ -679,6 +686,9 @@ async function betAct(kind, amount, color) {
         if (!button) {
             reset.click();
             return { ok: false, reason: '버튼 없음', clicked: false, ...snap() };
+        }
+        if (button.classList.contains('result_lose') && remain() > 800 && !game.betting_pending) {
+            button.classList.remove('result_lose');
         }
         if (button.classList.contains('result_lose') || game.betting_pending) {
             reset.click();
@@ -802,6 +812,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         betPulse();
         return;
     }
+    if (msg.type === 'need-result') {
+        const now = Date.now();
+        if (now - needResultAt < 2000) return;
+        needResultAt = now;
+        if (ws && ws.readyState === 1) {
+            try { ws.send('42' + JSON.stringify(['request_snapshot', { lite: true }])); } catch (e) { /* 다음 요청에서 다시 받는다 */ }
+        }
+        return;
+    }
     if (msg.type === 'bet-log' && msg.row) {
         const row = msg.row;
         const id = String(row.id || '');
@@ -893,6 +912,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 let pulseBusy = false;
+let needResultAt = 0;
 
 function betPulse() {
     if (pulseBusy) return;
