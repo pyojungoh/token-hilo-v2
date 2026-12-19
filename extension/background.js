@@ -610,6 +610,14 @@ async function betAct(kind, amount, color, gameID) {
         if (seen && seen !== want) return false;
         return true;
     }
+    function clickedThisRound() {
+        const want = Math.floor(Number(gameID) || 0);
+        return want > 0 && Math.floor(Number(window.__hiloClickedRound) || 0) === want;
+    }
+    function readRate() {
+        const rateEl = document.querySelector(color === 'RED' ? '#rate_red' : '#rate_black');
+        return rateEl ? String(rateEl.value || '').trim() : '';
+    }
     function colorButton() {
         const word = color === 'RED' ? 'RED' : 'BLACK';
         return [...document.querySelectorAll('button')].find((button) => {
@@ -686,13 +694,16 @@ async function betAct(kind, amount, color, gameID) {
     }
     if (kind === 'commit') {
         if (alreadyOnTable() && roundReady() && remain() > 800) {
-            const rateEl = document.querySelector(color === 'RED' ? '#rate_red' : '#rate_black');
             reset.click();
-            return { ok: true, clicked: true, reason: '', rate: rateEl ? String(rateEl.value || '').trim() : '', ...snap() };
+            return { ok: true, clicked: true, reason: '', rate: readRate(), ...snap() };
         }
         if (alreadyOnTable()) {
             reset.click();
             return { ok: false, reason: '시간 아님', clicked: false, ...snap() };
+        }
+        if (clickedThisRound() && (game.betting_pending || alreadyOnTable())) {
+            reset.click();
+            return { ok: true, clicked: true, reason: '', rate: readRate(), ...snap() };
         }
         const before = snap();
         if (before.unit !== wanted || before.shown !== text) {
@@ -708,7 +719,7 @@ async function betAct(kind, amount, color, gameID) {
             reset.click();
             return { ok: false, reason: '버튼 없음', clicked: false, ...snap() };
         }
-        if (game.betting_pending && remain() > 800 && !alreadyOnTable()) {
+        if (game.betting_pending && remain() > 800 && !alreadyOnTable() && !clickedThisRound()) {
             game.betting_pending = false;
         }
         if (button.classList.contains('result_lose') && remain() > 800 && !game.betting_pending) {
@@ -718,9 +729,9 @@ async function betAct(kind, amount, color, gameID) {
             reset.click();
             return { ok: false, reason: button.classList.contains('result_lose') ? '잠김' : '처리중', clicked: false, ...snap() };
         }
-        const rateEl = document.querySelector(color === 'RED' ? '#rate_red' : '#rate_black');
-        const rate = rateEl ? String(rateEl.value || '').trim() : '';
+        const rate = readRate();
         const pendingBefore = !!game.betting_pending;
+        window.__hiloClickedRound = Math.floor(Number(gameID) || 0);
         try {
             button.click();
         } catch (e) { /* 눌렀는지 여부는 처리중 표시로만 본다 */ }
@@ -731,6 +742,7 @@ async function betAct(kind, amount, color, gameID) {
         const sent = !!game.betting_pending && !pendingBefore;
         const state = snap();
         if (!sent) {
+            window.__hiloClickedRound = 0;
             return { ok: state.unit === 0, clicked: false, reason: '전송 안 됨', rate, ...state };
         }
         return {
@@ -804,12 +816,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             args: [kind, betAmount, betColor, betGameID || 0],
         }).then((results) => (results && results[0] && results[0].result) || { ok: false, reason: '응답 없음' });
         if (msg.kind === 'commit') {
-            chrome.storage.local.get({ running: false }, (saved) => {
+            const gid = Math.floor(Number(msg.gameID) || 0);
+            chrome.storage.local.get({ running: false, lastBet: null }, (saved) => {
                 if (!saved.running) {
                     run('clear', 0, '').then(() => sendResponse({ ok: false, reason: '정지' }));
                     return;
                 }
-                run('commit', msg.amount, msg.color, msg.gameID).then(sendResponse).catch(() => sendResponse({ ok: false, reason: '실행 실패' }));
+                if (gid && commitBusyRound === gid) {
+                    sendResponse({ ok: false, clicked: false, reason: '처리중' });
+                    return;
+                }
+                commitBusyRound = gid;
+                run('commit', msg.amount, msg.color, msg.gameID).then((result) => {
+                    commitBusyRound = 0;
+                    sendResponse(result);
+                }).catch(() => {
+                    commitBusyRound = 0;
+                    sendResponse({ ok: false, reason: '실행 실패' });
+                });
             });
             return true;
         }
@@ -937,6 +961,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 let pulseBusy = false;
 let needResultAt = 0;
+let commitBusyRound = 0;
 
 function betPulse() {
     if (pulseBusy) return;

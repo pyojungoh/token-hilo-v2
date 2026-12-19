@@ -331,6 +331,8 @@ async function place(saved) {
     await storageSet({ betLock: pick.gameID });
     const committed = await callPage('commit', amount, pick.color, pick.gameID);
     if (!committed.clicked) {
+        const held = await storageGet({ lastBet: null });
+        if (held.lastBet && Number(held.lastBet.gameID) === Number(pick.gameID)) return;
         await callPage('clear', 0, '');
         await storageSet({ betLock: 0 });
         if (committed.reason === '금액 불일치') {
