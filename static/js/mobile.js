@@ -330,11 +330,37 @@ function renderRecv(state) {
     const loseMode = state.prediction?.ox_panels?.daily_mode === 'lose';
     if (loseMode && !tag) { tag = document.createElement('span'); tag.className = 'm-mode-tag'; tag.textContent = '연패 조합'; ab.after(tag); }
     if (!loseMode && tag) tag.remove();
+    // 승률감지 버튼 + 픽 칸 아래 지금 상황 한 줄
+    let sb = label.querySelector('.m-sentry-btn');
+    if (!sb) {
+        sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'm-sentry-btn';
+        sb.addEventListener('click', async () => {
+            if (recvBusy) return;
+            recvBusy = true;
+            const on = !sb.classList.contains('on');
+            sb.textContent = '…';
+            try {
+                await fetch('/api/sentry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+                await pollPick();
+            } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+            recvBusy = false;
+        });
+        label.appendChild(sb);
+    }
+    const se = state.prediction?.ox_panels?.sentry || {};
+    sb.classList.toggle('on', !!se.on);
+    sb.classList.toggle('stop', !!se.on && se.state === 'stop');
+    sb.classList.toggle('finish', !!se.on && se.state === 'finish');
+    sb.textContent = se.on ? '승률감지 ON' : '승률감지 OFF';
+    let why = label.querySelector('.m-pick-why');
+    if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
+    why.textContent = state.prediction?.ox_panels?.pick_why || '';
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
-    const warm = Number(state.prediction?.ox_panels?.daily_warmup_left) || 0;
-    note.textContent = rv.pickoff ? '분석기 교체 후 교체완료'
-        : warm > 0 ? `교체 직후 쉼 · ${warm}번 남음`
+    const warm = 0;   // 교체 직후 쉼은 픽 칸 아래 설명(m-pick-why)에 나옴
+    note.textContent = rv.pickoff ? ''
         : rv.stage === 'change' ? '변경 조건'
             : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : '');
     note.className = `m-recv-note ${rv.pickoff ? 'bad' : warm > 0 ? 'warn' : rv.on ? 'good' : 'warn'}`;

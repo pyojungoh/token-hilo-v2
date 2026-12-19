@@ -172,3 +172,15 @@ def recv_gids(gids):
     """그 회차에 리시버가 켜진 채로 픽을 보여 줬던 회차 번호 목록."""
     with _lock:
         return [g for g in gids if (_live.get(g) or {}).get('daily_recv_on')]
+
+
+def last_bet(gids, acts, jokers=()):
+    """직전에 실제로 떴던 종합 픽(daily_mix)의 결과: 'O' | 'X'(조커 포함) | None."""
+    seq = list(zip(gids, acts)) + [(j, 'J') for j in (jokers or ()) if gids and j > gids[0]]
+    seq.sort(key=lambda t: t[0])
+    with _lock:
+        for g, a in reversed(seq):
+            m = (_live.get(g) or {}).get('daily_mix')
+            if m in ('RED', 'BLACK'):
+                return 'O' if (a == 'R' and m == 'RED') or (a == 'B' and m == 'BLACK') else 'X'
+    return None

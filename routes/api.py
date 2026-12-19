@@ -73,6 +73,12 @@ def daily_live_dump():
     return _no_store({'rows': rows})
 
 
+@bp.post('/api/sentry')
+def sentry_set():
+    data = request.get_json(silent=True) or {}
+    return _no_store(prediction_service.set_sentry(bool(data.get('on'))))
+
+
 @bp.post('/api/receiver/release')
 def receiver_release():
     return _no_store(prediction_service.release_pickoff())

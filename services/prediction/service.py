@@ -73,6 +73,8 @@ def _lite(p):
     lox['receiver'] = ox.get('receiver') or {}
     lox['daily_mode'] = ox.get('daily_mode') or 'normal'
     lox['daily_warmup_left'] = ox.get('daily_warmup_left') or 0
+    lox['sentry'] = ox.get('sentry') or {}
+    lox['pick_why'] = ox.get('pick_why') or ''
     lox['daily_since'] = ox.get('daily_since')   # 분석기 바꾼 회차 (바뀌면 모바일에 팝업)
     try:
         from services.prediction import repick_log
@@ -170,6 +172,28 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
             if (ox.get('daily_warmup_left') or 0) > 0:
                 cur['daily_mix'] = None   # 연패 분석기 교체 직후 처음 10번은 쉼
+            # 승률감지: 조합 승률로 픽 멈춤/다시 (지금 마틴은 승 나올 때까지 마저)
+            from services.prediction import sentry
+            rate = (ox.get('mood') or {}).get('combo_w')
+            ok, sev = sentry.step(rate, bool(rs.get('on')),
+                                  daily_live.last_bet(gl, ox.get('acts') or '', ox.get('jokers') or ()))
+            if sev:
+                from services import bet_log
+                bet_log.add_event(sev, nxt or 0)
+            if not ok:
+                cur['daily_mix'] = None
+            ss = sentry.get()
+            ox['sentry'] = {'on': bool(ss.get('on')), 'state': ss.get('state')}
+            # 픽 칸 아래 한 줄 설명
+            if rs.get('pickoff'):
+                why = '픽 OFF · 분석기 교체 후 교체완료'
+            elif (ox.get('daily_warmup_left') or 0) > 0:
+                why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
+            else:
+                why = sentry.describe(rate, bool(rs.get('on')))
+                if not why and not cur.get('daily_mix'):
+                    why = '쉼 · 5개 동점' if rs.get('on') else '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)'
+            ox['pick_why'] = why
             cur['daily_recv_on'] = bool(rs.get('on'))
             cur['daily_pickoff'] = bool(rs.get('pickoff'))
             ox['receiver'] = dict(ox.get('receiver') or {}, on=bool(rs.get('on')), auto=bool(rs.get('auto')),
@@ -242,6 +266,19 @@ def set_receiver_auto(on):
         bet_log.add_event(f"자동 리시버 {'켬' if on else '끔'}", 0)
     except Exception as e:
         print(f'[receiver] 기록 오류: {e}')
+    _emit()
+    return st
+
+
+def set_sentry(on):
+    """승률감지 켜기/끄기."""
+    from services.prediction import sentry
+    st = sentry.set_on(on)
+    try:
+        from services import bet_log
+        bet_log.add_event(f"승률감지 {'켬' if on else '끔'}", 0)
+    except Exception as e:
+        print(f'[sentry] 기록 오류: {e}')
     _emit()
     return st
 
