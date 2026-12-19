@@ -433,3 +433,6 @@ body.m-page .pct-in input { flex: 1 1 auto; min-width: 0; text-align: right; }
 body.m-page .pct-in b { color: var(--muted); font-size: 13px; }
 body.m-page #m-desk .dk-stop.sen-recv input { color: #e5ccff; }
 body.m-page #m-desk .dk-stop.sen-norm input { color: #7df3ff; }
+body.m-page .rp-mode.pong { background: #ff9f1a; color: #0b0b14; }
+body.m-page .rp-avg.pong { border-color: #ff9f1a; background: #1f1408; }
+body.m-page .rp-avg.pong small, body.m-page .rp-avg.pong b { color: #ffc46b; }

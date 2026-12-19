@@ -191,10 +191,20 @@ def _fix_ox(ox, nxt):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
+            elif ox.get('daily_pong_wait'):
+                why = '퐁당 분석기 · 퐁당(3장 번갈아) 아니라 쉼'
             else:
                 why = sentry.describe(rate, bool(rs.get('on')))
                 if not why and not cur.get('daily_mix'):
                     why = '쉼 · 5개 동점' if rs.get('on') else '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)'
+            # 쉬는 구간(정상·리시버 둘 다 길게 지는 구간)이면 맨 앞에 경고
+            try:
+                from services.prediction.mood_alerts import chop_state
+                chop, cn, cr = chop_state(ox)
+                if chop:
+                    why = f'⚠️ 쉬는 구간 (정상 {cn}연패·리시버 {cr}연패)' + (f' · {why}' if why else '')
+            except Exception:
+                pass
             ox['pick_why'] = why
             cur['daily_recv_on'] = bool(rs.get('on'))
             cur['daily_pickoff'] = bool(rs.get('pickoff'))

@@ -170,17 +170,18 @@ function renderRepickLog(state) {
     const avg = lg.avg || {};
     const mins = (m) => (m == null ? '-' : m >= 60 ? `${Math.floor(m / 60)}시간 ${Math.round(m % 60)}분` : `${Math.round(m)}분`);
     const hm = (t) => (t ? new Date(t * 1000 + 9 * 3600 * 1000).toISOString().slice(11, 16) : '-');
-    const avgTxt = ['normal', 'lose'].filter((k) => avg[k]).map((k) => {
+    const MODE_NAME = { normal: '정상', lose: '연패', pong: '퐁당' };
+    const avgTxt = ['normal', 'lose', 'pong'].filter((k) => avg[k]).map((k) => {
         const a = avg[k];
         // 시안 배치: 정상/연패 평균을 카드 2개로
-        return `<div class="rp-avg ${k}"><small>${k === 'lose' ? '연패 조합' : '정상 조합'} 평균</small><b>${mins(a.minutes)} · ${Math.round(a.rounds)}판</b>`
+        return `<div class="rp-avg ${k}"><small>${MODE_NAME[k]} 조합 평균</small><b>${mins(a.minutes)} · ${Math.round(a.rounds)}판</b>`
             + `<em>${a.first_dead_rounds ? `첫 사망 ${Math.round(a.first_dead_rounds)}판째 · ` : ''}${a.n}번</em></div>`;
     }).join('');
     const body = rows.map((r) => {
-        const s = (r.mode === 'lose' ? r.recv : r.shown) || {};
+        const s = (r.mode === 'lose' || r.mode === 'pong' ? r.recv : r.shown) || {};
         const rate = s.bets ? `${s.wins}승${s.bets - s.wins}패 · 최장 ${s.max_lose}연패` : '픽 없음';
         return `<tr class="${r.end_at ? '' : 'now'}"><td>${hm(r.start_at)}${r.end_at ? '' : ' <i>사용 중</i>'}</td>`
-            + `<td><span class="rp-mode ${r.mode}">${r.mode === 'lose' ? '연패' : '정상'}</span></td>`
+            + `<td><span class="rp-mode ${r.mode}">${MODE_NAME[r.mode] || '정상'}</span></td>`
             + `<td>${mins(r.minutes)}<small>${r.rounds || 0}판</small></td>`
             + `<td>${rate}</td><td>사망 ${r.dead_max || 0}${r.first_dead_round ? `<small>${r.first_dead_round}판째 첫 사망</small>` : ''}</td></tr>`;
     }).join('');
@@ -204,7 +205,8 @@ function checkRepickPopup(state) {
         try { localStorage.setItem(REPICK_ACK, String(since)); } catch (e) { /* 무시 */ }
         return;
     }
-    const lose = ox.daily_mode === 'lose';
+    const lose = ox.daily_mode === 'lose' || ox.daily_mode === 'pong';
+    const pongM = ox.daily_mode === 'pong';
     const labels = (ox.daily_meta || []).map((m, i) => `<li><b>${String(i + 1).padStart(2, '0')}</b>${m.label || ''}</li>`).join('');
     const pop = document.createElement('div');
     pop.id = 'm-repick-pop';
@@ -212,9 +214,9 @@ function checkRepickPopup(state) {
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', '분석기 교체 알림');
     pop.innerHTML = `<div class="m-pop-box ${lose ? 'lose' : ''}">`
-        + `<p class="m-pop-k">${lose ? 'REPICK · 연패 조합' : 'REPICK · 정상 조합'}</p>`
+        + `<p class="m-pop-k">${pongM ? 'REPICK · 퐁당 조합' : lose ? 'REPICK · 연패 조합' : 'REPICK · 정상 조합'}</p>`
         + `<h4>분석기가 바뀌었어요</h4>`
-        + `<p class="m-pop-s">${String(since).slice(-3)}회차부터 새 조합${lose ? ' · 리시버 ON으로 쓰세요' : ''}</p>`
+        + `<p class="m-pop-s">${String(since).slice(-3)}회차부터 새 조합${pongM ? ' · 리시버 ON · 퐁당일 때만 픽' : lose ? ' · 리시버 ON으로 쓰세요' : ''}</p>`
         + `<ol>${labels}</ol>`
         + '<button type="button" class="m-pop-ok">확인</button></div>';
     pop.querySelector('.m-pop-ok').addEventListener('click', () => {
@@ -327,8 +329,10 @@ function renderRecv(state) {
     ab.textContent = rv.pickoff ? '교체완료' : (rv.auto ? '자동 ON' : '자동 OFF');
     // 연패 조합 모드(리시버용)면 작은 표시
     let tag = label.querySelector('.m-mode-tag');
-    const loseMode = state.prediction?.ox_panels?.daily_mode === 'lose';
-    if (loseMode && !tag) { tag = document.createElement('span'); tag.className = 'm-mode-tag'; tag.textContent = '연패 조합'; ab.after(tag); }
+    const dmode = state.prediction?.ox_panels?.daily_mode;
+    const loseMode = dmode === 'lose' || dmode === 'pong';
+    if (loseMode && !tag) { tag = document.createElement('span'); tag.className = 'm-mode-tag'; ab.after(tag); }
+    if (tag) tag.textContent = dmode === 'pong' ? '퐁당 조합' : '연패 조합';
     if (!loseMode && tag) tag.remove();
     // 승률감지 버튼 + 픽 칸 아래 지금 상황 한 줄
     let sb = label.querySelector('.m-sentry-btn');

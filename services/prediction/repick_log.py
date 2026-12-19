@@ -114,7 +114,7 @@ def averages():
     with _lock:
         done = [r for r in _rows if r.get('end_at')]
     out = {}
-    for mode in ('normal', 'lose'):
+    for mode in ('normal', 'lose', 'pong'):
         rs = [r for r in done if (r.get('mode') or 'normal') == mode]
         if not rs:
             continue

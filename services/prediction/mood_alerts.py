@@ -62,6 +62,28 @@ def _lose_runs(bets, at_least=4):
     return out
 
 
+CHOP_N = 30   # 쉬는 구간: 최근 이만큼의 (5개 다수결) 픽 안에서
+CHOP_K = 4    # 정상도 이만큼 이상 연패, 리시버도 이만큼 이상 연패(=정상 연승)가 있으면
+
+
+def _max_run(bets, mark):
+    m = c = 0
+    for x in bets:
+        c = c + 1 if x == mark else 0
+        m = max(m, c)
+    return m
+
+
+def chop_state(ox):
+    """[사용자 규칙] '이러든 저러든 죽는 구간': 최근 30번(5개 조합 그냥 다수결 픽) 안에
+    정상 4연패 이상과 리시버 4연패 이상(=정상 4연승 이상)이 둘 다 있으면 쉬는 구간.
+    → (쉬는 구간인가, 정상 최장 연패, 리시버 최장 연패)"""
+    cells = ((ox.get('history') or {}).get('mix_plain') or {}).get('cells') or []
+    bets = _bets(cells)[-CHOP_N:]
+    nmx, rmx = _max_run(bets, 'X'), _max_run(bets, 'O')
+    return (len(bets) >= 10 and nmx >= CHOP_K and rmx >= CHOP_K), nmx, rmx
+
+
 def _pct(r):
     return '-' if r is None else f'{round(r * 100)}%'
 
@@ -105,7 +127,7 @@ def _summary(ox, md):
     excl = ox.get('daily_excluded') or {}
     cold = sum(1 for x in excl.values() if x == '2연패 중')
     rv = ox.get('receiver') or {}
-    mode = '연패 조합(리시버용)' if ox.get('daily_mode') == 'lose' else '정상 조합'
+    mode = {'lose': '연패 조합(리시버용)', 'pong': '퐁당 조합(리시버용)'}.get(ox.get('daily_mode'), '정상 조합')
     now_s = f"{n}{'연승' if t == 'O' else '연패'}" if n else '-'
     lines = [f"지금 상태: {v}" + (f" ({', '.join(why)})" if why else ''),
              f"• 분석기 전체 승률: {_pct(aw)}{_arrow(aw, a100)} (평소 100판 {_pct(a100)})",
@@ -144,7 +166,7 @@ def _recv_summary(ox, md):
         c = c + 1 if x == 'X' else 0
         mx = max(mx, c)
     rv = ox.get('receiver') or {}
-    mode = '연패 조합' if ox.get('daily_mode') == 'lose' else '정상 조합'
+    mode = {'lose': '연패 조합', 'pong': '퐁당 조합'}.get(ox.get('daily_mode'), '정상 조합')
     now_s = f"{n}{'연승' if t == 'O' else '연패'}" if n else '-'
     state = '🔴 안 맞음' if (t == 'X' and n >= 3) or (len(last10) >= 6 and w10 <= 3) else ('🟢 잘 맞음' if len(last10) >= 6 and w10 >= 6 else '🟡 보통')
     lines = [f"리시버 상태: {state}",
@@ -213,6 +235,15 @@ def check(ox, desk):
                 msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
             elif keys and alive <= 2 and ok('swap'):
                 msgs.append(f"🔁 교체 고려: 종합에 쓰는 조합 {alive}개뿐 (사망·2연패 {len(excluded)}개)")
+        # [사용자 규칙] 쉬는 구간(정상·리시버 둘 다 길게 지는 구간): 들어갈 때 한 번, 벗어날 때 한 번 (리시버 ON 이어도 보냄)
+        chop, cn, cr = chop_state(ox)
+        if chop and not _st.get('chop'):
+            _st['chop'] = True
+            rmsgs.append(f'🛑 쉬는 구간: 최근 {CHOP_N}번 동안 정상 최장 {cn}연패 · 리시버 최장 {cr}연패.\n'
+                         '정상으로 걸어도, 리시버로 걸어도 길게 지는 구간이에요. 쉬어 가세요')
+        elif not chop and _st.get('chop'):
+            _st['chop'] = False
+            rmsgs.append(f'✅ 쉬는 구간 벗어남: 최근 {CHOP_N}번 정상 최장 {cn}연패 · 리시버 최장 {cr}연패')
         # 자동 리시버 전환 알림 (쿨다운 없이 그대로)
         try:
             from services.prediction import receiver as _rcv

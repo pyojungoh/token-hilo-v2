@@ -88,8 +88,30 @@ def _bet_stats(bets):
     return len(bets), l4, mx
 
 
-def _search(cols, acts):
-    """cols: 소스별 [1/-1/0] 리스트, acts: [1/-1]. 상위 조합 목록 반환."""
+# [사용자 규칙] 퐁당 분석기 (REPICK_KIND='pong'): 연패 분석기처럼 '뒤집어서' 고르되,
+#   직전 3장이 번갈아 나온(퐁당) 판에서의 성적만 보고 고른다. 종합 픽도 퐁당일 때만 낸다 (아니면 쉼).
+PONG_K = 3            # 직전 몇 장이 번갈아 나오면 퐁당으로 보나
+PONG_MIN_BETS = 60    # 퐁당 판(1000판 중 약 1/4)에서 이만큼 이상 건 조합만
+PONG_MIN_RECENT = 4   # 최근 100판 중 퐁당 판에서 이만큼 이상 건 조합만
+
+
+def is_pong(acts, i, k=PONG_K):
+    """i 번째 판 직전 k장이 서로 번갈아 나왔는가 (i 는 아직 결과 안 난 다음 판이어도 됨)."""
+    if i < k:
+        return False
+    seq = acts[i - k:i]
+    return all(seq[j] and seq[j] != seq[j + 1] for j in range(k - 1))
+
+
+def pong_mask(acts, k=PONG_K):
+    return [is_pong(acts, i, k) for i in range(len(acts))]
+
+
+def _search(cols, acts, mask=None, min_bets=None, min_recent=None):
+    """cols: 소스별 [1/-1/0] 리스트, acts: [1/-1]. 상위 조합 목록 반환.
+    mask 가 있으면 mask[i] 가 참인 판만 성적에 넣는다 (퐁당 분석기)."""
+    min_bets = MIN_BETS if min_bets is None else min_bets
+    min_recent = FLOW_MIN_RECENT if min_recent is None else min_recent
     k = len(cols)
     scored = []
     for r in (2, 3):
@@ -101,6 +123,8 @@ def _search(cols, acts):
             if r == 2:
                 a, b = cs
                 for i, (x, y, t) in enumerate(zip(a, b, acts)):
+                    if mask is not None and not mask[i]:
+                        continue
                     if x and x == y:
                         bets.append(x == t)
                         if i >= cut:
@@ -108,16 +132,18 @@ def _search(cols, acts):
             else:
                 a, b, c = cs
                 for i, (x, y, z, t) in enumerate(zip(a, b, c, acts)):
+                    if mask is not None and not mask[i]:
+                        continue
                     if x and x == y == z:
                         bets.append(x == t)
                         if i >= cut:
                             recent.append(x == t)
             n, l4, mx = _bet_stats(bets)
-            if n < MIN_BETS or mx > MAX_LOSE_OK:
+            if n < min_bets or mx > MAX_LOSE_OK:
                 continue
             if MODE == 'flow':
                 rn, _rl4, rmx = _bet_stats(recent)
-                if rn < FLOW_MIN_RECENT:
+                if rn < min_recent:
                     continue
                 rrate = round(sum(recent) / rn, 2)
                 key = (rmx, -rrate, mx, l4 * 100.0 / n, -n)
@@ -316,16 +342,24 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
             _save_pick()
         return cached
     rows = src_rows[-WINDOW:]
-    mode = 'lose' if REPICK_KIND == 'lose' else 'normal'
-    # 연패 모드: 실제 결과를 뒤집어서 고른다 (뒤집어 잘 맞는 조합 = 원래 픽은 연패가 많은 조합)
-    ac = [-t for t in acts[-WINDOW:]] if mode == 'lose' else acts[-WINDOW:]
+    mode = REPICK_KIND if REPICK_KIND in ('lose', 'pong') else 'normal'
+    # 연패·퐁당 모드: 실제 결과를 뒤집어서 고른다 (뒤집어 잘 맞는 조합 = 원래 픽은 연패가 많은 조합)
+    ac = [-t for t in acts[-WINDOW:]] if mode in ('lose', 'pong') else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
-    pool = _search(cols, ac)
+    mask = pong_mask(acts[-WINDOW:]) if mode == 'pong' else None
+    if mask is not None:
+        pool = _search(cols, ac, mask=mask, min_bets=PONG_MIN_BETS, min_recent=PONG_MIN_RECENT)
+        # 퐁당 판만 남긴 색 열로 바꿔 둔다 (아래 최근 성적 계산용)
+        pool = [p[:-1] + (tuple(v if m else 0 for v, m in zip(p[-1], mask)),) for p in pool]
+    else:
+        pool = _search(cols, ac)
     top6 = pool[:TOP_N]
     mix_before = _mix_stats([p[-1] for p in top6], ac) if top6 else None
     rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac) if top6 else (DEFAULT_RULE, None)
     swapped = False
-    if top6 and _mix_with([p[-1][-RECENT:] for p in top6], ac[-RECENT:], rule)[0] > MIX_MAX_OK:
+    if mode == 'pong':
+        rule = DEFAULT_RULE   # 퐁당 분석기는 리시버로 쓰므로 종합 규칙 연구·자리 바꾸기 안 함
+    elif top6 and _mix_with([p[-1][-RECENT:] for p in top6], ac[-RECENT:], rule)[0] > MIX_MAX_OK:
         # 규칙(2:1 쉼 고정)만으로 안 되면 조합을 바꿔 끼운다
         top6, _st = _choose_set(pool, ac)
         rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac)
@@ -376,7 +410,7 @@ def two_two(acts, i, k=2):
 def _replace_slots(picked, slots, src_keys, src_rows, acts, since):
     """정한 자리만 지금 최근 1000판 후보 중 아직 안 쓰는(결과도 겹치지 않는) 다음 조합으로 바꾼다."""
     rows = src_rows[-WINDOW:]
-    lose = bool(picked) and picked[0].get('mode') == 'lose'
+    lose = bool(picked) and picked[0].get('mode') in ('lose', 'pong')
     ac = [-t for t in acts[-WINDOW:]] if lose else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
     pool = _search(cols, ac)
