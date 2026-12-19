@@ -200,16 +200,21 @@ def rule_text(rule):
 COLD_STREAK = 2   # 고정 규칙: 자기 픽 기준 2연패 중인 조합은 종합에서 뺀다 (이기면 다시 넣음) — 3→2로 바꿈
 
 
-def streak_masks(colsets, acts, n=COLD_STREAK):
-    """회차마다 '그 직전까지 자기 픽으로 n연패 이상'인 조합 번호 집합, 그리고 다음 회차용 집합."""
+def streak_masks(colsets, acts, n=COLD_STREAK, reset_at=None):
+    """회차마다 '그 직전까지 자기 픽으로 n연패 이상'인 조합 번호 집합, 그리고 다음 회차용 집합.
+    reset_at: 이 번호의 회차부터 연패를 0에서 다시 센다 (len(acts)면 다음 회차용만 0)."""
     lose = [0] * len(colsets)
     out = []
     for i, t in enumerate(acts):
+        if reset_at is not None and i == reset_at:
+            lose = [0] * len(colsets)
         out.append({j for j, l in enumerate(lose) if l >= n})
         for j, cs in enumerate(colsets):
             v = cs[i]
             if v:
                 lose[j] = 0 if v == t else lose[j] + 1
+    if reset_at is not None and reset_at >= len(acts):
+        lose = [0] * len(colsets)
     return out, {j for j, l in enumerate(lose) if l >= n}
 
 

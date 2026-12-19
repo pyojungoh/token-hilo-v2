@@ -8,7 +8,11 @@
   ② 변경 조건 : 리시버 켜짐 + 조합 45% 초과 + 분석기·조합 둘 다 올라가는 중(5판 전보다 높음)
   ③ 자동 OFF : 변경 조건에서 조합 50% 초과 + 둘 다 올라가는 중 → 리시버 끄고 종합 픽 OFF
                (조합만 오르고 분석기는 안 오르면 조건 아님. 변경 조건에서 조합이 45% 이하로 내려가면 ②로 돌아감)
-  픽 OFF 는 사용자가 '교체완료' 버튼을 눌러야 풀린다 (release)."""
+  픽 OFF 는 사용자가 '교체완료' 버튼을 눌러야 풀린다 (release).
+
+[사용자 규칙] 리시버를 쓰다가 끄면(수동 OFF·자동 OFF·교체완료) 그 다음 회차(reset_gid)부터
+  오늘 조합의 사망·연패를 0에서 다시 센다 → 끈 직후 첫 픽에 5개 조합 전부 다시 쓴다.
+  (2연패 제외·사망 규칙 자체는 그대로 계속 적용)"""
 import json
 import os
 import threading
@@ -19,7 +23,8 @@ from config import DATA_DIR
 FILE = os.path.join(DATA_DIR, 'receiver.json')
 _lock = threading.Lock()
 _st = {'on': False, 'at': 0.0, 'gid': None,
-       'auto': False, 'stage': 'idle', 'pickoff': False, 'cool_gid': 0, 'eval_gid': 0, 'hist': []}
+       'auto': False, 'stage': 'idle', 'pickoff': False, 'cool_gid': 0, 'eval_gid': 0, 'hist': [],
+       'reset_gid': 0}
 _events = []   # 텔레그램으로 보낼 자동 전환 알림
 
 ON_MAX = 0.45      # 자동 ON: 분석기·조합 둘 다 이 이하
@@ -62,6 +67,8 @@ def get():
 
 def set_on(on, gid=None):
     with _lock:
+        if not on and _st['on']:
+            _st['reset_gid'] = gid or ((_st.get('eval_gid') or 0) + 1)
         _st.update(on=bool(on), at=time.time(), gid=gid, stage='on' if on else 'idle')
         _save()
         return {k: v for k, v in _st.items() if k != 'hist'}
@@ -79,7 +86,8 @@ def set_auto(on):
 def release(gid=None):
     """교체완료: 픽 OFF 를 풀고 정상 종합으로. 자동 리시버는 다시 대기."""
     with _lock:
-        _st.update(pickoff=False, stage='idle', cool_gid=gid or _st.get('eval_gid') or 0, at=time.time())
+        _st.update(pickoff=False, stage='idle', cool_gid=gid or _st.get('eval_gid') or 0, at=time.time(),
+                   reset_gid=(gid or _st.get('eval_gid') or 0) + 1)
         _save()
         return {k: v for k, v in _st.items() if k != 'hist'}
 
@@ -127,7 +135,8 @@ def auto_step(gid, mood, dead_n):
                     _st['stage'] = 'change'
                     ev = ('change', f'🟡 변경 조건: 조합 {_p(cw)} 45% 넘음 · 분석기 {_p(aw)} 같이 오르는 중 (50% 넘으면 리시버 끄고 픽 OFF)')
                 elif stage == 'change' and cw > OFF_OVER and both_up:
-                    _st.update(on=False, pickoff=True, stage='pickoff', at=time.time(), gid=gid + 1, cool_gid=gid)
+                    _st.update(on=False, pickoff=True, stage='pickoff', at=time.time(), gid=gid + 1, cool_gid=gid,
+                               reset_gid=gid + 1)
                     ev = ('pickoff', f'⛔ 자동 리시버 OFF + 픽 OFF: 조합 {_p(cw)} · 분석기 {_p(aw)}. 분석기 교체 후 교체완료 버튼을 누르세요')
                 elif stage == 'change' and cw <= CHANGE_OVER:
                     _st['stage'] = 'on'

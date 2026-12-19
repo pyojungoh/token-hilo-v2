@@ -418,7 +418,13 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             daily_series[k] = [('O' if c == a else 'X') if c else '' for c, a in zip(cols, acts)]
     mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
     drop_j = {j for j, pk in enumerate(picked) if set(pk['sources']) & REGIME_DROP}
-    smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts)
+    # [사용자 규칙] 리시버를 끈 다음 회차(reset_gid)부터 사망·연패를 0에서 다시 셈 (규칙은 그대로 적용)
+    _reset_g = int((receiver.get() or {}).get('reset_gid') or 0)
+    _gl2 = [r.get('gameID') or 0 for r in colored]
+    _reset_i = None
+    if _reset_g and len(_gl2) == len(acts) and _gl2 and _reset_g <= _gl2[-1] + 1:
+        _reset_i = next((i for i, g in enumerate(_gl2) if g >= _reset_g), len(acts))
+    smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts, reset_at=_reset_i)
     # 고정 규칙: 고른 뒤(since 회차부터) 자기 최고 연패(고를 때 1000판 최대 연패)를 넘으면 그 조합은 그 뒤로 안 씀
     since_g = (picked[0].get('since_gid') if picked else None) or 0
     gid_list = [r.get('gameID') or 0 for r in colored]
@@ -428,7 +434,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     bad = 'O' if lose_mode else 'X'
     for j, (k, pk) in enumerate(zip(daily_keys, picked)):
         lose = 0
-        start_g = max(since_g, pk.get('own_since') or 0)   # 혼자 바꿔 넣은 조합은 넣은 때부터
+        start_g = max(since_g, pk.get('own_since') or 0, _reset_g if _reset_i is not None else 0)   # 혼자 바꿔 넣은 조합은 넣은 때부터 · 리시버 끈 뒤면 그때부터
         for i, cell in enumerate(daily_series[k]):
             if gid_list[i] < start_g or not cell:
                 continue
