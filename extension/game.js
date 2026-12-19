@@ -67,7 +67,7 @@ function logBet(row) {
     }).catch(() => {});
 }
 
-function callPage(kind, amount, color) {
+function callPage(kind, amount, color, gameID) {
     return new Promise((resolve) => {
         let done = false;
         const finish = (result) => {
@@ -76,11 +76,26 @@ function callPage(kind, amount, color) {
             resolve(result || { ok: false, reason: '응답 없음' });
         };
         const timer = setTimeout(() => finish({ ok: false, reason: '응답 없음' }), kind === 'moneyFresh' ? 8000 : 4000);
-        chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color }, (result) => {
+        chrome.runtime.sendMessage({ type: 'bet-act', kind, amount, color, gameID: gameID || 0 }, (result) => {
             clearTimeout(timer);
             finish(result);
         });
     });
+}
+
+function heldProfit(saved, money) {
+    const start = Math.floor(Number(saved && saved.sessionStart));
+    const now = Math.floor(Number(money));
+    if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(now) || now < 0) return null;
+    return now - start;
+}
+
+async function readHeldProfit(saved) {
+    const start = Math.floor(Number(saved && saved.sessionStart));
+    if (!Number.isSafeInteger(start) || start < 0) return null;
+    const snap = await callPage('money', 0, '');
+    if (!snap || !snap.ok) return heldProfit(saved, saved && saved.tableMoney);
+    return heldProfit(saved, snap.balance);
 }
 
 function mutePage() {
@@ -175,6 +190,8 @@ const SAVED_KEYS = {
     stopAfterWin: false,
     martinCustom: false,
     martinPlan: [],
+    sessionStart: null,
+    tableMoney: null,
 };
 
 function rememberedColor(saved, gameID) {
@@ -225,7 +242,8 @@ async function settle(saved) {
     } else if (!win && step === 4) {
         tell('emergency', 'Attention search bot check');
     }
-    if (stopWin > 0 && profit >= stopWin) {
+    const real = await readHeldProfit(saved);
+    if (stopWin > 0 && real !== null && real >= stopWin) {
         running = false;
         betState = '목표를 채워서 멈춤';
         tell('goal', '목표 금액을 채워서 멈췄습니다.');
@@ -271,7 +289,7 @@ async function place(saved) {
     const pick = saved.lastPick || {};
     if (pick.color !== 'RED' && pick.color !== 'BLACK') return;
     if (!pick.gameID) return;
-    if (saved.betLock === pick.gameID || (saved.lastBet && saved.lastBet.gameID === pick.gameID)) return;
+    if (Number(saved.betLock) === Number(pick.gameID) || (saved.lastBet && Number(saved.lastBet.gameID) === Number(pick.gameID))) return;
     if (timerDue(saved)) {
         await holdClock({ betState: '시간이 되어 멈춤', bettingNow: false });
         await callPage('clear', 0, '');
@@ -294,9 +312,10 @@ async function place(saved) {
         await callPage('clear', 0, '');
         return;
     }
-    const fresh = await storageGet({ running: false });
+    const fresh = await storageGet({ running: false, betLock: 0, lastBet: null });
     if (!fresh.running) return;
-    const armed = await callPage('arm', amount, pick.color);
+    if (Number(fresh.betLock) === Number(pick.gameID) || (fresh.lastBet && Number(fresh.lastBet.gameID) === Number(pick.gameID))) return;
+    const armed = await callPage('arm', amount, pick.color, pick.gameID);
     if (!armed.ok) {
         const wait = ['시간 아님', '잠김', '처리중', '응답 없음', '실행 실패', '프레임 없음'];
         if (wait.includes(armed.reason)) return;
@@ -310,7 +329,7 @@ async function place(saved) {
         return;
     }
     await storageSet({ betLock: pick.gameID });
-    const committed = await callPage('commit', amount, pick.color);
+    const committed = await callPage('commit', amount, pick.color, pick.gameID);
     if (!committed.clicked) {
         await callPage('clear', 0, '');
         await storageSet({ betLock: 0 });
@@ -444,6 +463,16 @@ async function tick() {
         }
         stopCleared = false;
         const settled = await settle(saved);
+        if (settled.running) {
+            const stopWin = Math.floor(Number(settled.stopWin) || 0);
+            const real = stopWin > 0 ? await readHeldProfit(settled) : null;
+            if (stopWin > 0 && real !== null && real >= stopWin) {
+                await holdClock({ betState: '목표를 채워서 멈춤', bettingNow: false });
+                tell('goal', '목표 금액을 채워서 멈췄습니다.');
+                await callPage('clear', 0, '');
+                return;
+            }
+        }
         if (settled.running && !settled.waitResult && !timerDue(settled)) await place(settled);
         else if (timerDue(settled)) await stopForTime();
     } finally {

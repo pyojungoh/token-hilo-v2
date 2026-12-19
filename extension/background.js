@@ -550,7 +550,7 @@ async function showMenu(tab) {
     try { await openMenuWindow(tab); } catch (e) { /* 창을 못 열면 다음 로드에 다시 시도한다 */ }
 }
 
-async function betAct(kind, amount, color) {
+async function betAct(kind, amount, color, gameID) {
     function colorFromCode(code) {
         const text = String(code || '').trim().toUpperCase();
         if (!text) return '';
@@ -589,15 +589,26 @@ async function betAct(kind, amount, color) {
         return String(value == null ? '' : value).replace(/\D/g, '');
     }
     function remain() {
-        let left = 0;
-        if (game && typeof game.betting_e === 'number' && game.betting_e > 0) {
-            left = game.betting_e - Date.now();
-        }
-        if (left > 0) return left;
-        const clock = document.querySelector('#roulette_status') || document.querySelector('#status');
-        const text = (clock && clock.textContent) || '';
-        const match = text.match(/([\d.]+)\s*초/);
-        return match ? Math.round(parseFloat(match[1]) * 1000) : 0;
+        if (!game || typeof game.betting_e !== 'number' || !(game.betting_e > 0)) return 0;
+        return game.betting_e - Date.now();
+    }
+    function pageRound() {
+        const node = document.querySelector('.roulette_game_id');
+        const text = (node && node.textContent) || '';
+        const match = text.match(/(\d{6,})/);
+        return match ? Math.floor(Number(match[1])) : 0;
+    }
+    function alreadyOnTable() {
+        const cash = game && game.betting_cash;
+        if (!cash) return false;
+        return Number(cash.red) > 0 || Number(cash.black) > 0;
+    }
+    function roundReady() {
+        const want = Math.floor(Number(gameID) || 0);
+        const seen = pageRound();
+        if (!want) return false;
+        if (seen && seen !== want) return false;
+        return true;
     }
     function colorButton() {
         const word = color === 'RED' ? 'RED' : 'BLACK';
@@ -658,7 +669,8 @@ async function betAct(kind, amount, color) {
     }
     const wanted = Number(text);
     if (kind === 'arm') {
-        if (!(remain() > 1500)) return { ok: false, reason: '시간 아님', ...snap() };
+        if (!roundReady() || !(remain() > 1500)) return { ok: false, reason: '시간 아님', ...snap() };
+        if (alreadyOnTable()) return { ok: true, already: true, ...snap() };
         reset.click();
         if (game.betting_unit !== 0) return { ok: false, reason: '정정 실패', ...snap() };
         game.betting_unit = wanted;
@@ -673,12 +685,21 @@ async function betAct(kind, amount, color) {
         return { ok: true, ...state };
     }
     if (kind === 'commit') {
+        if (alreadyOnTable() && roundReady() && remain() > 800) {
+            const rateEl = document.querySelector(color === 'RED' ? '#rate_red' : '#rate_black');
+            reset.click();
+            return { ok: true, clicked: true, reason: '', rate: rateEl ? String(rateEl.value || '').trim() : '', ...snap() };
+        }
+        if (alreadyOnTable()) {
+            reset.click();
+            return { ok: false, reason: '시간 아님', clicked: false, ...snap() };
+        }
         const before = snap();
         if (before.unit !== wanted || before.shown !== text) {
             reset.click();
             return { ok: false, reason: '금액 불일치', clicked: false, ...snap() };
         }
-        if (!(remain() > 800)) {
+        if (!roundReady() || !(remain() > 800)) {
             reset.click();
             return { ok: false, reason: '시간 아님', clicked: false, ...snap() };
         }
@@ -686,6 +707,9 @@ async function betAct(kind, amount, color) {
         if (!button) {
             reset.click();
             return { ok: false, reason: '버튼 없음', clicked: false, ...snap() };
+        }
+        if (game.betting_pending && remain() > 800 && !alreadyOnTable()) {
+            game.betting_pending = false;
         }
         if (button.classList.contains('result_lose') && remain() > 800 && !game.betting_pending) {
             button.classList.remove('result_lose');
@@ -773,11 +797,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             return;
         }
         const target = { tabId: sender.tab.id, frameIds: [sender.frameId] };
-        const run = (kind, betAmount, betColor) => chrome.scripting.executeScript({
+        const run = (kind, betAmount, betColor, betGameID) => chrome.scripting.executeScript({
             target,
             world: 'MAIN',
             func: betAct,
-            args: [kind, betAmount, betColor],
+            args: [kind, betAmount, betColor, betGameID || 0],
         }).then((results) => (results && results[0] && results[0].result) || { ok: false, reason: '응답 없음' });
         if (msg.kind === 'commit') {
             chrome.storage.local.get({ running: false }, (saved) => {
@@ -785,11 +809,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                     run('clear', 0, '').then(() => sendResponse({ ok: false, reason: '정지' }));
                     return;
                 }
-                run('commit', msg.amount, msg.color).then(sendResponse).catch(() => sendResponse({ ok: false, reason: '실행 실패' }));
+                run('commit', msg.amount, msg.color, msg.gameID).then(sendResponse).catch(() => sendResponse({ ok: false, reason: '실행 실패' }));
             });
             return true;
         }
-        run(msg.kind, msg.amount, msg.color).then(sendResponse).catch(() => sendResponse({ ok: false, reason: '실행 실패' }));
+        run(msg.kind, msg.amount, msg.color, msg.gameID).then(sendResponse).catch(() => sendResponse({ ok: false, reason: '실행 실패' }));
         return true;
     }
     if (msg.type === 'session-begin') {
