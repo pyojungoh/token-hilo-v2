@@ -1,5 +1,6 @@
 import { askReset, renderDeskBook } from './desk-book.js';
 import { loadFullLog } from './desk-log.js';
+import { subscribe } from './store.js';
 
 const PICKS = [
     ['daily_mix', '오늘 5조합 종합'],
@@ -173,7 +174,9 @@ function paintNowCard(state) {
     const card = document.getElementById('desk-now-card');
     if (!card) return;
     const nb = state && state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
-    if (nb) {
+    // 결과 표시가 떠 있는 동안: 같은 회차 배팅(아직 컴퓨터가 정리 전)이면 결과를 먼저 보여 준다
+    const flashing = flash && Date.now() < flash.until;
+    if (nb && !(flashing && (!state.gameID || Number(state.gameID) === Number(flash.gid)))) {
         const red = /빨/.test(nb); const black = /검/.test(nb);
         const amt = (nb.match(/([\d,]+)\s*원/) || [])[1];
         const gid = state.gameID || null;
@@ -185,7 +188,7 @@ function paintNowCard(state) {
             + `<span class="dnc-amt"><small>STAKE</small><b>${amt ? `${amt}원` : nb}</b></span>`;
         return;
     }
-    if (flash && Date.now() < flash.until) {
+    if (flashing) {
         const g = flash.gid ? String(flash.gid).slice(-3) : '-';
         card.className = `desk-now-card flash ${flash.win ? 'win' : 'fail'}`;
         card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
@@ -198,6 +201,28 @@ function paintNowCard(state) {
 }
 
 // 배팅 기록에 결과가 들어오면: 방금 걸었던 회차의 맞음/틀림을 잠깐 표시
+// 빠른 결과: 페이지가 받은 카드 결과(실시간)로 바로 WIN/FAIL — 배팅 기록을 기다리지 않음
+function flashFromCards(results) {
+    if (!lastBet || !lastBet.gid || flashed.has(lastBet.gid) || document.hidden) return;
+    if (Date.now() - lastBet.seenAt > FLASH_FRESH_MS) return;
+    const card = (results || []).find((c) => Number(c.gameID) === Number(lastBet.gid));
+    if (!card || !(card.joker || card.color === 'RED' || card.color === 'BLACK')) return;
+    const color = lastBet.red ? 'RED' : lastBet.black ? 'BLACK' : null;
+    if (!color) return;
+    flashed.add(lastBet.gid);
+    flash = { win: !card.joker && card.color === color, joker: !!card.joker, gid: lastBet.gid, amt: lastBet.amt, until: Date.now() + FLASH_MS };
+    lastBet = null;
+    paintNowCard(desk);
+    setTimeout(() => paintNowCard(desk), FLASH_MS + 50);
+}
+let lastCardsRef = null;
+subscribe((st) => {
+    if (st.results && st.results !== lastCardsRef) {
+        lastCardsRef = st.results;
+        flashFromCards(st.results);
+    }
+});
+
 function checkBetResult() {
     if (!lastBet || !lastBet.gid) return;
     if (document.hidden || flashed.has(lastBet.gid) || Date.now() - lastBet.seenAt > FLASH_FRESH_MS) {
