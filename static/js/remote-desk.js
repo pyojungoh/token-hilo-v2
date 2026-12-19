@@ -126,6 +126,12 @@ function copySessions(list) {
             hit50: Math.max(0, Math.floor(Number(row.hit50) || 0)),
             hit100: Math.max(0, Math.floor(Number(row.hit100) || 0)),
             open: !!row.open,
+            // 언제 했는지(시작·끝 시각)와 판 기록은 그대로 둔다
+            ...['startedAt', 'endedAt', 'bets', 'wins', 'losses', 'maxLose'].reduce((o, k) => {
+                const v = Math.floor(Number(row[k]));
+                if (Number.isFinite(v) && v > 0) o[k] = v;
+                return o;
+            }, {}),
         };
     }).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date));
 }

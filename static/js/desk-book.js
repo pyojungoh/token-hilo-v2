@@ -60,6 +60,14 @@ function kstDay(ms) {
     return d.toISOString().slice(0, 10);
 }
 
+// 그 판을 한 시각: '19:10~20:26' (끝 시각이 없으면 시작+걸린 시간으로)
+function spanOf(row) {
+    const st = Number(row && row.startedAt) || 0;
+    if (!st) return '';
+    const en = Number(row.endedAt) || (row.open ? 0 : st + (Number(row.elapsed) || 0));
+    return en ? `${clock(st)}~${clock(en)}` : `${clock(st)}~`;
+}
+
 function clock(ms) {
     if (!ms) return '';
     const d = new Date(Number(ms) + 9 * 3600 * 1000);
@@ -159,6 +167,15 @@ function groupDays(rows) {
             start: first && first.start !== null && first.start !== undefined ? first.start : null,
             end: lastRow ? rowEnd(lastRow) : null,
             open: items.some((it) => it.row.open),
+            // 그날 한 시간대: 첫 판 시작 ~ 마지막 판 끝 (시각이 남은 판만)
+            hours: (() => {
+                const ts = items.map((it) => it.row).filter((r) => Number(r.startedAt));
+                if (!ts.length) return '';
+                const st = Math.min(...ts.map((r) => Number(r.startedAt)));
+                const ends = ts.map((r) => Number(r.endedAt) || (r.open ? 0 : Number(r.startedAt) + (Number(r.elapsed) || 0)));
+                const en = ends.some((e) => !e) ? 0 : Math.max(...ends);
+                return en ? `${clock(st)}~${clock(en)}` : `${clock(st)}~진행 중`;
+            })(),
         };
     }).sort((a, b) => (a.date < b.date ? 1 : -1));
 }
@@ -225,7 +242,7 @@ function dayCard(d, rows, send, isToday) {
     const sum = document.createElement('summary');
     sum.innerHTML = `<div class="bk-day-top"><span class="bk-date">${dayText(d.date)}${d.open ? ' <i class="bk-live">진행 중</i>' : ''}</span>`
         + `<b class="bk-profit ${cls(d.profit)}">${signWon(d.profit)}</b></div>`
-        + `<div class="bk-day-sub"><span>${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}</span>`
+        + `<div class="bk-day-sub"><span>${d.hours ? `${d.hours} · ` : ''}${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}</span>`
         + `<span>${d.start === null ? '-' : won(d.start)} → ${d.end === null ? '-' : won(d.end)}</span></div>`;
     card.appendChild(sum);
     const list = document.createElement('div');
@@ -243,7 +260,7 @@ function sessionRow(row, index, no, rows, send) {
     const profit = Math.floor(Number(row.profit) || 0);
     const bets = Number(row.bets) ? `${row.bets}번 ${row.wins || 0}승${row.losses || 0}패${row.maxLose ? ` · 최장 ${row.maxLose}연패` : ''}` : '';
     el.innerHTML = `<div class="bk-row-main"><span class="bk-no">#${no}</span>`
-        + `<span class="bk-time">${[clock(row.startedAt), row.open ? '진행 중' : spanText(row.elapsed)].filter(Boolean).join(' · ')}</span>`
+        + `<span class="bk-time">${[spanOf(row), row.open ? '진행 중' : spanText(row.elapsed)].filter(Boolean).join(' · ')}</span>`
         + `<b class="${cls(profit)}">${row.open ? '-' : signWon(profit)}</b>`
         + '<button type="button" class="bk-more" aria-label="고치기·지우기">⋯</button></div>'
         + `<div class="bk-row-sub"><span>${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)} → ${won(rowEnd(row))}</span>`
