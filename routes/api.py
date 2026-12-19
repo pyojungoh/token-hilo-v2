@@ -59,6 +59,20 @@ def receiver_auto():
     return _no_store(prediction_service.set_receiver_auto(bool(data.get('on'))))
 
 
+@bp.get('/api/daily-live')
+def daily_live_dump():
+    """분석용(읽기 전용): 최근 n회차에 화면에 실제로 떴던(얼린) 조합 픽."""
+    from services.prediction import daily_live
+    try:
+        n = max(1, min(3000, int(request.args.get('n', 1000))))
+    except ValueError:
+        n = 1000
+    with daily_live._lock:
+        gs = sorted(daily_live._live)[-n:]
+        rows = {str(g): daily_live._live[g] for g in gs}
+    return _no_store({'rows': rows})
+
+
 @bp.post('/api/receiver/release')
 def receiver_release():
     return _no_store(prediction_service.release_pickoff())
