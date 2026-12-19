@@ -59,7 +59,7 @@ def receiver_auto():
     return _no_store(prediction_service.set_receiver_auto(bool(data.get('on'))))
 
 
-@bp.get('/api/daily-live')
+@bp.get('/api/daily-live-picks')
 def daily_live_dump():
     """분석용(읽기 전용): 최근 n회차에 화면에 실제로 떴던(얼린) 조합 픽."""
     from services.prediction import daily_live
