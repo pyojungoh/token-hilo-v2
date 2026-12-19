@@ -1,3 +1,4 @@
+import { moneyInput } from '../money-input.js';
 // 입금·출금 표. 서버에 저장하고 합만 보여 준다.
 let ledger = { rows: [], deposit: 0, withdraw: 0, net: 0 };
 
@@ -92,6 +93,7 @@ export function setupCashLedger() {
     const root = document.getElementById('cash-ledger');
     if (!root || root.dataset.ready) return;
     root.dataset.ready = '1';
+    moneyInput(document.getElementById('cl-amount'));
     root.addEventListener('click', (ev) => {
         const t = ev.target;
         if (t.matches?.('#cl-add') || t.closest?.('#cl-add')) {

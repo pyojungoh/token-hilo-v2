@@ -397,3 +397,19 @@ body.m-page .m-subtabs { display: grid; grid-template-columns: repeat(2, minmax(
 body.m-page .m-subtabs button { height: 34px; border-radius: 4px; border: 1px solid #2a2e48; background: transparent; color: #c3c8e6; font-size: 13px; font-weight: 700; cursor: pointer; }
 body.m-page .m-subtabs button.on { border-color: var(--neon-m); background: rgba(255, 43, 214, 0.14); color: #ffc2f2; font-weight: 900; box-shadow: 0 0 10px rgba(255, 43, 214, 0.35); }
 body.m-page .rp-mode { white-space: nowrap; display: inline-block; }
+
+/* 금액 칸 옆 빠른 입력 버튼 (+5천 / +1만 / +10만 / 지움) */
+body.m-page .money-btns { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+body.m-page .money-btns button {
+    flex: 1 1 0; min-width: 0; padding: 5px 0; font-size: 11px; font-weight: 700; line-height: 1.2;
+    border-radius: 6px; border: 1px solid rgba(0, 240, 255, .35); background: rgba(0, 240, 255, .07); color: #8ff7ff;
+}
+body.m-page .money-btns button:active { background: rgba(0, 240, 255, .25); }
+body.m-page .money-btns button.clr { flex: 0 0 auto; padding: 5px 9px; border-color: rgba(255, 255, 255, .18); background: transparent; color: #9a9ab0; }
+body.m-page #desk-martin-plan .money-btns button { padding: 3px 0; font-size: 10px; }
+body.m-page .money-btns button { white-space: nowrap; letter-spacing: -.2px; }
+body.m-page #desk-martin-plan .money-btns { grid-column: 2 / -1; margin-top: 0; flex-wrap: nowrap; }
+body.m-page #desk-martin-plan .money-btns button.clr { padding: 3px 7px; }
+body.m-page .dk-stop .money-btns { gap: 3px; flex-wrap: nowrap; }
+body.m-page .dk-stop .money-btns button { font-size: 10px; padding: 5px 0; }
+body.m-page .dk-stop .money-btns button.clr { padding: 5px 5px; }

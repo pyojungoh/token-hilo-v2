@@ -1,3 +1,4 @@
+import { moneyInput } from './money-input.js';
 /* 손익: 날짜별로 묶어서 본다. 위에 오늘·이번 달·전체 요약, 아래에 날짜 카드(누르면 그날 판 목록).
    한 판 = 시작 → 초기화. 하루 = 판을 시작한 날(한국 시간, 자정 기준). 입금·출금은 손익에 섞지 않고 따로 보여 준다. */
 
@@ -295,6 +296,8 @@ function editCard(row, index, rows, send) {
     startLabel.append('시작할 때 보유', start);
     const endLabel = document.createElement('label');
     endLabel.append('초기화할 때 보유', end);
+    moneyInput(start);
+    moneyInput(end);
     const act = document.createElement('p');
     act.className = 'book-actions';
     const save = document.createElement('button');

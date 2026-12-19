@@ -1,3 +1,4 @@
+import { moneyInput } from './money-input.js';
 import { askReset, renderDeskBook } from './desk-book.js';
 import { loadFullLog } from './desk-log.js';
 import { subscribe } from './store.js';
@@ -191,7 +192,7 @@ function paintNowCard(state) {
         card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
         card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
             + `<span class="dnc-mid"><small>NOW BET</small><span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span></span>`
-            + `<span class="dnc-amt"><small>STAKE</small><b>${amt ? `${amt}원` : nb}</b></span>`;
+            + `<span class="dnc-amt"><small>STAKE</small><b>${amt ? won(String(amt).replace(/,/g, '')) : nb}</b></span>`;
         return;
     }
     if (flashing) {
@@ -199,7 +200,7 @@ function paintNowCard(state) {
         card.className = `desk-now-card flash ${flash.win ? 'win' : 'fail'}`;
         card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
             + `<span class="dnc-result">${flash.win ? 'WIN' : 'FAIL'}${flash.joker ? '<small>조커</small>' : ''}</span>`
-            + `<span class="dnc-amt"><small>STAKE</small><b>${flash.amt ? `${flash.amt}원` : '-'}</b></span>`;
+            + `<span class="dnc-amt"><small>STAKE</small><b>${flash.amt ? won(String(flash.amt).replace(/,/g, '')) : '-'}</b></span>`;
         return;
     }
     card.className = 'desk-now-card none';
@@ -530,6 +531,7 @@ function paintMartin(state) {
             input.step = '1000';
             input.addEventListener('change', () => send({}));
             label.appendChild(input);
+            moneyInput(input);
             box.appendChild(label);
         }
     }
@@ -723,6 +725,7 @@ export function initDesk(ioSocket) {
             send({});
         });
     });
+    ['desk-start', 'desk-amount', 'desk-win', 'desk-lose'].forEach((id) => moneyInput(document.getElementById(id)));
     ['desk-pick', 'desk-start', 'desk-amount', 'desk-win', 'desk-lose', 'desk-streak', 'desk-min'].forEach((id) => {
         document.getElementById(id).addEventListener('change', () => send({}));
     });

@@ -1,3 +1,4 @@
+import { commaWon } from './money-input.js';
 /* 기록 칸: 전체 줄을 스크롤로 보고, 필요하면 지운다. 고치기는 손익에만 있다. */
 
 function paintLog(box, rows, reload) {
@@ -12,7 +13,7 @@ function paintLog(box, rows, reload) {
         const line = document.createElement('p');
         line.className = row.lose4 ? 'log-line lose4' : 'log-line';
         const text = document.createElement('span');
-        text.textContent = row.line || '';
+        text.textContent = commaWon(row.line || '');
         const del = document.createElement('button');
         del.type = 'button';
         del.textContent = '지우기';
