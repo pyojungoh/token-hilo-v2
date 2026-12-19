@@ -21,6 +21,8 @@ GRADES = CAL_GRADES
 _OLD_GRADES = ('초강', '약', '높음', '낮음')
 
 
+WARMUP = 10   # 연패 분석기 교체 직후 쉬는 횟수 (5개 다수결 픽이 뜬 판 기준)
+
 def _grade_bucket(r):
     """보정표·등급 카드용. 옛 초강/약/높음/낮음은 중으로 접는다."""
     g = r.get('grade') or (r.get('confidence') or {}).get('grade')
@@ -579,6 +581,22 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     out['daily_since'] = picked[0].get('since_gid') if picked else None
     out['daily_mode'] = (picked[0].get('mode') if picked else None) or 'normal'
     out['daily_retired'] = retired_keys
+    # [사용자 규칙] 연패 분석기로 바꾼 직후 처음 WARMUP번(5개 다수결 픽이 뜬 판)은 종합 픽을 쉼.
+    # (오늘 기록: 바꾼 뒤 1~10번째 리시버 34% → 고른 직후엔 반대로 맞는 경향)
+    warm_left = 0
+    if lose_mode and since_g and len(gid_list) == len(acts):
+        _sn = daily_live.snapshots(gid_list, since_g)
+        seen = 0
+        for g in gid_list:
+            s_ = _sn.get(g) if g >= since_g else None
+            if s_ and _plain_major([enc(s_.get(k)) for k in daily_keys]):
+                seen += 1
+        warm_left = max(0, WARMUP - seen)
+        if warm_left:
+            current['daily_mix'] = None
+            current['daily_mix_recv'] = None
+            current['daily_mix_normal'] = None
+    out['daily_warmup_left'] = warm_left
     # 리시버 상태 + 정상 줄 흐름 (최근 20판: 4연패+ 2번 → 리시버 켜기 고려 / 3연승+ 2번 → 정상 흐름 회복 중)
     nm20 = full['mix_normal'][-20:]
     out['receiver'] = {'on': bool(rv.get('on')), 'at': rv.get('at'), 'gid': rv.get('gid'),

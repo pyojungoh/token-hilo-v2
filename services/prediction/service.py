@@ -167,6 +167,8 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = cur.get('daily_mix_recv')
             else:
                 cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
+            if (ox.get('daily_warmup_left') or 0) > 0:
+                cur['daily_mix'] = None   # 연패 분석기 교체 직후 처음 10번은 쉼
             cur['daily_recv_on'] = bool(rs.get('on'))
             cur['daily_pickoff'] = bool(rs.get('pickoff'))
             ox['receiver'] = dict(ox.get('receiver') or {}, on=bool(rs.get('on')), auto=bool(rs.get('auto')),

@@ -332,10 +332,12 @@ function renderRecv(state) {
     if (!loseMode && tag) tag.remove();
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
+    const warm = Number(state.prediction?.ox_panels?.daily_warmup_left) || 0;
     note.textContent = rv.pickoff ? '분석기 교체 후 교체완료'
+        : warm > 0 ? `교체 직후 쉼 · ${warm}번 남음`
         : rv.stage === 'change' ? '변경 조건'
             : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : '');
-    note.className = `m-recv-note ${rv.pickoff ? 'bad' : rv.on ? 'good' : 'warn'}`;
+    note.className = `m-recv-note ${rv.pickoff ? 'bad' : warm > 0 ? 'warn' : rv.on ? 'good' : 'warn'}`;
 }
 
 // 종합 규칙 설명은 고정바가 아니라 본문(분석·메뉴 버튼 위)에 작게
