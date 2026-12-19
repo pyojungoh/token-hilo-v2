@@ -140,6 +140,9 @@ def _lite(p):
             'server_time': p.get('server_time')}
 
 
+PONG_REST_K = 4   # 리시버 ON: 직전 이 장 수가 번갈아 나오면 쉼
+
+
 def _fix_ox(ox, nxt):
     """화면에 떴던 오늘 조합 픽을 얼려 두고(다음 회차), OX 를 그 픽으로 다시 채점."""
     try:
@@ -172,6 +175,14 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
             if (ox.get('daily_warmup_left') or 0) > 0:
                 cur['daily_mix'] = None   # 연패 분석기 교체 직후 처음 10번은 쉼
+            # [사용자 규칙] 리시버 ON 중 긴 퐁당(직전 4장이 번갈아)이면 쉼
+            #   (긴 퐁당에서 리시버는 주로 '끊기는 쪽'에 걸어 퐁당 길이만큼 연패가 쌓였음)
+            _ac = ox.get('acts') or ''
+            long_pong = len(_ac) >= PONG_REST_K and all(
+                _ac[-j] != _ac[-j - 1] for j in range(1, PONG_REST_K))
+            ox['recv_pong_rest'] = bool(rs.get('on') and long_pong)
+            if ox['recv_pong_rest']:
+                cur['daily_mix'] = None
             # 승률감지: 조합 승률로 픽 멈춤/다시 (지금 마틴은 승 나올 때까지 마저)
             from services.prediction import sentry
             rate = (ox.get('mood') or {}).get('combo_w')
@@ -191,6 +202,8 @@ def _fix_ox(ox, nxt):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
+            elif ox.get('recv_pong_rest'):
+                why = f'리시버 · 긴 퐁당({PONG_REST_K}장 번갈아)이라 쉼'
             elif ox.get('daily_pong_wait'):
                 why = '퐁당 분석기 · 퐁당(3장 번갈아) 아니라 쉼'
             else:
