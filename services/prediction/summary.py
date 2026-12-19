@@ -478,6 +478,12 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         r = _opp.get(m)
         recv_series.append(('O' if r == dec(a) else 'X') if r else '')
     recv_now = _opp.get(dec(_plain_major([enc(current[k]) for k in daily_keys])))
+    # [사용자 규칙] OX판 '정상 종합(규칙 무시)': 사망·2연패·쉼 규칙 상관없이 5개 전부 그냥 다수결 (동점만 빈칸). 상황 보기용
+    plain_series = []
+    for i, a in enumerate(acts):
+        m = dec(_plain_major([daily_cols[k][i] for k in daily_keys]))
+        plain_series.append(('O' if m == dec(a) else 'X') if m else '')
+    plain_now = dec(_plain_major([enc(current[k]) for k in daily_keys]))
     normal_now = current['daily_mix']
     rv = receiver.get()
     current['daily_mix_normal'] = normal_now
@@ -520,6 +526,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     full['daily_mix'] = mix
     full['mix_normal'] = list(mix)          # 정상 종합 (리시버 상관없이)
     full['mix_recv'] = recv_series          # 리시버였다면
+    full['mix_plain'] = plain_series        # 정상 종합 · 규칙 무시 (OX판 상황 보기용)
+    current['mix_plain'] = plain_now
+    labels['mix_plain'] = '정상 종합 (사망·연패·쉼 규칙 무시 · 5개 전부 다수결 · 상황 보기용)'
     current['mix_normal'] = normal_now
     current['mix_recv'] = recv_now
     labels['mix_normal'] = '정상 종합 (리시버 상관없이)'
@@ -529,7 +538,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         full[xk] = [('O' if row[xi] == r['actual'] else 'X') if row[xi] else '' for row, r in zip(x_rows, colored)]
         current[xk] = x_now[xi]
         labels[xk] = X_LABELS[xk]
-    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix', 'mix_normal', 'mix_recv'] + X_KEYS
+    all_keys = keys + ['cold', 'cold_all', 'vote4', 'combo_a', 'combo_b', 'combo_c', 'combo_d', 'merge4', 'merge3', 'merge6'] + daily_keys + ['daily_mix', 'mix_normal', 'mix_recv', 'mix_plain'] + X_KEYS
 
     def runs(cells, mark):
         cur = mx = c3 = c4 = c5 = 0

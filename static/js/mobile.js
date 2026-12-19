@@ -18,7 +18,8 @@ function fitTopbar() {
 const TOP_KEYS = ['daily1', 'daily2', 'daily3', 'daily4', 'daily5'];
 // 아래 박스: 오늘의 조합 + 종합 + 두 그래프 연동 기록용 3개
 // [고정] 분석 탭 OX판: 정상 종합·리시버가 항상 맨 위. 카드 꺾임 관련 줄(x_)은 넣지 않음
-const OX_KEYS = ['mix_normal', 'mix_recv', ...TOP_KEYS, 'daily_mix'];
+// [사용자 규칙] OX판의 정상 종합은 사망·규칙 상관없이 5개 다수결 OX(mix_plain). 고정바는 실배팅(top_normal) 그대로
+const OX_KEYS = ['mix_plain', 'mix_recv', ...TOP_KEYS, 'daily_mix'];
 let lastResultsRef = null;
 let lastPredictionRef;
 
