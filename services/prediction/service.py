@@ -72,6 +72,7 @@ def _lite(p):
     lox['mood'] = ox.get('mood') or {}
     lox['receiver'] = ox.get('receiver') or {}
     lox['daily_mode'] = ox.get('daily_mode') or 'normal'
+    lox['daily_warmup_left'] = ox.get('daily_warmup_left') or 0
     lox['daily_since'] = ox.get('daily_since')   # 분석기 바꾼 회차 (바뀌면 모바일에 팝업)
     try:
         from services.prediction import repick_log
