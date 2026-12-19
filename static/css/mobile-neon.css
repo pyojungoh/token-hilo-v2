@@ -391,3 +391,9 @@ body.m-page .m-pop-box li { display: flex; gap: 8px; font-size: 12px; color: #c3
 body.m-page .m-pop-box li b { font: 900 11px/1.5 Orbitron, sans-serif; color: var(--neon-y); }
 body.m-page .m-pop-ok { margin-top: 12px; width: 100%; height: 44px; border: 0; border-radius: 6px; background: var(--neon-c); color: #05050a; font-size: 15px; font-weight: 900; }
 body.m-page .m-pop-box.lose .m-pop-ok { background: var(--neon-p); color: #0b0b14; }
+
+/* 기록 탭 하위 탭 */
+body.m-page .m-subtabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+body.m-page .m-subtabs button { height: 34px; border-radius: 4px; border: 1px solid #2a2e48; background: transparent; color: #c3c8e6; font-size: 13px; font-weight: 700; cursor: pointer; }
+body.m-page .m-subtabs button.on { border-color: var(--neon-m); background: rgba(255, 43, 214, 0.14); color: #ffc2f2; font-weight: 900; box-shadow: 0 0 10px rgba(255, 43, 214, 0.35); }
+body.m-page .rp-mode { white-space: nowrap; display: inline-block; }

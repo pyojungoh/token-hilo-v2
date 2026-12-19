@@ -399,6 +399,16 @@ async function pollPick() {
     } catch (e) { /* 다음 번에 다시 */ }
 }
 setInterval(pollPick, 2000);
+// 기록 탭 하위 탭 (교체 기록 / 배팅 로그) — 고른 것을 이 브라우저에 기억
+function setLogTab(name) {
+    document.querySelectorAll('[data-log-tab]').forEach((b) => b.classList.toggle('on', b.dataset.logTab === name));
+    document.querySelectorAll('[data-log-pane]').forEach((p) => { p.hidden = p.dataset.logPane !== name; });
+    try { localStorage.setItem('m-log-tab', name); } catch (e) { /* 무시 */ }
+}
+document.querySelectorAll('[data-log-tab]').forEach((b) => b.addEventListener('click', () => setLogTab(b.dataset.logTab)));
+// 메뉴의 '로그 보기' 버튼으로 오면 배팅 로그를 연다
+document.querySelectorAll('.log-open').forEach((b) => b.addEventListener('click', () => setLogTab('bets')));
+try { setLogTab(localStorage.getItem('m-log-tab') === 'bets' ? 'bets' : 'repick'); } catch (e) { setLogTab('repick'); }
 const socket = connect({ onConnectionChange: renderConnection, lite: true });
 initDesk(socket);
 setInterval(() => renderCountdown(getState()), 100);

@@ -69,9 +69,18 @@
 
         </div>
         <section id="m-log" class="panel m-sec" hidden>
-            <div id="m-repick" class="m-repick"></div>
-            <h3><span class="h-en">BET LOG</span> 배팅 기록 <small>전체 · 스크롤</small></h3>
-            <div id="m-log-lines" class="log-scroll">불러오는 중</div>
+            <!-- 기록 탭 안 하위 탭: 교체 기록 / 배팅 로그 -->
+            <nav class="m-subtabs" aria-label="기록 종류">
+                <button type="button" data-log-tab="repick" class="on">교체 기록</button>
+                <button type="button" data-log-tab="bets">배팅 로그</button>
+            </nav>
+            <div data-log-pane="repick">
+                <div id="m-repick" class="m-repick"></div>
+            </div>
+            <div data-log-pane="bets" hidden>
+                <h3><span class="h-en">BET LOG</span> 배팅 기록 <small>전체 · 스크롤</small></h3>
+                <div id="m-log-lines" class="log-scroll">불러오는 중</div>
+            </div>
         </section>
         <section id="m-desk" class="panel m-sec" hidden>
             <p id="desk-live">게임 컴퓨터를 기다리는 중</p>
