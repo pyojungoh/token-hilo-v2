@@ -409,6 +409,7 @@ function renderRecv(state) {
     sb.textContent = se.on ? '승률감지 ON' : '승률감지 OFF';
     renderRepickNow(state);
     renderRules(state);
+    renderManual(state);
     // 메뉴>설정의 승률감지 기준 칸 (입력 중이면 안 덮어씀)
     [['sentry-recv', se.recv_stop ?? 55], ['sentry-norm', se.norm_stop ?? 45]].forEach(([id, v]) => {
         const el = document.getElementById(id);
@@ -613,6 +614,46 @@ function renderRepickNow(state) {
     const mins = row ? Math.round((Date.now() / 1000 - (row.start_at || 0)) / 60) : null;
     const dead = (ox.daily_retired || []).length;
     el.textContent = `지금 분석기: ${REPICK_NAME[ox.daily_mode] || '정상'} · ${row ? `${hm(row.start_at)}부터 ${mins}분째` : '-'} · 사망 ${dead}개 · 리시버 ${ox.receiver?.on ? 'ON' : 'OFF'}`;
+}
+// 수동 모드 (메뉴): 켜면 자동 배팅 안 함 · 이번 회차 RED/BLACK 을 눌러야 그 색으로 걸림
+let manualBusy = false;
+document.getElementById('manual-toggle')?.addEventListener('click', async (e) => {
+    if (manualBusy) return;
+    manualBusy = true;
+    const on = !e.currentTarget.classList.contains('on');
+    e.currentTarget.textContent = '…';
+    try {
+        await fetch('/api/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+        await pollPick();
+    } catch (err) { /* 다음 갱신 때 맞춰짐 */ }
+    manualBusy = false;
+});
+document.querySelectorAll('[data-manual]').forEach((b) => b.addEventListener('click', async () => {
+    if (manualBusy) return;
+    manualBusy = true;
+    const color = b.dataset.manual || null;
+    document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!color && x.dataset.manual === color));
+    try {
+        await fetch('/api/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ color }) });
+        await pollPick();
+    } catch (err) { /* 다음 갱신 때 맞춰짐 */ }
+    manualBusy = false;
+}));
+function renderManual(state) {
+    const m = state.prediction?.ox_panels?.manual || {};
+    const tg = document.getElementById('manual-toggle');
+    const pad = document.getElementById('manual-pad');
+    if (!tg || !pad) return;
+    if (!manualBusy) {
+        tg.classList.toggle('on', !!m.on);
+        tg.textContent = m.on ? 'MANUAL ON · 자동 배팅 안 함' : 'MANUAL OFF';
+    }
+    pad.hidden = !m.on;
+    if (!m.on) return;
+    const amt = document.getElementById('desk-next')?.innerText?.replace(/\s+/g, ' ').trim() || '-';
+    const info = document.getElementById('manual-info');
+    if (info) info.textContent = `${m.gid ? String(m.gid).slice(-3) : '-'}회 · ${m.color ? `${m.color} 선택됨` : '아직 안 고름'} · 금액: ${amt}`;
+    if (!manualBusy) document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!m.color && x.dataset.manual === m.color));
 }
 // 고정바 바로가기: 메뉴의 START/STOP NOW · STOP ON WIN · RESET 을 그대로 누름 (글자·숨김·켜짐 상태도 따라감)
 document.querySelectorAll('.m-ctrl [data-proxy]').forEach((b) => {

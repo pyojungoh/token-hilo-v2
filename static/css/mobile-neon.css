@@ -593,3 +593,21 @@ body.m-page #desk-win-stop.on { animation: winstop-blink 0.9s ease-in-out infini
 @media (prefers-reduced-motion: reduce) {
     body.m-page .m-ctrl [data-proxy="desk-win-stop"].on, body.m-page #desk-win-stop.on { animation: none; background: rgba(252, 238, 10, 0.35); color: #0b0b14; }
 }
+
+/* 수동 모드 (메뉴) */
+body.m-page .m-manual { margin-top: 8px; }
+body.m-page #manual-toggle { width: 100%; height: 38px; border-radius: 8px; border: 1px solid #3a3f5c; background: #0e0f1a; color: var(--muted); font: 800 12px/1 Orbitron, 'Noto Sans KR', sans-serif; letter-spacing: 0.04em; }
+body.m-page #manual-toggle.on { border-color: #ff9f1a; background: rgba(255, 159, 26, 0.15); color: #ffc46b; box-shadow: 0 0 10px rgba(255, 159, 26, 0.35); }
+body.m-page #manual-pad { margin-top: 6px; padding: 8px; border: 1px dashed #ff9f1a; border-radius: 8px; background: #140f08; }
+body.m-page #manual-info { margin: 0 0 6px; font-size: 12px; color: #e8ecff; text-align: center; }
+body.m-page .mp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+body.m-page .mp-btns button { height: 56px; border-radius: 10px; font: 900 20px/1 Orbitron, sans-serif; letter-spacing: 0.05em; }
+body.m-page .mp-btns [data-manual="RED"] { background: #2a0a14; border: 2px solid #ff3355; color: #ff5c77; }
+body.m-page .mp-btns [data-manual="BLACK"] { background: #0b0d12; border: 2px solid var(--neon-c); color: #e8ecff; }
+body.m-page .mp-btns button.sel { box-shadow: 0 0 16px currentColor; transform: scale(0.98); }
+body.m-page .mp-btns [data-manual="RED"].sel { background: #ff3355; color: #fff; }
+body.m-page .mp-btns [data-manual="BLACK"].sel { background: #e8ecff; color: #0b0b14; }
+body.m-page .mp-cancel { width: 100%; height: 30px; margin-top: 6px; border-radius: 7px; border: 1px solid #3a3f5c; background: transparent; color: var(--muted); font-size: 12px; }
+
+/* 메뉴 안 START/STOP·RESET 줄은 스크롤 따라오지 않게 (고정바에 같은 버튼이 있음) */
+body.m-page .desk-runbar { position: static; top: auto; }

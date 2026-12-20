@@ -118,6 +118,16 @@ def flip_tune():
     return _no_store(ft.analyze(ox, rules.num('flip_on') / 100, rules.num('flip_off') / 100))
 
 
+@bp.post('/api/manual')
+def manual_set():
+    """수동 모드: {on: true/false} 또는 {color: 'RED'|'BLACK'|null} (지금 회차 선택)."""
+    data = request.get_json(silent=True) or {}
+    if 'color' in data:
+        c = data.get('color')
+        return _no_store(prediction_service.manual_choose(c if c in ('RED', 'BLACK') else None))
+    return _no_store(prediction_service.set_manual(bool(data.get('on'))))
+
+
 @bp.post('/api/chop-rest')
 def chop_rest_set():
     data = request.get_json(silent=True) or {}

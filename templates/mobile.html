@@ -96,6 +96,19 @@
                 <button type="button" id="desk-win-stop" hidden>STOP ON WIN</button>
                 <button type="button" id="desk-reset">RESET</button>
             </div>
+            <!-- 수동 모드: 켜면 자동 배팅 안 함. 이번 회차에 RED/BLACK 을 눌러야 그 색으로 걸림 (금액은 원래 마틴 금액) -->
+            <div class="m-manual">
+                <button type="button" id="manual-toggle">MANUAL OFF</button>
+                <div id="manual-pad" hidden>
+                    <p id="manual-info">-</p>
+                    <div class="mp-btns">
+                        <button type="button" data-manual="RED">RED</button>
+                        <button type="button" data-manual="BLACK">BLACK</button>
+                    </div>
+                    <button type="button" class="mp-cancel" data-manual="">선택 취소</button>
+                    <p class="dk-note">배팅 시간 안에(마감 3초 전까지) 눌러야 이번 회차에 들어가요. 안 누르면 그 회차는 REST.</p>
+                </div>
+            </div>
             <p id="desk-win-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
             <div id="desk-reset-ask" hidden>
                 <p>이번 판을 손익에 이렇게 저장할까요?</p>

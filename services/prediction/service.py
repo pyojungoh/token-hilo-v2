@@ -77,6 +77,7 @@ def _lite(p):
     lox['pick_why'] = ox.get('pick_why') or ''
     lox['chop_rest'] = ox.get('chop_rest') or {}
     lox['line_mode'] = ox.get('line_mode') or {}
+    lox['manual'] = ox.get('manual') or {}
     lox['flip_shake'] = ox.get('flip_shake')
     try:
         from services.prediction import rules as _rules
@@ -281,8 +282,17 @@ def _fix_ox(ox, nxt):
                            f"(정상 {cn}연패·리시버 {cr}연패)") + (f' · {why}' if why else '')
             except Exception:
                 pass
+            # [사용자 규칙] 수동 모드: 다른 규칙보다 마지막에 — 사용자가 누른 색만 종합 픽으로 (안 누르면 비움)
+            from services.prediction import manual
+            _man, _mcolor = manual.pick_for(nxt)
+            ox['manual'] = {'on': _man, 'gid': nxt, 'color': _mcolor}
+            if _man:
+                cur['daily_mix'] = _mcolor
+                why = (f"MANUAL · {str(nxt)[-3:]}회 {_mcolor} 선택됨" if _mcolor
+                       else 'MANUAL · RED/BLACK 를 눌러야 걸려요') + (f' (분석: {why})' if why else '')
             ox['pick_why'] = why
-            cur['daily_recv_on'] = bool(rs.get('on'))
+            cur['daily_recv_on'] = bool(rs.get('on')) and not _man
+            cur['daily_manual'] = _man
             cur['daily_pickoff'] = bool(rs.get('pickoff'))
             ox['receiver'] = dict(ox.get('receiver') or {}, on=bool(rs.get('on')), auto=bool(rs.get('auto')),
                                   stage=rs.get('stage'), pickoff=bool(rs.get('pickoff')))
@@ -432,6 +442,39 @@ def set_rules(patch=None, reset_section=None):
     if changed:
         _emit()
     return {'rules': rules.public(), 'changed': len(changed)}
+
+
+def set_manual(on):
+    """수동 모드 켜기/끄기."""
+    from services.prediction import manual
+    st = manual.set_on(on)
+    try:
+        from services import bet_log
+        bet_log.add_event(f"수동 모드 {'켬' if on else '끔'}", 0)
+    except Exception as e:
+        print(f'[manual] 기록 오류: {e}')
+    _emit()
+    return st
+
+
+def manual_choose(color):
+    """수동 모드: 지금 배팅할 회차(다음 회차)에 RED/BLACK 선택 (None = 취소)."""
+    from services.prediction import manual
+    nxt = None
+    try:
+        nxt = (tracker.payload_lite().get('next') or {}).get('gameID')
+    except Exception:
+        pass
+    if not nxt:
+        return {'ok': False, 'why': '회차를 모름'}
+    st = manual.choose(nxt, color)
+    try:
+        from services import bet_log
+        bet_log.add_event(f"수동 선택: {str(nxt)[-3:]}회 {color or '취소'}", nxt)
+    except Exception as e:
+        print(f'[manual] 기록 오류: {e}')
+    _emit()
+    return dict(st, ok=True)
 
 
 def set_chop_rest(on):
