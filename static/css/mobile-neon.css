@@ -670,3 +670,8 @@ body.m-page::before {
 }
 /* MINING STANDBY 글자 */
 body.m-page .desk-now-card.none { font-family: Orbitron, sans-serif; letter-spacing: 0.08em; font-size: 12px; color: #7fe9ff; text-shadow: 0 0 8px rgba(0, 229, 255, 0.6); }
+
+/* MY PICK: 건 금액(몇 C)을 칸에서 제일 크게 */
+body.m-page .m-top-bet .dnc-amt b { font: 900 22px/1 Orbitron, 'Noto Sans KR', sans-serif !important; color: var(--neon-y); letter-spacing: -0.5px; text-shadow: 0 0 8px rgba(252, 238, 10, 0.55); }
+body.m-page .m-top-bet .dnc-color { font-size: 10px !important; }
+body.m-page .m-top-bet .dnc-result { font-size: 13px; }
