@@ -257,6 +257,14 @@ def _fix_ox(ox, nxt):
             ox['chop_rest'] = {'on': bool(ss.get('chop_rest')), 'active': bool(_chop)}
             if ss.get('chop_rest') and _chop:
                 cur['daily_mix'] = None
+            # [사용자 규칙] 줄 역배팅 쉼: 줄이 이어지는데 픽이 반대 색이면 줄이 끝날 때까지 쉼 (정상·리시버 모두)
+            ox['line_guard'] = None
+            if _rules.on('c_line_guard'):
+                from services.prediction import line_guard
+                _lg, _ln, _lc = line_guard.against(cur.get('daily_mix'), _ac, _rules.num('line_guard_k'))
+                if _lg:
+                    cur['daily_mix'] = None
+                    ox['line_guard'] = {'n': _ln, 'color': _lc}
             # 픽 칸 아래 한 줄 설명
             if rs.get('pickoff'):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
@@ -267,6 +275,9 @@ def _fix_ox(ox, nxt):
                 why = f"흔들림 쉼 · {_fs.get('left')}판 남음 (최근 {_fs.get('n')}판 전환 {_fs.get('count')}번)"
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
+            elif ox.get('line_guard'):
+                _lgd = ox['line_guard']
+                why = f"줄 역배팅 쉼 · {_lgd['color']} {_lgd['n']}줄 끝날 때까지"
             elif ox.get('daily_pong_wait'):
                 why = f"퐁당 분석기 · 퐁당({_rules0.num('c_pong_k')}장 번갈아) 아니라 쉼"
             else:
