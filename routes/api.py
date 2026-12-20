@@ -81,6 +81,18 @@ def sentry_set():
         recv_stop=data.get('recv_stop'), norm_stop=data.get('norm_stop')))
 
 
+@bp.get('/api/flow-report')
+def flow_report():
+    """현황 보고용(읽기 전용): 시간대별 정상·리시버 성적 + 지금 조합 상태."""
+    from services.prediction import flow_report as fr
+    ox = dict(((prediction_service.cached(False) or {}).get('ox_panels')) or {})
+    lo = ((prediction_service.cached(True) or {}).get('ox_panels')) or {}
+    for k in ('pick_why', 'sentry', 'receiver', 'daily_warmup_left'):
+        if k in lo:
+            ox[k] = lo[k]
+    return _no_store(fr.build(ox))
+
+
 @bp.post('/api/receiver/release')
 def receiver_release():
     return _no_store(prediction_service.release_pickoff())
