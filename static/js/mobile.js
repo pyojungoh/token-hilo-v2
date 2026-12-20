@@ -378,8 +378,14 @@ function renderRecv(state) {
 // 종합 규칙 설명은 고정바가 아니라 본문(분석·메뉴 버튼 위)에 작게
 function renderMixRule(state) {
     const el = document.getElementById('m-mix-rule');
-    const lab = state.prediction?.ox_panels?.labels?.daily_mix;
-    if (el) el.textContent = lab ? `종합 규칙: ${lab.replace(/^오늘 \d+조합 종합 \(/, '').replace(/\)$/, '')}` : '';
+    const ox = state.prediction?.ox_panels || {};
+    // 리시버 ON 이면 정상 종합 규칙(2:1 쉼 등)이 아니라 리시버 규칙을 보여 준다
+    if (ox.receiver?.on) {
+        if (el) el.textContent = '리시버 규칙: 5개 조합 전부(사망·2연패 포함) 다수결의 반대 · 동점만 쉼 · 긴 퐁당(4장 번갈아)은 쉼';
+        return;
+    }
+    const lab = ox.labels?.daily_mix;
+    if (el) el.textContent = lab ? `종합 규칙: ${lab.replace(/^(\[[^\]]*\] )?오늘 \d+조합 종합 \(/, '').replace(/\)$/, '')}` : '';
 }
 
 // 예측이 이미 결과가 나온 회차를 가리키면(새 예측 도착 전) 낡은 픽
