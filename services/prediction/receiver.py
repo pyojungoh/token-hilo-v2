@@ -24,7 +24,7 @@ FILE = os.path.join(DATA_DIR, 'receiver.json')
 _lock = threading.Lock()
 _st = {'on': False, 'at': 0.0, 'gid': None,
        'auto': False, 'stage': 'idle', 'pickoff': False, 'cool_gid': 0, 'eval_gid': 0, 'hist': [],
-       'reset_gid': 0, 'flip_hist': []}
+       'reset_gid': 0, 'flip_hist': [], 'shake_until': 0}
 _events = []   # 텔레그램으로 보낼 자동 전환 알림
 
 ON_MAX = 0.45      # 자동 ON: 분석기·조합 둘 다 이 이하
@@ -97,6 +97,18 @@ def _flip_mark(gid):
     h = _st.setdefault('flip_hist', [])
     h.append(gid)
     del h[:-20]
+
+
+def set_shake_until(gid):
+    """흔들림 쉼: 이 회차 전까지 쉼."""
+    with _lock:
+        _st['shake_until'] = int(gid)
+        _save()
+
+
+def shake_until():
+    with _lock:
+        return int(_st.get('shake_until') or 0)
 
 
 def flip_count(gid, n):

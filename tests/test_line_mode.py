@@ -35,3 +35,10 @@ def test_flip_count(tmp_path, monkeypatch):
     assert receiver.flip_count(135, 30) == 2     # 100 은 30판 밖
     assert receiver.flip_count(200, 30) == 0
     receiver.pop_events()
+
+
+def test_shake_until(tmp_path, monkeypatch):
+    monkeypatch.setattr(receiver, 'FILE', str(tmp_path / 'r3.json'))
+    monkeypatch.setitem(receiver._st, 'shake_until', 0)
+    receiver.set_shake_until(103)
+    assert receiver.shake_until() == 103

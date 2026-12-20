@@ -200,9 +200,13 @@ def _fix_ox(ox, nxt):
             ox['shake_rest'] = False
             if _rf.on('r_flip') and nxt:
                 _sc = receiver.flip_count(nxt, _rf.num('shake_n'))
+                # [사용자 규칙] 흔들림이 걸리는 순간(전환이 일어나 N판 안 K번이 됨)부터 정한 판 수만큼만 쉼
+                if ev and _rf.on('r_flip_shake') and _sc >= _rf.num('shake_k'):
+                    receiver.set_shake_until(nxt + _rf.num('shake_rest'))
+                _left = max(0, receiver.shake_until() - nxt)
                 ox['flip_shake'] = {'count': _sc, 'n': _rf.num('shake_n'), 'k': _rf.num('shake_k'),
-                                    'on': _rf.on('r_flip_shake')}
-                ox['shake_rest'] = bool(_rf.on('r_flip_shake') and _sc >= _rf.num('shake_k'))
+                                    'on': _rf.on('r_flip_shake'), 'left': _left}
+                ox['shake_rest'] = bool(_rf.on('r_flip_shake') and _left > 0)
             try:
                 from services.prediction import auto_swap
                 auto_swap.check(ox, nxt)
@@ -259,7 +263,7 @@ def _fix_ox(ox, nxt):
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
             elif ox.get('shake_rest'):
                 _fs = ox.get('flip_shake') or {}
-                why = f"흔들림 쉼 · 최근 {_fs.get('n')}판 전환 {_fs.get('count')}번"
+                why = f"흔들림 쉼 · {_fs.get('left')}판 남음 (최근 {_fs.get('n')}판 전환 {_fs.get('count')}번)"
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
             elif ox.get('daily_pong_wait'):

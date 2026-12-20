@@ -511,7 +511,7 @@ body.m-page .m-top-bet {
     padding: 12px 4px 4px; border: 2px solid rgba(0, 229, 255, 0.55); border-radius: 8px; background: #06141a;
     overflow: hidden; white-space: nowrap;
 }
-body.m-page .m-top-bet::before { content: 'MY BET'; position: absolute; top: 4px; left: 5px; font: 700 7px/1 Orbitron, sans-serif; letter-spacing: 0.1em; color: #7fd8e6; }
+body.m-page .m-top-bet::before { content: 'MY PICK'; position: absolute; top: 4px; left: 5px; font: 700 7px/1 Orbitron, sans-serif; letter-spacing: 0.1em; color: #7fd8e6; }
 body.m-page .m-top-bet.none { background: #0e0f1a; border-color: #23263a; color: var(--muted); font-size: 11px; }
 body.m-page .m-top-bet.red { border-color: #ff3355; background: #1a0710; }
 body.m-page .m-top-bet.black { border-color: var(--neon-c); }
@@ -556,3 +556,11 @@ body.m-page .ft-tab tr.cur td { color: #fcee0a; }
 body.m-page #flip-tune-apply { width: 100%; height: 38px; margin-top: 6px; border-radius: 8px; border: 1px solid #39ff88; background: rgba(57, 255, 136, 0.14); color: #8dffbb; font-weight: 800; }
 body.m-page .ft-ok { margin: 6px 0 0; color: #8dffbb; font-weight: 800; }
 body.m-page .ft-note { margin: 6px 0 0; font-size: 10.5px; color: var(--muted); }
+
+/* 영어 표시 (RED/BLACK/REST/READY) */
+body.m-page .m-tp-c.en { font-family: Orbitron, sans-serif; font-size: 11px; letter-spacing: 0; }
+body.m-page .topbar .m-top-ox .oxp-big.en { font-family: Orbitron, sans-serif; font-size: 18px; letter-spacing: 0; }
+body.m-page .m-top-recv .oxp-big.en { font-family: Orbitron, sans-serif; font-size: 15px; letter-spacing: 0; }
+body.m-page .br-cell.rest { font-size: 5px; letter-spacing: -0.3px; }
+body.m-page .m-top-bet .dnc-color { font-family: Orbitron, sans-serif; font-size: 11px; }
+body.m-page .desk-color { font-family: Orbitron, sans-serif; }

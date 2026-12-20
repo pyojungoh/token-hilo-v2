@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0b0b14">
-    <title>간단 보기 · 실시간 분석기</title>
+    <title>Serch Advisor</title>
+    <meta name="apple-mobile-web-app-title" content="Serch Advisor">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/flow-graph.css') }}">
@@ -26,7 +27,7 @@
                         <div id="bet-start-mark" class="cycle-mark start"></div>
                         <div id="bet-close-mark" class="cycle-mark"></div>
                     </div>
-                    <span class="m-cyc-t"><small>BET</small> <span id="mini-count" class="mini-count">-</span></span>
+                    <span class="m-cyc-t"><small>PICK</small> <span id="mini-count" class="mini-count">-</span></span>
                 </div>
             </div>
             <span id="mini-streak" class="mini-streak" hidden></span>
@@ -78,7 +79,7 @@
                 <div id="m-repick" class="m-repick"></div>
             </div>
             <div data-log-pane="bets" hidden>
-                <h3><span class="h-en">BET LOG</span> 배팅 기록 <small>전체 · 스크롤</small></h3>
+                <h3><span class="h-en">PICK LOG</span> 배팅 기록 <small>전체 · 스크롤</small></h3>
                 <div id="m-log-lines" class="log-scroll">불러오는 중</div>
             </div>
         </section>
@@ -109,7 +110,7 @@
             </div>
             <!-- 시안 배치: 현재 배팅 카드 · 상태 · 2×2 칸 · 다음 픽 (id 전부 그대로) -->
             <div id="desk-now-card" class="desk-now-card">현재 배팅 없음</div>
-            <div class="dk-status"><span class="dk-k">상태</span><span id="desk-bet">대기중</span></div>
+            <div class="dk-status"><span class="dk-k">상태</span><span id="desk-bet">READY</span></div>
             <div class="dk-grid">
                 <div class="dk-cell"><span class="dk-k">진행 시간</span><b id="desk-elapsed">시작 전</b></div>
                 <div class="dk-cell"><span class="dk-k">손익</span><b id="desk-book" class="num">-</b></div>
@@ -118,7 +119,7 @@
             </div>
             <span id="desk-now" hidden>없음</span>
             <div class="dk-next">
-                <div class="dk-next-l"><span class="dk-k">다음 픽</span><span id="desk-color" class="desk-color">쉼</span></div>
+                <div class="dk-next-l"><span class="dk-k">다음 픽</span><span id="desk-color" class="desk-color">REST</span></div>
                 <div class="dk-next-r"><span class="dk-k">다음 배팅</span><div id="desk-next" class="desk-next num">-</div></div>
             </div>
             <nav class="desk-tabs">

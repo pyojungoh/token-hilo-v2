@@ -191,7 +191,7 @@ function paintNowCard(state) {
         const g = gid ? String(gid).slice(-3) : '-';
         card.className = `desk-now-card ${red ? 'red' : black ? 'black' : ''}`;
         card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
-            + `<span class="dnc-mid"><small>NOW BET</small><span class="dnc-color">${red ? '빨강' : black ? '검정' : '-'}</span></span>`
+            + `<span class="dnc-mid"><small>NOW PICK</small><span class="dnc-color">${red ? 'RED' : black ? 'BLACK' : '-'}</span></span>`
             + `<span class="dnc-amt"><small>STAKE</small><b>${amt ? won(String(amt).replace(/,/g, '')) : nb}</b></span>`;
         return;
     }
@@ -254,16 +254,16 @@ function paint(state) {
     const computer = ago < 20 ? '게임 컴퓨터 연결됨' : '게임 컴퓨터가 꺼져 있음';
     const winOn = !!(state.running && state.stopAfterWin);
     const doing = winOn ? '맞으면 멈춤 진행 중' : state.running ? '돌아가는 중' : state.paused ? '잠시 멈춤' : '멈춰 있음';
-    live.textContent = `${computer} · ${doing} · ${state.betState || '대기'} · 수익 ${won(state.sessionProfit)}`;
+    live.textContent = `${computer} · ${doing} · ${state.betState || 'READY'} · 수익 ${won(state.sessionProfit)}`;
     const color = document.getElementById('desk-color');
-    color.textContent = state.color === 'RED' ? '빨강' : state.color === 'BLACK' ? '검정' : '쉼';
+    color.textContent = state.color === 'RED' ? 'RED' : state.color === 'BLACK' ? 'BLACK' : 'REST';
     color.className = state.color === 'RED' ? 'desk-color red' : state.color === 'BLACK' ? 'desk-color black' : 'desk-color';
     const bet = document.getElementById('desk-bet');
     if (bet) {
         // 상태 아이콘화: ▶ 배팅중(초록) · ⏸ 일시정지(빨강) · ⏹ 대기중(회색)
         const kind = winOn ? 'win' : state.running ? 'run' : state.paused ? 'pause' : 'idle';
         const icon = { win: '🎯', run: '▶', pause: '⏸', idle: '⏹' }[kind];
-        const txt = winOn ? '맞으면 멈춤 진행 중' : state.running ? '배팅중' : state.paused ? '일시정지' : '대기중';
+        const txt = winOn ? '맞으면 멈춤 진행 중' : state.running ? '배팅중' : state.paused ? '일시정지' : 'READY';
         bet.innerHTML = `<span class="desk-st-ic">${icon}</span>${txt}`;
         bet.className = `desk-st ${kind}`;
         bet.classList.toggle('blink', !!state.running);

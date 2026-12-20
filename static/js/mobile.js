@@ -27,10 +27,10 @@ let lastPredictionRef;
 const SHORT = { daily1: '오늘1', daily2: '오늘2', daily3: '오늘3', daily4: '오늘4', daily5: '오늘5' };
 function chip(c) {
     if (c === 'OFF') return '<span class="pd-color none m-tp-c off">제외</span>';
-    if (c === 'WAIT') return '<span class="pd-color none m-tp-c wait">대기</span>';
-    if (c === 'RED') return '<span class="pd-color v-red m-tp-c">레드</span>';
-    if (c === 'BLACK') return '<span class="pd-color v-black m-tp-c">블랙</span>';
-    return '<span class="pd-color none m-tp-c">쉼</span>';
+    if (c === 'WAIT') return '<span class="pd-color none m-tp-c wait en">READY</span>';
+    if (c === 'RED') return '<span class="pd-color v-red m-tp-c en">RED</span>';
+    if (c === 'BLACK') return '<span class="pd-color v-black m-tp-c en">BLACK</span>';
+    return '<span class="pd-color none m-tp-c en">REST</span>';
 }
 // 지금 연승/연패 (실제 베팅 기준: 쉼 건너뛰고 마지막 판부터 거꾸로)
 function nowStreak(cells) {
@@ -461,7 +461,7 @@ function renderRecv(state) {
     mirrorTopBet();
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
-    why.textContent = state.prediction?.ox_panels?.pick_why || '';
+    why.textContent = (state.prediction?.ox_panels?.pick_why || '').replace(/(^|[\s·(])쉼(?=$|[\s·)])/g, '$1REST');
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
     const warm = 0;   // 교체 직후 쉼은 픽 칸 아래 설명(m-pick-why)에 나옴
@@ -471,7 +471,7 @@ function renderRecv(state) {
     const flipOn = !!rv_('r_flip')?.on;
     const lm = state.prediction?.ox_panels?.line_mode || {};
     const fs = state.prediction?.ox_panels?.flip_shake;
-    const shakeTxt = fs ? ` · 흔들림 ${fs.count}번/${fs.n}판${fs.count >= fs.k ? ' ⚠️' : ''}` : '';
+    const shakeTxt = fs ? ` · 흔들림 ${fs.count}번/${fs.n}판${fs.left > 0 ? ` · REST ${fs.left}판 남음` : (fs.count >= fs.k ? ' ⚠️' : '')}` : '';
     const flipTxt = flipOn ? (lm.on ? `조합전환 · ${lm.why} → 정상` : `조합% 자동 전환 · ${rv_('flip_on')?.value ?? 45}%↓ ON · ${rv_('flip_off')?.value ?? 52}%↑ OFF`) + shakeTxt : '';
     note.textContent = rv.pickoff ? ''
         : flipTxt || (rv.stage === 'change' ? '변경 조건'

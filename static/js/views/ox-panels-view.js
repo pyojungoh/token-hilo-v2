@@ -39,7 +39,7 @@ function cellsHtml(cells, gids = null, betSet = null, recvSet = null) {
             if (c === 'X') return `<span class="br-cell lose${n ? ' num' : ''}${x}">${n || 'X'}</span>`;
             if (c === 'J' && n) return `<span class="br-cell joker num">${n}</span>`;
             if (c === 'J') return '<span class="br-cell joker">J</span>';
-            if (c === 'S') return '<span class="br-cell rest">쉼</span>';
+            if (c === 'S') return '<span class="br-cell rest">REST</span>';
             return '<span class="br-cell blank"></span>';
         })
         .join('');
@@ -53,8 +53,8 @@ function rateLabel(cells) {
 }
 
 function pickChip(c) {
-    if (c === 'RED') return '<span class="oxp-pick red">빨</span>';
-    if (c === 'BLACK') return '<span class="oxp-pick black">검</span>';
+    if (c === 'RED') return '<span class="oxp-pick red">R</span>';
+    if (c === 'BLACK') return '<span class="oxp-pick black">B</span>';
     if (c === 'MISMATCH') return '<span class="oxp-pick none">불일치</span>';
     return '<span class="oxp-pick wait">-</span>';
 }
@@ -64,10 +64,10 @@ let bigOff = false; // 자동 리시버가 픽을 끈 상태
 function bigPick(c) {
     const g = bigGid ? `<small class="oxp-gid">${bigGid}</small>` : '';
     if (bigOff) return `<span class="pd-color none oxp-big off">픽 OFF${g}</span>`;
-    if (c === 'WAIT') return `<span class="pd-color none oxp-big wait">대기${g}</span>`;
-    if (c === 'RED') return `<span class="pd-color v-red oxp-big">레드${g}</span>`;
-    if (c === 'BLACK') return `<span class="pd-color v-black oxp-big">블랙${g}</span>`;
-    return `<span class="pd-color none oxp-big">쉼${g}</span>`;
+    if (c === 'WAIT') return `<span class="pd-color none oxp-big wait en">READY${g}</span>`;
+    if (c === 'RED') return `<span class="pd-color v-red oxp-big en">RED${g}</span>`;
+    if (c === 'BLACK') return `<span class="pd-color v-black oxp-big en">BLACK${g}</span>`;
+    return `<span class="pd-color none oxp-big en">REST${g}</span>`;
 }
 
 function rowHtml(key, p, cur, big = false) {
