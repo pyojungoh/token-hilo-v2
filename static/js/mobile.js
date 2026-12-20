@@ -407,6 +407,31 @@ function renderRecv(state) {
         const el = document.getElementById(id);
         if (el && document.activeElement !== el && !el.dataset.sending) el.value = String(v);
     });
+    // 조합% 자동 전환 버튼 (고정바 오른쪽) — 메뉴 > 규칙의 같은 스위치
+    let fb = label.querySelector('.m-flip-btn');
+    if (!fb) {
+        fb = document.createElement('button');
+        fb.type = 'button';
+        fb.className = 'm-flip-btn';
+        fb.addEventListener('click', async () => {
+            if (recvBusy) return;
+            recvBusy = true;
+            const on = !fb.classList.contains('on');
+            fb.textContent = '…';
+            try {
+                await fetch('/api/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules: { r_flip: on } }) });
+                await pollPick();
+            } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+            recvBusy = false;
+        });
+        label.appendChild(fb);
+    }
+    const fr = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_flip');
+    fb.classList.toggle('on', !!fr?.on);
+    fb.textContent = fr?.on ? '조합전환 ON' : '조합전환 OFF';
+    // 연패/퐁당 조합 표시는 FINAL PICK 글씨에 붙임 (오른쪽 칸은 버튼용)
+    box.classList.toggle('mode-lose', state.prediction?.ox_panels?.daily_mode === 'lose');
+    box.classList.toggle('mode-pong', state.prediction?.ox_panels?.daily_mode === 'pong');
     // 쉬는 구간 자동 쉼 버튼 (FINAL PICK 오른쪽)
     let cb = label.querySelector('.m-chop-btn');
     if (!cb) {

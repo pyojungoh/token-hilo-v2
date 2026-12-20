@@ -531,3 +531,11 @@ body.m-page .m-top-bet .dnc-result small { display: inline; font-size: 8px; marg
 body.m-page .m-top-bet { flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 5px; row-gap: 3px; }
 body.m-page .m-top-bet .dnc-amt { flex: 0 0 100%; text-align: center; }
 body.m-page .m-top-bet .dnc-amt b { font-size: 12px; }
+
+/* 고정바 오른쪽: 조합% 자동 전환 버튼 (연패/퐁당 표시는 FINAL PICK 글씨로) */
+body.m-page .m-flip-btn { background: transparent; border: 1px solid #3a3f5c; color: var(--muted); border-radius: 8px; white-space: nowrap; letter-spacing: -.3px; }
+body.m-page .m-flip-btn.on { background: rgba(0, 229, 255, 0.15); border-color: var(--neon-c); color: #7df3ff; box-shadow: 0 0 8px rgba(0, 229, 255, 0.35); }
+body.m-page .topbar .m-top-ox .m-flip-btn { grid-column: 4; grid-row: 2; height: 26px; font-size: 10px; padding: 0 6px; justify-self: end; }
+body.m-page .topbar .m-top-ox .m-mode-tag { display: none; }
+body.m-page .topbar .m-top-ox.mode-lose .oxp-big::before { content: 'FINAL · 연패'; }
+body.m-page .topbar .m-top-ox.mode-pong .oxp-big::before { content: 'FINAL · 퐁당'; }
