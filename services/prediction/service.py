@@ -76,6 +76,7 @@ def _lite(p):
     lox['sentry'] = ox.get('sentry') or {}
     lox['pick_why'] = ox.get('pick_why') or ''
     lox['chop_rest'] = ox.get('chop_rest') or {}
+    lox['line_mode'] = ox.get('line_mode') or {}
     try:
         from services.prediction import rules as _rules
         lox['rules'] = _rules.public()
@@ -179,8 +180,15 @@ def _fix_ox(ox, nxt):
             from services.prediction import rules as _rf
             if _rf.on('r_flip'):
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
+                line = None
+                if _rf.on('r_flip_line'):
+                    from services.prediction import line_mode
+                    lm, _ratio, lwhy = line_mode.state(ox.get('acts') or '', _rf.num('line_n'),
+                                                       _rf.num('line_pct') / 100, _rf.num('line_recent'))
+                    ox['line_mode'] = {'on': lm, 'why': lwhy}
+                    line = lwhy if lm else None
                 ev = receiver.flip_step(nxt, (ox.get('mood') or {}).get('combo_w'),
-                                        _rf.num('flip_on') / 100, _rf.num('flip_off') / 100)
+                                        _rf.num('flip_on') / 100, _rf.num('flip_off') / 100, line=line)
             else:
                 ev = receiver.auto_step(gl[-1] if gl else 0, ox.get('mood'), len(ox.get('daily_retired') or []))
             if ev:

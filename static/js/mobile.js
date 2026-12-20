@@ -469,7 +469,8 @@ function renderRecv(state) {
     const rl = state.prediction?.ox_panels?.rules || [];
     const rv_ = (k) => rl.find((r) => r.key === k);
     const flipOn = !!rv_('r_flip')?.on;
-    const flipTxt = flipOn ? `조합% 자동 전환 · ${rv_('flip_on')?.value ?? 45}%↓ ON · ${rv_('flip_off')?.value ?? 52}%↑ OFF` : '';
+    const lm = state.prediction?.ox_panels?.line_mode || {};
+    const flipTxt = flipOn ? (lm.on ? `조합전환 · ${lm.why} → 정상` : `조합% 자동 전환 · ${rv_('flip_on')?.value ?? 45}%↓ ON · ${rv_('flip_off')?.value ?? 52}%↑ OFF`) : '';
     note.textContent = rv.pickoff ? ''
         : flipTxt || (rv.stage === 'change' ? '변경 조건'
             : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : ''));

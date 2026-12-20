@@ -92,13 +92,24 @@ def release(gid=None):
         return {k: v for k, v in _st.items() if k != 'hist'}
 
 
-def flip_step(gid, rate, on_pct, off_pct):
+def flip_step(gid, rate, on_pct, off_pct, line=None):
     """[사용자 규칙] 조합% 자동 전환: rate ≤ on_pct 면 리시버 ON, ≥ off_pct 면 OFF, 그 사이는 그대로.
     픽 OFF(교체완료 기다림) 중엔 안 함. 바뀌면 ('on'|'off', 글) 을 돌려준다."""
-    if rate is None or not gid:
+    if not gid:
         return None
     with _lock:
         if _st.get('pickoff'):
+            return None
+        if line:   # 긴 줄 모드: 조합 %와 상관없이 정상
+            if not _st['on']:
+                return None
+            _st['reset_gid'] = gid
+            _st.update(on=False, at=time.time(), gid=gid, stage='idle')
+            ev = ('off', f'🔄 조합전환: {line} → 리시버 OFF (정상)')
+            _events.append(ev[1])
+            _save()
+            return ev
+        if rate is None:
             return None
         p = f'{round(rate * 100)}%'
         if not _st['on'] and rate <= on_pct:
