@@ -62,7 +62,7 @@ def _lose_runs(bets, at_least=4):
     return out
 
 
-CHOP_N = 30   # 쉬는 구간: 최근 이만큼의 (5개 다수결) 픽 안에서
+CHOP_N = 15   # 쉬는 구간: 최근 이만큼의 (5개 다수결) 픽 안에서 (30→15: 지난 연패가 오래 남아 계속 울렸음)
 CHOP_K = 4    # 정상도 이만큼 이상 연패, 리시버도 이만큼 이상 연패(=정상 연승)가 있으면
 
 
@@ -76,7 +76,7 @@ def _max_run(bets, mark):
 
 def chop_state(ox):
     """[사용자 규칙] '이러든 저러든 죽는 구간': 최근 30번(5개 조합 그냥 다수결 픽) 안에
-    정상 4연패 이상과 리시버 4연패 이상(=정상 4연승 이상)이 둘 다 있으면 쉬는 구간.
+    정상 4연패 이상과 리시버 4연패 이상(=정상 4연승 이상)이 둘 다 있으면 쉬는 구간. (최근 15번 기준)
     → (쉬는 구간인가, 정상 최장 연패, 리시버 최장 연패)"""
     cells = ((ox.get('history') or {}).get('mix_plain') or {}).get('cells') or []
     bets = _bets(cells)[-CHOP_N:]
@@ -249,11 +249,15 @@ def check(ox, desk):
         chop, cn, cr = chop_state(ox)
         if chop and not _st.get('chop'):
             _st['chop'] = True
-            rmsgs.append(f'🛑 쉬는 구간: 최근 {CHOP_N}번 동안 정상 최장 {cn}연패 · 리시버 최장 {cr}연패.\n'
+            # 들어갔다 나왔다 반복할 때 계속 울리지 않게: 들어감 알림은 15분에 한 번
+            _st['chop_sent'] = ok('chop_in') if now - _st['last'].get('chop_in', 0) >= 900 else False
+            if _st['chop_sent']:
+                rmsgs.append(f'🛑 쉬는 구간: 최근 {CHOP_N}번 동안 정상 최장 {cn}연패 · 리시버 최장 {cr}연패.\n'
                          '정상으로 걸어도, 리시버로 걸어도 길게 지는 구간이에요. 쉬어 가세요')
         elif not chop and _st.get('chop'):
             _st['chop'] = False
-            rmsgs.append(f'✅ 쉬는 구간 벗어남: 최근 {CHOP_N}번 정상 최장 {cn}연패 · 리시버 최장 {cr}연패')
+            if _st.get('chop_sent'):
+                rmsgs.append(f'✅ 쉬는 구간 벗어남: 최근 {CHOP_N}번 정상 최장 {cn}연패 · 리시버 최장 {cr}연패')
         # 자동 리시버 전환 알림 (쿨다운 없이 그대로)
         try:
             from services.prediction import receiver as _rcv

@@ -44,7 +44,8 @@ def _ox(cells):
 
 
 def test_chop_state():
-    both = list('XXXXOOOOXO') + [''] * 5 + list('OXOXOXOXOX')
+    both = list('OXOXOX') + list('XXXXOOOOXO') + [''] * 5 + list('OXOXO')   # 최근 15번 안에 둘 다 4연패
+    assert chop_state(_ox(list('XXXXOOOO') + list('OXOXOXOXOXOXOXO')))[0] is False   # 15번 밖의 연패는 안 셈
     c, n, r = chop_state(_ox(both))
     assert c and n == 4 and r == 4
     only_normal = list('XXXXXOXOXOXOOXOXOX')
