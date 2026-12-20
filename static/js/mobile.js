@@ -103,7 +103,7 @@ function renderTopPicks(state, stale) {
         // 상태 점: 초록 = 종합에 들어감 · 노랑 = 2연패 등으로 종합 빠짐 · 빨강 = 사망
         const dot = why === '사망' ? 'dead' : why ? 'off' : 'ok';
         const no = String((SHORT[k] || k).replace('오늘', '')).padStart(2, '0');
-        return `<div class="m-tp${why ? ' is-ex' : ''}${why === '사망' ? ' is-dead' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-head"><span class="m-tp-l">${no}</span><i class="m-tp-dot ${dot}"></i></div>${chip(pick)}<div class="m-tp-sub">${why === '사망' ? '<span class="m-tp-dead">사망</span>' : why ? `<span class="m-tp-ex">${why === '2연패 중' ? '2연패' : '종합X'}</span>` : `${rate} ${nowShort(cells)}`}</div></div>`;
+        return `<div class="m-tp${why ? ' is-ex' : ''}${why === '사망' ? ' is-dead' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-head"><span class="m-tp-l">${no}</span><i class="m-tp-dot ${dot}"></i></div>${chip(pick)}<div class="m-tp-sub">${why === '사망' ? '<span class="m-tp-dead">사망</span>' : why ? `<span class="m-tp-ex">${/연패 중$/.test(why) ? why.replace(' 중', '') : '종합X'}</span>` : `${rate} ${nowShort(cells)}`}</div></div>`;
     }).join('');
 }
 

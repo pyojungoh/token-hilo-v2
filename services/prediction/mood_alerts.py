@@ -138,7 +138,7 @@ def _summary(ox, md):
     """정기 보고: 쉬운 말로 — 상태 한 줄 + 숫자 몇 개."""
     v, why, (aw, a100, cw, c100, mb10, w10, t, n, dead) = _verdict(ox, md)
     excl = ox.get('daily_excluded') or {}
-    cold = sum(1 for x in excl.values() if x == '2연패 중')
+    cold = sum(1 for x in excl.values() if str(x).endswith('연패 중'))
     rv = ox.get('receiver') or {}
     mode = {'lose': '연패 조합(리시버용)', 'pong': '퐁당 조합(리시버용)'}.get(ox.get('daily_mode'), '정상 조합')
     now_s = f"{n}{'연승' if t == 'O' else '연패'}" if n else '-'
@@ -249,15 +249,15 @@ def check(ox, desk):
             elif keys and alive <= 2 and ok('swap'):
                 # 빠진 이유를 따로 적는다 (사망이 없는데 '사망·2연패'로 묶어 써서 헷갈렸음)
                 n_dead = sum(1 for x in excluded.values() if x == '사망')
-                n_cold = sum(1 for x in excluded.values() if x == '2연패 중')
+                n_cold = sum(1 for x in excluded.values() if str(x).endswith('연패 중'))
                 n_reg = len(excluded) - n_dead - n_cold
                 parts = [f'사망 {n_dead}개'] if n_dead else []
                 if n_cold:
-                    parts.append(f'2연패로 잠깐 쉬는 중 {n_cold}개')
+                    parts.append(f'연패로 잠깐 쉬는 중 {n_cold}개')
                 if n_reg:
                     parts.append(f'2장 줄 구간이라 뺀 {n_reg}개')
                 msgs.append(f"🔁 교체 고려: 지금 종합에 쓰는 조합 {alive}개뿐 ({' · '.join(parts)})"
-                            + ('' if n_dead else '\n사망한 조합은 없어요. 2연패 조합은 이기면 다시 들어와요'))
+                            + ('' if n_dead else '\n사망한 조합은 없어요. 연패로 빠진 조합은 이기면 다시 들어와요'))
         # [사용자 규칙] 쉬는 구간(정상·리시버 둘 다 길게 지는 구간): 들어갈 때 한 번, 벗어날 때 한 번 (리시버 ON 이어도 보냄)
         chop, cn, cr = chop_state(ox)
         if chop and not _st.get('chop'):
