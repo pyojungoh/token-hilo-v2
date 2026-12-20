@@ -208,17 +208,46 @@ function checkRepickPopup(state) {
     const lose = ox.daily_mode === 'lose' || ox.daily_mode === 'pong';
     const pongM = ox.daily_mode === 'pong';
     const labels = (ox.daily_meta || []).map((m, i) => `<li><b>${String(i + 1).padStart(2, '0')}</b>${m.label || ''}</li>`).join('');
+    // [사용자 규칙] 분석기 종류마다 어떻게 설정하라고 팝업에 안내
+    const mode = ox.daily_mode || 'normal';
+    const wantRecv = mode !== 'normal';
+    const recvOn = !!ox.receiver?.on;
+    const SET = {
+        normal: ['리시버 <b>OFF</b> (정상 종합대로 걸기)', '교체 직후 쉼 없음 · 바로 픽', '승률감지: 쓰면 ON (조합 45% 이하면 멈춤)'],
+        lose: ['리시버 <b>ON</b> (연패 조합의 반대로 걸기)', '교체 직후 10번은 자동으로 쉼', '긴 퐁당(4장 번갈아)은 자동으로 쉼'],
+        pong: ['리시버 <b>ON</b> (퐁당 조합의 반대로 걸기)', '퐁당(3장 번갈아)일 때만 픽 · 아니면 쉼', '교체 직후 쉼 없음'],
+    }[mode] || [];
+    const common = ['구간쉼: 쉬는 구간 자동으로 쉬려면 ON', "메뉴 설정 '이만큼 따면 멈춤' 150,000 확인"];
+    const reco = ox.repick_reco && ox.repick_reco.kind === mode ? ox.repick_reco : null;
+    const recoHtml = reco ? `<div class="m-pop-reco"><b>추천 이유: ${reco.why}</b>${(reco.reasons || []).map((r) => `<span>${r}</span>`).join('')}`
+        + `${reco.chop ? '<em>⚠️ 지금은 쉬는 구간이에요. 바로 걸지 말고 잠깐 쉬세요</em>' : ''}</div>` : '';
+    const setHtml = `<div class="m-pop-set"><p>이렇게 설정하세요</p><ul>${SET.concat(common).map((x) => `<li>${x}</li>`).join('')}</ul>`
+        + `<p class="m-pop-recv ${recvOn === wantRecv ? 'ok' : 'bad'}">지금 리시버 ${recvOn ? 'ON' : 'OFF'} ${recvOn === wantRecv ? '✅ 맞음' : '⚠️ 바꿔야 함'}</p>`
+        + (recvOn === wantRecv ? '' : `<button type="button" class="m-pop-fix">리시버 ${wantRecv ? 'ON' : 'OFF'}으로 맞추기</button>`)
+        + '</div>';
     const pop = document.createElement('div');
     pop.id = 'm-repick-pop';
     pop.className = 'm-pop';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', '분석기 교체 알림');
-    pop.innerHTML = `<div class="m-pop-box ${lose ? 'lose' : ''}">`
+    pop.innerHTML = `<div class="m-pop-box ${pongM ? 'lose pong' : lose ? 'lose' : ''}">`
         + `<p class="m-pop-k">${pongM ? 'REPICK · 퐁당 조합' : lose ? 'REPICK · 연패 조합' : 'REPICK · 정상 조합'}</p>`
         + `<h4>분석기가 바뀌었어요</h4>`
         + `<p class="m-pop-s">${String(since).slice(-3)}회차부터 새 조합${pongM ? ' · 리시버 ON · 퐁당일 때만 픽' : lose ? ' · 리시버 ON으로 쓰세요' : ''}</p>`
-        + `<ol>${labels}</ol>`
+        + recoHtml + setHtml
+        + `<details class="m-pop-list"><summary>새 조합 5개 보기</summary><ol>${labels}</ol></details>`
         + '<button type="button" class="m-pop-ok">확인</button></div>';
+    const fix = pop.querySelector('.m-pop-fix');
+    if (fix) fix.addEventListener('click', async () => {
+        fix.disabled = true; fix.textContent = '…';
+        try {
+            await fetch('/api/receiver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: wantRecv }) });
+            await pollPick();
+            const st = pop.querySelector('.m-pop-recv');
+            if (st) { st.className = 'm-pop-recv ok'; st.textContent = `지금 리시버 ${wantRecv ? 'ON' : 'OFF'} ✅ 맞음`; }
+            fix.remove();
+        } catch (e) { fix.disabled = false; fix.textContent = '다시 눌러 주세요'; }
+    });
     pop.querySelector('.m-pop-ok').addEventListener('click', () => {
         try { localStorage.setItem(REPICK_ACK, String(since)); } catch (e) { /* 무시 */ }
         pop.remove();
@@ -468,7 +497,7 @@ async function pollPick() {
 }
 setInterval(pollPick, 2000);
 // 메뉴 > 설정 > ANALYZER: 분석기 교체 버튼 (두 번 눌러야 교체) + 지금 분석기·최근 흐름
-const REPICK_NAME = { normal: '정상', lose: '연패', pong: '퐁당' };
+const REPICK_NAME = { normal: '정상', lose: '연패', pong: '퐁당', auto: '추천대로' };
 let repickArm = null;
 let repickArmTimer = null;
 document.querySelectorAll('[data-repick]').forEach((b) => b.addEventListener('click', async () => {
@@ -477,7 +506,8 @@ document.querySelectorAll('[data-repick]').forEach((b) => b.addEventListener('cl
     if (repickArm !== kind) {
         repickArm = kind;
         document.querySelectorAll('[data-repick]').forEach((x) => x.classList.toggle('arm', x === b));
-        if (msg) msg.textContent = `${REPICK_NAME[kind]} 분석기로 바꿀까요? 한 번 더 누르면 교체돼요.`;
+        if (msg) msg.textContent = kind === 'auto' ? '최근 흐름 보고 골라서 바꿀까요? 한 번 더 누르면 교체돼요.'
+            : `${REPICK_NAME[kind]} 분석기로 바꿀까요? 한 번 더 누르면 교체돼요.`;
         clearTimeout(repickArmTimer);
         repickArmTimer = setTimeout(() => {
             repickArm = null;
@@ -491,9 +521,10 @@ document.querySelectorAll('[data-repick]').forEach((b) => b.addEventListener('cl
     document.querySelectorAll('[data-repick]').forEach((x) => { x.classList.remove('arm'); x.disabled = true; });
     if (msg) msg.textContent = `${REPICK_NAME[kind]} 분석기로 고르는 중… (몇 초 걸려요)`;
     try {
-        await fetch('/api/repick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) });
+        const res = await (await fetch('/api/repick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) })).json();
         await pollPick();
-        if (msg) msg.textContent = `${REPICK_NAME[kind]} 분석기로 바꿨어요.${kind !== 'normal' ? ' 리시버 ON으로 쓰세요.' : ''}`;
+        const k = res?.kind || kind;
+        if (msg) msg.textContent = `${REPICK_NAME[k]} 분석기로 바꿨어요. 팝업의 설정대로 맞춰 주세요.`;
     } catch (e) {
         if (msg) msg.textContent = '교체 실패. 잠시 뒤 다시 눌러 주세요.';
     }

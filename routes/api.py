@@ -96,6 +96,8 @@ def flow_report():
 @bp.post('/api/repick')
 def repick_set():
     data = request.get_json(silent=True) or {}
+    if data.get('kind') == 'auto':
+        return _no_store(prediction_service.set_repick_auto())
     return _no_store(prediction_service.set_repick(str(data.get('kind') or 'normal')))
 
 

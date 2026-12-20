@@ -76,6 +76,13 @@ def _lite(p):
     lox['sentry'] = ox.get('sentry') or {}
     lox['pick_why'] = ox.get('pick_why') or ''
     lox['chop_rest'] = ox.get('chop_rest') or {}
+    try:   # '추천대로 교체'로 바꾼 거면 그 이유 (팝업용)
+        from services.prediction import daily_combo as _dc
+        _at, _k = _dc.current_repick()
+        r = _dc._req.get('reco') if _dc._req.get('at') == _at else None
+        lox['repick_reco'] = dict(r, at=_at) if r else None
+    except Exception:
+        lox['repick_reco'] = None
     lox['daily_since'] = ox.get('daily_since')   # 분석기 바꾼 회차 (바뀌면 모바일에 팝업)
     try:
         from services.prediction import repick_log
@@ -181,7 +188,8 @@ def _fix_ox(ox, nxt):
             _ac = ox.get('acts') or ''
             long_pong = len(_ac) >= PONG_REST_K and all(
                 _ac[-j] != _ac[-j - 1] for j in range(1, PONG_REST_K))
-            ox['recv_pong_rest'] = bool(rs.get('on') and long_pong)
+            # (퐁당 분석기는 퐁당일 때만 거는 것이라 이 쉼은 안 씀)
+            ox['recv_pong_rest'] = bool(rs.get('on') and long_pong and ox.get('daily_mode') != 'pong')
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
             # 승률감지: 조합 승률로 픽 멈춤/다시 (지금 마틴은 승 나올 때까지 마저)
@@ -333,6 +341,24 @@ def set_repick(kind):
     try:
         from services import bet_log
         bet_log.add_event(f'모바일에서 {name} 분석기 교체', 0)
+    except Exception as e:
+        print(f'[repick] 기록 오류: {e}')
+    _emit()
+    return req
+
+
+def set_repick_auto():
+    """모바일 '추천대로 교체': 최근 흐름으로 종류를 정해 교체 (이유는 팝업에)."""
+    from services.prediction import daily_combo, flow_report
+    from services.prediction.mood_alerts import chop_state
+    ox = dict(((cached(False) or {}).get('ox_panels')) or {})
+    rep = flow_report.build(ox)
+    reco = flow_report.recommend(rep, chop_state(ox)[0] if ox else False)
+    req = daily_combo.request_repick(reco['kind'], reco=reco)
+    name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(req['kind'], '정상')
+    try:
+        from services import bet_log
+        bet_log.add_event(f"추천대로 교체: {name} 분석기 · 리시버 {reco['recv'].upper()} 권장 ({reco['why']})", 0)
     except Exception as e:
         print(f'[repick] 기록 오류: {e}')
     _emit()

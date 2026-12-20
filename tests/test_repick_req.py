@@ -16,3 +16,19 @@ def test_request_overrides_older_code_repick(monkeypatch, tmp_path):
     assert dc.current_repick() == ('2026-12-20 11:10', 'lose')
     dc.request_repick('weird', now=datetime(2026, 12, 20, 11, 20, tzinfo=dc.KST))
     assert dc.current_repick()[1] == 'normal'
+
+
+def test_recommend_rules():
+    from services.prediction.flow_report import recommend
+    def rep(n0, r0, n1, r1, nmx=4, rmx=4, pong=24):
+        return {'blocks': [{'normal': {'rate': n0}, 'recv': {'rate': r0}, 'pong_pct': pong},
+                           {'normal': {'rate': n1}, 'recv': {'rate': r1}}],
+                'last30': {'normal': {'max_lose': nmx}, 'recv': {'max_lose': rmx}}}
+    assert recommend(rep(.46, .54, .48, .52))['kind'] == 'lose'
+    assert recommend(rep(.46, .54, .48, .52))['recv'] == 'on'
+    assert recommend(rep(.55, .45, .52, .48))['kind'] == 'normal'
+    assert recommend(rep(.55, .45, .52, .48))['recv'] == 'off'
+    assert recommend(rep(.50, .50, .50, .50, nmx=6, rmx=3))['kind'] == 'lose'
+    assert recommend(rep(.50, .50, .50, .50, nmx=3, rmx=6))['kind'] == 'normal'
+    assert recommend(rep(.48, .52, .5, .5, pong=35))['kind'] == 'pong'
+    assert recommend({'blocks': [], 'last30': {}}, chop=True)['chop'] is True

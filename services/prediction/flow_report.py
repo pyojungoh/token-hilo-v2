@@ -68,3 +68,46 @@ def build(ox):
             'excluded': ox.get('daily_excluded'), 'retired': ox.get('daily_retired'),
             'receiver': {k: rv.get(k) for k in ('on', 'auto', 'pickoff', 'stage')},
             'sentry': ox.get('sentry'), 'pick_why': ox.get('pick_why'), 'repicks': log}
+
+
+def recommend(rep, chop=False):
+    """[사용자 규칙] '추천대로 교체' 버튼: 최근 흐름으로 분석기 종류와 리시버 ON/OFF 를 정한다.
+    (Claude 가 '분석기 교체' 때 보는 것과 같은 숫자로 만든 규칙 — 지난 흐름 기준이지 예측 아님)
+      · 리시버 우세 = (최근 1시간 리시버-정상)×2 + (1시간 전 리시버-정상), 3으로 나눔
+      · 최근 1시간 퐁당 판 32% 이상 + 리시버 우세 0 이상 → 퐁당 분석기 + 리시버 ON
+      · 리시버 우세 +3%p 이상 → 연패 분석기 + 리시버 ON
+      · 리시버 우세 -3%p 이하 → 정상 분석기 + 리시버 OFF
+      · 그 사이(비슷) → 최근 30번 최장 연패가 짧은 쪽
+      · 쉬는 구간이면 교체는 하되 '지금은 쉬세요'"""
+    bl = rep.get('blocks') or []
+    pct = lambda x: '-' if x is None else f'{round(x * 100)}%'
+
+    def rate(b, k):
+        return ((b or {}).get(k) or {}).get('rate')
+    b0 = bl[0] if bl else {}
+    b1 = bl[1] if len(bl) > 1 else b0
+    n0, r0, n1, r1 = rate(b0, 'normal'), rate(b0, 'recv'), rate(b1, 'normal'), rate(b1, 'recv')
+    reasons = []
+    if None in (n0, r0, n1, r1):
+        adv = 0.0
+    else:
+        adv = (2 * (r0 - n0) + (r1 - n1)) / 3
+        reasons.append(f'최근 1시간 정상 {pct(n0)} · 리시버 {pct(r0)}')
+        reasons.append(f'1시간 전 정상 {pct(n1)} · 리시버 {pct(r1)}')
+    l30 = rep.get('last30') or {}
+    nmx = (l30.get('normal') or {}).get('max_lose') or 0
+    rmx = (l30.get('recv') or {}).get('max_lose') or 0
+    reasons.append(f'최근 30번 최장 연패: 정상 {nmx} · 리시버 {rmx}')
+    pong0 = b0.get('pong_pct') or 0
+    if pong0 >= 32 and adv >= 0:
+        kind, why = 'pong', f'퐁당 판이 많고({pong0}%) 리시버 쪽이 밀리지 않음'
+    elif adv >= 0.03:
+        kind, why = 'lose', '리시버 쪽이 앞섬'
+    elif adv <= -0.03:
+        kind, why = 'normal', '정상 쪽이 앞섬'
+    elif rmx < nmx:
+        kind, why = 'lose', '비슷한데 최근 연패는 리시버 쪽이 짧음'
+    else:
+        kind, why = 'normal', '비슷한데 최근 연패는 정상 쪽이 짧거나 같음'
+    return {'kind': kind, 'recv': 'off' if kind == 'normal' else 'on', 'why': why,
+            'reasons': reasons, 'chop': bool(chop), 'adv': round(adv, 3)}

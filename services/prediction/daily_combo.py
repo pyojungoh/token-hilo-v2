@@ -84,6 +84,8 @@ def _load_req():
             d = json.load(f)
         if isinstance(d, dict):
             _req.update(at=str(d.get('at') or ''), kind=str(d.get('kind') or ''))
+            if isinstance(d.get('reco'), dict):
+                _req['reco'] = d['reco']
     except (OSError, ValueError):
         pass
 
@@ -91,10 +93,14 @@ def _load_req():
 _load_req()
 
 
-def request_repick(kind, now=None):
-    """모바일 버튼: kind = normal | lose | pong. 다음 계산 때 바로 새로 고른다."""
+def request_repick(kind, now=None, reco=None):
+    """모바일 버튼: kind = normal | lose | pong. 다음 계산 때 바로 새로 고른다.
+    reco: '추천대로 교체'면 그 이유(팝업에 보여 줌)."""
     kind = kind if kind in ('normal', 'lose', 'pong') else 'normal'
+    _req.clear()
     _req.update(at=(now or datetime.now(KST)).strftime('%Y-%m-%d %H:%M:%S'), kind=kind)
+    if reco:
+        _req['reco'] = reco
     if REQ_FILE:
         try:
             os.makedirs(os.path.dirname(REQ_FILE), exist_ok=True)
