@@ -674,6 +674,38 @@ document.querySelector('[data-desk-pane="rules"]')?.addEventListener('click', (e
         postRules({ reset: rs.dataset.ruleReset });
     }
 });
+// 조합% 자동 전환 기준 분석: 시작하기 전에 눌러서 최근 1000판으로 제일 긴 연패가 적었던 기준 보기
+document.getElementById('flip-tune-run')?.addEventListener('click', async () => {
+    const out = document.getElementById('flip-tune-out');
+    const btn = document.getElementById('flip-tune-run');
+    if (!out || !btn) return;
+    btn.disabled = true;
+    out.textContent = '분석 중… (몇 초)';
+    try {
+        const d = await (await fetch('/api/flip-tune', { cache: 'no-store' })).json();
+        if (!d.ok) { out.textContent = d.why || '분석 실패'; btn.disabled = false; return; }
+        const row = (name, s, cls = '') => `<tr class="${cls}"><td>${name}</td><td>${s.l4}</td><td>${s.l5}</td><td>${s.l6}</td><td>${s.max}</td></tr>`;
+        const b = d.best; const c = d.current;
+        const same = b.on === c.on && b.off === c.off;
+        out.innerHTML = `<p class="ft-head">최근 ${d.rounds}판 기준 · 100번 걸 때 몇 번꼴 (적을수록 좋음)</p>`
+            + '<table class="ft-tab"><tr><th></th><th>4연패+</th><th>5연패+</th><th>6연패+</th><th>최장</th></tr>'
+            + row(`추천 ${b.on}%↓ON ${b.off}%↑OFF`, b, 'best')
+            + (d.top || []).slice(1).map((t) => row(`${t.on}% / ${t.off}%`, t)).join('')
+            + row(`지금 ${c.on}% / ${c.off}%`, c, 'cur')
+            + row('리시버 안 켬', d.always_normal)
+            + row('리시버 계속', d.always_recv)
+            + '</table>'
+            + (same ? '<p class="ft-ok">지금 기준이 제일 좋았어요 ✅</p>'
+                : `<button type="button" id="flip-tune-apply" data-on="${b.on}" data-off="${b.off}">추천 기준(${b.on}% / ${b.off}%)으로 바꾸기</button>`)
+            + '<p class="ft-note">지난 흐름 기준이에요. 직전 데이터에 너무 맞춘 값은 다음엔 덜 맞을 수 있어요.</p>';
+        document.getElementById('flip-tune-apply')?.addEventListener('click', async (e) => {
+            const t = e.currentTarget; t.disabled = true; t.textContent = '바꾸는 중…';
+            await postRules({ rules: { flip_on: Number(t.dataset.on), flip_off: Number(t.dataset.off) } });
+            t.textContent = '바꿨어요 ✅';
+        });
+    } catch (e) { out.textContent = '분석 실패. 잠시 뒤 다시 눌러 주세요.'; }
+    btn.disabled = false;
+});
 // 승률감지 기준(%) 바꾸기: 칸을 바꾸면 바로 서버에 저장
 [['sentry-recv', 'recv_stop'], ['sentry-norm', 'norm_stop']].forEach(([id, key]) => {
     const el = document.getElementById(id);

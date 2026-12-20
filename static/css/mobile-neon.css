@@ -539,3 +539,20 @@ body.m-page .topbar .m-top-ox .m-flip-btn { grid-column: 4; grid-row: 2; height:
 body.m-page .topbar .m-top-ox .m-mode-tag { display: none; }
 body.m-page .topbar .m-top-ox.mode-lose .oxp-big::before { content: 'FINAL · 연패'; }
 body.m-page .topbar .m-top-ox.mode-pong .oxp-big::before { content: 'FINAL · 퐁당'; }
+
+/* 조합전환 기준 분석 */
+body.m-page .flip-tune { margin-top: 8px; }
+body.m-page #flip-tune-run { width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--neon-c); background: rgba(0, 229, 255, 0.12); color: #7df3ff; font-size: 13px; font-weight: 800; }
+body.m-page #flip-tune-run small { font-size: 10px; font-weight: 600; color: #5fbcc8; }
+body.m-page #flip-tune-run:disabled { opacity: .5; }
+body.m-page #flip-tune-out { margin-top: 6px; font-size: 12px; color: #c3c8e6; }
+body.m-page .ft-head { margin: 0 0 4px; color: var(--muted); font-size: 11px; }
+body.m-page .ft-tab { width: 100%; border-collapse: collapse; font-size: 11px; }
+body.m-page .ft-tab th { color: var(--muted); font-weight: 600; padding: 3px 2px; text-align: right; }
+body.m-page .ft-tab td { padding: 4px 2px; text-align: right; border-top: 1px solid #23263a; font-family: Orbitron, 'Noto Sans KR', sans-serif; }
+body.m-page .ft-tab td:first-child, body.m-page .ft-tab th:first-child { text-align: left; font-family: 'Noto Sans KR', sans-serif; }
+body.m-page .ft-tab tr.best td { color: #8dffbb; font-weight: 800; }
+body.m-page .ft-tab tr.cur td { color: #fcee0a; }
+body.m-page #flip-tune-apply { width: 100%; height: 38px; margin-top: 6px; border-radius: 8px; border: 1px solid #39ff88; background: rgba(57, 255, 136, 0.14); color: #8dffbb; font-weight: 800; }
+body.m-page .ft-ok { margin: 6px 0 0; color: #8dffbb; font-weight: 800; }
+body.m-page .ft-note { margin: 6px 0 0; font-size: 10.5px; color: var(--muted); }

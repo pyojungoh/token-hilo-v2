@@ -110,6 +110,14 @@ def rules_set():
     return _no_store(prediction_service.set_rules(patch=data.get('rules') or {}))
 
 
+@bp.get('/api/flip-tune')
+def flip_tune():
+    """조합% 자동 전환 기준 분석 (읽기 전용): 최근 1000판으로 켜는·끄는 % 별 긴 연패 횟수."""
+    from services.prediction import flip_tune as ft, rules
+    ox = ((prediction_service.cached(False) or {}).get('ox_panels')) or {}
+    return _no_store(ft.analyze(ox, rules.num('flip_on') / 100, rules.num('flip_off') / 100))
+
+
 @bp.post('/api/chop-rest')
 def chop_rest_set():
     data = request.get_json(silent=True) or {}
