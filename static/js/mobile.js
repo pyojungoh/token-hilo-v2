@@ -470,7 +470,9 @@ function renderRecv(state) {
     const rv_ = (k) => rl.find((r) => r.key === k);
     const flipOn = !!rv_('r_flip')?.on;
     const lm = state.prediction?.ox_panels?.line_mode || {};
-    const flipTxt = flipOn ? (lm.on ? `조합전환 · ${lm.why} → 정상` : `조합% 자동 전환 · ${rv_('flip_on')?.value ?? 45}%↓ ON · ${rv_('flip_off')?.value ?? 52}%↑ OFF`) : '';
+    const fs = state.prediction?.ox_panels?.flip_shake;
+    const shakeTxt = fs ? ` · 흔들림 ${fs.count}번/${fs.n}판${fs.count >= fs.k ? ' ⚠️' : ''}` : '';
+    const flipTxt = flipOn ? (lm.on ? `조합전환 · ${lm.why} → 정상` : `조합% 자동 전환 · ${rv_('flip_on')?.value ?? 45}%↓ ON · ${rv_('flip_off')?.value ?? 52}%↑ OFF`) + shakeTxt : '';
     note.textContent = rv.pickoff ? ''
         : flipTxt || (rv.stage === 'change' ? '변경 조건'
             : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : ''));

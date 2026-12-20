@@ -77,6 +77,7 @@ def _lite(p):
     lox['pick_why'] = ox.get('pick_why') or ''
     lox['chop_rest'] = ox.get('chop_rest') or {}
     lox['line_mode'] = ox.get('line_mode') or {}
+    lox['flip_shake'] = ox.get('flip_shake')
     try:
         from services.prediction import rules as _rules
         lox['rules'] = _rules.public()
@@ -194,6 +195,14 @@ def _fix_ox(ox, nxt):
             if ev:
                 from services import bet_log
                 bet_log.add_event(ev[1], nxt or 0)
+            # 조합전환 흔들림: 최근 N판 안 전환 횟수 (표시 + 켜져 있으면 쉼)
+            ox['flip_shake'] = None
+            ox['shake_rest'] = False
+            if _rf.on('r_flip') and nxt:
+                _sc = receiver.flip_count(nxt, _rf.num('shake_n'))
+                ox['flip_shake'] = {'count': _sc, 'n': _rf.num('shake_n'), 'k': _rf.num('shake_k'),
+                                    'on': _rf.on('r_flip_shake')}
+                ox['shake_rest'] = bool(_rf.on('r_flip_shake') and _sc >= _rf.num('shake_k'))
             try:
                 from services.prediction import auto_swap
                 auto_swap.check(ox, nxt)
@@ -221,6 +230,8 @@ def _fix_ox(ox, nxt):
                                         and _rules.on('r_pong_rest'))
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
+            if ox.get('shake_rest'):
+                cur['daily_mix'] = None   # 조합전환 흔들림 쉼
             # 승률감지: 조합 승률로 픽 멈춤/다시 (지금 마틴은 승 나올 때까지 마저)
             from services.prediction import sentry
             rate = (ox.get('mood') or {}).get('combo_w')
@@ -246,6 +257,9 @@ def _fix_ox(ox, nxt):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
+            elif ox.get('shake_rest'):
+                _fs = ox.get('flip_shake') or {}
+                why = f"흔들림 쉼 · 최근 {_fs.get('n')}판 전환 {_fs.get('count')}번"
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
             elif ox.get('daily_pong_wait'):

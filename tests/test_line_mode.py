@@ -21,3 +21,17 @@ def test_flip_step_line_forces_off(tmp_path, monkeypatch):
     assert receiver.get()['on'] is False
     assert receiver.flip_step(7, 0.30, 0.45, 0.52)[0] == 'on'              # 긴 줄 해제 → 조합 % 기준
     receiver.pop_events()
+
+
+def test_flip_count(tmp_path, monkeypatch):
+    monkeypatch.setattr(receiver, 'FILE', str(tmp_path / 'r2.json'))
+    for k in ('flip_hist', 'reset_gid', 'on', 'gid', 'stage', 'at'):
+        monkeypatch.setitem(receiver._st, k, receiver._st.get(k) if k != 'flip_hist' else [])
+    receiver.set_on(False, 1)
+    receiver.flip_step(100, 0.40, 0.45, 0.52)   # ON
+    receiver.flip_step(110, 0.60, 0.45, 0.52)   # OFF
+    receiver.flip_step(125, 0.40, 0.45, 0.52)   # ON
+    assert receiver.flip_count(126, 30) == 3
+    assert receiver.flip_count(135, 30) == 2     # 100 은 30판 밖
+    assert receiver.flip_count(200, 30) == 0
+    receiver.pop_events()

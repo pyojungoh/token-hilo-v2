@@ -24,7 +24,7 @@ FILE = os.path.join(DATA_DIR, 'receiver.json')
 _lock = threading.Lock()
 _st = {'on': False, 'at': 0.0, 'gid': None,
        'auto': False, 'stage': 'idle', 'pickoff': False, 'cool_gid': 0, 'eval_gid': 0, 'hist': [],
-       'reset_gid': 0}
+       'reset_gid': 0, 'flip_hist': []}
 _events = []   # 텔레그램으로 보낼 자동 전환 알림
 
 ON_MAX = 0.45      # 자동 ON: 분석기·조합 둘 다 이 이하
@@ -92,6 +92,19 @@ def release(gid=None):
         return {k: v for k, v in _st.items() if k != 'hist'}
 
 
+def _flip_mark(gid):
+    """조합전환으로 리시버를 바꾼 회차 기록 (흔들림 셈용, 최근 20개)."""
+    h = _st.setdefault('flip_hist', [])
+    h.append(gid)
+    del h[:-20]
+
+
+def flip_count(gid, n):
+    """gid 기준 최근 n판 안에 조합전환으로 바꾼 횟수."""
+    with _lock:
+        return sum(1 for g in (_st.get('flip_hist') or []) if 0 <= gid - g < n)
+
+
 def flip_step(gid, rate, on_pct, off_pct, line=None):
     """[사용자 규칙] 조합% 자동 전환: rate ≤ on_pct 면 리시버 ON, ≥ off_pct 면 OFF, 그 사이는 그대로.
     픽 OFF(교체완료 기다림) 중엔 안 함. 바뀌면 ('on'|'off', 글) 을 돌려준다."""
@@ -106,6 +119,7 @@ def flip_step(gid, rate, on_pct, off_pct, line=None):
             _st['reset_gid'] = gid
             _st.update(on=False, at=time.time(), gid=gid, stage='idle')
             ev = ('off', f'🔄 조합전환: {line} → 리시버 OFF (정상)')
+            _flip_mark(gid)
             _events.append(ev[1])
             _save()
             return ev
@@ -121,6 +135,7 @@ def flip_step(gid, rate, on_pct, off_pct, line=None):
             ev = ('off', f'🔄 조합% 자동 전환: 조합 {p} ≥ {round(off_pct * 100)}% → 리시버 OFF')
         else:
             return None
+        _flip_mark(gid)
         _events.append(ev[1])
         _save()
         return ev
