@@ -860,5 +860,5 @@ window.addEventListener('pageshow', (event) => {
 });
 holdScreen();
 
-// 금액은 화면에서만 '시' 단위로 (10,000원 = 1시)
+// 금액은 화면에서만 'C'(코인) 단위로 (10,000원 = 1C)
 startMoneyUnits(document.body);

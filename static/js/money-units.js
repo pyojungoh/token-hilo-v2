@@ -1,11 +1,11 @@
-// [사용자 규칙] 모바일 화면의 금액은 '시' 단위로만 보여 준다: 10,000원 = 1시 (5,000원 = 0.5시, 100원 = 0.01시)
+// [사용자 규칙] 모바일 화면의 금액은 'C'(코인) 단위로만 보여 준다: 10,000원 = 1C (5,000원 = 0.5C, 100원 = 0.01C)
 // 서버·배팅·입력칸 값은 그대로 원 단위. 화면 글자만 바꾼다.
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION']);
 
 export function toSi(won) {
     const n = Number(won) || 0;
-    const v = Math.round((n / 10000) * 10000) / 10000; // 소수 넷째 자리까지 (1원 = 0.0001시)
-    return `${v.toLocaleString('ko-KR', { maximumFractionDigits: 4 })}시`;
+    const v = Math.round((n / 10000) * 10000) / 10000; // 소수 넷째 자리까지 (1원 = 0.0001C)
+    return `${v.toLocaleString('ko-KR', { maximumFractionDigits: 4 })}C`;
 }
 
 const num = (s) => Number(String(s).replace(/,/g, ''));
