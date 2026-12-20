@@ -94,7 +94,8 @@ export function sessionPreview(state) {
     let end = moneyN;
     if (startN !== null && moneyN !== null) {
         end = moneyN;
-        profit = moneyN - startN;
+        // [사용자 규칙] 판 도중 환전한 돈은 손익에서 마이너스로 치지 않음
+        profit = moneyN - startN + Math.max(0, Math.floor(Number(state && state.sessionCashout) || 0));
     }
     const paused = Math.floor(Number(state && state.sessionPausedAt) || 0);
     const endAt = started && paused > started ? paused : Date.now();

@@ -300,7 +300,9 @@ function paint(state) {
         if (!going || startN === null || moneyN === null || !Number.isFinite(startN) || !Number.isFinite(moneyN)) {
             book.textContent = going ? '모름' : '-';
         } else {
-            const profit = moneyN - startN;
+            // [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더함
+            const cash = Math.max(0, Math.floor(Number(state.sessionCashout) || 0));
+            const profit = moneyN - startN + cash;
             const sign = profit > 0 ? '+' : '';
             book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
         }
