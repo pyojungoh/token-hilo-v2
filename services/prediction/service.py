@@ -186,7 +186,8 @@ def _fix_ox(ox, nxt):
                 if _rf.on('r_flip_line'):
                     from services.prediction import line_mode
                     lm, _ratio, lwhy = line_mode.state(ox.get('acts') or '', _rf.num('line_n'),
-                                                       _rf.num('line_pct') / 100, _rf.num('line_recent'))
+                                                       _rf.num('line_pct') / 100, _rf.num('line_recent'),
+                                                       _rf.num('line_len'))
                     ox['line_mode'] = {'on': lm, 'why': lwhy}
                     line = lwhy if lm else None
                 ev = receiver.flip_step(nxt, (ox.get('mood') or {}).get('combo_w'),
@@ -211,6 +212,7 @@ def _fix_ox(ox, nxt):
             try:
                 from services.prediction import auto_swap
                 auto_swap.check(ox, nxt)
+                auto_swap.check_timed(ox, nxt)
             except Exception as e:
                 print(f'[auto_swap] 오류: {e}')
             rs = receiver.get()

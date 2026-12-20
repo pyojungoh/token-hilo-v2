@@ -67,7 +67,10 @@ def build(ox):
         blocks.append({'ago': len(blocks), 'rounds': len(part), 'from': part[0][0], 'to': part[-1][0],
                        'normal': _st(nm), 'recv': _st(rv),
                        'pong_pct': round(100 * sum(1 for x in part if x[3]) / len(part)),
-                       'line4_pct': round(100 * sum(1 for x in runs if x >= 4) / max(1, len(runs)))})
+                       'line4_pct': round(100 * sum(1 for x in runs if x >= 4) / max(1, len(runs))),
+                       # [사용자 기준] 3·4장 줄 = 짧은 줄, 5장+ = 긴 줄 (그 줄에 속한 카드 비율)
+                       'long_pct': round(100 * sum(x for x in runs if x >= 5) / len(part)),
+                       'short_pct': round(100 * sum(x for x in runs if 3 <= x <= 4) / len(part))})
     last30 = [x for x in rows if x[2]][-30:]
     recent = {'normal': _st([m == a for _g, a, m, _p in last30]), 'recv': _st([m != a for _g, a, m, _p in last30])}
     md = ox.get('mood') or {}
@@ -76,7 +79,8 @@ def build(ox):
         log = repick_log.recent(6)
     except Exception:
         log = []
-    return {'blocks': blocks, 'last30': recent,
+    from services.prediction import line_mode
+    return {'blocks': blocks, 'last30': recent, 'shape30': line_mode.shape(acts, 30),
             'mood': {k: md.get(k) for k in ('ana_w', 'ana_100r', 'combo_w', 'combo_100r')},
             'mode': ox.get('daily_mode'), 'since': ox.get('daily_since'),
             'excluded': ox.get('daily_excluded'), 'retired': ox.get('daily_retired'),
@@ -118,6 +122,11 @@ def recommend(rep, chop=False):
     nmx = (l30.get('normal') or {}).get('max_lose') or 0
     rmx = (l30.get('recv') or {}).get('max_lose') or 0
     reasons.append(f'최근 30번 최장 연패: 정상 {nmx} · 리시버 {rmx}')
+    sh = rep.get('shape30') or {}
+    if sh.get('long') is not None:
+        reasons.append(f"최근 30장 {sh.get('label')}: 긴 줄(5장+) {sh.get('long')}% · 짧은 줄(3~4장) {sh.get('short')}% · 퐁당 {sh.get('pong')}%")
+    if b0.get('long_pct') is not None:
+        reasons.append(f"최근 1시간 카드: 긴 줄 {b0.get('long_pct')}% · 짧은 줄 {b0.get('short_pct')}% · 퐁당 {b0.get('pong_pct')}%")
     pong0 = b0.get('pong_pct') or 0
     if pong0 >= 32 and rl <= nl and adv >= 0:
         kind, why = 'pong', f'퐁당 판이 많고({pong0}%) 리시버 쪽 긴 연패가 적음'

@@ -27,3 +27,52 @@ def check(ox, nxt):
         bet_log.add_event(msg, nxt or 0)
     except Exception as e:
         print(f'[auto_swap] 기록 오류: {e}')
+
+
+def _parse(at):
+    from datetime import datetime
+    for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M'):
+        try:
+            return datetime.strptime(str(at), fmt)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def timed_due(last_at, now, minutes):
+    """[사용자 규칙] 마지막 교체(버튼·자동·코드 어느 것이든)에서 minutes 분이 지났나."""
+    last = _parse(last_at)
+    if last is None:
+        return True
+    return (now - last).total_seconds() >= int(minutes) * 60
+
+
+def check_timed(ox, nxt, now=None):
+    """[사용자 규칙] N분마다 전체 분석기 자동 교체 (추천대로: 흐름 보고 정상·연패·퐁당 중 고름).
+    마지막 교체 시각에서 N분이 지나야 함 → 중간에 손으로 바꾸면 그때부터 다시 N분."""
+    from services.prediction import rules as _r
+    if not _r.on('c_timed_swap'):
+        return None
+    from datetime import datetime
+    from services.prediction import daily_combo, flow_report, receiver
+    from services.prediction.mood_alerts import chop_state
+    now = now or datetime.now(daily_combo.KST).replace(tzinfo=None)
+    last_at, _kind = daily_combo.current_repick()
+    mins = _r.num('timed_swap_min')
+    if not timed_due(last_at, now, mins) or time.time() - _auto_swap['at'] < 120:
+        return None
+    rep = flow_report.build(ox)
+    if not rep.get('blocks'):
+        return None
+    reco = flow_report.recommend(rep, chop_state(ox)[0])
+    daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, timed=True))
+    _auto_swap['at'] = time.time()
+    name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
+    msg = f"⏱ {mins}분 자동 교체: {name} 분석기 · 리시버 {('ON' if reco['recv'] == 'on' else 'OFF')} 추천 ({reco['why']})"
+    receiver._events.append(msg)
+    try:
+        from services import bet_log
+        bet_log.add_event(msg, nxt or 0)
+    except Exception as e:
+        print(f'[auto_swap] 기록 오류: {e}')
+    return reco

@@ -3,9 +3,13 @@ from services.prediction import line_mode, receiver
 
 def test_line_mode_states():
     assert line_mode.state('RB' * 15)[0] is False                      # 퐁당뿐
-    s = 'RRRRR' + 'BBBBB' + 'RRRR' + 'BB' + 'RRRRRR' + 'BBBB' + 'RR' + 'B' + 'RR'   # 30장, 긴 줄 많음
+    s = 'RRRRR' + 'BBBBB' + 'RRRR' + 'BB' + 'RRRRRR' + 'BBBB' + 'RR' + 'B' + 'RR'   # 30장, 긴 줄(5장+) 16장
     on, ratio, why = line_mode.state(s)
-    assert on is True and ratio >= 0.4
+    assert on is True and ratio >= 0.3
+    assert line_mode.state(s, pct=0.4, ln=4)[0] is True     # 예전 기준(4장+ 40%)도 인자로 가능
+    # 3·4장 줄만 많으면 긴 줄 아님 (짧은 줄)
+    short = 'RRRBBBBRRRBBBRRRRBBBRRRBBBBRRB'
+    assert line_mode.state(short)[0] is False
     assert line_mode.state(s + 'BR')[0] is False                       # 끝 3장 R B R → 퐁당 나옴
     assert '퐁당' in line_mode.state(s + 'BR')[2]
     assert line_mode.state(s + 'BRRBBRRBB' + 'RRB' + 'BBRR', recent=15)[0] is False   # 최근 15장 긴 줄 없음
@@ -42,3 +46,11 @@ def test_shake_until(tmp_path, monkeypatch):
     monkeypatch.setitem(receiver._st, 'shake_until', 0)
     receiver.set_shake_until(103)
     assert receiver.shake_until() == 103
+
+
+def test_shape_long_short():
+    sh = line_mode.shape('RRRBBBBRRRBBBRRRRBBBRRRBBBBRRB')
+    assert sh['label'] == '짧은 줄 많음' and sh['long'] == 0 and sh['short'] >= 80
+    lg = line_mode.shape('RRRRRRBBBBBBBRRRRRRBBBBBBRRRRR')
+    assert lg['label'] == '긴 줄 많음' and lg['long'] == 100
+    assert line_mode.shape('RB' * 15)['label'] == '퐁당 많음'
