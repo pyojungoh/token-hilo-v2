@@ -32,3 +32,11 @@ def test_recommend_rules():
     assert recommend(rep(.50, .50, .50, .50, nmx=3, rmx=6))['kind'] == 'normal'
     assert recommend(rep(.48, .52, .5, .5, pong=35))['kind'] == 'pong'
     assert recommend({'blocks': [], 'last30': {}}, chop=True)['chop'] is True
+
+
+def test_recommend_prefers_fewer_long_streaks():
+    from services.prediction.flow_report import recommend
+    rep = {'blocks': [{'normal': {'rate': .55, 'lose4': 3}, 'recv': {'rate': .45, 'lose4': 0}, 'pong_pct': 20},
+                      {'normal': {'rate': .52, 'lose4': 1}, 'recv': {'rate': .48, 'lose4': 1}}],
+           'last30': {'normal': {'max_lose': 5}, 'recv': {'max_lose': 3}}}
+    assert recommend(rep)['kind'] == 'lose'      # 승률은 정상이 높아도 긴 연패가 리시버 쪽이 훨씬 적으면 리시버

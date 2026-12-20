@@ -556,9 +556,10 @@ async function loadRepickFlow() {
         const d = await (await fetch('/api/flow-report', { cache: 'no-store' })).json();
         const pct = (s) => (s && s.rate != null ? `${Math.round(s.rate * 100)}%` : '-');
         const b = (d.blocks || []).slice(0, 2);
-        const line = b.map((x, i) => `${i === 0 ? '최근 1시간' : '1시간 전'} 정상 ${pct(x.normal)} · 리시버 ${pct(x.recv)}`).join(' / ');
+        // [사용자 기준] 승률보다 긴 연패(4연패+)가 얼마나 자주 나오는지가 먼저
+        const line = b.map((x, i) => `${i === 0 ? '최근 1시간' : '1시간 전'} 4연패+ 정상 ${x.normal?.lose4 ?? 0}번 · 리시버 ${x.recv?.lose4 ?? 0}번`).join(' / ');
         const l30 = d.last30 || {};
-        el.textContent = `최근 흐름: ${line || '-'} / 최근 30번 정상 ${pct(l30.normal)}(최장 ${l30.normal?.max_lose ?? '-'}연패) · 리시버 ${pct(l30.recv)}(최장 ${l30.recv?.max_lose ?? '-'}연패)`;
+        el.textContent = `최근 흐름: ${line || '-'} / 최근 30번 최장 연패 정상 ${l30.normal?.max_lose ?? '-'} · 리시버 ${l30.recv?.max_lose ?? '-'} (승률 ${pct(l30.normal)}·${pct(l30.recv)})`;
     } catch (e) { el.textContent = '최근 흐름: 불러오지 못함'; }
 }
 document.querySelector('[data-desk-tab="setup"]')?.addEventListener('click', loadRepickFlow);

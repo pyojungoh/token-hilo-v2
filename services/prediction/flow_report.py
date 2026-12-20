@@ -14,9 +14,23 @@ def _mx(xs):
     return m
 
 
+def _runs(xs, val, k):
+    """val 이 k 번 이상 이어진 덩어리 수."""
+    out = c = 0
+    for x in list(xs) + [None]:
+        if x == val:
+            c += 1
+        else:
+            out += c >= k
+            c = 0
+    return out
+
+
 def _st(xs):
+    """[사용자 기준] 승률보다 긴 연패·연승이 얼마나 자주 나오는지가 중요 → 4연패+·4연승+ 횟수도 같이."""
     n = len(xs)
-    return {'bets': n, 'wins': sum(xs), 'rate': round(sum(xs) / n, 3) if n else None, 'max_lose': _mx(xs)}
+    return {'bets': n, 'wins': sum(xs), 'rate': round(sum(xs) / n, 3) if n else None, 'max_lose': _mx(xs),
+            'max_win': _mx([not x for x in xs]), 'lose4': _runs(xs, False, 4), 'win4': _runs(xs, True, 4)}
 
 
 def build(ox):
@@ -87,20 +101,30 @@ def recommend(rep, chop=False):
     b0 = bl[0] if bl else {}
     b1 = bl[1] if len(bl) > 1 else b0
     n0, r0, n1, r1 = rate(b0, 'normal'), rate(b0, 'recv'), rate(b1, 'normal'), rate(b1, 'recv')
+
+    def l4(b, k):
+        return ((b or {}).get(k) or {}).get('lose4') or 0
+    # [사용자 기준] 승률보다 '긴 연패가 얼마나 자주 나오나'가 먼저: 최근 2시간 4연패+ 횟수(최근 1시간 2배)
+    nl = 2 * l4(b0, 'normal') + l4(b1, 'normal')
+    rl = 2 * l4(b0, 'recv') + l4(b1, 'recv')
     reasons = []
     if None in (n0, r0, n1, r1):
         adv = 0.0
     else:
         adv = (2 * (r0 - n0) + (r1 - n1)) / 3
-        reasons.append(f'최근 1시간 정상 {pct(n0)} · 리시버 {pct(r0)}')
-        reasons.append(f'1시간 전 정상 {pct(n1)} · 리시버 {pct(r1)}')
+        reasons.append(f"최근 1시간 4연패+ 정상 {l4(b0, 'normal')}번 · 리시버 {l4(b0, 'recv')}번 (승률 {pct(n0)}·{pct(r0)})")
+        reasons.append(f"1시간 전 4연패+ 정상 {l4(b1, 'normal')}번 · 리시버 {l4(b1, 'recv')}번 (승률 {pct(n1)}·{pct(r1)})")
     l30 = rep.get('last30') or {}
     nmx = (l30.get('normal') or {}).get('max_lose') or 0
     rmx = (l30.get('recv') or {}).get('max_lose') or 0
     reasons.append(f'최근 30번 최장 연패: 정상 {nmx} · 리시버 {rmx}')
     pong0 = b0.get('pong_pct') or 0
-    if pong0 >= 32 and adv >= 0:
-        kind, why = 'pong', f'퐁당 판이 많고({pong0}%) 리시버 쪽이 밀리지 않음'
+    if pong0 >= 32 and rl <= nl and adv >= 0:
+        kind, why = 'pong', f'퐁당 판이 많고({pong0}%) 리시버 쪽 긴 연패가 적음'
+    elif rl + 2 <= nl:
+        kind, why = 'lose', '긴 연패(4연패+)가 리시버 쪽이 적음'
+    elif nl + 2 <= rl:
+        kind, why = 'normal', '긴 연패(4연패+)가 정상 쪽이 적음'
     elif adv >= 0.03:
         kind, why = 'lose', '리시버 쪽이 앞섬'
     elif adv <= -0.03:
