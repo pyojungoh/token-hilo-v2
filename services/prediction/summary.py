@@ -419,14 +419,23 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             daily_cols[k] = cols
             daily_series[k] = [('O' if c == a else 'X') if c else '' for c, a in zip(cols, acts)]
     mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
-    drop_j = {j for j, pk in enumerate(picked) if set(pk['sources']) & REGIME_DROP}
+    # [사용자 규칙] 메뉴 > 규칙: 켜고 끈 규칙 반영 (기본값 = 지금까지 동작 그대로)
+    from services.prediction import rules as _rules
+    _ru = _rules.get()
+    mrule = dict(mrule)
+    if not _ru['n_skip21']:
+        mrule['skip21'] = False
+    mrule['all_same'] = _ru['n_all_same']
+    drop_j = {j for j, pk in enumerate(picked) if set(pk['sources']) & REGIME_DROP} if _ru['n_regime'] else set()
     # [사용자 규칙] 리시버를 끈 다음 회차(reset_gid)부터 사망·연패를 0에서 다시 셈 (규칙은 그대로 적용)
-    _reset_g = int((receiver.get() or {}).get('reset_gid') or 0)
+    _reset_g = int((receiver.get() or {}).get('reset_gid') or 0) if _ru['r_off_reset'] else 0
     _gl2 = [r.get('gameID') or 0 for r in colored]
     _reset_i = None
     if _reset_g and len(_gl2) == len(acts) and _gl2 and _reset_g <= _gl2[-1] + 1:
         _reset_i = next((i for i, g in enumerate(_gl2) if g >= _reset_g), len(acts))
     smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts, reset_at=_reset_i)
+    if not _ru['n_cold']:
+        smask, smask_now = [set() for _ in acts], set()
     # 고정 규칙: 고른 뒤(since 회차부터) 자기 최고 연패(고를 때 1000판 최대 연패)를 넘으면 그 조합은 그 뒤로 안 씀
     since_g = (picked[0].get('since_gid') if picked else None) or 0
     gid_list = [r.get('gameID') or 0 for r in colored]
@@ -450,7 +459,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     retired_keys = [daily_keys[j] for j in retired_at]
     mix = []
     for i, a in enumerate(acts):
-        cols6 = [0 if (j in smask[i] or retired_at.get(j, 10 ** 9) <= i) else daily_cols[k][i]
+        cols6 = [0 if (j in smask[i] or (_ru['n_dead'] and retired_at.get(j, 10 ** 9) <= i)) else daily_cols[k][i]
                  for j, k in enumerate(daily_keys)]
         if drop_j and two_two(acts, i):
             cols6 = [0 if j in drop_j else c for j, c in enumerate(cols6)]
@@ -459,13 +468,13 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     regime_now = bool(drop_j) and two_two(acts, len(acts))
     excluded_now = {}
     for j, k in enumerate(daily_keys):
-        if j in retired_at:
+        if j in retired_at and _ru['n_dead']:
             excluded_now[k] = '사망'
         elif j in smask_now:
             excluded_now[k] = '2연패 중'
         elif regime_now and j in drop_j:
             excluded_now[k] = '2장 줄 구간'
-    cur6 = [0 if (j in smask_now or j in retired_at) else enc(current[k]) for j, k in enumerate(daily_keys)]
+    cur6 = [0 if (j in smask_now or (_ru['n_dead'] and j in retired_at)) else enc(current[k]) for j, k in enumerate(daily_keys)]
     if drop_j and two_two(acts, len(acts)):
         cur6 = [0 if j in drop_j else c for j, c in enumerate(cur6)]
     current['daily_mix'] = dec(mix_pick(cur6, mrule))
@@ -477,12 +486,22 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         r = sum(1 for v in cols if v == 1)
         b = sum(1 for v in cols if v == -1)
         return 0 if r == b else (1 if r > b else -1)
+
+    def _recv_major(cols):
+        """리시버가 뒤집을 다수결: 메뉴 > 규칙에서 2:1·전부 같음을 끄면 그때는 쉼(0)."""
+        r = sum(1 for v in cols if v == 1)
+        b = sum(1 for v in cols if v == -1)
+        if not _ru['r_bet21'] and r + b == 3 and r and b:
+            return 0
+        if not _ru['r_bet_all_same'] and len(cols) >= 5 and (r == len(cols) or b == len(cols)):
+            return 0
+        return _plain_major(cols)
     recv_series = []
     for i, a in enumerate(acts):
-        m = dec(_plain_major([daily_cols[k][i] for k in daily_keys]))
+        m = dec(_recv_major([daily_cols[k][i] for k in daily_keys]))
         r = _opp.get(m)
         recv_series.append(('O' if r == dec(a) else 'X') if r else '')
-    recv_now = _opp.get(dec(_plain_major([enc(current[k]) for k in daily_keys])))
+    recv_now = _opp.get(dec(_recv_major([enc(current[k]) for k in daily_keys])))
     # [사용자 규칙] OX판 '정상 종합(규칙 무시)': 사망·2연패·쉼 규칙 상관없이 5개 전부 그냥 다수결 (동점만 빈칸). 상황 보기용
     plain_series = []
     for i, a in enumerate(acts):
@@ -587,7 +606,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     # [사용자 규칙] 연패 분석기로 바꾼 직후 처음 WARMUP번(5개 다수결 픽이 뜬 판)은 종합 픽을 쉼.
     # (오늘 기록: 바꾼 뒤 1~10번째 리시버 34% → 고른 직후엔 반대로 맞는 경향)
     warm_left = 0
-    if lose_mode and not pong_mode and since_g and len(gid_list) == len(acts):
+    if lose_mode and not pong_mode and since_g and _ru['c_warmup'] and len(gid_list) == len(acts):
         _sn = daily_live.snapshots(gid_list, since_g)
         seen = 0
         for g in gid_list:
@@ -601,7 +620,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             current['daily_mix_normal'] = None
     out['daily_warmup_left'] = warm_left
     # 퐁당 분석기: 다음 판이 퐁당(직전 3장 번갈아)일 때만 종합 픽, 아니면 쉼
-    pong_wait = bool(pong_mode and not is_pong(acts, len(acts)))
+    pong_wait = bool(pong_mode and _ru['c_pong_only'] and not is_pong(acts, len(acts)))
     if pong_wait:
         current['daily_mix'] = None
         current['daily_mix_recv'] = None

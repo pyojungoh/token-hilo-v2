@@ -243,8 +243,8 @@ def mix_pick(colors, rule=None):
     rule = rule or DEFAULT_RULE
     r = sum(1 for v in colors if v == 1)
     b = sum(1 for v in colors if v == -1)
-    if len(colors) >= 5 and (r == len(colors) or b == len(colors)):
-        return 0   # 고정 규칙: 5개가 전부 같은 색이면 쉼
+    if rule.get('all_same', True) and len(colors) >= 5 and (r == len(colors) or b == len(colors)):
+        return 0   # 고정 규칙: 5개가 전부 같은 색이면 쉼 (메뉴 > 규칙에서 끌 수 있음)
     if rule.get('skip21') and r + b == 3 and r and b:
         return 0
     if r == b:
@@ -257,7 +257,8 @@ def mix_pick(colors, rule=None):
 
 def rule_text(rule):
     rule = rule or DEFAULT_RULE
-    if rule == DEFAULT_RULE:
+    all_same = rule.get('all_same', True)
+    if {k: v for k, v in rule.items() if k != 'all_same'} == DEFAULT_RULE and all_same:
         return '다수결 · 3개 중 2:1·동점·5개 모두 같으면 쉼'
     parts = []
     if rule['same'] > 1:
@@ -268,8 +269,9 @@ def rule_text(rule):
         parts.append(f"{rule['diff']}개 이상 차이")
     if rule.get('skip21'):
         parts.append('3개 중 2:1이면 쉼')
-    parts.append('5개 모두 같으면 쉼')
-    return ' · '.join(parts) or '다수결'
+    if all_same:
+        parts.append('5개 모두 같으면 쉼')
+    return ' · '.join(parts) or '다수결 · 동점만 쉼'
 
 
 COLD_STREAK = 2   # 고정 규칙: 자기 픽 기준 2연패 중인 조합은 종합에서 뺀다 (이기면 다시 넣음) — 3→2로 바꿈

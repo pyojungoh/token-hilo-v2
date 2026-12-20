@@ -388,6 +388,7 @@ function renderRecv(state) {
     sb.classList.toggle('finish', !!se.on && se.state === 'finish');
     sb.textContent = se.on ? '승률감지 ON' : '승률감지 OFF';
     renderRepickNow(state);
+    renderRules(state);
     // 메뉴>설정의 승률감지 기준 칸 (입력 중이면 안 덮어씀)
     [['sentry-recv', se.recv_stop ?? 55], ['sentry-norm', se.norm_stop ?? 45]].forEach(([id, v]) => {
         const el = document.getElementById(id);
@@ -555,6 +556,50 @@ function renderRepickNow(state) {
     const dead = (ox.daily_retired || []).length;
     el.textContent = `지금 분석기: ${REPICK_NAME[ox.daily_mode] || '정상'} · ${row ? `${hm(row.start_at)}부터 ${mins}분째` : '-'} · 사망 ${dead}개 · 리시버 ${ox.receiver?.on ? 'ON' : 'OFF'}`;
 }
+// 메뉴 > 규칙: 규칙 켜기/끄기 (서버에 저장, 다음 픽부터 적용)
+let rulesBusy = false;
+function renderRules(state) {
+    const list = state.prediction?.ox_panels?.rules;
+    if (!Array.isArray(list) || rulesBusy) return;
+    ['normal', 'recv', 'common'].forEach((sec) => {
+        const box = document.querySelector(`[data-rule-sec="${sec}"] .rule-list`);
+        if (!box) return;
+        const rows = list.filter((r) => r.section === sec);
+        const sig = rows.map((r) => `${r.key}:${r.on}`).join(',');
+        if (box.dataset.sig === sig) return;
+        box.dataset.sig = sig;
+        box.innerHTML = rows.map((r) => `<div class="rule-row ${r.on ? 'on' : 'off'}${r.on !== r.default ? ' changed' : ''}">`
+            + `<div class="rule-txt"><b>${r.name}</b><small>${r.desc}${r.on !== r.default ? ' · <em>기본값과 다름</em>' : ''}</small></div>`
+            + `<button type="button" class="rule-sw" data-rule="${r.key}" data-on="${r.on ? 1 : 0}">${r.on ? 'ON' : 'OFF'}</button></div>`).join('');
+    });
+}
+async function postRules(body) {
+    rulesBusy = true;
+    try {
+        await fetch('/api/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+    rulesBusy = false;
+    document.querySelectorAll('.rule-list').forEach((b) => { delete b.dataset.sig; });
+    await pollPick();
+}
+document.querySelector('[data-desk-pane="rules"]')?.addEventListener('click', (e) => {
+    const sw = e.target.closest('.rule-sw');
+    if (sw) {
+        sw.textContent = '…';
+        postRules({ rules: { [sw.dataset.rule]: sw.dataset.on !== '1' } });
+        return;
+    }
+    const rs = e.target.closest('[data-rule-reset]');
+    if (rs) {
+        if (rs.dataset.arm !== '1') {   // 실수 방지: 두 번 눌러야 기본값으로
+            rs.dataset.arm = '1'; rs.textContent = '한 번 더';
+            setTimeout(() => { rs.dataset.arm = ''; rs.textContent = '기본값'; }, 3000);
+            return;
+        }
+        rs.dataset.arm = ''; rs.textContent = '기본값';
+        postRules({ reset: rs.dataset.ruleReset });
+    }
+});
 // 승률감지 기준(%) 바꾸기: 칸을 바꾸면 바로 서버에 저장
 [['sentry-recv', 'recv_stop'], ['sentry-norm', 'norm_stop']].forEach(([id, key]) => {
     const el = document.getElementById(id);

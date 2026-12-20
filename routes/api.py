@@ -101,6 +101,15 @@ def repick_set():
     return _no_store(prediction_service.set_repick(str(data.get('kind') or 'normal')))
 
 
+@bp.post('/api/rules')
+def rules_set():
+    """{rules: {키: true/false}} 또는 {reset: '섹션'|''(전부)}"""
+    data = request.get_json(silent=True) or {}
+    if 'reset' in data:
+        return _no_store(prediction_service.set_rules(reset_section=str(data.get('reset') or '')))
+    return _no_store(prediction_service.set_rules(patch=data.get('rules') or {}))
+
+
 @bp.post('/api/chop-rest')
 def chop_rest_set():
     data = request.get_json(silent=True) or {}

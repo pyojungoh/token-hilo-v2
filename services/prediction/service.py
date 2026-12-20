@@ -76,6 +76,11 @@ def _lite(p):
     lox['sentry'] = ox.get('sentry') or {}
     lox['pick_why'] = ox.get('pick_why') or ''
     lox['chop_rest'] = ox.get('chop_rest') or {}
+    try:
+        from services.prediction import rules as _rules
+        lox['rules'] = _rules.public()
+    except Exception:
+        lox['rules'] = []
     try:   # '추천대로 교체'로 바꾼 거면 그 이유 (팝업용)
         from services.prediction import daily_combo as _dc
         _at, _k = _dc.current_repick()
@@ -189,7 +194,9 @@ def _fix_ox(ox, nxt):
             long_pong = len(_ac) >= PONG_REST_K and all(
                 _ac[-j] != _ac[-j - 1] for j in range(1, PONG_REST_K))
             # (퐁당 분석기는 퐁당일 때만 거는 것이라 이 쉼은 안 씀)
-            ox['recv_pong_rest'] = bool(rs.get('on') and long_pong and ox.get('daily_mode') != 'pong')
+            from services.prediction import rules as _rules
+            ox['recv_pong_rest'] = bool(rs.get('on') and long_pong and ox.get('daily_mode') != 'pong'
+                                        and _rules.on('r_pong_rest'))
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
             # 승률감지: 조합 승률로 픽 멈춤/다시 (지금 마틴은 승 나올 때까지 마저)
@@ -363,6 +370,21 @@ def set_repick_auto():
         print(f'[repick] 기록 오류: {e}')
     _emit()
     return req
+
+
+def set_rules(patch=None, reset_section=None):
+    """메뉴 > 규칙: 켜기/끄기 또는 기본값으로. 바뀐 것은 배팅 로그에 남긴다."""
+    from services.prediction import rules
+    changed = rules.reset(reset_section or None) if reset_section is not None else rules.set_rules(patch or {})
+    try:
+        from services import bet_log
+        for k, v in changed:
+            bet_log.add_event(f"규칙 변경: {rules.SPEC[k][2]} {'켬' if v else '끔'}", 0)
+    except Exception as e:
+        print(f'[rules] 기록 오류: {e}')
+    if changed:
+        _emit()
+    return {'rules': rules.public(), 'changed': len(changed)}
 
 
 def set_chop_rest(on):

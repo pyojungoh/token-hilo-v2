@@ -126,6 +126,7 @@
                 <button type="button" data-desk-tab="martin">마틴</button>
                 <button type="button" data-desk-tab="book">손익</button>
                 <button type="button" data-desk-tab="telegram">텔레그램</button>
+                <button type="button" data-desk-tab="rules">규칙</button>
             </nav>
             <div data-desk-pane="setup">
                 <div class="dk-sec" id="m-repick-box">
@@ -235,6 +236,23 @@
                 <p id="desk-earn"></p>
                 <div id="desk-sessions"></div>
                 <p class="group"><button type="button" class="log-open">로그 보기</button></p>
+            </div>
+            <div data-desk-pane="rules" hidden>
+                <p class="dk-note">픽을 쉬게 하거나 바꾸는 규칙이에요. 바꾸면 <b>다음 픽부터 바로</b> 적용되고, 배팅 로그에 남아요. 기본값 = 지금까지 쓰던 그대로.</p>
+                <div class="dk-sec" data-rule-sec="normal">
+                    <div class="dk-h-row"><h4 class="dk-h">정상 종합 (리시버 OFF)</h4><button type="button" class="dk-small" data-rule-reset="normal">기본값</button></div>
+                    <div class="rule-list"></div>
+                </div>
+                <div class="dk-sec" data-rule-sec="recv">
+                    <div class="dk-h-row"><h4 class="dk-h">리시버 (ON)</h4><button type="button" class="dk-small" data-rule-reset="recv">기본값</button></div>
+                    <div class="rule-list"></div>
+                </div>
+                <div class="dk-sec" data-rule-sec="common">
+                    <div class="dk-h-row"><h4 class="dk-h">공통 쉼</h4><button type="button" class="dk-small" data-rule-reset="common">기본값</button></div>
+                    <div class="rule-list"></div>
+                    <p class="dk-note">승률감지·구간쉼은 고정바 FINAL PICK 버튼, 승률감지 %는 설정 탭에서 바꿔요.</p>
+                </div>
+                <p class="dk-note">동점은 어느 색도 고를 수 없어서 항상 쉼이에요.</p>
             </div>
             <div data-desk-pane="telegram" hidden>
                 <!-- 화면 정리만 바꿈: id·버튼·입력칸은 전부 그대로 (기능 동일) -->
