@@ -10,7 +10,7 @@ def _fresh(tmp_path, monkeypatch):
 
 def test_defaults_are_all_on(tmp_path, monkeypatch):
     _fresh(tmp_path, monkeypatch)
-    assert all(rules.get().values())
+    assert rules.get() == {k: v[0] for k, v in rules.SPEC.items()}
     assert len(rules.public()) == len(rules.SPEC) + len(rules.NUM_SPEC)
 
 
@@ -23,7 +23,7 @@ def test_set_and_reset(tmp_path, monkeypatch):
     assert rules.reset('normal') == [('n_skip21', True)]
     assert rules.on('r_bet21') is False          # 다른 섹션은 그대로
     rules.reset()
-    assert all(rules.get().values())
+    assert rules.get() == {k: v[0] for k, v in rules.SPEC.items()}
 
 
 def test_mix_pick_default_unchanged():
@@ -57,3 +57,16 @@ def test_streak_mask_n():
     acts = [-1, -1, -1]
     assert streak_masks(cols, acts, n=2)[1] == {0}
     assert streak_masks(cols, acts, n=4)[1] == set()
+
+
+def test_flip_step(tmp_path, monkeypatch):
+    from services.prediction import receiver
+    monkeypatch.setattr(receiver, 'FILE', str(tmp_path / 'rc.json'))
+    receiver.set_on(False, 1)
+    assert receiver.flip_step(10, 0.50, 0.45, 0.52) is None          # 사이: 그대로
+    assert receiver.flip_step(11, 0.44, 0.45, 0.52)[0] == 'on'
+    assert receiver.flip_step(12, 0.50, 0.45, 0.52) is None          # 켜진 채 사이: 그대로
+    assert receiver.flip_step(13, 0.53, 0.45, 0.52)[0] == 'off'
+    assert receiver.get()['reset_gid'] == 13
+    assert receiver.flip_step(14, None, 0.45, 0.52) is None
+    receiver.pop_events()

@@ -440,9 +440,14 @@ function renderRecv(state) {
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
     const warm = 0;   // 교체 직후 쉼은 픽 칸 아래 설명(m-pick-why)에 나옴
+    // 조합% 자동 전환이 켜져 있으면 그 기준을 보여 줌 (자동 버튼은 이때 꺼져 있음)
+    const rl = state.prediction?.ox_panels?.rules || [];
+    const rv_ = (k) => rl.find((r) => r.key === k);
+    const flipOn = !!rv_('r_flip')?.on;
+    const flipTxt = flipOn ? `조합% 자동 전환 · ${rv_('flip_on')?.value ?? 45}%↓ ON · ${rv_('flip_off')?.value ?? 52}%↑ OFF` : '';
     note.textContent = rv.pickoff ? ''
-        : rv.stage === 'change' ? '변경 조건'
-            : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : '');
+        : flipTxt || (rv.stage === 'change' ? '변경 조건'
+            : rv.on && rv.normal_recovering ? '정상 흐름 회복 중' : (!rv.on && rv.suggest_on ? '리시버 고려' : ''));
     note.className = `m-recv-note ${rv.pickoff ? 'bad' : warm > 0 ? 'warn' : rv.on ? 'good' : 'warn'}`;
 }
 

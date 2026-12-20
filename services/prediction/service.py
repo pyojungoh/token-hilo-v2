@@ -175,7 +175,13 @@ def _fix_ox(ox, nxt):
         try:
             from services.prediction import receiver
             gl = ox.get('gids') or []
-            ev = receiver.auto_step(gl[-1] if gl else 0, ox.get('mood'), len(ox.get('daily_retired') or []))
+            from services.prediction import rules as _rf
+            if _rf.on('r_flip'):
+                # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
+                ev = receiver.flip_step(nxt, (ox.get('mood') or {}).get('combo_w'),
+                                        _rf.num('flip_on') / 100, _rf.num('flip_off') / 100)
+            else:
+                ev = receiver.auto_step(gl[-1] if gl else 0, ox.get('mood'), len(ox.get('daily_retired') or []))
             if ev:
                 from services import bet_log
                 bet_log.add_event(ev[1], nxt or 0)
@@ -378,6 +384,12 @@ def set_rules(patch=None, reset_section=None):
     """메뉴 > 규칙: 켜기/끄기 또는 기본값으로. 바뀐 것은 배팅 로그에 남긴다."""
     from services.prediction import rules
     changed = rules.reset(reset_section or None) if reset_section is not None else rules.set_rules(patch or {})
+    if ('r_flip', True) in changed:   # 조합% 자동 전환을 켜면 기존 자동 리시버는 끔 (둘이 서로 바꾸지 않게)
+        try:
+            from services.prediction import receiver
+            receiver.set_auto(False)
+        except Exception as e:
+            print(f'[rules] 자동 리시버 끄기 오류: {e}')
     try:
         from services import bet_log
         for k, v in changed:
