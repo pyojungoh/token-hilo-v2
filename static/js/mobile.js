@@ -240,7 +240,7 @@ function checkRepickPopup(state) {
     pop.setAttribute('aria-label', '분석기 교체 알림');
     pop.innerHTML = `<div class="m-pop-box ${pongM ? 'lose pong' : lose ? 'lose' : ''}">`
         + `<p class="m-pop-k">${pongM ? 'REPICK · 퐁당 조합' : lose ? 'REPICK · 연패 조합' : 'REPICK · 정상 조합'}</p>`
-        + `<h4>분석기가 바뀌었어요</h4>`
+        + `<h4>${reco && reco.auto ? '분석기가 자동으로 바뀌었어요' : '분석기가 바뀌었어요'}</h4>`
         + `<p class="m-pop-s">${String(since).slice(-3)}회차부터 새 조합${pongM ? ' · 리시버 ON · 퐁당일 때만 픽' : lose ? ' · 리시버 ON으로 쓰세요' : ''}</p>`
         + recoHtml + setHtml
         + `<details class="m-pop-list"><summary>새 조합 5개 보기</summary><ol>${labels}</ol></details>`
@@ -262,6 +262,23 @@ function checkRepickPopup(state) {
     });
     document.body.appendChild(pop);
     try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* 무시 */ }
+    // [사용자 규칙] 자동 교체면 5초 보여 주고 저절로 닫힘 (리시버도 서버가 이미 추천대로 맞춤)
+    if (reco && reco.auto) {
+        const okBtn = pop.querySelector('.m-pop-ok');
+        let left = 5;
+        const tick = () => {
+            if (!pop.isConnected) return;
+            if (left <= 0) {
+                try { localStorage.setItem(REPICK_ACK, String(since)); } catch (e) { /* 무시 */ }
+                pop.remove();
+                return;
+            }
+            if (okBtn) okBtn.textContent = `확인 (${left}초 뒤 닫힘)`;
+            left -= 1;
+            setTimeout(tick, 1000);
+        };
+        tick();
+    }
 }
 function renderMood(state) {
     checkRepickPopup(state);

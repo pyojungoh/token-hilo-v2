@@ -70,6 +70,7 @@ def set_on(on, gid=None):
         if not on and _st['on']:
             _st['reset_gid'] = gid or ((_st.get('eval_gid') or 0) + 1)
         _st.update(on=bool(on), at=time.time(), gid=gid, stage='on' if on else 'idle')
+        _st['flip_hold'] = False   # 손으로 바꾸면 자동 교체 유지 풀림 (자동 교체는 이 뒤에 다시 켬)
         _save()
         return {k: v for k, v in _st.items() if k != 'hist'}
 
@@ -137,6 +138,13 @@ def flip_step(gid, rate, on_pct, off_pct, line=None):
             return ev
         if rate is None:
             return None
+        # [사용자 규칙] 분석기 자동 교체 직후: 추천한 리시버 상태를 유지.
+        # 조합 %가 한 번 중간(켜는 %와 끄는 % 사이)으로 들어온 뒤부터 다시 %대로 전환.
+        if _st.get('flip_hold'):
+            if on_pct < rate < off_pct:
+                _st['flip_hold'] = False
+                _save()
+            return None
         p = f'{round(rate * 100)}%'
         if not _st['on'] and rate <= on_pct:
             _st.update(on=True, at=time.time(), gid=gid, stage='on')
@@ -151,6 +159,16 @@ def flip_step(gid, rate, on_pct, off_pct, line=None):
         _events.append(ev[1])
         _save()
         return ev
+
+
+def set_flip_hold(on=True):
+    with _lock:
+        _st['flip_hold'] = bool(on)
+        _save()
+
+
+def flip_hold():
+    return bool(_st.get('flip_hold'))
 
 
 def pop_events():

@@ -4,6 +4,15 @@ import time
 _auto_swap = {'at': 0.0}   # 마지막 자동 교체 시각
 
 
+def apply_recv(reco, nxt):
+    """[사용자 규칙] 자동 교체면 리시버도 추천대로 맞추고, 조합 %가 중간으로 들어올 때까지 그대로 유지."""
+    from services.prediction import receiver
+    if receiver.get().get('pickoff'):
+        return
+    receiver.set_on(reco.get('recv') == 'on', nxt or None)
+    receiver.set_flip_hold(True)
+
+
 def check(ox, nxt):
     """[사용자 규칙] 조합전환이 켜져 있고 사망 조합이 N개 이상이면 '추천대로 교체'를 자동으로.
     다음 계산부터 새 조합이 쓰인다 (여기서 다시 계산하진 않음). 텔레그램·배팅 로그에 남김."""
@@ -18,9 +27,11 @@ def check(ox, nxt):
     rep = flow_report.build(ox)
     reco = flow_report.recommend(rep, chop_state(ox)[0])
     daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True))
+    apply_recv(reco, nxt)
     _auto_swap['at'] = time.time()
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
-    msg = f"♻️ 조합전환 자동 교체: 사망 {dead}개 → {name} 분석기로 교체 ({reco['why']})"
+    msg = (f"♻️ 조합전환 자동 교체: 사망 {dead}개 → {name} 분석기 · 리시버 "
+           f"{'ON' if reco['recv'] == 'on' else 'OFF'} ({reco['why']})")
     receiver._events.append(msg)   # 텔레그램으로 (리시버 알림과 같이 감)
     try:
         from services import bet_log
@@ -66,9 +77,10 @@ def check_timed(ox, nxt, now=None):
         return None
     reco = flow_report.recommend(rep, chop_state(ox)[0])
     daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, timed=True))
+    apply_recv(reco, nxt)
     _auto_swap['at'] = time.time()
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
-    msg = f"⏱ {mins}분 자동 교체: {name} 분석기 · 리시버 {('ON' if reco['recv'] == 'on' else 'OFF')} 추천 ({reco['why']})"
+    msg = f"⏱ {mins}분 자동 교체: {name} 분석기 · 리시버 {('ON' if reco['recv'] == 'on' else 'OFF')} ({reco['why']})"
     receiver._events.append(msg)
     try:
         from services import bet_log
