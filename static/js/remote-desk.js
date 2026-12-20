@@ -213,7 +213,7 @@ function paintNowCard(state) {
         return;
     }
     card.className = 'desk-now-card none';
-    card.textContent = '현재 배팅 없음';
+    card.textContent = 'MINING STANDBY';
 }
 
 // 배팅 기록에 결과가 들어오면: 방금 걸었던 회차의 맞음/틀림을 잠깐 표시

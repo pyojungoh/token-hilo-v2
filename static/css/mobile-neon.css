@@ -660,3 +660,13 @@ body.m-page .desk-st.win .desk-ecg path { stroke: #ff9be9; filter: drop-shadow(0
 /* FAIL은 RED 픽(빨강)·리버스(보라)와 헷갈리지 않게 노란색 */
 body.m-page .desk-now-card.fail, body.m-page .m-top-bet.fail { background: #1f1a05; border-color: #ffd23f; box-shadow: 0 0 14px rgba(255, 210, 63, 0.5); }
 body.m-page .desk-now-card.fail .dnc-result, body.m-page .m-top-bet.fail .dnc-result { color: #ffd23f; text-shadow: 0 0 10px rgba(255, 210, 63, 0.8); }
+
+/* 페이지 배경: 네온 도시 그림 (어둡게 덮어서 글씨가 잘 보이게, 화면에 고정) */
+body.m-page { background-color: #07070d; }
+body.m-page::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(7, 7, 13, 0.55), rgba(7, 7, 13, 0.78)),
+        url('/static/img/bg-city.jpg') center top / cover no-repeat;
+}
+/* MINING STANDBY 글자 */
+body.m-page .desk-now-card.none { font-family: Orbitron, sans-serif; letter-spacing: 0.08em; font-size: 12px; color: #7fe9ff; text-shadow: 0 0 8px rgba(0, 229, 255, 0.6); }
