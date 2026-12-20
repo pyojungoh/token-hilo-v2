@@ -363,6 +363,29 @@ function renderRecv(state) {
         const el = document.getElementById(id);
         if (el && document.activeElement !== el && !el.dataset.sending) el.value = String(v);
     });
+    // 쉬는 구간 자동 쉼 버튼 (FINAL PICK 오른쪽)
+    let cb = label.querySelector('.m-chop-btn');
+    if (!cb) {
+        cb = document.createElement('button');
+        cb.type = 'button';
+        cb.className = 'm-chop-btn';
+        cb.addEventListener('click', async () => {
+            if (recvBusy) return;
+            recvBusy = true;
+            const on = !cb.classList.contains('on');
+            cb.textContent = '…';
+            try {
+                await fetch('/api/chop-rest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+                await pollPick();
+            } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+            recvBusy = false;
+        });
+        label.appendChild(cb);
+    }
+    const cr = state.prediction?.ox_panels?.chop_rest || {};
+    cb.classList.toggle('on', !!cr.on);
+    cb.classList.toggle('active', !!cr.on && !!cr.active);
+    cb.textContent = cr.on ? (cr.active ? '쉬는 중' : '구간쉼 ON') : '구간쉼 OFF';
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
     why.textContent = state.prediction?.ox_panels?.pick_why || '';

@@ -16,7 +16,8 @@ FILE = os.path.join(DATA_DIR, 'sentry.json')
 RECV_STOP = 0.55   # 리시버 ON: 이 초과면 멈춤 (기본값, 화면 메뉴>설정에서 바꿈)
 NORM_STOP = 0.45   # 리시버 OFF: 이 이하면 멈춤 (기본값)
 _lock = threading.Lock()
-_st = {'on': False, 'state': 'run', 'recv_stop': RECV_STOP, 'norm_stop': NORM_STOP}   # state: run | finish | stop
+_st = {'on': False, 'state': 'run', 'recv_stop': RECV_STOP, 'norm_stop': NORM_STOP,   # state: run | finish | stop
+       'chop_rest': False}   # 쉬는 구간(정상·리시버 둘 다 4연패+)이면 자동으로 쉼
 
 
 def _load():
@@ -45,6 +46,13 @@ def _save():
 
 def get():
     with _lock:
+        return dict(_st)
+
+
+def set_chop_rest(on):
+    with _lock:
+        _st['chop_rest'] = bool(on)
+        _save()
         return dict(_st)
 
 

@@ -93,6 +93,12 @@ def flow_report():
     return _no_store(fr.build(ox))
 
 
+@bp.post('/api/chop-rest')
+def chop_rest_set():
+    data = request.get_json(silent=True) or {}
+    return _no_store(prediction_service.set_chop_rest(bool(data.get('on'))))
+
+
 @bp.post('/api/receiver/release')
 def receiver_release():
     return _no_store(prediction_service.release_pickoff())

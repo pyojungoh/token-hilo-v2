@@ -75,6 +75,7 @@ def _lite(p):
     lox['daily_warmup_left'] = ox.get('daily_warmup_left') or 0
     lox['sentry'] = ox.get('sentry') or {}
     lox['pick_why'] = ox.get('pick_why') or ''
+    lox['chop_rest'] = ox.get('chop_rest') or {}
     lox['daily_since'] = ox.get('daily_since')   # 분석기 바꾼 회차 (바뀌면 모바일에 팝업)
     try:
         from services.prediction import repick_log
@@ -197,6 +198,12 @@ def _fix_ox(ox, nxt):
             ox['sentry'] = {'on': bool(ss.get('on')), 'state': ss.get('state'),
                             'recv_stop': round(float(ss.get('recv_stop') or 0.55) * 100),
                             'norm_stop': round(float(ss.get('norm_stop') or 0.45) * 100)}
+            # [사용자 규칙] 쉬는 구간 자동 쉼 버튼이 켜져 있으면, 쉬는 구간 동안 종합 픽 쉼
+            from services.prediction.mood_alerts import chop_state as _chop_state
+            _chop, _cn, _cr = _chop_state(ox)
+            ox['chop_rest'] = {'on': bool(ss.get('chop_rest')), 'active': bool(_chop)}
+            if ss.get('chop_rest') and _chop:
+                cur['daily_mix'] = None
             # 픽 칸 아래 한 줄 설명
             if rs.get('pickoff'):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
@@ -208,14 +215,15 @@ def _fix_ox(ox, nxt):
                 why = '퐁당 분석기 · 퐁당(3장 번갈아) 아니라 쉼'
             else:
                 why = sentry.describe(rate, bool(rs.get('on')))
-                if not why and not cur.get('daily_mix'):
+                if not why and not cur.get('daily_mix') and not (ss.get('chop_rest') and _chop):
                     why = '쉼 · 5개 동점' if rs.get('on') else '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)'
             # 쉬는 구간(정상·리시버 둘 다 길게 지는 구간)이면 맨 앞에 경고
             try:
                 from services.prediction.mood_alerts import chop_state
                 chop, cn, cr = chop_state(ox)
                 if chop:
-                    why = f'⚠️ 쉬는 구간 (정상 {cn}연패·리시버 {cr}연패)' + (f' · {why}' if why else '')
+                    why = (f"{'⛔ 쉬는 구간이라 쉼' if ss.get('chop_rest') else '⚠️ 쉬는 구간'} "
+                           f"(정상 {cn}연패·리시버 {cr}연패)") + (f' · {why}' if why else '')
             except Exception:
                 pass
             ox['pick_why'] = why
@@ -313,6 +321,19 @@ def set_sentry(on=None, recv_stop=None, norm_stop=None):
             bet_log.add_event(f"승률감지 {'켬' if on else '끔'}", 0)
         except Exception as e:
             print(f'[sentry] 기록 오류: {e}')
+    _emit()
+    return st
+
+
+def set_chop_rest(on):
+    """쉬는 구간 자동 쉼 켜기/끄기."""
+    from services.prediction import sentry
+    st = sentry.set_chop_rest(on)
+    try:
+        from services import bet_log
+        bet_log.add_event(f"쉬는 구간 자동 쉼 {'켬' if on else '끔'}", 0)
+    except Exception as e:
+        print(f'[chop_rest] 기록 오류: {e}')
     _emit()
     return st
 
