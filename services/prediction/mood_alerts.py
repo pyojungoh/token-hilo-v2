@@ -74,14 +74,27 @@ def _max_run(bets, mark):
     return m
 
 
+def _chop_n():
+    try:
+        from services.prediction import rules as _rules
+        return _rules.num('chop_n')
+    except Exception:
+        return CHOP_N
+
+
 def chop_state(ox):
     """[사용자 규칙] '이러든 저러든 죽는 구간': 최근 30번(5개 조합 그냥 다수결 픽) 안에
     정상 4연패 이상과 리시버 4연패 이상(=정상 4연승 이상)이 둘 다 있으면 쉬는 구간. (최근 15번 기준)
     → (쉬는 구간인가, 정상 최장 연패, 리시버 최장 연패)"""
+    try:   # 메뉴 > 규칙에서 바꾼 숫자
+        from services.prediction import rules as _rules
+        cn, ck = _rules.num('chop_n'), _rules.num('chop_k')
+    except Exception:
+        cn, ck = CHOP_N, CHOP_K
     cells = ((ox.get('history') or {}).get('mix_plain') or {}).get('cells') or []
-    bets = _bets(cells)[-CHOP_N:]
+    bets = _bets(cells)[-cn:]
     nmx, rmx = _max_run(bets, 'X'), _max_run(bets, 'O')
-    return (len(bets) >= 10 and nmx >= CHOP_K and rmx >= CHOP_K), nmx, rmx
+    return (len(bets) >= 10 and nmx >= ck and rmx >= ck), nmx, rmx
 
 
 def _pct(r):
@@ -252,12 +265,12 @@ def check(ox, desk):
             # 들어갔다 나왔다 반복할 때 계속 울리지 않게: 들어감 알림은 15분에 한 번
             _st['chop_sent'] = ok('chop_in') if now - _st['last'].get('chop_in', 0) >= 900 else False
             if _st['chop_sent']:
-                rmsgs.append(f'🛑 쉬는 구간: 최근 {CHOP_N}번 동안 정상 최장 {cn}연패 · 리시버 최장 {cr}연패.\n'
+                rmsgs.append(f'🛑 쉬는 구간: 최근 {_chop_n()}번 동안 정상 최장 {cn}연패 · 리시버 최장 {cr}연패.\n'
                          '정상으로 걸어도, 리시버로 걸어도 길게 지는 구간이에요. 쉬어 가세요')
         elif not chop and _st.get('chop'):
             _st['chop'] = False
             if _st.get('chop_sent'):
-                rmsgs.append(f'✅ 쉬는 구간 벗어남: 최근 {CHOP_N}번 정상 최장 {cn}연패 · 리시버 최장 {cr}연패')
+                rmsgs.append(f'✅ 쉬는 구간 벗어남: 최근 {_chop_n()}번 정상 최장 {cn}연패 · 리시버 최장 {cr}연패')
         # 자동 리시버 전환 알림 (쿨다운 없이 그대로)
         try:
             from services.prediction import receiver as _rcv

@@ -433,7 +433,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     _reset_i = None
     if _reset_g and len(_gl2) == len(acts) and _gl2 and _reset_g <= _gl2[-1] + 1:
         _reset_i = next((i for i, g in enumerate(_gl2) if g >= _reset_g), len(acts))
-    smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts, reset_at=_reset_i)
+    smask, smask_now = streak_masks([daily_cols[k] for k in daily_keys], acts, n=_rules.num('n_cold_n'), reset_at=_reset_i)
     if not _ru['n_cold']:
         smask, smask_now = [set() for _ in acts], set()
     # 고정 규칙: 고른 뒤(since 회차부터) 자기 최고 연패(고를 때 1000판 최대 연패)를 넘으면 그 조합은 그 뒤로 안 씀
@@ -450,7 +450,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
         for i, cell in enumerate(daily_series[k]):
             if gid_list[i] < start_g or not cell:
                 continue
-            if pong_mode and not is_pong(acts, i):
+            if pong_mode and not is_pong(acts, i, _rules.num('c_pong_k')):
                 continue   # 퐁당 분석기: 퐁당 판에서만 고른 것이라 사망도 퐁당 판으로만 셈
             lose = lose + 1 if cell == bad else 0
             if lose > (pk.get('max_lose') or 0):
@@ -613,14 +613,14 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             s_ = _sn.get(g) if g >= since_g else None
             if s_ and _plain_major([enc(s_.get(k)) for k in daily_keys]):
                 seen += 1
-        warm_left = max(0, WARMUP - seen)
+        warm_left = max(0, _rules.num('c_warmup_n') - seen)
         if warm_left:
             current['daily_mix'] = None
             current['daily_mix_recv'] = None
             current['daily_mix_normal'] = None
     out['daily_warmup_left'] = warm_left
     # 퐁당 분석기: 다음 판이 퐁당(직전 3장 번갈아)일 때만 종합 픽, 아니면 쉼
-    pong_wait = bool(pong_mode and _ru['c_pong_only'] and not is_pong(acts, len(acts)))
+    pong_wait = bool(pong_mode and _ru['c_pong_only'] and not is_pong(acts, len(acts), _rules.num('c_pong_k')))
     if pong_wait:
         current['daily_mix'] = None
         current['daily_mix_recv'] = None

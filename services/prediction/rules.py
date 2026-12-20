@@ -23,6 +23,15 @@ SPEC = {
     'c_warmup': (True, 'common', '연패 교체 직후 10번 쉼', '연패 분석기로 바꾼 직후 처음 10번은 쉼'),
     'c_pong_only': (True, 'common', '퐁당 분석기는 퐁당일 때만', '퐁당 분석기일 때 직전 3장이 번갈아 나온 판만 픽'),
 }
+# 2차: 숫자 규칙. 키: (기본값, 최소, 최대, 섹션, 이름, 설명, 단위, 붙는 켜기/끄기 규칙)
+NUM_SPEC = {
+    'n_cold_n': (2, 1, 6, 'normal', '몇 연패면 빼기', '자기 픽 기준 이만큼 연패 중인 조합을 종합에서 뺌', '연패', 'n_cold'),
+    'r_pong_k': (4, 3, 8, 'recv', '긴 퐁당 기준', '직전 이만큼이 번갈아 나오면 쉼 (3장 = 분석기의 퐁당 진행 중)', '장', 'r_pong_rest'),
+    'c_warmup_n': (10, 1, 30, 'common', '교체 직후 쉬는 횟수', '연패 분석기로 바꾼 직후 이만큼 쉼 (5개 다수결 픽이 뜬 판 기준)', '번', 'c_warmup'),
+    'c_pong_k': (3, 3, 6, 'common', '퐁당 분석기 퐁당 기준', '직전 이만큼이 번갈아 나온 판만 픽 (고르기는 다음 교체부터)', '장', 'c_pong_only'),
+    'chop_n': (15, 10, 50, 'common', '쉬는 구간: 최근 몇 번', '최근 이만큼의 픽 안에서', '번', None),
+    'chop_k': (4, 3, 8, 'common', '쉬는 구간: 둘 다 몇 연패', '정상·리시버가 둘 다 이만큼 이상 연패면 쉬는 구간 (텔레그램·구간쉼)', '연패', None),
+}
 _lock = threading.Lock()
 _st = {}
 
@@ -35,6 +44,8 @@ def _load():
             for k, v in d.items():
                 if k in SPEC and isinstance(v, bool):
                     _st[k] = v
+                elif k in NUM_SPEC and isinstance(v, int) and not isinstance(v, bool):
+                    _st[k] = max(NUM_SPEC[k][1], min(NUM_SPEC[k][2], v))
     except (OSError, ValueError):
         pass
 
@@ -63,6 +74,12 @@ def on(key):
     return get().get(key, True)
 
 
+def num(key):
+    """숫자 규칙 지금 값 (안 바꿨으면 기본값)."""
+    with _lock:
+        return int(_st.get(key, NUM_SPEC[key][0]))
+
+
 def set_rules(patch):
     """{키: True/False} 중 아는 키만 반영. 바뀐 것 목록을 돌려준다 [(키, 새 값)]."""
     changed = []
@@ -73,6 +90,16 @@ def set_rules(patch):
                 if old != v:
                     changed.append((k, v))
                 _st[k] = v
+            elif k in NUM_SPEC and not isinstance(v, bool):
+                try:
+                    n = int(v)
+                except (TypeError, ValueError):
+                    continue
+                n = max(NUM_SPEC[k][1], min(NUM_SPEC[k][2], n))
+                old = _st.get(k, NUM_SPEC[k][0])
+                if old != n:
+                    changed.append((k, n))
+                _st[k] = n
         _save()
     return changed
 
@@ -87,6 +114,12 @@ def reset(section=None):
             if _st.get(k, spec[0]) != spec[0]:
                 changed.append((k, spec[0]))
             _st.pop(k, None)
+        for k, spec in NUM_SPEC.items():
+            if section and spec[3] != section:
+                continue
+            if _st.get(k, spec[0]) != spec[0]:
+                changed.append((k, spec[0]))
+            _st.pop(k, None)
         _save()
     return changed
 
@@ -94,5 +127,16 @@ def reset(section=None):
 def public():
     """화면용: 섹션·이름·설명·지금 값·기본값."""
     cur = get()
-    return [{'key': k, 'section': s[1], 'name': s[2], 'desc': s[3], 'on': cur[k], 'default': s[0]}
-            for k, s in SPEC.items()]
+    out = [{'key': k, 'section': s[1], 'name': s[2], 'desc': s[3], 'on': cur[k], 'default': s[0]}
+           for k, s in SPEC.items()]
+    for k, s in NUM_SPEC.items():
+        out.append({'key': k, 'type': 'num', 'section': s[3], 'name': s[4], 'desc': s[5], 'unit': s[6],
+                    'value': num(k), 'default': s[0], 'min': s[1], 'max': s[2], 'parent': s[7]})
+    return out
+
+
+def label(key):
+    """배팅 로그용 이름."""
+    if key in SPEC:
+        return SPEC[key][2]
+    return NUM_SPEC[key][4] if key in NUM_SPEC else key

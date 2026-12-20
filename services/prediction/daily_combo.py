@@ -398,7 +398,12 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
     # 연패·퐁당 모드: 실제 결과를 뒤집어서 고른다 (뒤집어 잘 맞는 조합 = 원래 픽은 연패가 많은 조합)
     ac = [-t for t in acts[-WINDOW:]] if mode in ('lose', 'pong') else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
-    mask = pong_mask(acts[-WINDOW:]) if mode == 'pong' else None
+    try:   # 메뉴 > 규칙의 '퐁당 분석기 퐁당 기준'
+        from services.prediction import rules as _rules
+        _pk = _rules.num('c_pong_k')
+    except Exception:
+        _pk = PONG_K
+    mask = pong_mask(acts[-WINDOW:], _pk) if mode == 'pong' else None
     if mask is not None:
         pool = _search(cols, ac, mask=mask, min_bets=PONG_MIN_BETS, min_recent=PONG_MIN_RECENT)
         # 퐁당 판만 남긴 색 열로 바꿔 둔다 (아래 최근 성적 계산용)

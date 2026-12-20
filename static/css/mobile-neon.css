@@ -488,3 +488,10 @@ body.m-page .rule-sw { flex: 0 0 56px; height: 32px; border-radius: 16px; font: 
 body.m-page .rule-row.on .rule-sw { background: rgba(0, 229, 255, 0.18); border-color: var(--neon-c); color: #7df3ff; }
 body.m-page .rule-row.off .rule-sw { background: rgba(255, 51, 85, 0.15); border-color: #ff5c77; color: #ffb3c0; }
 body.m-page .desk-tabs button { min-width: 0; }
+body.m-page .rule-row.num { margin-top: -2px; margin-left: 12px; background: #0b0c16; border-style: dashed; }
+body.m-page .rule-row.num.dim { opacity: .45; }
+body.m-page .rule-num { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+body.m-page .rule-num button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #3a3f5c; background: #1a1c2c; color: #e8ecff; font-size: 16px; font-weight: 800; }
+body.m-page .rule-num button:disabled { opacity: .35; }
+body.m-page .rule-num span { min-width: 44px; text-align: center; font: 800 15px/1 Orbitron, 'Noto Sans KR', sans-serif; color: #fcee0a; }
+body.m-page .rule-num span i { font: 600 10px/1 'Noto Sans KR', sans-serif; font-style: normal; color: var(--muted); margin-left: 2px; }

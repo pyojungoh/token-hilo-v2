@@ -191,8 +191,10 @@ def _fix_ox(ox, nxt):
             # [사용자 규칙] 리시버 ON 중 긴 퐁당(직전 4장이 번갈아)이면 쉼
             #   (긴 퐁당에서 리시버는 주로 '끊기는 쪽'에 걸어 퐁당 길이만큼 연패가 쌓였음)
             _ac = ox.get('acts') or ''
-            long_pong = len(_ac) >= PONG_REST_K and all(
-                _ac[-j] != _ac[-j - 1] for j in range(1, PONG_REST_K))
+            from services.prediction import rules as _rules0
+            _pk = _rules0.num('r_pong_k')
+            long_pong = len(_ac) >= _pk and all(
+                _ac[-j] != _ac[-j - 1] for j in range(1, _pk))
             # (퐁당 분석기는 퐁당일 때만 거는 것이라 이 쉼은 안 씀)
             from services.prediction import rules as _rules
             ox['recv_pong_rest'] = bool(rs.get('on') and long_pong and ox.get('daily_mode') != 'pong'
@@ -225,9 +227,9 @@ def _fix_ox(ox, nxt):
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
             elif ox.get('recv_pong_rest'):
-                why = f'리시버 · 긴 퐁당({PONG_REST_K}장 번갈아)이라 쉼'
+                why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
             elif ox.get('daily_pong_wait'):
-                why = '퐁당 분석기 · 퐁당(3장 번갈아) 아니라 쉼'
+                why = f"퐁당 분석기 · 퐁당({_rules0.num('c_pong_k')}장 번갈아) 아니라 쉼"
             else:
                 why = sentry.describe(rate, bool(rs.get('on')))
                 if not why and not cur.get('daily_mix') and not (ss.get('chop_rest') and _chop):
@@ -379,7 +381,8 @@ def set_rules(patch=None, reset_section=None):
     try:
         from services import bet_log
         for k, v in changed:
-            bet_log.add_event(f"규칙 변경: {rules.SPEC[k][2]} {'켬' if v else '끔'}", 0)
+            val = ('켬' if v else '끔') if isinstance(v, bool) else f'{v}{rules.NUM_SPEC[k][6]}'
+            bet_log.add_event(f"규칙 변경: {rules.label(k)} {val}", 0)
     except Exception as e:
         print(f'[rules] 기록 오류: {e}')
     if changed:

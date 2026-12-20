@@ -11,7 +11,7 @@ def _fresh(tmp_path, monkeypatch):
 def test_defaults_are_all_on(tmp_path, monkeypatch):
     _fresh(tmp_path, monkeypatch)
     assert all(rules.get().values())
-    assert len(rules.public()) == len(rules.SPEC)
+    assert len(rules.public()) == len(rules.SPEC) + len(rules.NUM_SPEC)
 
 
 def test_set_and_reset(tmp_path, monkeypatch):
@@ -36,3 +36,24 @@ def test_mix_pick_default_unchanged():
     assert mix_pick(two_one, dict(DEFAULT_RULE, skip21=False, all_same=True)) == 1
     assert rule_text(dict(DEFAULT_RULE, all_same=True)) == rule_text(DEFAULT_RULE)
     assert '5개 모두' not in rule_text(dict(DEFAULT_RULE, all_same=False))
+
+
+def test_num_rules(tmp_path, monkeypatch):
+    _fresh(tmp_path, monkeypatch)
+    assert rules.num('n_cold_n') == 2 and rules.num('r_pong_k') == 4 and rules.num('c_warmup_n') == 10
+    assert rules.num('chop_n') == 15 and rules.num('chop_k') == 4 and rules.num('c_pong_k') == 3
+    ch = rules.set_rules({'n_cold_n': 3, 'r_pong_k': 99, 'chop_n': 'x', 'c_warmup_n': True})
+    assert ('n_cold_n', 3) in ch and ('r_pong_k', 8) in ch and len(ch) == 2   # 범위 밖은 끝값, 글자·참거짓은 무시
+    assert rules.num('r_pong_k') == 8
+    assert rules.reset('recv') == [('r_pong_k', 4)]
+    assert rules.num('n_cold_n') == 3
+    nums = [r for r in rules.public() if r.get('type') == 'num']
+    assert len(nums) == len(rules.NUM_SPEC)
+
+
+def test_streak_mask_n():
+    from services.prediction.daily_combo import streak_masks
+    cols = [[1, 1, 1]]
+    acts = [-1, -1, -1]
+    assert streak_masks(cols, acts, n=2)[1] == {0}
+    assert streak_masks(cols, acts, n=4)[1] == set()

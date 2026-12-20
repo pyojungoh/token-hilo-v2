@@ -564,13 +564,30 @@ function renderRules(state) {
     ['normal', 'recv', 'common'].forEach((sec) => {
         const box = document.querySelector(`[data-rule-sec="${sec}"] .rule-list`);
         if (!box) return;
-        const rows = list.filter((r) => r.section === sec);
-        const sig = rows.map((r) => `${r.key}:${r.on}`).join(',');
+        const secRows = list.filter((r) => r.section === sec);
+        const toggles = secRows.filter((r) => r.type !== 'num');
+        const nums = secRows.filter((r) => r.type === 'num');
+        // 켜기/끄기 바로 밑에 그 규칙의 숫자, 남은 숫자는 맨 아래
+        const rows = [];
+        toggles.forEach((t) => { rows.push(t); nums.filter((n) => n.parent === t.key).forEach((n) => rows.push(n)); });
+        nums.filter((n) => !toggles.some((t) => t.key === n.parent)).forEach((n) => rows.push(n));
+        const sig = rows.map((r) => `${r.key}:${r.type === 'num' ? r.value : r.on}`).join(',');
         if (box.dataset.sig === sig) return;
         box.dataset.sig = sig;
-        box.innerHTML = rows.map((r) => `<div class="rule-row ${r.on ? 'on' : 'off'}${r.on !== r.default ? ' changed' : ''}">`
-            + `<div class="rule-txt"><b>${r.name}</b><small>${r.desc}${r.on !== r.default ? ' · <em>기본값과 다름</em>' : ''}</small></div>`
-            + `<button type="button" class="rule-sw" data-rule="${r.key}" data-on="${r.on ? 1 : 0}">${r.on ? 'ON' : 'OFF'}</button></div>`).join('');
+        const offOf = (k) => toggles.some((t) => t.key === k && !t.on);
+        box.innerHTML = rows.map((r) => {
+            if (r.type === 'num') {
+                const ch = r.value !== r.default;
+                return `<div class="rule-row num${ch ? ' changed' : ''}${offOf(r.parent) ? ' dim' : ''}">`
+                    + `<div class="rule-txt"><b>${r.name}</b><small>${r.desc} · 기본 ${r.default}${r.unit}${ch ? ' · <em>기본값과 다름</em>' : ''}</small></div>`
+                    + `<div class="rule-num"><button type="button" data-num="${r.key}" data-d="-1" ${r.value <= r.min ? 'disabled' : ''}>−</button>`
+                    + `<span>${r.value}<i>${r.unit}</i></span>`
+                    + `<button type="button" data-num="${r.key}" data-d="1" ${r.value >= r.max ? 'disabled' : ''}>+</button></div></div>`;
+            }
+            return `<div class="rule-row ${r.on ? 'on' : 'off'}${r.on !== r.default ? ' changed' : ''}">`
+                + `<div class="rule-txt"><b>${r.name}</b><small>${r.desc}${r.on !== r.default ? ' · <em>기본값과 다름</em>' : ''}</small></div>`
+                + `<button type="button" class="rule-sw" data-rule="${r.key}" data-on="${r.on ? 1 : 0}">${r.on ? 'ON' : 'OFF'}</button></div>`;
+        }).join('');
     });
 }
 async function postRules(body) {
@@ -583,6 +600,15 @@ async function postRules(body) {
     await pollPick();
 }
 document.querySelector('[data-desk-pane="rules"]')?.addEventListener('click', (e) => {
+    const nb = e.target.closest('[data-num]');
+    if (nb && !nb.disabled) {
+        const span = nb.parentElement.querySelector('span');
+        const cur = parseInt(span?.textContent || '0', 10) || 0;
+        const next = cur + Number(nb.dataset.d);
+        if (span) span.innerHTML = `${next}<i>${span.querySelector('i')?.textContent || ''}</i>`;
+        postRules({ rules: { [nb.dataset.num]: next } });
+        return;
+    }
     const sw = e.target.closest('.rule-sw');
     if (sw) {
         sw.textContent = '…';
