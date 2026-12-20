@@ -656,3 +656,7 @@ body.m-page .desk-ecg path {
 body.m-page .desk-st.win .desk-ecg path { stroke: #ff9be9; filter: drop-shadow(0 0 4px rgba(255, 155, 233, 0.8)); }
 @keyframes ecg-run { 0% { stroke-dashoffset: 150; } 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -150; } }
 @media (prefers-reduced-motion: reduce) { body.m-page .desk-ecg path { animation: none; stroke-dashoffset: 0; } }
+
+/* FAIL은 RED 픽(빨강)·리버스(보라)와 헷갈리지 않게 노란색 */
+body.m-page .desk-now-card.fail, body.m-page .m-top-bet.fail { background: #1f1a05; border-color: #ffd23f; box-shadow: 0 0 14px rgba(255, 210, 63, 0.5); }
+body.m-page .desk-now-card.fail .dnc-result, body.m-page .m-top-bet.fail .dnc-result { color: #ffd23f; text-shadow: 0 0 10px rgba(255, 210, 63, 0.8); }
