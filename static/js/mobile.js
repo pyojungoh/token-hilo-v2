@@ -2,6 +2,7 @@
 import { apply, getState, subscribe } from './store.js';
 import { connect } from './realtime.js';
 import { initDesk } from './remote-desk.js';
+import { startMoneyUnits } from './money-units.js';
 import { renderConnection } from './views/connection-view.js';
 import { renderRound, renderCountdown } from './views/round-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
@@ -858,3 +859,6 @@ window.addEventListener('pageshow', (event) => {
     if (event.persisted) wakePage();
 });
 holdScreen();
+
+// 금액은 화면에서만 '시' 단위로 (10,000원 = 1시)
+startMoneyUnits(document.body);

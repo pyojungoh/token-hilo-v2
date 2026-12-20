@@ -177,6 +177,15 @@ const flashed = new Set();      // 이미 보여 준 회차
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { lastBet = null; flash = null; if (desk) paintNowCard(desk); }
 });
+// [사용자 규칙] 배팅이 돌아가는 중은 글자 대신 심장박동 그래프로만 보여 준다
+const ECG = '<svg class="desk-ecg" viewBox="0 0 120 30" aria-label="RUNNING"><path d="M0 15 H34 L40 15 L44 6 L49 26 L54 2 L59 22 L63 15 H120"/></svg>';
+function statusHtml(kind) {
+    if (kind === 'run') return ECG;
+    if (kind === 'win') return `${ECG}<span class="desk-st-ic">🎯</span>`;
+    if (kind === 'pause') return '<span class="desk-st-ic">⏸</span>PAUSE';
+    return 'READY';
+}
+
 function paintNowCard(state) {
     const card = document.getElementById('desk-now-card');
     if (!card) return;
@@ -262,11 +271,8 @@ function paint(state) {
     if (bet) {
         // 상태 아이콘화: ▶ 배팅중(초록) · ⏸ 일시정지(빨강) · ⏹ 대기중(회색)
         const kind = winOn ? 'win' : state.running ? 'run' : state.paused ? 'pause' : 'idle';
-        const icon = { win: '🎯', run: '▶', pause: '⏸', idle: '⏹' }[kind];
-        const txt = winOn ? '맞으면 멈춤 진행 중' : state.running ? '배팅중' : state.paused ? '일시정지' : 'READY';
-        bet.innerHTML = `<span class="desk-st-ic">${icon}</span>${txt}`;
+        bet.innerHTML = statusHtml(kind);
         bet.className = `desk-st ${kind}`;
-        bet.classList.toggle('blink', !!state.running);
     }
     const elapsed = document.getElementById('desk-elapsed');
     if (elapsed) elapsed.textContent = clockText(state.sessionStartedAt, state.sessionPausedAt);
@@ -637,7 +643,7 @@ export function initDesk(ioSocket) {
             const note = document.getElementById('desk-win-note');
             if (note) note.hidden = !next;
             const bet = document.getElementById('desk-bet');
-            if (bet) bet.textContent = next ? '맞으면 멈춤 진행 중' : '배팅중';
+            if (bet) { bet.innerHTML = statusHtml(next ? 'win' : 'run'); bet.className = `desk-st ${next ? 'win' : 'run'}`; }
             send({ action: 'winStop', stopAfterWin: next });
         });
     }

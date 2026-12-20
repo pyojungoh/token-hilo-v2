@@ -645,3 +645,14 @@ body.m-page .topbar .m-top-ox .oxp-big.v-black {
 body.m-page .topbar .m-top-ox .oxp-big.v-red .oxp-gid,
 body.m-page .topbar .m-top-ox .oxp-big.v-black .oxp-gid { color: #e8ecff !important; text-shadow: 0 0 4px #000; }
 body.m-page .topbar .m-top-ox .oxp-big.v-black::before { color: #ff9be9; }
+
+/* 배팅 중 = 심장박동 그래프 (글자 없음) */
+body.m-page .desk-ecg { width: 96px; height: 24px; vertical-align: middle; overflow: visible; }
+body.m-page .desk-ecg path {
+    fill: none; stroke: var(--jung, #2bff88); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 150; stroke-dashoffset: 150; filter: drop-shadow(0 0 4px rgba(43, 255, 136, 0.8));
+    animation: ecg-run 1.3s linear infinite;
+}
+body.m-page .desk-st.win .desk-ecg path { stroke: #ff9be9; filter: drop-shadow(0 0 4px rgba(255, 155, 233, 0.8)); }
+@keyframes ecg-run { 0% { stroke-dashoffset: 150; } 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -150; } }
+@media (prefers-reduced-motion: reduce) { body.m-page .desk-ecg path { animation: none; stroke-dashoffset: 0; } }
