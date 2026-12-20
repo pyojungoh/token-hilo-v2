@@ -93,6 +93,12 @@ def flow_report():
     return _no_store(fr.build(ox))
 
 
+@bp.post('/api/repick')
+def repick_set():
+    data = request.get_json(silent=True) or {}
+    return _no_store(prediction_service.set_repick(str(data.get('kind') or 'normal')))
+
+
 @bp.post('/api/chop-rest')
 def chop_rest_set():
     data = request.get_json(silent=True) or {}

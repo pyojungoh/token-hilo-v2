@@ -78,7 +78,8 @@ def update(ox, recv_pick):
             try:   # '분석기 바꿔줘' 한 시각(REPICK)이 있으면 그걸 시작으로 (배포 기다린 2~3분 빼고)
                 from datetime import datetime, timedelta, timezone
                 from services.prediction import daily_combo
-                t = datetime.strptime(daily_combo.REPICK, '%Y-%m-%d %H:%M').replace(
+                rp = daily_combo.current_repick()[0]
+                t = datetime.strptime(rp, '%Y-%m-%d %H:%M:%S' if rp.count(':') == 2 else '%Y-%m-%d %H:%M').replace(
                     tzinfo=timezone(timedelta(hours=9))).timestamp()
                 if now - 6 * 3600 < t <= now and (not _rows or t > (_rows[-1].get('start_at') or 0)):
                     start = t

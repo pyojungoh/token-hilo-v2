@@ -358,6 +358,7 @@ function renderRecv(state) {
     sb.classList.toggle('stop', !!se.on && se.state === 'stop');
     sb.classList.toggle('finish', !!se.on && se.state === 'finish');
     sb.textContent = se.on ? '승률감지 ON' : '승률감지 OFF';
+    renderRepickNow(state);
     // 메뉴>설정의 승률감지 기준 칸 (입력 중이면 안 덮어씀)
     [['sentry-recv', se.recv_stop ?? 55], ['sentry-norm', se.norm_stop ?? 45]].forEach(([id, v]) => {
         const el = document.getElementById(id);
@@ -466,6 +467,63 @@ async function pollPick() {
     } catch (e) { /* 다음 번에 다시 */ }
 }
 setInterval(pollPick, 2000);
+// 메뉴 > 설정 > ANALYZER: 분석기 교체 버튼 (두 번 눌러야 교체) + 지금 분석기·최근 흐름
+const REPICK_NAME = { normal: '정상', lose: '연패', pong: '퐁당' };
+let repickArm = null;
+let repickArmTimer = null;
+document.querySelectorAll('[data-repick]').forEach((b) => b.addEventListener('click', async () => {
+    const kind = b.dataset.repick;
+    const msg = document.getElementById('m-repick-msg');
+    if (repickArm !== kind) {
+        repickArm = kind;
+        document.querySelectorAll('[data-repick]').forEach((x) => x.classList.toggle('arm', x === b));
+        if (msg) msg.textContent = `${REPICK_NAME[kind]} 분석기로 바꿀까요? 한 번 더 누르면 교체돼요.`;
+        clearTimeout(repickArmTimer);
+        repickArmTimer = setTimeout(() => {
+            repickArm = null;
+            document.querySelectorAll('[data-repick]').forEach((x) => x.classList.remove('arm'));
+            if (msg) msg.textContent = "한 번 누르면 '한 번 더', 두 번 누르면 바로 교체돼요.";
+        }, 4000);
+        return;
+    }
+    repickArm = null;
+    clearTimeout(repickArmTimer);
+    document.querySelectorAll('[data-repick]').forEach((x) => { x.classList.remove('arm'); x.disabled = true; });
+    if (msg) msg.textContent = `${REPICK_NAME[kind]} 분석기로 고르는 중… (몇 초 걸려요)`;
+    try {
+        await fetch('/api/repick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) });
+        await pollPick();
+        if (msg) msg.textContent = `${REPICK_NAME[kind]} 분석기로 바꿨어요.${kind !== 'normal' ? ' 리시버 ON으로 쓰세요.' : ''}`;
+    } catch (e) {
+        if (msg) msg.textContent = '교체 실패. 잠시 뒤 다시 눌러 주세요.';
+    }
+    document.querySelectorAll('[data-repick]').forEach((x) => { x.disabled = false; });
+    loadRepickFlow();
+}));
+async function loadRepickFlow() {
+    const el = document.getElementById('m-repick-flow');
+    if (!el) return;
+    try {
+        const d = await (await fetch('/api/flow-report', { cache: 'no-store' })).json();
+        const pct = (s) => (s && s.rate != null ? `${Math.round(s.rate * 100)}%` : '-');
+        const b = (d.blocks || []).slice(0, 2);
+        const line = b.map((x, i) => `${i === 0 ? '최근 1시간' : '1시간 전'} 정상 ${pct(x.normal)} · 리시버 ${pct(x.recv)}`).join(' / ');
+        const l30 = d.last30 || {};
+        el.textContent = `최근 흐름: ${line || '-'} / 최근 30번 정상 ${pct(l30.normal)}(최장 ${l30.normal?.max_lose ?? '-'}연패) · 리시버 ${pct(l30.recv)}(최장 ${l30.recv?.max_lose ?? '-'}연패)`;
+    } catch (e) { el.textContent = '최근 흐름: 불러오지 못함'; }
+}
+document.querySelector('[data-desk-tab="setup"]')?.addEventListener('click', loadRepickFlow);
+document.querySelectorAll('.m-tabs [data-m="desk"]').forEach((b) => b.addEventListener('click', loadRepickFlow));
+function renderRepickNow(state) {
+    const el = document.getElementById('m-repick-now');
+    const ox = state.prediction?.ox_panels;
+    if (!el || !ox) return;
+    const row = (ox.repick_log?.rows || [])[0];
+    const hm = (t) => (t ? new Date(t * 1000 + 9 * 3600 * 1000).toISOString().slice(11, 16) : '-');
+    const mins = row ? Math.round((Date.now() / 1000 - (row.start_at || 0)) / 60) : null;
+    const dead = (ox.daily_retired || []).length;
+    el.textContent = `지금 분석기: ${REPICK_NAME[ox.daily_mode] || '정상'} · ${row ? `${hm(row.start_at)}부터 ${mins}분째` : '-'} · 사망 ${dead}개 · 리시버 ${ox.receiver?.on ? 'ON' : 'OFF'}`;
+}
 // 승률감지 기준(%) 바꾸기: 칸을 바꾸면 바로 서버에 저장
 [['sentry-recv', 'recv_stop'], ['sentry-norm', 'norm_stop']].forEach(([id, key]) => {
     const el = document.getElementById(id);

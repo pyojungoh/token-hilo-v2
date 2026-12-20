@@ -325,6 +325,20 @@ def set_sentry(on=None, recv_stop=None, norm_stop=None):
     return st
 
 
+def set_repick(kind):
+    """모바일 메뉴 버튼: 분석기 교체 (정상/연패/퐁당). 바로 다시 고르고 화면에 보낸다."""
+    from services.prediction import daily_combo
+    req = daily_combo.request_repick(kind)
+    name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(req['kind'], '정상')
+    try:
+        from services import bet_log
+        bet_log.add_event(f'모바일에서 {name} 분석기 교체', 0)
+    except Exception as e:
+        print(f'[repick] 기록 오류: {e}')
+    _emit()
+    return req
+
+
 def set_chop_rest(on):
     """쉬는 구간 자동 쉼 켜기/끄기."""
     from services.prediction import sentry

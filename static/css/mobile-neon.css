@@ -444,3 +444,13 @@ body.m-page .m-chop-btn.active { background: rgba(255, 51, 85, 0.2); border-colo
 body.m-page .topbar .m-top-ox .m-chop-btn { grid-column: 3; grid-row: 3; height: 26px; font-size: 10px; padding: 0 6px; justify-self: end; }
 body.m-page .topbar .m-top-ox .m-pick-why { grid-column: 2; }
 body.m-page .topbar .m-top-ox .m-pick-why { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 10.5px; line-height: 1.25; }
+
+/* 메뉴 > 설정 > ANALYZER: 분석기 교체 버튼 */
+body.m-page .m-repick-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 6px; }
+body.m-page .m-repick-btns button { height: 38px; border-radius: 8px; font-size: 13px; font-weight: 700; border: 1px solid #3a3f5c; background: #0e0f1a; color: #c3c8e6; }
+body.m-page .m-repick-btns [data-repick="normal"] { border-color: rgba(0, 229, 255, 0.5); color: #7df3ff; }
+body.m-page .m-repick-btns [data-repick="lose"] { border-color: rgba(180, 107, 255, 0.6); color: #e5ccff; }
+body.m-page .m-repick-btns [data-repick="pong"] { border-color: rgba(255, 159, 26, 0.6); color: #ffc46b; }
+body.m-page .m-repick-btns button.arm { background: #ff3355; border-color: #ff8fa3; color: #fff; box-shadow: 0 0 10px rgba(255, 51, 85, 0.6); }
+body.m-page .m-repick-btns button:disabled { opacity: .5; }
+body.m-page #m-repick-now { color: #e8ecff; font-weight: 600; }

@@ -70,6 +70,49 @@ def _save_pick():
 
 _load_saved()
 
+# [사용자 규칙] 모바일 메뉴에서 바로 분석기 교체: 버튼을 누른 시각·종류를 저장해 두고,
+# 코드의 REPICK 보다 나중이면 그걸 쓴다 (배포 없이 바로 다시 고름)
+REQ_FILE = os.path.join(os.path.dirname(PICK_FILE), 'repick_req.json') if PICK_FILE else None
+_req = {'at': '', 'kind': ''}
+
+
+def _load_req():
+    if not REQ_FILE:
+        return
+    try:
+        with open(REQ_FILE, encoding='utf-8') as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            _req.update(at=str(d.get('at') or ''), kind=str(d.get('kind') or ''))
+    except (OSError, ValueError):
+        pass
+
+
+_load_req()
+
+
+def request_repick(kind, now=None):
+    """모바일 버튼: kind = normal | lose | pong. 다음 계산 때 바로 새로 고른다."""
+    kind = kind if kind in ('normal', 'lose', 'pong') else 'normal'
+    _req.update(at=(now or datetime.now(KST)).strftime('%Y-%m-%d %H:%M:%S'), kind=kind)
+    if REQ_FILE:
+        try:
+            os.makedirs(os.path.dirname(REQ_FILE), exist_ok=True)
+            tmp = REQ_FILE + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(_req, f)
+            os.replace(tmp, REQ_FILE)
+        except OSError as e:
+            print(f'[daily_combo] 교체 요청 저장 실패: {e}')
+    return dict(_req)
+
+
+def current_repick():
+    """지금 쓰는 교체 시각·종류: 코드(REPICK)와 모바일 버튼 중 나중 것."""
+    if _req.get('at') and _req['at'] > REPICK:
+        return _req['at'], _req.get('kind') or 'normal'
+    return REPICK, REPICK_KIND
+
 
 def _bet_stats(bets):
     """bets: 1(맞음)/0(틀림) 리스트 → (판수, 4연패+ 횟수, 최대 연패)."""
@@ -324,7 +367,8 @@ def _colors(cols, comb):
 def pick_today(src_keys, src_rows, acts, now=None, since=None):
     """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
     day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
-    sig = (REPICK, REPICK_KIND) + tuple(k for k in src_keys if not k.startswith('x_'))
+    _rp, _kind = current_repick()
+    sig = (_rp, _kind) + tuple(k for k in src_keys if not k.startswith('x_'))
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
         cached = _cache['picked']
         if cached and len(cached) > TOP_N:
@@ -342,7 +386,7 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
             _save_pick()
         return cached
     rows = src_rows[-WINDOW:]
-    mode = REPICK_KIND if REPICK_KIND in ('lose', 'pong') else 'normal'
+    mode = _kind if _kind in ('lose', 'pong') else 'normal'
     # 연패·퐁당 모드: 실제 결과를 뒤집어서 고른다 (뒤집어 잘 맞는 조합 = 원래 픽은 연패가 많은 조합)
     ac = [-t for t in acts[-WINDOW:]] if mode in ('lose', 'pong') else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
