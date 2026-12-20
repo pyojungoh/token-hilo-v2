@@ -165,6 +165,7 @@ function groupDays(rows) {
             down: done.filter((it) => Number(it.row.profit) < 0).length,
             profit,
             time,
+            cashout: items.reduce((s, it) => s + Math.floor(Number(it.row.cashout) || 0), 0),
             start: first && first.start !== null && first.start !== undefined ? first.start : null,
             end: lastRow ? rowEnd(lastRow) : null,
             open: items.some((it) => it.row.open),
@@ -243,7 +244,7 @@ function dayCard(d, rows, send, isToday) {
     const sum = document.createElement('summary');
     sum.innerHTML = `<div class="bk-day-top"><span class="bk-date">${dayText(d.date)}${d.open ? ' <i class="bk-live">진행 중</i>' : ''}</span>`
         + `<b class="bk-profit ${cls(d.profit)}">${signWon(d.profit)}</b></div>`
-        + `<div class="bk-day-sub"><span>${d.hours ? `${d.hours} · ` : ''}${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}</span>`
+        + `<div class="bk-day-sub"><span>${d.hours ? `${d.hours} · ` : ''}${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}${d.cashout ? ` · <em class="bk-cash">환전 ${won(d.cashout)}</em>` : ''}</span>`
         + `<span>${d.start === null ? '-' : won(d.start)} → ${d.end === null ? '-' : won(d.end)}</span></div>`;
     card.appendChild(sum);
     const list = document.createElement('div');
@@ -265,7 +266,7 @@ function sessionRow(row, index, no, rows, send) {
         + `<b class="${cls(profit)}">${row.open ? '-' : signWon(profit)}</b>`
         + '<button type="button" class="bk-more" aria-label="고치기·지우기">⋯</button></div>'
         + `<div class="bk-row-sub"><span>${row.start === null || row.start === undefined ? '못 읽음' : won(row.start)} → ${won(rowEnd(row))}</span>`
-        + `<span>${bets}</span></div>`
+        + `<span>${bets}${row.cashout ? ` · <em class="bk-cash">환전 ${won(row.cashout)} 포함</em>` : ''}</span></div>`
         + '<p class="book-actions" hidden></p>';
     const act = el.querySelector('.book-actions');
     const edit = document.createElement('button');
@@ -306,7 +307,8 @@ function editCard(row, index, rows, send) {
     save.addEventListener('click', () => {
         const startN = Math.floor(Number(start.value) || 0);
         const endN = Math.floor(Number(end.value) || 0);
-        const next = rows.map((item, i) => (i === index ? { ...item, start: startN, end: endN, profit: endN - startN, open: false } : item));
+        // 환전한 돈은 손익에 다시 더한다 (잃은 게 아님)
+        const next = rows.map((item, i) => (i === index ? { ...item, start: startN, end: endN, profit: endN - startN + Math.floor(Number(item.cashout) || 0), open: false } : item));
         editing = -1;
         send({ sessions: next });
     });

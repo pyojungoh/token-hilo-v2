@@ -655,6 +655,37 @@ function renderManual(state) {
     if (info) info.textContent = `${m.gid ? String(m.gid).slice(-3) : '-'}회 · ${m.color ? `${m.color} 선택됨` : '아직 안 고름'} · 금액: ${amt}`;
     if (!manualBusy) document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!m.color && x.dataset.manual === m.color));
 }
+// 손익 '환전': 팝업에 금액을 적으면 환전으로 기록 → 손익에서 빼지 않음
+document.getElementById('cashout-open')?.addEventListener('click', () => {
+    if (document.getElementById('m-cash-pop')) return;
+    const pop = document.createElement('div');
+    pop.id = 'm-cash-pop';
+    pop.className = 'm-pop';
+    pop.innerHTML = '<div class="m-pop-box cash"><p class="m-pop-k">CASH OUT · 환전</p><h4>얼마 환전했나요?</h4>'
+        + '<label class="cash-amt">금액<input id="cash-amt" type="text" inputmode="numeric" placeholder="예: 300,000"></label>'
+        + '<label class="cash-last"><input id="cash-last" type="checkbox"><span>판이 끝난 뒤 적는 거예요 · 방금 끝난 판 <b>도중에</b> 환전했어요</span></label>'
+        + '<p class="m-pop-s">판이 진행 중이면 이번 판 손익에 자동으로 더해져요. 판 사이에 한 환전은 장부에만 남아요(손익과 상관없음).</p>'
+        + '<p id="cash-msg" class="cash-msg"></p>'
+        + '<div class="cash-btns"><button type="button" class="cash-cancel">취소</button><button type="button" class="cash-ok">환전 기록</button></div></div>';
+    document.body.appendChild(pop);
+    const inp = pop.querySelector('#cash-amt');
+    import('./money-input.js').then((m) => m.moneyInput(inp)).catch(() => {});
+    pop.querySelector('.cash-cancel').addEventListener('click', () => pop.remove());
+    pop.querySelector('.cash-ok').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const amount = Math.floor(Number(String(inp.value).replace(/[^\d]/g, '')) || 0);
+        const msg = pop.querySelector('#cash-msg');
+        if (!amount) { msg.textContent = '금액을 적어 주세요'; return; }
+        btn.disabled = true; btn.textContent = '기록 중…';
+        try {
+            const d = await (await fetch('/api/cashout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amount, apply_last: pop.querySelector('#cash-last').checked }) })).json();
+            if (!d.ok) { msg.textContent = d.error || '기록 실패'; btn.disabled = false; btn.textContent = '환전 기록'; return; }
+            msg.textContent = { live: '진행 중인 판 손익에 반영했어요 ✅', last: '방금 끝난 판 손익에 반영했어요 ✅', ledger: '장부에 남겼어요 (판 사이 환전) ✅' }[d.where] || '기록했어요 ✅';
+            setTimeout(() => pop.remove(), 1200);
+        } catch (err) { msg.textContent = '기록 실패. 다시 눌러 주세요'; btn.disabled = false; btn.textContent = '환전 기록'; }
+    });
+});
 // 고정바 바로가기: 메뉴의 START/STOP NOW · STOP ON WIN · RESET 을 그대로 누름 (글자·숨김·켜짐 상태도 따라감)
 document.querySelectorAll('.m-ctrl [data-proxy]').forEach((b) => {
     const src = document.getElementById(b.dataset.proxy);

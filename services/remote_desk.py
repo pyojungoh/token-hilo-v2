@@ -52,6 +52,7 @@ def _blank():
         'sessionStartedAt': 0,
         'sessionPausedAt': 0,
         'sessionStart': None,
+        'sessionCashout': 0,   # 이번 판 동안 환전한 돈 (손익에서 마이너스로 안 치게 다시 더함)
         'tableMoney': None,
         'stopTimerOn': False,
         'stopTimerMin': 60,
@@ -161,11 +162,12 @@ def _sessions(value):
             'wins': _whole(item.get('wins'), 0, 10 ** 6) or 0,
             'losses': _whole(item.get('losses'), 0, 10 ** 6) or 0,
             'maxLose': _whole(item.get('maxLose'), 0, 10 ** 6) or 0,
+            'cashout': _whole(item.get('cashout'), 0, 10 ** 12) or 0,
         })
     return out
 
 
-_EXTRA = ('startedAt', 'endedAt', 'bets', 'wins', 'losses', 'maxLose')
+_EXTRA = ('startedAt', 'endedAt', 'bets', 'wins', 'losses', 'maxLose', 'cashout')
 
 
 def _keep_extra(incoming, old_rows):
@@ -265,7 +267,9 @@ def _finish_book(save_book):
             _state['sessionsSet'] = True
         return
     end = money_n
-    profit = end - start_n
+    # [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더한다
+    cashout = max(0, int(_state.get('sessionCashout') or 0))
+    profit = end - start_n + cashout
     paused = int(_state.get('sessionPausedAt') or 0)
     end_at = paused if paused > started else int(time.time() * 1000)
     # 하루 기준 = 판을 시작한 날 (한국 시간, 자정)
@@ -287,6 +291,7 @@ def _finish_book(save_book):
         'wins': nw,
         'losses': nl,
         'maxLose': nmx,
+        'cashout': cashout,
     })
     _state['sessions'] = rows[-SESSIONS_KEEP:]
     _state['sessionsSet'] = True
@@ -386,8 +391,10 @@ def command(data):
             _state['sessionStart'] = money if isinstance(money, int) and money >= 0 else None
             _state['sessionStartedAt'] = int(time.time() * 1000)
             _state['sessionPausedAt'] = 0
+            _state['sessionCashout'] = 0
         elif action == 'reset':
             _finish_book(data.get('saveBook'))
+            _state['sessionCashout'] = 0
             _state['sessionStart'] = None
             _state['sessionStartedAt'] = 0
             _state['sessionPausedAt'] = 0
@@ -402,6 +409,32 @@ def command(data):
             _state['actionId'] = int(_state.get('actionId') or 0) + 1
         _save()
         return dict(_state)
+
+
+def add_cashout(amount, apply_last=False):
+    """[사용자 규칙] 손익 메뉴 '환전': 판이 진행 중이면 이번 판 환전액에 더하고(초기화 때 손익에 더해짐),
+    판이 없을 땐 apply_last(방금 끝난 판 도중에 환전함)일 때만 마지막 판 손익에 더한다.
+    판 사이에 환전한 건 손익과 상관없으니 장부에만 남긴다. → (어디에 넣었나, 지금 상태)"""
+    amount = _whole(amount, 1, 10 ** 12)
+    if not amount:
+        return None, None
+    with _lock:
+        _load()
+        if int(_state.get('sessionStartedAt') or 0):
+            _state['sessionCashout'] = int(_state.get('sessionCashout') or 0) + amount
+            where = 'live'
+        elif not apply_last:
+            return 'ledger', dict(_state)
+        else:
+            rows = [r for r in (_state.get('sessions') or []) if not r.get('open')]
+            if not rows:
+                return 'none', dict(_state)
+            last = rows[-1]
+            last['cashout'] = int(last.get('cashout') or 0) + amount
+            last['profit'] = int(last.get('profit') or 0) + amount
+            where = 'last'
+        _save()
+        return where, dict(_state)
 
 
 def report(data):

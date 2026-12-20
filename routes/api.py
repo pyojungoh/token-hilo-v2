@@ -128,6 +128,31 @@ def manual_set():
     return _no_store(prediction_service.set_manual(bool(data.get('on'))))
 
 
+@bp.post('/api/cashout')
+def cashout():
+    """손익 메뉴 '환전': {amount}. 입출금 장부에 '환전' 출금으로 남기고, 손익에서는 빼지 않게 더해 준다."""
+    from core.realtime import socketio
+    from services import remote_desk
+    data = request.get_json(silent=True) or {}
+    try:
+        amount = int(str(data.get('amount') or '0').replace(',', ''))
+    except ValueError:
+        amount = 0
+    if amount <= 0:
+        return _no_store({'ok': False, 'error': '금액을 적어 주세요'})
+    where, st = remote_desk.add_cashout(amount, bool(data.get('apply_last')))
+    if where == 'none':
+        return _no_store({'ok': False, 'error': '손익 기록이 아직 없어요'})
+    cash_ledger.add('out', amount, '환전')
+    try:
+        txt = {'live': '진행 중인 판 손익에 반영', 'last': '마지막 판 손익에 반영', 'ledger': '판 사이 · 장부에만'}[where]
+        bet_log.add_event(f"환전 {amount:,}원 ({txt})", 0)
+    except Exception:
+        pass
+    socketio.emit('desk', remote_desk.public())
+    return _no_store({'ok': True, 'where': where, 'amount': amount})
+
+
 @bp.post('/api/chop-rest')
 def chop_rest_set():
     data = request.get_json(silent=True) or {}
