@@ -70,3 +70,21 @@ def test_flip_step(tmp_path, monkeypatch):
     assert receiver.get()['reset_gid'] == 13
     assert receiver.flip_step(14, None, 0.45, 0.52) is None
     receiver.pop_events()
+
+
+def test_flip_auto_swap(tmp_path, monkeypatch):
+    from services.prediction import auto_swap as service, daily_combo
+    _fresh(tmp_path, monkeypatch)
+    calls = []
+    monkeypatch.setattr(daily_combo, 'request_repick', lambda kind, reco=None: calls.append(kind))
+    monkeypatch.setattr(service, '_auto_swap', {'at': 0.0})
+    ox = {'daily_retired': ['daily1', 'daily2', 'daily3'], 'gids': [], 'acts': ''}
+    service.check(ox, 1)
+    assert calls == []                       # 조합전환 꺼져 있으면 안 함
+    rules.set_rules({'r_flip': True})
+    service.check(dict(ox, daily_retired=['daily1', 'daily2']), 1)
+    assert calls == []                       # 사망 2개면 안 함
+    service.check(ox, 1)
+    assert len(calls) == 1
+    service.check(ox, 2)
+    assert len(calls) == 1                   # 10분 안엔 다시 안 함

@@ -156,6 +156,7 @@ def _lite(p):
 PONG_REST_K = 4   # 리시버 ON: 직전 이 장 수가 번갈아 나오면 쉼
 
 
+
 def _fix_ox(ox, nxt):
     """화면에 떴던 오늘 조합 픽을 얼려 두고(다음 회차), OX 를 그 픽으로 다시 채점."""
     try:
@@ -185,6 +186,11 @@ def _fix_ox(ox, nxt):
             if ev:
                 from services import bet_log
                 bet_log.add_event(ev[1], nxt or 0)
+            try:
+                from services.prediction import auto_swap
+                auto_swap.check(ox, nxt)
+            except Exception as e:
+                print(f'[auto_swap] 오류: {e}')
             rs = receiver.get()
             if rs.get('pickoff'):
                 cur['daily_mix'] = None
