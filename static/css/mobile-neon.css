@@ -495,3 +495,39 @@ body.m-page .rule-num button { width: 30px; height: 30px; border-radius: 8px; bo
 body.m-page .rule-num button:disabled { opacity: .35; }
 body.m-page .rule-num span { min-width: 44px; text-align: center; font: 800 15px/1 Orbitron, 'Noto Sans KR', sans-serif; color: #fcee0a; }
 body.m-page .rule-num span i { font: 600 10px/1 'Noto Sans KR', sans-serif; font-style: normal; color: var(--muted); margin-left: 2px; }
+
+/* 고정바: FINAL PICK 반으로 + 바로 옆 현재 배팅·결과 */
+body.m-page .topbar .m-top-ox .oxp-label { grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 6px; }
+body.m-page .topbar .m-top-ox .oxp-label > small { grid-column: 4; }
+body.m-page .topbar .m-top-ox .m-mode-tag { grid-column: 4; }
+body.m-page .topbar .m-top-ox .m-chop-btn { grid-column: 4; }
+body.m-page .topbar .m-top-ox .m-pick-why { grid-column: 2 / span 2; }
+body.m-page .topbar .m-top-ox .oxp-big { font-size: 22px; padding: 12px 4px 4px; min-height: 60px; gap: 3px; }
+body.m-page .topbar .m-top-ox .oxp-big .oxp-gid { font-size: 8px; }
+body.m-page .topbar .m-top-ox .oxp-big::before { left: 5px; font-size: 7px; letter-spacing: 0.1em; }
+body.m-page .m-top-bet {
+    grid-column: 3; grid-row: 1 / span 2; align-self: stretch; min-height: 60px; min-width: 0;
+    position: relative; display: flex; align-items: center; justify-content: space-around; gap: 2px;
+    padding: 12px 4px 4px; border: 2px solid rgba(0, 229, 255, 0.55); border-radius: 8px; background: #06141a;
+    overflow: hidden; white-space: nowrap;
+}
+body.m-page .m-top-bet::before { content: 'MY BET'; position: absolute; top: 4px; left: 5px; font: 700 7px/1 Orbitron, sans-serif; letter-spacing: 0.1em; color: #7fd8e6; }
+body.m-page .m-top-bet.none { background: #0e0f1a; border-color: #23263a; color: var(--muted); font-size: 11px; }
+body.m-page .m-top-bet.red { border-color: #ff3355; background: #1a0710; }
+body.m-page .m-top-bet.black { border-color: var(--neon-c); }
+body.m-page .m-top-bet.win { background: #071a10; border-color: var(--jung); box-shadow: 0 0 12px rgba(43, 255, 136, 0.45); }
+body.m-page .m-top-bet.fail { background: #1a0710; border-color: var(--red); box-shadow: 0 0 12px rgba(255, 51, 85, 0.45); }
+body.m-page .m-top-bet small { display: none; }
+body.m-page .m-top-bet .dnc-round b { font: 800 11px/1 Orbitron, sans-serif; color: var(--muted); }
+body.m-page .m-top-bet .dnc-mid { display: flex; }
+body.m-page .m-top-bet .dnc-color { padding: 1px 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 13px; font-weight: 800; }
+body.m-page .m-top-bet.red .dnc-color { color: #ff5c77; }
+body.m-page .m-top-bet.black .dnc-color { color: #e8ecff; }
+body.m-page .m-top-bet .dnc-amt b { font: 800 11px/1 Orbitron, 'Noto Sans KR', sans-serif; color: var(--neon-y); letter-spacing: -0.3px; }
+body.m-page .m-top-bet .dnc-result { font: 900 16px/1 Orbitron, sans-serif; }
+body.m-page .m-top-bet.win .dnc-result { color: var(--jung); text-shadow: 0 0 8px rgba(43, 255, 136, 0.7); }
+body.m-page .m-top-bet.fail .dnc-result { color: #ff5c77; text-shadow: 0 0 8px rgba(255, 51, 85, 0.7); }
+body.m-page .m-top-bet .dnc-result small { display: inline; font-size: 8px; margin-left: 2px; }
+body.m-page .m-top-bet { flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 5px; row-gap: 3px; }
+body.m-page .m-top-bet .dnc-amt { flex: 0 0 100%; text-align: center; }
+body.m-page .m-top-bet .dnc-amt b { font-size: 12px; }

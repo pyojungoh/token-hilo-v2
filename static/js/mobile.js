@@ -304,6 +304,19 @@ function renderMood(state) {
 
 // 리시버: 종합 칸 옆 켜기/끄기 버튼 + 상태
 let recvBusy = false;
+function mirrorTopBet() {
+    const src = document.getElementById('desk-now-card');
+    const dst = document.querySelector('#m-top-ox .m-top-bet');
+    if (!src || !dst) return;
+    const cls = `m-top-bet ${src.className.replace('desk-now-card', '').trim()}`;
+    if (dst.className !== cls) dst.className = cls;
+    if (dst.innerHTML !== src.innerHTML) dst.innerHTML = src.innerHTML;
+}
+// 메뉴 카드가 바뀌는 즉시 고정바에도 반영 (결과 표시가 빨리 뜨도록)
+try {
+    const _src = document.getElementById('desk-now-card');
+    if (_src) new MutationObserver(mirrorTopBet).observe(_src, { attributes: true, childList: true, subtree: true, characterData: true });
+} catch (e) { /* 무시 */ }
 function renderRecv(state) {
     const box = document.getElementById('m-top-ox');
     const rv = state.prediction?.ox_panels?.receiver || {};
@@ -417,6 +430,10 @@ function renderRecv(state) {
     cb.classList.toggle('on', !!cr.on);
     cb.classList.toggle('active', !!cr.on && !!cr.active);
     cb.textContent = cr.on ? (cr.active ? '쉬는 중' : '구간쉼 ON') : '구간쉼 OFF';
+    // 고정바: FINAL PICK 바로 옆에 현재 배팅(회차·색·금액)과 결과(WIN/FAIL) — 메뉴의 현재 배팅 카드를 그대로 비춤
+    let tb = label.querySelector('.m-top-bet');
+    if (!tb) { tb = document.createElement('div'); tb.className = 'm-top-bet'; label.appendChild(tb); }
+    mirrorTopBet();
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
     why.textContent = state.prediction?.ox_panels?.pick_why || '';
