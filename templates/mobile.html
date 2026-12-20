@@ -43,9 +43,15 @@
         <div id="m-top-ox" class="m-top-ox ox-panels" aria-label="오늘 조합 종합"></div>
         <div id="m-top-recv" class="m-top-recv ox-panels" aria-label="리시버 OX"></div>
         <nav class="m-tabs m-tabs-top">
-            <button type="button" data-m="see" class="on">분석</button>
-            <button type="button" data-m="desk">메뉴</button>
-            <button type="button" data-m="log">기록</button>
+            <button type="button" data-m="see" class="on">ANALYSIS</button>
+            <button type="button" data-m="desk">MENU</button>
+            <button type="button" data-m="log">LOG</button>
+        </nav>
+        <!-- 고정: 메뉴의 시작/지금 멈춤 · 맞으면 멈춤 · 초기화 버튼을 그대로 누르는 바로가기 -->
+        <nav class="m-ctrl">
+            <button type="button" data-proxy="desk-run">START</button>
+            <button type="button" data-proxy="desk-win-stop">STOP ON WIN</button>
+            <button type="button" data-proxy="desk-reset">RESET</button>
         </nav>
     </header>
 
@@ -86,9 +92,9 @@
         <section id="m-desk" class="panel m-sec" hidden>
             <p id="desk-live">게임 컴퓨터를 기다리는 중</p>
             <div class="desk-row desk-runbar">
-                <button type="button" id="desk-run">시작</button>
-                <button type="button" id="desk-win-stop" hidden>맞으면 멈춤</button>
-                <button type="button" id="desk-reset">초기화</button>
+                <button type="button" id="desk-run">START</button>
+                <button type="button" id="desk-win-stop" hidden>STOP ON WIN</button>
+                <button type="button" id="desk-reset">RESET</button>
             </div>
             <p id="desk-win-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
             <div id="desk-reset-ask" hidden>

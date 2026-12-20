@@ -564,3 +564,32 @@ body.m-page .m-top-recv .oxp-big.en { font-family: Orbitron, sans-serif; font-si
 body.m-page .br-cell.rest { font-size: 5px; letter-spacing: -0.3px; }
 body.m-page .m-top-bet .dnc-color { font-family: Orbitron, sans-serif; font-size: 11px; }
 body.m-page .desk-color { font-family: Orbitron, sans-serif; }
+
+/* 상단 오늘 조합 5개: 더 얇고 촘촘하게 + 최고 연패(MAX) */
+body.m-page .m-top-picks { gap: 3px; }
+body.m-page .m-tp.m-tp-slim { padding: 2px 4px 3px; gap: 1px; border-radius: 4px; }
+body.m-page .m-tp-slim .m-tp-head { gap: 3px; }
+body.m-page .m-tp-slim .m-tp-head .m-tp-l { font-size: 8px; }
+body.m-page .m-tp-slim .m-tp-dot { width: 5px; height: 5px; }
+body.m-page .m-tp-mx { margin-left: auto; font: 700 7.5px/1 Orbitron, sans-serif; color: #ff9be9; letter-spacing: 0; }
+body.m-page .m-tp-slim > .m-tp-c { font-size: 10px !important; padding: 1px 0 !important; line-height: 1.25; }
+body.m-page .m-tp-slim .m-tp-sub { font-size: 9px; line-height: 1.15; white-space: nowrap; overflow: hidden; }
+
+/* 탭 바로 밑 고정 버튼 (START/STOP NOW · STOP ON WIN · RESET) */
+body.m-page .m-ctrl { display: flex; gap: 4px; margin-top: 4px; }
+body.m-page .m-ctrl button { flex: 1 1 0; min-width: 0; height: 30px; border-radius: 7px; border: 1px solid #3a3f5c; background: #0e0f1a; color: #c3c8e6; font: 800 11px/1 Orbitron, 'Noto Sans KR', sans-serif; letter-spacing: 0.02em; white-space: nowrap; }
+body.m-page .m-ctrl [data-proxy="desk-run"] { border-color: #39ff88; color: #8dffbb; background: rgba(57, 255, 136, 0.1); }
+body.m-page .m-ctrl [data-proxy="desk-run"][data-state="run"] { border-color: #ff5c77; color: #ffb3c0; background: rgba(255, 51, 85, 0.15); }
+body.m-page .m-ctrl [data-proxy="desk-win-stop"] { border-color: var(--neon-y); color: #fcee0a; }
+body.m-page .m-ctrl [data-proxy="desk-win-stop"].on { background: rgba(252, 238, 10, 0.18); }
+body.m-page .m-ctrl [data-proxy="desk-reset"] { color: var(--muted); }
+body.m-page .m-ctrl button[hidden] { display: none; }
+body.m-page .m-tabs-top button { font-family: Orbitron, 'Noto Sans KR', sans-serif; letter-spacing: 0.06em; }
+
+/* STOP ON WIN 켜짐: 맞을 때까지 깜빡임 (메뉴 버튼·고정 버튼 둘 다) */
+@keyframes winstop-blink { 0%, 100% { background: rgba(252, 238, 10, 0.35); box-shadow: 0 0 12px rgba(252, 238, 10, 0.7); color: #0b0b14; } 50% { background: rgba(252, 238, 10, 0.05); box-shadow: none; color: #fcee0a; } }
+body.m-page .m-ctrl [data-proxy="desk-win-stop"].on,
+body.m-page #desk-win-stop.on { animation: winstop-blink 0.9s ease-in-out infinite; border-color: #fcee0a; }
+@media (prefers-reduced-motion: reduce) {
+    body.m-page .m-ctrl [data-proxy="desk-win-stop"].on, body.m-page #desk-win-stop.on { animation: none; background: rgba(252, 238, 10, 0.35); color: #0b0b14; }
+}

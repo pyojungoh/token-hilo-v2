@@ -314,12 +314,12 @@ function paint(state) {
         : String(coming);
     const run = document.getElementById('desk-run');
     const martinRun = !!(state.running && state.betMode === 'martin');
-    run.textContent = state.running ? (martinRun ? '지금 멈춤' : '일시정지') : state.paused ? '이어하기' : '시작';
+    run.textContent = state.running ? (martinRun ? 'STOP NOW' : 'PAUSE') : state.paused ? 'RESUME' : 'START';
     const winStop = document.getElementById('desk-win-stop');
     if (winStop) {
         winStop.hidden = !martinRun;
         winStop.classList.toggle('on', !!state.stopAfterWin);
-        winStop.textContent = state.stopAfterWin ? '맞으면 멈춤 중' : '맞으면 멈춤';
+        winStop.textContent = state.stopAfterWin ? 'STOP ON WIN ✓' : 'STOP ON WIN';
     }
     const winNote = document.getElementById('desk-win-note');
     if (winNote) winNote.hidden = !winOn;
@@ -602,13 +602,13 @@ export function initDesk(ioSocket) {
         }
         if (run) {
             const martinRun = !!(desk && desk.running && desk.betMode === 'martin');
-            run.textContent = action === 'pause' ? '이어하기' : (martinRun ? '지금 멈춤' : '일시정지');
+            run.textContent = action === 'pause' ? 'RESUME' : (martinRun ? 'STOP NOW' : 'PAUSE');
         }
         const winStop = document.getElementById('desk-win-stop');
         if (winStop && desk) {
             winStop.hidden = !(desk.running && desk.betMode === 'martin');
             winStop.classList.toggle('on', !!desk.stopAfterWin);
-            winStop.textContent = desk.stopAfterWin ? '맞으면 멈춤 중' : '맞으면 멈춤';
+            winStop.textContent = desk.stopAfterWin ? 'STOP ON WIN ✓' : 'STOP ON WIN';
         }
         const winNote = document.getElementById('desk-win-note');
         if (winNote && desk) winNote.hidden = !(desk.running && desk.stopAfterWin);
@@ -631,7 +631,7 @@ export function initDesk(ioSocket) {
             desk.stopAfterWin = next;
             desk.betState = next ? '맞으면 멈춤 진행 중' : '진행';
             winStopBtn.classList.toggle('on', next);
-            winStopBtn.textContent = next ? '맞으면 멈춤 중' : '맞으면 멈춤';
+            winStopBtn.textContent = next ? 'STOP ON WIN ✓' : 'STOP ON WIN';
             const note = document.getElementById('desk-win-note');
             if (note) note.hidden = !next;
             const bet = document.getElementById('desk-bet');

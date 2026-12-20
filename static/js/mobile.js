@@ -103,7 +103,14 @@ function renderTopPicks(state, stale) {
         // 상태 점: 초록 = 종합에 들어감 · 노랑 = 2연패 등으로 종합 빠짐 · 빨강 = 사망
         const dot = why === '사망' ? 'dead' : why ? 'off' : 'ok';
         const no = String((SHORT[k] || k).replace('오늘', '')).padStart(2, '0');
-        return `<div class="m-tp${why ? ' is-ex' : ''}${why === '사망' ? ' is-dead' : ''}" title="${why ? `종합 쉼: ${why}` : ''}"><div class="m-tp-head"><span class="m-tp-l">${no}</span><i class="m-tp-dot ${dot}"></i></div>${chip(pick)}<div class="m-tp-sub">${why === '사망' ? '<span class="m-tp-dead">사망</span>' : why ? `<span class="m-tp-ex">${/연패 중$/.test(why) ? why.replace(' 중', '') : '종합X'}</span>` : `${rate} ${nowShort(cells)}`}</div></div>`;
+        // 최고 연패 = 고를 때 1000판 최대 연패 (이걸 넘으면 사망)
+        const meta = (ox.daily_meta || []).find((m) => m.key === k) || {};
+        const mx = meta.max_lose != null ? `<span class="m-tp-mx">MAX ${meta.max_lose}</span>` : '';
+        const sub = why === '사망' ? '<span class="m-tp-dead">DEAD</span>'
+            : why ? `<span class="m-tp-ex">${/연패 중$/.test(why) ? why.replace(' 중', '') : '종합X'}</span>` : `${rate} ${nowShort(cells)}`;
+        return `<div class="m-tp m-tp-slim${why ? ' is-ex' : ''}${why === '사망' ? ' is-dead' : ''}" title="${why ? `종합 쉼: ${why}` : ''}">`
+            + `<div class="m-tp-head"><span class="m-tp-l">${no}</span><i class="m-tp-dot ${dot}"></i>${mx}</div>`
+            + `${chip(pick)}<div class="m-tp-sub">${sub}</div></div>`;
     }).join('');
 }
 
@@ -607,6 +614,27 @@ function renderRepickNow(state) {
     const dead = (ox.daily_retired || []).length;
     el.textContent = `지금 분석기: ${REPICK_NAME[ox.daily_mode] || '정상'} · ${row ? `${hm(row.start_at)}부터 ${mins}분째` : '-'} · 사망 ${dead}개 · 리시버 ${ox.receiver?.on ? 'ON' : 'OFF'}`;
 }
+// 고정바 바로가기: 메뉴의 START/STOP NOW · STOP ON WIN · RESET 을 그대로 누름 (글자·숨김·켜짐 상태도 따라감)
+document.querySelectorAll('.m-ctrl [data-proxy]').forEach((b) => {
+    const src = document.getElementById(b.dataset.proxy);
+    if (!src) return;
+    const sync = () => {
+        b.textContent = src.textContent;
+        b.hidden = src.hidden;
+        b.disabled = src.disabled;
+        b.classList.toggle('on', src.classList.contains('on'));
+        b.dataset.state = /STOP NOW|PAUSE/.test(src.textContent) ? 'run' : '';
+    };
+    sync();
+    try { new MutationObserver(sync).observe(src, { attributes: true, childList: true, characterData: true, subtree: true }); } catch (e) { /* 무시 */ }
+    b.addEventListener('click', () => {
+        if (b.dataset.proxy === 'desk-reset') {
+            // 초기화는 메뉴에서 저장 여부를 물어보므로 메뉴로 넘어가서 누름
+            document.querySelector('.m-tabs [data-m="desk"]')?.click();
+        }
+        src.click();
+    });
+});
 // 메뉴 > 규칙: 규칙 켜기/끄기 (서버에 저장, 다음 픽부터 적용)
 let rulesBusy = false;
 function renderRules(state) {
