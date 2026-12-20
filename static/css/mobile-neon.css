@@ -626,3 +626,22 @@ body.m-page .cash-btns button { height: 42px; border-radius: 8px; font-weight: 8
 body.m-page .cash-cancel { background: transparent; border: 1px solid #3a3f5c; color: var(--muted); }
 body.m-page .cash-ok { background: rgba(57, 255, 136, 0.18); border: 1px solid #39ff88; color: #8dffbb; }
 body.m-page .bk-cash { font-style: normal; color: #8dffbb; }
+
+/* 종합 픽(FINAL PICK)에만 배경 그림: RED = pick-red.jpg, BLACK = pick-black.jpg (글씨가 잘 보이게 어둡게 덮음)
+   블랙의 흰 칸 규칙(mobile.html, !important)보다 이기도록 !important 사용. 오늘 5종 픽(.m-tp-c)에는 적용 안 함 */
+body.m-page .topbar .m-top-ox .oxp-big.v-red,
+body.m-page .topbar .m-top-ox .oxp-big.v-black {
+    background-size: cover !important; background-repeat: no-repeat !important; color: #fff !important;
+    text-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.8), 0 1px 2px #000 !important;
+}
+body.m-page .topbar .m-top-ox .oxp-big.v-red {
+    background: linear-gradient(90deg, rgba(40, 0, 10, 0.55), rgba(40, 0, 10, 0.15)), url('/static/img/pick-red.jpg') 35% 25% / cover no-repeat #2a0a14 !important;
+    color: #ffd0da !important;
+}
+body.m-page .topbar .m-top-ox .oxp-big.v-black {
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.15)), url('/static/img/pick-black.jpg') 10% 35% / cover no-repeat #0b0b14 !important;
+    color: #fff !important;
+}
+body.m-page .topbar .m-top-ox .oxp-big.v-red .oxp-gid,
+body.m-page .topbar .m-top-ox .oxp-big.v-black .oxp-gid { color: #e8ecff !important; text-shadow: 0 0 4px #000; }
+body.m-page .topbar .m-top-ox .oxp-big.v-black::before { color: #ff9be9; }
