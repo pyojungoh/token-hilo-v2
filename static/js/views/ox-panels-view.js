@@ -202,10 +202,24 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     // betsOnly: 종합 픽이 없던 판(빈칸)은 아예 빼고, 픽이 있었던 판만 이어서 보여 준다
     // betsOnly: 실제로 배팅이 들어간 판만 (배팅 기록 기준)
     // betsOnly === 'recv': 리시버로 종합 칸에 실제 떴던 판만
-    const src = betsOnly ? (betsOnly === 'recv' ? (p.top_recv || { cells: [], gids: [] }) : (p.top_normal || p.real_bets)) : null;
+    // betsOnly === 'merged': 정상·리시버를 한 줄로 (리시버로 떴던 칸은 얇은 보라 테두리)
+    let mergedRecv = [];
+    let src = null;
+    if (betsOnly === 'merged' && p.top_normal) {
+        const nm = p.top_normal, rc = p.top_recv || { cells: [], gids: [] };
+        const rmap = new Map((rc.gids || []).map((g, i) => [g, rc.cells[i]]));
+        const cells = nm.cells.map((c, i) => {
+            const r = rmap.get(nm.gids[i]);
+            if (r === 'O' || r === 'X') { mergedRecv.push(nm.gids[i]); return r; }
+            return c;
+        });
+        src = { cells, gids: nm.gids };
+    } else if (betsOnly) {
+        src = betsOnly === 'recv' ? (p.top_recv || { cells: [], gids: [] }) : (p.top_normal || p.real_bets);
+    }
     const k0 = keys[0];
     const view = src
-        ? { ...p, [k0]: src.cells, cell_gids: { ...(p.cell_gids || {}), [k0]: src.gids }, bet_gids: null, recv_gids: [] }
+        ? { ...p, [k0]: src.cells, cell_gids: { ...(p.cell_gids || {}), [k0]: src.gids }, bet_gids: null, recv_gids: mergedRecv }
         : p;
     const ng = state.prediction && state.prediction.next && state.prediction.next.gameID;
     bigGid = ng ? String(ng).slice(-3) : '';
