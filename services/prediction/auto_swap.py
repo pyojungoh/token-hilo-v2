@@ -1,7 +1,9 @@
 """[사용자 규칙] 조합전환이 켜져 있고 사망 조합이 N개 이상이면 '추천대로 교체'를 자동으로 (10분에 한 번까지)."""
+import threading
 import time
 
 _auto_swap = {'at': 0.0}   # 마지막 자동 교체 시각
+_swap_lock = threading.Lock()   # 계산이 동시에 여러 번 돌 때 교체가 겹쳐 5번씩 일어나던 문제 막기
 
 
 def apply_recv(reco, nxt):
@@ -28,6 +30,15 @@ def _opt_text(done):
 
 
 def check(ox, nxt):
+    if not _swap_lock.acquire(blocking=False):
+        return
+    try:
+        return _check(ox, nxt)
+    finally:
+        _swap_lock.release()
+
+
+def _check(ox, nxt):
     """[사용자 규칙] 조합전환이 켜져 있고 사망 조합이 N개 이상이면 '추천대로 교체'를 자동으로.
     다음 계산부터 새 조합이 쓰인다 (여기서 다시 계산하진 않음). 텔레그램·배팅 로그에 남김."""
     from services.prediction import rules as _r
@@ -75,6 +86,15 @@ def timed_due(last_at, now, minutes):
 
 
 def check_timed(ox, nxt, now=None):
+    if not _swap_lock.acquire(blocking=False):
+        return None
+    try:
+        return _check_timed(ox, nxt, now)
+    finally:
+        _swap_lock.release()
+
+
+def _check_timed(ox, nxt, now=None):
     """[사용자 규칙] N분마다 전체 분석기 자동 교체 (추천대로: 흐름 보고 정상·연패·퐁당 중 고름).
     마지막 교체 시각에서 N분이 지나야 함 → 중간에 손으로 바꾸면 그때부터 다시 N분."""
     from services.prediction import rules as _r

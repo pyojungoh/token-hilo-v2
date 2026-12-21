@@ -31,8 +31,7 @@ def plan(cur, info):
             want('r_flip_shake', True, f'최근 30판 조합전환 {sc}번 → 흔들리는 중')
         elif sc == 0:
             want('r_flip_shake', False, '최근 30판 조합전환 0번 → 안 흔들림')
-        if (info.get('long_pct') or 0) >= 15:
-            want('r_flip_line', True, f"최근 1시간 긴 줄(5장+) {info.get('long_pct')}% → 긴 줄이면 정상")
+        # [사용자 결정 2026-12-21] 긴 줄 모드는 끔 (조합이 30%대여도 리시버를 막아서) → 자동으로 다시 켜지 않음
         want('r_flip_swap', True, '30분이 되기 전에 사망이 쌓이면 바로 교체')
         if cur.get('sentry'):
             want('sentry', False, '조합전환과 겹침')

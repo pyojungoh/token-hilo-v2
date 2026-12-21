@@ -119,6 +119,9 @@ def add_event(text, game_id=0):
     })
 
 
+_dead_logged = {}
+
+
 def note_deaths(excluded, game_id=0):
     """오늘 조합이 처음 사망으로 바뀐 때만 기록한다. 처음 본 상태는 적지 않는다."""
     global _dead_ready
@@ -128,7 +131,12 @@ def note_deaths(excluded, game_id=0):
         _dead_seen.update(now)
         _dead_ready = True
         return
+    import time as _t
     for key in sorted(now - _dead_seen):
+        # 같은 조합 사망이 여러 번 찍히던 문제(계산이 겹칠 때 상태가 깜빡임): 10분 안에는 한 번만
+        if _t.time() - _dead_logged.get(key, 0) < 600:
+            continue
+        _dead_logged[key] = _t.time()
         add_event(f'{_DEAD_NAMES[key]} 사망', game_id)
     _dead_seen.clear()
     _dead_seen.update(now)
