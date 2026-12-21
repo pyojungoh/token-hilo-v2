@@ -811,3 +811,10 @@ body.m-page .top-board-card .tb-cells { display: flex; flex-wrap: wrap; gap: 2px
 body.m-page .top-board-card .tb-cells .br-cell { width: 26px; height: 18px; font-size: 8px; }
 body.m-page .top-board-card .tb-legend .br-cell { display: inline-flex; width: 16px; height: 14px; font-size: 8px; justify-content: center; align-items: center; vertical-align: middle; }
 body.m-page .m-top-recv:empty { display: none; }
+
+/* [사용자 요청] 일시정지: MY PICK(고정바) · 메뉴 지금 카드가 빨간색으로 깜빡깜빡 */
+@keyframes pausedBlink { 0%, 100% { border-color: #ff2d55; box-shadow: 0 0 16px rgba(255, 45, 85, 0.75), inset 0 0 12px rgba(255, 45, 85, 0.35); color: #ff5c77; }
+                         50% { border-color: #3a0a14; box-shadow: none; color: #5a1a26; } }
+body.m-page .m-top-bet.paused, body.m-page .desk-now-card.paused { border: 2px solid #ff2d55 !important; background: #1a0509 !important; color: #ff5c77; font-family: Orbitron, sans-serif; font-weight: 900; letter-spacing: 0.12em; animation: pausedBlink 1s ease-in-out infinite; }
+/* [사용자 요청] COIN RESET 버튼: 다른 버튼과 구분되게 주황색 */
+body.m-page #desk-stake-reset { background: #241304; border: 1px solid #ff9f1a; color: #ffb547; font-family: Orbitron, sans-serif; font-weight: 800; letter-spacing: 0.06em; box-shadow: 0 0 10px rgba(255, 159, 26, 0.35); }

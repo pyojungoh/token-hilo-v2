@@ -171,8 +171,10 @@ function paintNowCard(state) {
             + `<span class="dnc-amt"><small>STAKE</small><b>${flash.amt ? won(String(flash.amt).replace(/,/g, '')) : '-'}</b></span>`;
         return;
     }
-    card.className = 'desk-now-card none';
-    card.textContent = 'MINING STANDBY';
+    // [사용자 요청] 일시정지면 빨간색으로 깜빡깜빡 (고정바 MY PICK 에도 그대로 복사됨)
+    const paused = !!(state && state.paused && !state.running);
+    card.className = `desk-now-card none${paused ? ' paused' : ''}`;
+    card.textContent = paused ? 'PAUSED' : 'MINING STANDBY';
 }
 
 // 배팅 기록에 결과가 들어오면: 방금 걸었던 회차의 맞음/틀림을 잠깐 표시
