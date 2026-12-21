@@ -548,7 +548,8 @@ def set_repick_auto():
     from services.prediction.mood_alerts import chop_state
     ox = dict(((cached(False) or {}).get('ox_panels')) or {})
     rep = flow_report.build(ox)
-    reco = flow_report.recommend(rep, chop_state(ox)[0] if ox else False)
+    from services.prediction.auto_swap import arrow_kind
+    reco = arrow_kind(flow_report.recommend(rep, chop_state(ox)[0] if ox else False))
     req = daily_combo.request_repick(reco['kind'], reco=reco)
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(req['kind'], '정상')
     try:

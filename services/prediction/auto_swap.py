@@ -18,6 +18,15 @@ def apply_recv(reco, nxt):
     receiver.set_flip_hold(True)
 
 
+def arrow_kind(reco):
+    """[사용자 규칙] 화살표 전환을 쓸 때는 연패·퐁당 분석기를 가져오지 않는다 (화살표는 정상 분석기에서만 돎)."""
+    from services.prediction import rules as _r
+    if _r.on('r_arrow') and reco.get('kind') in ('lose', 'pong'):
+        old = {'lose': '연패', 'pong': '퐁당'}[reco['kind']]
+        return dict(reco, kind='normal', why=f"{reco.get('why', '')} · 화살표 사용 중이라 {old} 대신 정상".strip(' ·'))
+    return reco
+
+
 def recv_text(reco):
     """자동 교체 알림의 리시버 부분: 실제로 어떻게 되는지 그대로 (추천만 적고 안 바꾸던 문제)."""
     from services.prediction import rules as _r
@@ -66,7 +75,7 @@ def _check(ox, nxt):
     from services.prediction import daily_combo, flow_report, receiver
     from services.prediction.mood_alerts import chop_state
     rep = flow_report.build(ox)
-    reco = flow_report.recommend(rep, chop_state(ox)[0])
+    reco = arrow_kind(flow_report.recommend(rep, chop_state(ox)[0]))
     opts = auto_options(ox, nxt)
     daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, options=opts))
     apply_recv(reco, nxt)
@@ -140,7 +149,7 @@ def _check_timed(ox, nxt, now=None):
                 except Exception as e:
                     print(f'[auto_swap] 기록 오류: {e}')
             return None
-    reco = flow_report.recommend(rep, chop_state(ox)[0])
+    reco = arrow_kind(flow_report.recommend(rep, chop_state(ox)[0]))
     if _r.on('c_timed_keep'):
         reco = dict(reco, why=f"{reco['why']} · 교체 이유: {flow_report.keep_current(rep.get('current'), _r.num('timed_keep_max'))[1]}")
     opts = auto_options(ox, nxt)

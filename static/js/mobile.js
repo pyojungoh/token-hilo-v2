@@ -496,8 +496,15 @@ function renderRecv(state) {
     const fr = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_arrow');
     const ap = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'arrow_pct');
     fb.classList.toggle('on', !!fr?.on);
-    fb.textContent = fr?.on ? `화살표 ON ${ap?.value ?? 8}%` : '화살표 OFF';
-    fb.title = '조합 %가 평소(100판)보다 기준% 넘게 ↘면 리시버 ON, ↗면 OFF (정상 분석기)';
+    // [사용자 요청] 연패·퐁당 분석기일 땐 화살표가 안 도니까 흐리게 + 안내 (리시버는 리시버 버튼으로)
+    const _mdA = state.prediction?.ox_panels?.daily_mode;
+    const _idle = _mdA === 'lose' || _mdA === 'pong';
+    fb.classList.toggle('idle', _idle);
+    const _base = fr?.on ? `화살표 ON ${ap?.value ?? 8}%` : '화살표 OFF';
+    const _html = _idle ? `${_base}<small>${_mdA === 'lose' ? '연패' : '퐁당'}엔 리시버 버튼</small>` : _base;
+    if (fb.innerHTML !== _html) fb.innerHTML = _html;
+    fb.title = _idle ? '연패·퐁당 분석기에서는 화살표가 리시버를 바꾸지 않아요. 왼쪽 리시버 버튼으로 바꾸세요'
+        : '조합 %가 평소(100판)보다 기준% 넘게 ↘면 리시버 ON, ↗면 OFF (정상 분석기)';
     // 연패/퐁당 조합 표시는 FINAL PICK 글씨에 붙임 (오른쪽 칸은 버튼용)
     box.classList.toggle('mode-lose', state.prediction?.ox_panels?.daily_mode === 'lose');
     box.classList.toggle('mode-pong', state.prediction?.ox_panels?.daily_mode === 'pong');
