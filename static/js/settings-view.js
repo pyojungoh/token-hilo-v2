@@ -10,6 +10,7 @@ const ICON = {
 const GROUPS = [
     { id: 'auto', title: '자동 운전', color: '#00e5ff', items: [
         { key: 'c_timed_swap', name: '분석기 자동 교체', short: '자동 교체', sent: '마지막 교체에서 {timed_swap_min}분마다\n흐름 보고 정상·연패·퐁당 중 고름' },
+        { key: 'c_warmup_norm', name: '정상 교체 직후 쉼', short: '교체 후 쉼', sent: '정상 분석기로 바뀐 뒤 {c_warmup_norm_n}판은 쉬고 흐름을 봄\n(자동 교체 포함 · 약 5분)' },
         { key: 'c_one_flow', name: '분석기 한 흐름으로', short: '한 흐름', sent: '화살표 쓸 때 정상 분석기는 같은 색을 많이 내는 것끼리\n(연패 적은 순위 상위 15개 안에서 · 자동 교체도)' },
         { key: 'c_timed_keep', name: '잘 되면 교체 미룸', short: '잘 되면 미룸', sent: '최근 30번 최장 {timed_keep_max}연패 이하 · 사망 없으면 미룸\n나빠지면 그때 바로 교체' },
         { key: 'r_flip_swap', name: '사망 많으면 바로 교체', short: '사망 교체', sent: '사망 {flip_swap_n}개면 바로 추천대로 교체' },

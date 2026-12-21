@@ -358,7 +358,7 @@ def _fix_ox(ox, nxt):
             if rs.get('pickoff'):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
             elif (ox.get('daily_warmup_left') or 0) > 0:
-                why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}번 남음"
+                why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}{ox.get('daily_warmup_unit') or '번'} 남음"
             elif ox.get('shake_rest'):
                 _fs = ox.get('flip_shake') or {}
                 why = f"흔들림 쉼 · {_fs.get('left')}판 남음 (최근 {_fs.get('n')}판 전환 {_fs.get('count')}번)"

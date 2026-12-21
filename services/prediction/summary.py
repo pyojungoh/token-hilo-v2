@@ -634,7 +634,20 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             current['daily_mix'] = None
             current['daily_mix_recv'] = None
             current['daily_mix_normal'] = None
+    # [사용자 규칙 2026-12-22] 정상 분석기로 바뀐 직후 N판은 쉬고 흐름을 본다
+    #   (백테스트 2,930판: 15판 쉼 → 4연패+ 3.98→3.39/100번, 세 구간 모두 줄어듦)
+    warm_unit = '번'
+    if (not lose_mode and not pong_mode and since_g and _ru.get('c_warmup_norm')
+            and len(gid_list) == len(acts)):
+        passed = sum(1 for g in gid_list if g >= since_g)
+        nleft = max(0, _rules.num('c_warmup_norm_n') - passed)
+        if nleft:
+            warm_left, warm_unit = nleft, '판'
+            current['daily_mix'] = None
+            current['daily_mix_recv'] = None
+            current['daily_mix_normal'] = None
     out['daily_warmup_left'] = warm_left
+    out['daily_warmup_unit'] = warm_unit
     # 퐁당 분석기: 다음 판이 퐁당(직전 3장 번갈아)일 때만 종합 픽, 아니면 쉼
     pong_wait = bool(pong_mode and _ru['c_pong_only'] and not is_pong(acts, len(acts), _rules.num('c_pong_k')))
     if pong_wait:
