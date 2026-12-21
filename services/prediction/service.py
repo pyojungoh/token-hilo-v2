@@ -589,13 +589,13 @@ def set_rules(patch=None, reset_section=None):
     return {'rules': rules.public(), 'changed': len(changed)}
 
 
-def set_manual(on):
-    """수동 모드 켜기/끄기."""
+def set_manual(on, src=None):
+    """수동 모드 켜기/끄기. src = 어디서 눌렀는지 (기록용)."""
     from services.prediction import manual
     st = manual.set_on(on)
     try:
         from services import bet_log
-        bet_log.add_event(f"수동 모드 {'켬' if on else '끔'}", 0)
+        bet_log.add_event(f"수동 모드 {'켬' if on else '끔'}" + (f" ({src})" if src else ''), 0)
     except Exception as e:
         print(f'[manual] 기록 오류: {e}')
     _emit_fast()

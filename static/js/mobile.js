@@ -689,7 +689,7 @@ document.getElementById('manual-toggle')?.addEventListener('click', async (e) =>
     const on = !e.currentTarget.classList.contains('on');
     e.currentTarget.textContent = '…';
     try {
-        await fetch('/api/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+        await fetch('/api/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on, from: 'mobile-menu-button' }) });
         await pollPick();
     } catch (err) { /* 다음 갱신 때 맞춰짐 */ }
     manualBusy = false;
@@ -712,6 +712,9 @@ function renderManual(state) {
     const m = state.prediction?.ox_panels?.manual || {};
     const tg = document.getElementById('manual-toggle');
     const pad = document.getElementById('manual-pad');
+    // [사용자 요청] 수동 모드가 켜져 있으면 고정바 픽 칸이 주황으로 깜빡깜빡 (모르게 켜져 있는 일 없게)
+    document.getElementById('m-top-ox')?.classList.toggle('pick-manual', !!m.on);
+    document.body.classList.toggle('manual-on', !!m.on);
     if (!tg || !pad) return;
     if (!manualBusy) {
         tg.classList.toggle('on', !!m.on);

@@ -185,7 +185,11 @@ def manual_set():
     if 'color' in data:
         c = data.get('color')
         return _no_store(prediction_service.manual_choose(c if c in ('RED', 'BLACK') else None))
-    return _no_store(prediction_service.set_manual(bool(data.get('on'))))
+    # [점검 2026-12-22] 수동이 저절로 켜진다는 제보 → 누가 켰는지(화면·기기) 기록에 남김
+    ua = (request.headers.get('User-Agent') or '')
+    dev = 'iPhone' if 'iPhone' in ua else 'Android' if 'Android' in ua else 'Windows' if 'Windows' in ua else 'Mac' if 'Mac' in ua else (ua[:20] or '알 수 없음')
+    src = f"{data.get('from') or '버튼 정보 없음'} · {dev}"
+    return _no_store(prediction_service.set_manual(bool(data.get('on')), src=src))
 
 
 @bp.post('/api/cashout')
