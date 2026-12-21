@@ -79,6 +79,9 @@ def _lite(p):
     lox['line_mode'] = ox.get('line_mode') or {}
     lox['manual'] = ox.get('manual') or {}
     lox['flip_shake'] = ox.get('flip_shake')
+    # [사용자 요청] 이번 판 픽이 리시버 픽인지 (FINAL PICK 테두리 색: 정상 = 노랑)
+    lox['pick_recv'] = bool((ox.get('current') or {}).get('daily_recv_on'))
+    lox['shape_switch'] = ox.get('shape_switch')
     try:
         from services.prediction import rules as _rules
         lox['rules'] = _rules.public()

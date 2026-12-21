@@ -781,3 +781,14 @@ body.m-page .m-tp-mx { flex: none; padding: 1px 4px; border-radius: 4px; backgro
 body.m-page .m-tp-head { gap: 3px !important; }
 body.m-page .m-tp-l { flex: none; overflow: visible !important; text-overflow: clip !important; }
 body.m-page .m-tp-mx { padding: 1px 3px; font-size: 8.5px !important; letter-spacing: -0.3px; }
+
+/* [사용자 요청] FINAL PICK 테두리: 정상 픽 = 노랑, 리시버 픽 = 지금 색(분홍·보라) */
+body.m-page .topbar .m-top-ox.pick-normal .oxp-big,
+body.m-page .topbar .m-top-ox.pick-normal .oxp-big.v-red,
+body.m-page .topbar .m-top-ox.pick-normal .oxp-big.v-black,
+body.m-page .topbar .m-top-ox.pick-normal .oxp-big.none {
+    border: 2px solid #fcee0a !important;
+    box-shadow: 0 0 16px rgba(252, 238, 10, 0.45), inset 0 0 12px rgba(252, 238, 10, 0.12) !important;
+}
+body.m-page .topbar .m-top-ox.pick-normal .oxp-big::before { content: 'PICK · NORMAL'; color: #fcee0a !important; }
+body.m-page .topbar .m-top-ox.pick-recv .oxp-big::before { content: 'PICK · RECEIVER'; }

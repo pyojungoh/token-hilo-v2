@@ -374,6 +374,12 @@ function renderRecv(state) {
     const rv = state.prediction?.ox_panels?.receiver || {};
     if (!box) return;
     box.classList.toggle('recv-on', !!rv.on);
+    // [사용자 요청] 지금 픽이 리시버 픽이면 지금 색(분홍·보라), 정상 픽이면 노란 테두리
+    //   (모양 전환·연패 리시버 고정까지 반영된 '이번 판' 기준)
+    const pr = state.prediction?.ox_panels?.pick_recv;
+    const recvNow = pr !== undefined && pr !== null ? !!pr : !!rv.on;
+    box.classList.toggle('pick-recv', recvNow);
+    box.classList.toggle('pick-normal', !recvNow);
     const label = box.querySelector('.oxp-label');
     if (!label) return;
     let btn = label.querySelector('.m-recv-btn');
