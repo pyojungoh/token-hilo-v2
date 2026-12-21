@@ -53,6 +53,41 @@ def _opt_text(done):
     return ', '.join(f"{c.get('label')} {c.get('text')}" for c in done)
 
 
+def martin_busy():
+    """[사용자 규칙 2026-12-22] 마틴 중이면 분석기를 바꾸지 않는다.
+    마틴 단계가 1 이상(진 뒤 이어서 거는 중)이거나, 이번 회차에 걸어 둔 배팅이 아직 결과 전이면 마틴 중."""
+    try:
+        from services import remote_desk
+        d = remote_desk.public() or {}
+    except Exception:
+        return False, 0
+    step = int(d.get('martinStep') or 0)
+    pending = str(d.get('nowBet') or '').strip() not in ('', '없음', 'None')
+    return (step > 0 or (pending and bool(d.get('running')))), step
+
+
+_martin_wait = {'logged': 0.0}
+
+
+def _wait_martin(kind, nxt):
+    """마틴 중이면 True (교체 미룸). 기록은 5분에 한 번만."""
+    from services.prediction import rules as _r
+    if not _r.on('c_swap_martin_wait'):
+        return False
+    busy, step = martin_busy()
+    if not busy:
+        return False
+    if time.time() - _martin_wait['logged'] > 300:
+        _martin_wait['logged'] = time.time()
+        msg = f"⏸ {kind} 교체할 때가 됐지만 마틴 중이라 미룸 (마틴 {step + 1}단계 · 마틴 끝나면 바로 교체)"
+        try:
+            from services import bet_log
+            bet_log.add_event(msg, nxt or 0)
+        except Exception as e:
+            print(f'[auto_swap] 기록 오류: {e}')
+    return True
+
+
 def check(ox, nxt):
     if not _swap_lock.acquire(blocking=False):
         return
@@ -71,6 +106,8 @@ def _check(ox, nxt):
         return
     dead = len(ox.get('daily_retired') or [])
     if dead < _r.num('flip_swap_n') or time.time() - _auto_swap['at'] < 600:
+        return
+    if _wait_martin('사망 자동', nxt):
         return
     from services.prediction import daily_combo, flow_report, receiver
     from services.prediction.mood_alerts import chop_state
@@ -131,6 +168,8 @@ def _check_timed(ox, nxt, now=None):
     last_at, _kind = daily_combo.current_repick()
     mins = _r.num('timed_swap_min')
     if not timed_due(last_at, now, mins) or time.time() - _auto_swap['at'] < 120:
+        return None
+    if _wait_martin(f'{mins}분 자동', nxt):
         return None
     rep = flow_report.build(ox)
     if not rep.get('blocks'):
