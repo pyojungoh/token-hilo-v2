@@ -18,6 +18,18 @@ def apply_recv(reco, nxt):
     receiver.set_flip_hold(True)
 
 
+def recv_text(reco):
+    """자동 교체 알림의 리시버 부분: 실제로 어떻게 되는지 그대로 (추천만 적고 안 바꾸던 문제)."""
+    from services.prediction import rules as _r
+    if reco.get('kind') in ('lose', 'pong'):
+        return '리시버 고정 ' + ('ON' if _r.on('r_lose_recv') else 'OFF (정상 픽)')
+    if _r.on('r_arrow'):
+        return '리시버는 화살표가 정함'
+    if not (_r.on('r_flip') or _r.on('r_shape')):
+        return '리시버 그대로'
+    return '리시버 ' + ('ON' if reco.get('recv') == 'on' else 'OFF')
+
+
 def auto_options(ox, nxt):
     """[사용자 규칙] 자동 교체면 옵션도 상황에 맞춰 자동으로 바꾼다 (바뀐 것만)."""
     try:
@@ -60,8 +72,7 @@ def _check(ox, nxt):
     apply_recv(reco, nxt)
     _auto_swap['at'] = time.time()
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
-    msg = (f"♻️ 사망 자동 교체: 사망 {dead}개 → {name} 분석기 · 리시버 "
-           f"{'ON' if reco['recv'] == 'on' else 'OFF'} ({reco['why']})"
+    msg = (f"♻️ 사망 자동 교체: 사망 {dead}개 → {name} 분석기 · {recv_text(reco)} ({reco['why']})"
            + (f" · 옵션: {_opt_text(opts)}" if opts else ''))
     receiver._events.append(msg)   # 텔레그램으로 (리시버 알림과 같이 감)
     try:
@@ -137,7 +148,7 @@ def _check_timed(ox, nxt, now=None):
     apply_recv(reco, nxt)
     _auto_swap['at'] = time.time()
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
-    msg = (f"⏱ {mins}분 자동 교체: {name} 분석기 · 리시버 {('ON' if reco['recv'] == 'on' else 'OFF')} ({reco['why']})"
+    msg = (f"⏱ {mins}분 자동 교체: {name} 분석기 · {recv_text(reco)} ({reco['why']})"
            + (f" · 옵션: {_opt_text(opts)}" if opts else ''))
     receiver._events.append(msg)
     try:

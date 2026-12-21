@@ -298,6 +298,12 @@ def _fix_ox(ox, nxt):
                 _shape_recv = not (_sn >= _sk)
                 cur['daily_mix'] = cur.get('daily_mix_recv') if _shape_recv else cur.get('daily_mix_normal', cur.get('daily_mix'))
                 ox['shape_switch'] = {'recv': _shape_recv, 'n': _sn, 'k': _sk}
+            elif ox.get('daily_mode') in ('lose', 'pong'):
+                # [사용자 지적] 연패·퐁당 분석기에서 '리시버 고정'을 껐으면 정상 픽.
+                #   (화살표는 정상 분석기에서만 도니까, 정상 분석기 때 화살표가 켜 둔 리시버가
+                #    연패 분석기로 넘어와도 꺼지지 않고 계속 리시버로 걸리던 문제)
+                cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
+                _shape_recv = False
             elif rs.get('on'):
                 cur['daily_mix'] = cur.get('daily_mix_recv')
             else:
@@ -313,7 +319,8 @@ def _fix_ox(ox, nxt):
                 _ac[-j] != _ac[-j - 1] for j in range(1, _pk))
             # (퐁당 분석기는 퐁당일 때만 거는 것이라 이 쉼은 안 씀)
             from services.prediction import rules as _rules
-            ox['recv_pong_rest'] = bool((rs.get('on') or _lose_fix) and long_pong and ox.get('daily_mode') != 'pong'
+            _eff_recv = _lose_fix or (rs.get('on') and ox.get('daily_mode') not in ('lose', 'pong'))
+            ox['recv_pong_rest'] = bool(_eff_recv and long_pong and ox.get('daily_mode') != 'pong'
                                         and _rules.on('r_pong_rest') and not _shape_on)
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
