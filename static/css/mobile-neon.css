@@ -235,6 +235,7 @@ body.m-page .dk-cmds span { text-align: center; padding: 8px 0; border: 1px dash
 
 /* ── 메뉴 › 마틴 ── */
 body.m-page #desk-martin-books { display: flex; flex-direction: column; gap: 0; }
+body.m-page #m-desk .desk-book-line input[type="radio"] { width: 20px; height: 20px; min-width: 20px; margin: 0; padding: 0; border: 0; border-bottom: 0; background: transparent; box-shadow: none; }
 body.m-page .desk-book-line button { background: transparent; border: 1px solid #2a2e48; color: #c3c8e6; border-radius: 18px; }
 body.m-page .desk-book-line button.on { border-color: var(--neon-y); color: var(--neon-y); background: rgba(252, 238, 10, 0.12); box-shadow: 0 0 8px rgba(252, 238, 10, 0.25); font-weight: 900; }
 body.m-page .desk-book-line button.drop { border-color: rgba(255, 51, 85, 0.5); color: #ff8fa3; }

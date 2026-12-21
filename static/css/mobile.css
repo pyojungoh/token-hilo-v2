@@ -21,14 +21,14 @@
 .m-tabs button, .m-tabs a, .desk-tabs button { flex: 1; padding: 3px 4px; border: 1px solid #3a4150; border-radius: 7px; background: #1c212b; color: #d7dbe3; font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
 .m-tabs button.on, .desk-tabs button.on { background: #f5c542; color: #1c212b; border-color: #f5c542; }
 .desk-tabs { margin-top: 8px; }
-.desk-book-line { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
-.desk-book-line input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
-.desk-book-line span { flex: 1; }
-.desk-book-line button { flex: 0 0 auto; padding: 6px; border-radius: 8px; border: 1px solid #3a4150; background: #1c212b; color: #eee; }
+.desk-book-line { display: flex; align-items: center; gap: 6px; margin: 6px 0; min-width: 0; }
+#m-desk .desk-book-line input[type="radio"] { width: 20px; height: 20px; min-width: 20px; margin: 0; padding: 0; flex: 0 0 20px; border: 0; background: transparent; box-shadow: none; }
+.desk-book-line span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-book-line button { flex: 0 0 auto; padding: 6px 8px; border-radius: 8px; border: 1px solid #3a4150; background: #1c212b; color: #eee; }
 #desk-martin-new { width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; font-weight: 700; }
 #desk-stake-reset { min-height: 48px; }
 body.martin-pop-open { overflow: hidden; }
-#desk-martin-pop { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; padding: 16px 10px; background: rgba(0, 0, 0, 0.72); overflow: auto; }
+#desk-martin-pop { position: fixed; inset: 0; z-index: 80; display: flex; justify-content: center; align-items: flex-start; padding: 16px 10px 24px; background: rgba(0, 0, 0, 0.72); overflow: auto; }
 #desk-martin-pop[hidden] { display: none; }
 .martin-pop-card { width: 100%; max-width: 420px; margin: 8px 0 24px; padding: 12px; border-radius: 10px; background: #121722; }
 #desk-martin-pop-title { margin: 0; font-weight: 700; }
