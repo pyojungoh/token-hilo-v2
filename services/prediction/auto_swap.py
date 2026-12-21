@@ -12,8 +12,8 @@ def apply_recv(reco, nxt):
     if receiver.get().get('pickoff'):
         return
     # [사용자 요청] 조합전환·모양 전환을 다 꺼 두고 리시버를 직접 고정했으면 자동 교체가 리시버를 건드리지 않음
-    if not (_r.on('r_flip') or _r.on('r_shape')):
-        return
+    if not (_r.on('r_flip') or _r.on('r_shape')) or _r.on('r_arrow'):
+        return   # 화살표 전환이 켜져 있으면 리시버는 화살표가 정함
     receiver.set_on(reco.get('recv') == 'on', nxt or None)
     receiver.set_flip_hold(True)
 

@@ -184,10 +184,16 @@ def _fix_ox(ox, nxt):
             gl = ox.get('gids') or []
             from services.prediction import rules as _rf
             # [사용자 규칙] 모양 따라 전환 (정상 분석기일 때): 줄이면 정상, 아니면(퐁당·줄 끊김) 리시버 — 조합% 전환 대신
-            _shape_on = _rf.on('r_shape') and (ox.get('daily_mode') or 'normal') == 'normal'
+            _normal_mode = (ox.get('daily_mode') or 'normal') == 'normal'
+            # [사용자 규칙] 조합 화살표 전환 (정상 분석기): ↘ 리시버 ON · ↗ OFF — 켜져 있으면 모양 전환보다 먼저
+            _arrow_on = _rf.on('r_arrow') and _normal_mode
+            _shape_on = _rf.on('r_shape') and _normal_mode and not _arrow_on
             # [사용자 규칙] 연패·퐁당 분석기는 리시버 고정 (조합% 전환 안 함 — 데이터상 계속 리시버가 연패 짧았음)
             _lose_fix = _rf.on('r_lose_recv') and ox.get('daily_mode') in ('lose', 'pong')
-            if _rf.on('r_flip') and not _shape_on and not _lose_fix:
+            if _arrow_on:
+                _md0 = ox.get('mood') or {}
+                ev = receiver.arrow_step(nxt, _md0.get('combo_w'), _md0.get('combo_100r'), _rf.num('arrow_pct') / 100)
+            elif _rf.on('r_flip') and not _shape_on and not _lose_fix:
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
                 line = None
                 if _rf.on('r_flip_line'):

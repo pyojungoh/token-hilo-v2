@@ -101,3 +101,21 @@ def test_prefer_max4_first():
     pool = dc._search(cols, acts, min_bets=1, min_recent=0)
     tiers = [0 if p[4] <= dc.PREFER_MAX else 1 for p in pool]
     assert tiers == sorted(tiers)   # 4회 이하가 항상 앞
+
+
+def test_arrow_step(tmp_path, monkeypatch):
+    from services.prediction import receiver
+    monkeypatch.setattr(receiver, 'FILE', str(tmp_path / 'ar.json'))
+    for k in ('flip_hist', 'reset_gid', 'pickoff'):
+        monkeypatch.setitem(receiver._st, k, [] if k == 'flip_hist' else (False if k == 'pickoff' else receiver._st.get(k)))
+    receiver.set_on(False, 1)
+    assert receiver.arrow_step(10, 0.47, 0.52, 0.08) is None        # 5%p 차이: 그대로
+    assert receiver.arrow_step(11, 0.43, 0.52, 0.08)[0] == 'on'     # 9%p ↘ → ON
+    assert receiver.arrow_step(12, 0.55, 0.52, 0.08) is None        # 켜진 채 3%p ↗: 그대로
+    assert receiver.arrow_step(13, 0.61, 0.52, 0.08)[0] == 'off'    # 9%p ↗ → OFF
+    assert receiver.arrow_step(14, None, 0.52, 0.08) is None
+
+
+def test_arrow_rule_defaults():
+    assert rules.SPEC['r_arrow'][0] is True
+    assert rules.NUM_SPEC['arrow_pct'][0] == 8

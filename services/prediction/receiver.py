@@ -161,6 +161,30 @@ def flip_step(gid, rate, on_pct, off_pct, line=None):
         return ev
 
 
+def arrow_step(gid, cw, c100, th):
+    """[사용자 규칙] 조합 화살표 전환: 조합 %(20판 가중)가 100판 평균보다 th 넘게 낮으면(↘) 리시버 ON,
+    th 넘게 높으면(↗) OFF, 그 사이는 그대로. 텔레그램엔 안 보냄(판마다 바뀔 수 있어서) — 배팅 로그에만."""
+    if not gid or cw is None or c100 is None:
+        return None
+    with _lock:
+        if _st.get('pickoff'):
+            return None
+        d = cw - c100
+        pp = f'{round(cw * 100)}% (100판 {round(c100 * 100)}%)'
+        if not _st['on'] and d <= -th:
+            _st.update(on=True, at=time.time(), gid=gid, stage='on')
+            ev = ('on', f'↘ 조합 화살표: {pp} → 리시버 ON')
+        elif _st['on'] and d >= th:
+            _st['reset_gid'] = gid
+            _st.update(on=False, at=time.time(), gid=gid, stage='idle')
+            ev = ('off', f'↗ 조합 화살표: {pp} → 리시버 OFF')
+        else:
+            return None
+        _flip_mark(gid)
+        _save()
+        return ev
+
+
 def set_flip_hold(on=True):
     with _lock:
         _st['flip_hold'] = bool(on)

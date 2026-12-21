@@ -15,6 +15,7 @@ const GROUPS = [
         { key: 'r_flip_auto', name: '조합 % 자동 조정', short: '조합 % 자동', sent: '확실히 나을 때만 바꾸고\n바꾸면 {flip_auto_hold}분 유지' },
     ] },
     { id: 'flip', title: '리시버 전환', color: '#b46bff', master: 'r_flip', flipCard: true, items: [
+        { key: 'r_arrow', name: '조합 화살표 전환 (정상 분석기)', short: '화살표 전환', sent: '조합 %가 100판 평균보다 {arrow_pct}% 넘게 ↘ → 리시버 ON\n{arrow_pct}% 넘게 ↗ → 리시버 OFF · 켜면 모양 전환 대신 씀' },
         { key: 'r_lose_recv', name: '연패·퐁당 분석기는 리시버 고정', short: '연패=리시버 고정' },
         { key: 'r_shape', name: '모양 따라 전환 (정상 분석기)', short: '모양 전환', sent: '같은 색 {shape_k}장 이상 이어지면 → 정상\n아니면(퐁당·줄 끊김) → 리시버 · 켜면 정상 분석기에선 조합 % 대신 이걸 씀' },
         { key: 'r_flip_shake', name: '흔들리면 잠깐 쉼', short: '흔들림 쉼', sent: '최근 {shake_n}판 안에 {shake_k}번 바뀌면\n→ {shake_rest}판 쉼' },
