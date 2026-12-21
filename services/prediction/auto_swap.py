@@ -13,6 +13,20 @@ def apply_recv(reco, nxt):
     receiver.set_flip_hold(True)
 
 
+def auto_options(ox, nxt):
+    """[사용자 규칙] 자동 교체면 옵션도 상황에 맞춰 자동으로 바꾼다 (바뀐 것만)."""
+    try:
+        from services.prediction import option_reco
+        return option_reco.apply(option_reco.build(ox, nxt))
+    except Exception as e:
+        print(f'[auto_swap] 옵션 자동 조정 오류: {e}')
+        return []
+
+
+def _opt_text(done):
+    return ', '.join(f"{c.get('label')} {c.get('text')}" for c in done)
+
+
 def check(ox, nxt):
     """[사용자 규칙] 조합전환이 켜져 있고 사망 조합이 N개 이상이면 '추천대로 교체'를 자동으로.
     다음 계산부터 새 조합이 쓰인다 (여기서 다시 계산하진 않음). 텔레그램·배팅 로그에 남김."""
@@ -26,12 +40,14 @@ def check(ox, nxt):
     from services.prediction.mood_alerts import chop_state
     rep = flow_report.build(ox)
     reco = flow_report.recommend(rep, chop_state(ox)[0])
-    daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True))
+    opts = auto_options(ox, nxt)
+    daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, options=opts))
     apply_recv(reco, nxt)
     _auto_swap['at'] = time.time()
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
     msg = (f"♻️ 조합전환 자동 교체: 사망 {dead}개 → {name} 분석기 · 리시버 "
-           f"{'ON' if reco['recv'] == 'on' else 'OFF'} ({reco['why']})")
+           f"{'ON' if reco['recv'] == 'on' else 'OFF'} ({reco['why']})"
+           + (f" · 옵션: {_opt_text(opts)}" if opts else ''))
     receiver._events.append(msg)   # 텔레그램으로 (리시버 알림과 같이 감)
     try:
         from services import bet_log
@@ -76,11 +92,13 @@ def check_timed(ox, nxt, now=None):
     if not rep.get('blocks'):
         return None
     reco = flow_report.recommend(rep, chop_state(ox)[0])
-    daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, timed=True))
+    opts = auto_options(ox, nxt)
+    daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, timed=True, options=opts))
     apply_recv(reco, nxt)
     _auto_swap['at'] = time.time()
     name = {'normal': '정상', 'lose': '연패', 'pong': '퐁당'}.get(reco['kind'], '정상')
-    msg = f"⏱ {mins}분 자동 교체: {name} 분석기 · 리시버 {('ON' if reco['recv'] == 'on' else 'OFF')} ({reco['why']})"
+    msg = (f"⏱ {mins}분 자동 교체: {name} 분석기 · 리시버 {('ON' if reco['recv'] == 'on' else 'OFF')} ({reco['why']})"
+           + (f" · 옵션: {_opt_text(opts)}" if opts else ''))
     receiver._events.append(msg)
     try:
         from services import bet_log

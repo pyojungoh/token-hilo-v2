@@ -233,6 +233,12 @@ function checkRepickPopup(state) {
         + `<p class="m-pop-recv ${recvOn === wantRecv ? 'ok' : 'bad'}">지금 리시버 ${recvOn ? 'ON' : 'OFF'} ${recvOn === wantRecv ? '✅ 맞음' : '⚠️ 바꿔야 함'}</p>`
         + (recvOn === wantRecv ? '' : `<button type="button" class="m-pop-fix">리시버 ${wantRecv ? 'ON' : 'OFF'}으로 맞추기</button>`)
         + '</div>';
+    // [사용자 규칙] 옵션도 상황 보고 추천: 자동 교체면 이미 바꾼 것, 버튼 교체면 추천 + '이렇게 셋팅' 버튼
+    const optRow = (c) => `<li><b>${c.label}</b> → ${c.text}<small>${c.why || ''}</small></li>`;
+    const autoOpts = reco && reco.auto ? (reco.options || []) : null;
+    const optHtml = autoOpts
+        ? `<div class="m-pop-opt"><p>옵션 ${autoOpts.length ? '자동으로 바꿈' : '그대로 (바꿀 것 없음)'}</p>${autoOpts.length ? `<ul>${autoOpts.map(optRow).join('')}</ul>` : ''}</div>`
+        : '<div class="m-pop-opt" data-opt-load><p>추천 옵션 계산 중…</p></div>';
     const pop = document.createElement('div');
     pop.id = 'm-repick-pop';
     pop.className = 'm-pop';
@@ -242,9 +248,29 @@ function checkRepickPopup(state) {
         + `<p class="m-pop-k">${pongM ? 'REPICK · 퐁당 조합' : lose ? 'REPICK · 연패 조합' : 'REPICK · 정상 조합'}</p>`
         + `<h4>${reco && reco.auto ? '분석기가 자동으로 바뀌었어요' : '분석기가 바뀌었어요'}</h4>`
         + `<p class="m-pop-s">${String(since).slice(-3)}회차부터 새 조합${pongM ? ' · 리시버 ON · 퐁당일 때만 픽' : lose ? ' · 리시버 ON으로 쓰세요' : ''}</p>`
-        + recoHtml + setHtml
+        + recoHtml + setHtml + optHtml
         + `<details class="m-pop-list"><summary>새 조합 5개 보기</summary><ol>${labels}</ol></details>`
         + '<button type="button" class="m-pop-ok">확인</button></div>';
+    const optBox = pop.querySelector('[data-opt-load]');
+    if (optBox) {
+        fetch('/api/option-reco', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+            const ch = (d && d.changes) || [];
+            if (!ch.length) { optBox.innerHTML = '<p>옵션은 지금 그대로 두면 돼요 ✅</p>'; return; }
+            optBox.innerHTML = `<p>이렇게 바꾸는 걸 추천해요</p><ul>${ch.map(optRow).join('')}</ul>`
+                + '<button type="button" class="m-pop-optset">이렇게 셋팅</button>';
+            const btn = optBox.querySelector('.m-pop-optset');
+            btn.addEventListener('click', async () => {
+                btn.disabled = true; btn.textContent = '…';
+                try {
+                    const r = await fetch('/api/option-reco/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                    const j = await r.json();
+                    btn.remove();
+                    optBox.insertAdjacentHTML('beforeend', `<p class="ok">✅ ${(j.done || []).length}개 바꿨어요</p>`);
+                    await pollPick();
+                } catch (e) { btn.disabled = false; btn.textContent = '다시 눌러 주세요'; }
+            });
+        }).catch(() => { optBox.innerHTML = '<p>추천 옵션을 못 불러왔어요</p>'; });
+    }
     const fix = pop.querySelector('.m-pop-fix');
     if (fix) fix.addEventListener('click', async () => {
         fix.disabled = true; fix.textContent = '…';

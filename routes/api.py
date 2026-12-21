@@ -118,6 +118,32 @@ def flip_tune():
     return _no_store(ft.analyze(ox, rules.num('flip_on') / 100, rules.num('flip_off') / 100))
 
 
+@bp.get('/api/option-reco')
+def option_reco_get():
+    """지금 상황에 맞춰 바꿔야 할 옵션만 (읽기 전용)."""
+    from services.prediction import option_reco
+    ox = ((prediction_service.cached(False) or {}).get('ox_panels')) or {}
+    try:
+        return _no_store({'ok': True, 'changes': option_reco.build(ox)})
+    except Exception as e:
+        return _no_store({'ok': False, 'why': str(e), 'changes': []})
+
+
+@bp.post('/api/option-reco/apply')
+def option_reco_apply():
+    """'이렇게 셋팅' 버튼: 지금 다시 계산한 추천을 적용."""
+    from services.prediction import option_reco
+    ox = ((prediction_service.cached(False) or {}).get('ox_panels')) or {}
+    done = option_reco.apply(option_reco.build(ox))
+    try:
+        from services import bet_log
+        if done:
+            bet_log.add_event('⚙️ 추천 옵션 적용: ' + ', '.join(f"{c['label']} {c['text']}" for c in done), 0)
+    except Exception:
+        pass
+    return _no_store({'ok': True, 'done': done})
+
+
 @bp.post('/api/manual')
 def manual_set():
     """수동 모드: {on: true/false} 또는 {color: 'RED'|'BLACK'|null} (지금 회차 선택)."""

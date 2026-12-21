@@ -675,3 +675,12 @@ body.m-page .desk-now-card.none { font-family: Orbitron, sans-serif; letter-spac
 body.m-page .m-top-bet .dnc-amt b { font: 900 22px/1 Orbitron, 'Noto Sans KR', sans-serif !important; color: var(--neon-y); letter-spacing: -0.5px; text-shadow: 0 0 8px rgba(252, 238, 10, 0.55); }
 body.m-page .m-top-bet .dnc-color { font-size: 10px !important; }
 body.m-page .m-top-bet .dnc-result { font-size: 13px; }
+
+/* 분석기 교체 팝업: 추천 옵션 */
+body.m-page .m-pop-opt { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 8px; background: rgba(0, 229, 255, 0.06); font-size: 12px; }
+body.m-page .m-pop-opt p { margin: 0 0 4px; font-weight: 800; color: #7fe9ff; }
+body.m-page .m-pop-opt p.ok { color: var(--jung); margin-top: 6px; }
+body.m-page .m-pop-opt ul { margin: 0; padding-left: 16px; }
+body.m-page .m-pop-opt li { margin: 3px 0; }
+body.m-page .m-pop-opt li small { display: block; color: var(--muted); font-size: 10.5px; }
+body.m-page .m-pop-optset { margin-top: 6px; width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--neon-c); background: rgba(0, 229, 255, 0.15); color: #e8ecff; font-weight: 800; }
