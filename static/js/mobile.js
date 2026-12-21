@@ -3,6 +3,7 @@ import { apply, getState, subscribe } from './store.js';
 import { connect } from './realtime.js';
 import { initDesk } from './remote-desk.js';
 import { startMoneyUnits } from './money-units.js';
+import { renderSettings, initSettings } from './settings-view.js';
 import { renderConnection } from './views/connection-view.js';
 import { renderRound, renderCountdown } from './views/round-view.js';
 import { renderMatchStrip } from './views/match-strip-view.js';
@@ -751,76 +752,15 @@ document.querySelectorAll('.m-ctrl [data-proxy]').forEach((b) => {
         src.click();
     });
 });
-// 메뉴 > 규칙: 규칙 켜기/끄기 (서버에 저장, 다음 픽부터 적용)
-let rulesBusy = false;
-function renderRules(state) {
-    const list = state.prediction?.ox_panels?.rules;
-    if (!Array.isArray(list) || rulesBusy) return;
-    ['normal', 'recv', 'common'].forEach((sec) => {
-        const box = document.querySelector(`[data-rule-sec="${sec}"] .rule-list`);
-        if (!box) return;
-        const secRows = list.filter((r) => r.section === sec);
-        const toggles = secRows.filter((r) => r.type !== 'num');
-        const nums = secRows.filter((r) => r.type === 'num');
-        // 켜기/끄기 바로 밑에 그 규칙의 숫자, 남은 숫자는 맨 아래
-        const rows = [];
-        toggles.forEach((t) => { rows.push(t); nums.filter((n) => n.parent === t.key).forEach((n) => rows.push(n)); });
-        nums.filter((n) => !toggles.some((t) => t.key === n.parent)).forEach((n) => rows.push(n));
-        const sig = rows.map((r) => `${r.key}:${r.type === 'num' ? r.value : r.on}`).join(',');
-        if (box.dataset.sig === sig) return;
-        box.dataset.sig = sig;
-        const offOf = (k) => toggles.some((t) => t.key === k && !t.on);
-        box.innerHTML = rows.map((r) => {
-            if (r.type === 'num') {
-                const ch = r.value !== r.default;
-                return `<div class="rule-row num${ch ? ' changed' : ''}${offOf(r.parent) ? ' dim' : ''}">`
-                    + `<div class="rule-txt"><b>${r.name}</b><small>${r.desc} · 기본 ${r.default}${r.unit}${ch ? ' · <em>기본값과 다름</em>' : ''}</small></div>`
-                    + `<div class="rule-num"><button type="button" data-num="${r.key}" data-d="-1" ${r.value <= r.min ? 'disabled' : ''}>−</button>`
-                    + `<span>${r.value}<i>${r.unit}</i></span>`
-                    + `<button type="button" data-num="${r.key}" data-d="1" ${r.value >= r.max ? 'disabled' : ''}>+</button></div></div>`;
-            }
-            return `<div class="rule-row ${r.on ? 'on' : 'off'}${r.on !== r.default ? ' changed' : ''}">`
-                + `<div class="rule-txt"><b>${r.name}</b><small>${r.desc}${r.on !== r.default ? ' · <em>기본값과 다름</em>' : ''}</small></div>`
-                + `<button type="button" class="rule-sw" data-rule="${r.key}" data-on="${r.on ? 1 : 0}">${r.on ? 'ON' : 'OFF'}</button></div>`;
-        }).join('');
-    });
-}
+// 메뉴 > 규칙: 설정 화면 (settings-view.js)
+function renderRules(state) { renderSettings(state); }
 async function postRules(body) {
-    rulesBusy = true;
     try {
         await fetch('/api/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
-    rulesBusy = false;
-    document.querySelectorAll('.rule-list').forEach((b) => { delete b.dataset.sig; });
     await pollPick();
 }
-document.querySelector('[data-desk-pane="rules"]')?.addEventListener('click', (e) => {
-    const nb = e.target.closest('[data-num]');
-    if (nb && !nb.disabled) {
-        const span = nb.parentElement.querySelector('span');
-        const cur = parseInt(span?.textContent || '0', 10) || 0;
-        const next = cur + Number(nb.dataset.d);
-        if (span) span.innerHTML = `${next}<i>${span.querySelector('i')?.textContent || ''}</i>`;
-        postRules({ rules: { [nb.dataset.num]: next } });
-        return;
-    }
-    const sw = e.target.closest('.rule-sw');
-    if (sw) {
-        sw.textContent = '…';
-        postRules({ rules: { [sw.dataset.rule]: sw.dataset.on !== '1' } });
-        return;
-    }
-    const rs = e.target.closest('[data-rule-reset]');
-    if (rs) {
-        if (rs.dataset.arm !== '1') {   // 실수 방지: 두 번 눌러야 기본값으로
-            rs.dataset.arm = '1'; rs.textContent = '한 번 더';
-            setTimeout(() => { rs.dataset.arm = ''; rs.textContent = '기본값'; }, 3000);
-            return;
-        }
-        rs.dataset.arm = ''; rs.textContent = '기본값';
-        postRules({ reset: rs.dataset.ruleReset });
-    }
-});
+initSettings({ pollPick: () => pollPick() });
 // 조합% 자동 전환 기준 분석: 시작하기 전에 눌러서 최근 1000판으로 제일 긴 연패가 적었던 기준 보기
 document.getElementById('flip-tune-run')?.addEventListener('click', async () => {
     const out = document.getElementById('flip-tune-out');

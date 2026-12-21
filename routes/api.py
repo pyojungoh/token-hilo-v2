@@ -124,7 +124,9 @@ def option_reco_get():
     from services.prediction import option_reco
     ox = ((prediction_service.cached(False) or {}).get('ox_panels')) or {}
     try:
-        return _no_store({'ok': True, 'changes': option_reco.build(ox)})
+        from services.prediction import line_mode
+        return _no_store({'ok': True, 'changes': option_reco.build(ox),
+                          'shape': line_mode.shape(ox.get('acts') or '', 30)})
     except Exception as e:
         return _no_store({'ok': False, 'why': str(e), 'changes': []})
 
