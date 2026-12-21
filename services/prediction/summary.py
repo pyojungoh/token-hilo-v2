@@ -380,15 +380,25 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     daily_keys = []
     daily_series = {}
     daily_cols = {}
+    raw_cols = {}   # 줄 타기 전 원래 픽 (리시버용)
+    from services.prediction import rules as _rules0, line_ride as _ride
+    _ride_on = _rules0.on('c_line_ride') and bool(picked) and (picked[0].get('mode') or 'normal') == 'normal'
+    _ride_k = _rules0.num('line_ride_k')
     labels = {}
     daily_meta = []
     for j, pk in enumerate(picked):
         key = f'daily{j + 1}'
         daily_keys.append(key)
         cols = [combo_color(row, pk['idx']) for row in src_rows]
+        now_c = combo_color(now_row, pk['idx'])
+        raw_cols[key] = list(cols)
+        current[f'daily_raw{j + 1}'] = dec(now_c)
+        if _ride_on:   # [사용자 요청] 정상 분석기 각각: 꺾기 실패하면 줄 끝날 때까지 줄 타기
+            now_c = _ride.ride_now(cols, acts, now_c, _ride_k)
+            cols = _ride.ride_series(cols, acts, _ride_k)
         daily_cols[key] = cols
         daily_series[key] = [('O' if c == a else 'X') if c else '' for c, a in zip(cols, acts)]
-        current[key] = dec(combo_color(now_row, pk['idx']))
+        current[key] = dec(now_c)
         lab = ' + '.join(src_label.get(s) or LABELS.get(s, s) for s in pk['sources'])
         labels[key] = f'오늘{j + 1} · {lab}'
         daily_meta.append({'key': key, 'label': lab, 'bets': pk['bets'], 'wins': pk['wins'],
@@ -408,15 +418,20 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     _gl = [r.get('gameID') or 0 for r in colored]
     if _since0 and len(_gl) == len(acts):
         _snap = daily_live.snapshots(_gl, _since0)
-        for k, pk in zip(daily_keys, picked):
+        for jj, (k, pk) in enumerate(zip(daily_keys, picked)):
             st = max(_since0, pk.get('own_since') or 0)
             cols = list(daily_cols[k])
+            rcols = list(raw_cols[k])
+            rk = f'daily_raw{jj + 1}'
             for i, g in enumerate(_gl):
                 if g >= st and g in _snap:
                     cols[i] = enc(_snap[g].get(k))
+                    rcols[i] = enc(_snap[g].get(rk, _snap[g].get(k)))
                 elif g >= st:
                     cols[i] = 0
+                    rcols[i] = 0
             daily_cols[k] = cols
+            raw_cols[k] = rcols
             daily_series[k] = [('O' if c == a else 'X') if c else '' for c, a in zip(cols, acts)]
     mrule = (picked[0].get('mix_rule') if picked else None) or DEFAULT_RULE
     # [사용자 규칙] 메뉴 > 규칙: 켜고 끈 규칙 반영 (기본값 = 지금까지 동작 그대로)
@@ -497,11 +512,12 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             return 0
         return _plain_major(cols)
     recv_series = []
+    # 리시버는 줄 타기 전 원래 픽으로 (줄 타기는 정상 분석기용)
     for i, a in enumerate(acts):
-        m = dec(_recv_major([daily_cols[k][i] for k in daily_keys]))
+        m = dec(_recv_major([raw_cols[k][i] for k in daily_keys]))
         r = _opp.get(m)
         recv_series.append(('O' if r == dec(a) else 'X') if r else '')
-    recv_now = _opp.get(dec(_recv_major([enc(current[k]) for k in daily_keys])))
+    recv_now = _opp.get(dec(_recv_major([enc(current.get(f'daily_raw{j + 1}', current[k])) for j, k in enumerate(daily_keys)])))
     # [사용자 규칙] OX판 '정상 종합(규칙 무시)': 사망·2연패·쉼 규칙 상관없이 5개 전부 그냥 다수결 (동점만 빈칸). 상황 보기용
     plain_series = []
     for i, a in enumerate(acts):

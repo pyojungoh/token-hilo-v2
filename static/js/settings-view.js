@@ -29,6 +29,7 @@ const GROUPS = [
         { key: 'c_pong_only', name: '퐁당 분석기는 퐁당일 때만', short: '퐁당일 때만', sent: '직전 {c_pong_k}장이 번갈아 나온 판만 픽' },
     ] },
     { id: 'pick', title: '종합 픽 규칙', color: '#2bff88', items: [
+        { key: 'c_line_ride', name: '분석기 각각 줄 타기', short: '줄 타기', sent: '정상 분석기 5개 각각: 꺾으려다 졌고 줄이 {line_ride_k}장 이상이면\n→ 그 분석기는 줄 끝날 때까지 줄 따라감' },
         { key: 'n_skip21', short: '2:1 쉼' },
         { key: 'n_all_same', short: '전부 같으면 쉼' },
         { key: 'n_cold', short: '{n_cold_n}연패 빼기', sent: '{n_cold_n}연패 중인 조합은 종합에서 뺌' },
