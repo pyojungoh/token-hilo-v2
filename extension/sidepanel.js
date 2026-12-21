@@ -374,6 +374,10 @@ document.getElementById('reset').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'session-reset', saveBook: true });
 });
 
+document.getElementById('stake-reset').addEventListener('click', () => {
+    chrome.storage.local.set({ martinStep: 0, betState: '마틴을 처음으로' });
+});
+
 document.querySelectorAll('[data-mode]').forEach((button) => {
     button.addEventListener('click', () => {
         chrome.storage.local.set({ betMode: button.getAttribute('data-mode') });

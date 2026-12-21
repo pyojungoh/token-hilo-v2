@@ -95,6 +95,7 @@
                 <button type="button" id="desk-run">START</button>
                 <button type="button" id="desk-win-stop" hidden>STOP ON WIN</button>
                 <button type="button" id="desk-reset">RESET</button>
+                <button type="button" id="desk-stake-reset">금액 초기화</button>
             </div>
             <!-- 수동 모드: 켜면 자동 배팅 안 함. 이번 회차에 RED/BLACK 을 눌러야 그 색으로 걸림 (금액은 원래 마틴 금액) -->
             <div class="m-manual">
@@ -243,12 +244,23 @@
             </div>
             <div data-desk-pane="martin" hidden>
                 <div id="desk-martin-books"></div>
-                <label>이름
-                    <input id="desk-martin-name" type="text" maxlength="20" autocomplete="off">
-                </label>
-                <button type="button" id="desk-martin-save">이 금액으로 저장</button>
+                <button type="button" id="desk-martin-new">새 마틴</button>
                 <p id="desk-martin-help"></p>
-                <div id="desk-martin-plan"></div>
+                <p class="dk-note">라디오가 지금 쓰는 마틴입니다. 고치기는 그 마틴만 고치고, 지금 쓰는 마틴은 바꾸지 않습니다.</p>
+            </div>
+            <div id="desk-martin-pop" hidden>
+                <div class="martin-pop-card">
+                    <p id="desk-martin-pop-title">새 마틴</p>
+                    <label>이름
+                        <input id="desk-martin-name" type="text" maxlength="20" autocomplete="off">
+                    </label>
+                    <div id="desk-martin-plan"></div>
+                    <p id="desk-martin-pop-help"></p>
+                    <div class="desk-row">
+                        <button type="button" id="desk-martin-save">저장</button>
+                        <button type="button" id="desk-martin-close">닫기</button>
+                    </div>
+                </div>
             </div>
             <div data-desk-pane="book" hidden>
                 <button type="button" id="cashout-open" class="cashout-open">환전 기록하기 <small>(손익에서 마이너스로 안 침)</small></button>

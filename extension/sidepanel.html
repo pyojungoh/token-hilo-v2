@@ -42,6 +42,7 @@
             <button id="run" type="button">시작</button>
             <button id="win-stop" type="button" hidden>맞으면 멈춤</button>
             <button id="reset" type="button">초기화</button>
+            <button id="stake-reset" type="button">금액 초기화</button>
         </div>
         <p id="win-stop-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
         <p id="bet-state"></p>
@@ -95,14 +96,24 @@
     <section data-pane="martin" hidden>
         <p class="group">저장된 마틴</p>
         <div id="martin-books"></div>
-        <label>이름
-            <input id="martin-name" type="text" maxlength="20" autocomplete="off">
-        </label>
-        <button type="button" id="martin-save">이 금액으로 저장</button>
+        <button type="button" id="martin-new">새 마틴</button>
         <p id="martin-help"></p>
-        <div id="martin-plan"></div>
-        <p class="note">노란 이름이 지금 마틴입니다. 그 금액 칸을 고치면 그 이름도 같이 고쳐집니다. 일반은 지면 두 배입니다. 설정에서 마틴이 켜져 있어야 이 금액이 쓰입니다.</p>
+        <p class="note">라디오가 지금 쓰는 마틴입니다. 고치기는 그 마틴만 고치고, 지금 쓰는 마틴은 바꾸지 않습니다. 일반은 지면 두 배입니다.</p>
     </section>
+    <div id="martin-pop" hidden>
+        <div class="martin-pop-card">
+            <p id="martin-pop-title">새 마틴</p>
+            <label>이름
+                <input id="martin-name" type="text" maxlength="20" autocomplete="off">
+            </label>
+            <div id="martin-plan"></div>
+            <p id="martin-pop-help"></p>
+            <div class="row">
+                <button type="button" id="martin-save">저장</button>
+                <button type="button" id="martin-close">닫기</button>
+            </div>
+        </div>
+    </div>
 
     <section data-pane="book" hidden>
         <p class="next-label">오늘</p>

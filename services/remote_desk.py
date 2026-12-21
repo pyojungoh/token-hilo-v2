@@ -20,6 +20,7 @@ _ACTIONS = {
     'resume': {'running': True, 'paused': False},
     'pause': {'running': False, 'paused': True},
     'reset': {'running': False, 'paused': False},
+    'martinReset': {},
 }
 
 
@@ -398,6 +399,8 @@ def command(data):
             _state['sessionStart'] = None
             _state['sessionStartedAt'] = 0
             _state['sessionPausedAt'] = 0
+        elif action == 'martinReset':
+            _state['martinStep'] = 0
         if action:
             _state.update(_ACTIONS[action])
             if action in ('begin', 'pause', 'reset'):

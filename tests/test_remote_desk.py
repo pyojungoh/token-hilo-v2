@@ -199,6 +199,16 @@ class RemoteDeskTest(unittest.TestCase):
         self.assertEqual(again['sessionPausedAt'], 0)
         self.assertEqual(again['sessionStartedAt'], 5000)
 
+    def test_martin_reset_returns_to_first_amount(self):
+        desk.report({'martinStep': 3})
+        told = desk.command({'action': 'martinReset'})
+        self.assertEqual(told['martinStep'], 0)
+        self.assertEqual(told['action'], 'martinReset')
+        self.assertEqual(told['actionId'], 1)
+        again = desk.command({'betAmount': 10000})
+        self.assertEqual(again['martinStep'], 0)
+        self.assertEqual(again['actionId'], 1)
+
     def test_report_does_not_start(self):
         desk.command({'action': 'pause'})
         told = desk.report({'betState': '배팅 중', 'sessionProfit': 5000, 'bettingNow': True, 'color': 'RED'})

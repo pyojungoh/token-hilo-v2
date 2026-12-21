@@ -1281,6 +1281,8 @@ function applyDesk(data) {
                         stopAfterWin: !!data.stopAfterWin,
                         betState: data.stopAfterWin ? '맞으면 멈춤 진행 중' : '진행',
                     });
+                } else if (fresh && data.action === 'martinReset') {
+                    await chrome.storage.local.set({ martinStep: 0, betState: '마틴을 처음으로' });
                 }
             } finally {
                 applyingDesk = false;
