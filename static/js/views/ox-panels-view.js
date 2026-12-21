@@ -25,12 +25,13 @@ let labelCache = {}; // 서버가 주는 이름 (오늘의 조합처럼 날마�
 const nameOf = (k) => LABEL[k] || labelCache[k] || k;
 let topColdOpen = true; // 모바일 상단 꼴찌줄 펼침 상태
 
-function cellsHtml(cells, gids = null, betSet = null, recvSet = null) {
+function cellsHtml(cells, gids = null, betSet = null, recvSet = null, extra = null) {
     // gids 가 있으면 O/X 대신 회차 번호 뒤 3자리 (색으로 맞음/틀림 구분)
     // betSet 이 있으면: 실제로 배팅이 들어간 판은 진하게, 픽만 있고 안 건 판은 흐리게(nobet)
     const num = (i) => (gids && gids[i] != null ? String(gids[i]).slice(-3) : null);
     const nb = (i) => (betSet && gids && gids[i] != null && !betSet.has(gids[i]) ? ' nobet' : '')
-        + (recvSet && gids && recvSet.has(gids[i]) ? ' recv' : '');
+        + (recvSet && gids && recvSet.has(gids[i]) ? ' recv' : '')
+        + (extra && extra[i] ? ` ${extra[i]}` : '');
     return cells
         .map((c, i) => [c, num(i), nb(i)])
         .reverse()
@@ -81,7 +82,7 @@ function rowHtml(key, p, cur, big = false) {
     return (
         '<div class="oxp-row">' +
         `<div class="oxp-label">${head}</div>` +
-        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key], key === 'daily_mix' && p.bet_gids ? new Set(p.bet_gids) : null, key === 'daily_mix' && p.recv_gids ? new Set(p.recv_gids) : null)}</div>` +
+        `<div class="br-cells">${cellsHtml(cells, p.cell_gids && p.cell_gids[key], key === 'daily_mix' && p.bet_gids ? new Set(p.bet_gids) : null, key === 'daily_mix' && p.recv_gids ? new Set(p.recv_gids) : null, p.cell_extra && p.cell_extra[key])}</div>` +
         '</div>'
     );
 }
@@ -205,7 +206,14 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     // betsOnly === 'merged': 정상·리시버를 한 줄로 (리시버로 떴던 칸은 얇은 보라 테두리)
     let mergedRecv = [];
     let src = null;
-    if (betsOnly === 'merged' && p.top_normal) {
+    let extra = null;
+    if (betsOnly === 'merged' && p.top_board) {
+        // 정상으로 건 판 = 노란 테두리(bn) · 리시버로 건 판 = 보라 테두리(brv) · 픽만 뜨고 안 건 판 = 테두리 없음(nb)
+        const tb = p.top_board;
+        src = { cells: tb.cells, gids: tb.gids };
+        extra = tb.cells.map((c, i) => (c === 'O' || c === 'X')
+            ? (tb.bet[i] ? (tb.kind[i] === 'r' ? 'brv' : 'bn') : 'nb') : '');
+    } else if (betsOnly === 'merged' && p.top_normal) {
         const nm = p.top_normal, rc = p.top_recv || { cells: [], gids: [] };
         const rmap = new Map((rc.gids || []).map((g, i) => [g, rc.cells[i]]));
         const cells = nm.cells.map((c, i) => {
@@ -219,7 +227,8 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     }
     const k0 = keys[0];
     const view = src
-        ? { ...p, [k0]: src.cells, cell_gids: { ...(p.cell_gids || {}), [k0]: src.gids }, bet_gids: null, recv_gids: mergedRecv }
+        ? { ...p, [k0]: src.cells, cell_gids: { ...(p.cell_gids || {}), [k0]: src.gids }, bet_gids: null, recv_gids: mergedRecv,
+            cell_extra: extra ? { [k0]: extra } : null }
         : p;
     const ng = state.prediction && state.prediction.next && state.prediction.next.gameID;
     bigGid = ng ? String(ng).slice(-3) : '';
@@ -228,4 +237,57 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     bigGid = '';
     bigOff = false;
     bindMore(el);
+    if (betsOnly === 'merged' && !el.dataset.boardBound) {
+        el.dataset.boardBound = '1';
+        el.addEventListener('click', (e) => { if (e.target.closest('.br-cells')) showTopBoardPopup(); });
+    }
+}
+
+// [사용자 요청] 상단 OX 를 누르면 최근 1000판 기록 (정상·리시버 합침, 실제 배팅 여부까지)
+function boardStats(cells) {
+    let w = 0, l = 0, run = 0, mx = 0, ge4 = 0, ge5 = 0;
+    const end = () => { if (run >= 4) ge4 += 1; if (run >= 5) ge5 += 1; run = 0; };
+    cells.forEach((c) => {
+        if (c === 'O') { w += 1; end(); }
+        else if (c === 'X') { l += 1; run += 1; mx = Math.max(mx, run); }
+    });
+    end();
+    const n = w + l;
+    return { w, l, n, rate: n ? Math.round((w / n) * 1000) / 10 : null, mx, ge4, ge5 };
+}
+
+export async function showTopBoardPopup() {
+    const old = document.getElementById('oxp-popup');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'oxp-popup';
+    ov.className = 'an-popup-overlay';
+    const close = () => ov.remove();
+    ov.innerHTML = '<div class="anp-card top-board-card" role="dialog" aria-modal="true"><div class="anp-head"><h3 class="anp-title">상단 OX · 최근 1000판</h3><button class="anp-close" type="button" aria-label="닫기">✕</button></div><p class="muted">불러오는 중…</p></div>';
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelector('.anp-close').addEventListener('click', close);
+    document.body.appendChild(ov);
+    let tb = null;
+    try {
+        const r = await fetch('/api/top-board?n=1000', { cache: 'no-store' });
+        tb = (await r.json()).board;
+    } catch (e) { tb = null; }
+    const card = ov.querySelector('.anp-card');
+    if (!tb || !card) { if (card) card.querySelector('p').textContent = '기록을 불러오지 못했어요'; return; }
+    const pick = (f) => tb.cells.map((c, i) => (f(i) ? c : ''));
+    const all = boardStats(tb.cells);
+    const bet = boardStats(pick((i) => tb.bet[i]));
+    const bn = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'n'));
+    const br = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'r'));
+    const row = (label, s) => `<div class="anp-row"><span>${label}</span><b>${s.n}번 · <span class="pd-win">${s.w}승</span> <span class="pd-lose">${s.l}패</span> ${s.rate ?? '-'}% · 최장 ${s.mx}연패 · 4+ ${s.ge4} · 5+ ${s.ge5}</b></div>`;
+    const extra = tb.cells.map((c, i) => (c === 'O' || c === 'X') ? (tb.bet[i] ? (tb.kind[i] === 'r' ? 'brv' : 'bn') : 'nb') : '');
+    card.innerHTML = `
+        <div class="anp-head"><h3 class="anp-title">상단 OX · 최근 ${tb.cells.length}판</h3><button class="anp-close" type="button" aria-label="닫기">✕</button></div>
+        ${row('실제 배팅 전체', bet)}
+        ${row('　정상으로 건 판', bn)}
+        ${row('　리시버로 건 판', br)}
+        ${row('픽이 뜬 판 전체', all)}
+        <p class="muted small tb-legend"><span class="br-cell win bn">O</span> 정상 배팅 <span class="br-cell win brv">O</span> 리시버 배팅 <span class="br-cell win nb">O</span> 픽만 뜸(안 걸음) · ← 최신</p>
+        <div class="br-cells tb-cells">${cellsHtml(tb.cells, tb.gids, null, null, extra)}</div>`;
+    card.querySelector('.anp-close').addEventListener('click', close);
 }

@@ -793,6 +793,20 @@ body.m-page .topbar .m-top-ox.pick-normal .oxp-big.none {
 body.m-page .topbar .m-top-ox.pick-normal .oxp-big::before { content: 'PICK · NORMAL'; color: #fcee0a !important; }
 body.m-page .topbar .m-top-ox.pick-recv .oxp-big::before { content: 'PICK · RECEIVER'; }
 
-/* 상단 OX 한 줄: 리시버로 걸린 칸은 얇은 보라 테두리 */
-body.m-page .topbar .m-top-ox .br-cell.recv { box-shadow: inset 0 0 0 1.5px var(--neon-p); }
+/* [사용자 요청] 상단 OX 한 줄 (+ 1000판 팝업): 패 = 진한 빨강 꽉 채움.
+   정상으로 건 판 = 노란 테두리 · 리시버로 건 판 = 보라 테두리 · 픽만 뜨고 안 건 판 = 테두리 없음 */
+body.m-page .topbar .m-top-ox .br-cell.lose, body.m-page .top-board-card .br-cell.lose { background: #ff2d55; color: #fff; font-weight: 800; }
+body.m-page .topbar .m-top-ox .br-cell.recv { box-shadow: none; }
+body.m-page .br-cell.bn { box-shadow: inset 0 0 0 1.5px #fcee0a; }
+body.m-page .br-cell.brv { box-shadow: inset 0 0 0 1.5px #b46bff; }
+body.m-page .br-cell.lose.bn { box-shadow: inset 0 0 0 2px #fcee0a; }
+body.m-page .br-cell.lose.brv { box-shadow: inset 0 0 0 2px #d4a6ff; }
+body.m-page .br-cell.nb { box-shadow: none; }
+body.m-page .br-cell.win.nb { background: rgba(0, 229, 255, 0.10); }
+body.m-page .br-cell.lose.nb { background: rgba(255, 45, 85, 0.55); }
+body.m-page .topbar .m-top-ox .br-cells { cursor: pointer; }
+body.m-page .top-board-card { max-height: 86vh; overflow-y: auto; }
+body.m-page .top-board-card .tb-cells { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
+body.m-page .top-board-card .tb-cells .br-cell { width: 26px; height: 18px; font-size: 8px; }
+body.m-page .top-board-card .tb-legend .br-cell { display: inline-flex; width: 16px; height: 14px; font-size: 8px; justify-content: center; align-items: center; vertical-align: middle; }
 body.m-page .m-top-recv:empty { display: none; }

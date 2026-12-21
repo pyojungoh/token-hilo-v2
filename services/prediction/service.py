@@ -59,6 +59,49 @@ _cache_lock = threading.Lock()
 LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을 잠글지
 
 
+def top_board(ox, n=50):
+    """[사용자 요청] 상단 OX 한 줄: 정상·리시버 합쳐서 최근 n판 (최대 1000).
+    칸마다 O/X(그때 화면에 뜬 픽으로 채점) · kind('n' 정상 / 'r' 리시버) · bet(실제로 배팅이 들어갔으면 1).
+    → 화면: 정상으로 건 판 = 노란 테두리, 리시버로 건 판 = 보라 테두리, 픽만 뜨고 안 건 판 = 테두리 없음."""
+    from services import bet_log
+    gids = ox.get('gids') or []
+    mc = ((ox.get('history') or {}).get('daily_mix') or {}).get('cells') or []
+    acts = ox.get('acts') or ''
+    if not gids or len(mc) != len(gids) or len(acts) != len(gids):
+        return None
+    n = max(1, min(int(n or 50), 1000))
+    gw = gids[-n:]
+    off = len(gids) - len(gw)
+    rpick = daily_live.recv_shown(gw)
+    rset = set(daily_live.recv_gids(gw))
+    lo = int(gw[0])
+    bets = set()
+    try:
+        for r in bet_log._read():
+            try:
+                g = int(r.get('gameID') or 0)
+            except (TypeError, ValueError):
+                continue
+            if g >= lo and r.get('color'):
+                bets.add(g)
+    except Exception:
+        pass
+    cells, kind, bet = [], [], []
+    for i, g in enumerate(gw):
+        a = 'RED' if acts[off + i] == 'R' else 'BLACK'
+        if g in rpick:
+            cells.append('O' if rpick[g] == a else 'X')
+            kind.append('r')
+        elif mc[off + i] in ('O', 'X') and g not in rset:
+            cells.append(mc[off + i])
+            kind.append('n')
+        else:
+            cells.append('')
+            kind.append('')
+        bet.append(1 if int(g) in bets else 0)
+    return {'cells': cells, 'gids': gw, 'kind': kind, 'bet': bet}
+
+
 def _lite(p):
     ox = p.get('ox_panels') or {}
     hist = ox.get('history') or {}
@@ -146,6 +189,10 @@ def _lite(p):
             lox['top_recv'] = {'cells': rcv[-50:], 'gids': win}
     except Exception:
         pass
+    try:
+        lox['top_board'] = top_board(ox, 50)
+    except Exception:
+        lox['top_board'] = None
     if gids:
         for k in keep:
             cells = hist[k].get('cells') or []

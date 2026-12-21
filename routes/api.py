@@ -118,6 +118,20 @@ def flip_tune():
     return _no_store(ft.analyze(ox, rules.num('flip_on') / 100, rules.num('flip_off') / 100))
 
 
+@bp.get('/api/top-board')
+def top_board_get():
+    """상단 OX 한 줄 기록 (정상·리시버 합침, 실제 배팅 여부 포함). ?n=1000 까지."""
+    ox = ((prediction_service.cached(False) or {}).get('ox_panels')) or {}
+    try:
+        n = int(request.args.get('n') or 1000)
+    except ValueError:
+        n = 1000
+    try:
+        return _no_store({'ok': True, 'board': prediction_service.top_board(ox, n)})
+    except Exception as e:
+        return _no_store({'ok': False, 'why': str(e)})
+
+
 @bp.get('/api/option-reco')
 def option_reco_get():
     """지금 상황에 맞춰 바꿔야 할 옵션만 (읽기 전용)."""
