@@ -8,8 +8,11 @@ _swap_lock = threading.Lock()   # 계산이 동시에 여러 번 돌 때 교체�
 
 def apply_recv(reco, nxt):
     """[사용자 규칙] 자동 교체면 리시버도 추천대로 맞추고, 조합 %가 중간으로 들어올 때까지 그대로 유지."""
-    from services.prediction import receiver
+    from services.prediction import receiver, rules as _r
     if receiver.get().get('pickoff'):
+        return
+    # [사용자 요청] 조합전환·모양 전환을 다 꺼 두고 리시버를 직접 고정했으면 자동 교체가 리시버를 건드리지 않음
+    if not (_r.on('r_flip') or _r.on('r_shape')):
         return
     receiver.set_on(reco.get('recv') == 'on', nxt or None)
     receiver.set_flip_hold(True)
