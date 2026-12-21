@@ -648,6 +648,16 @@ def set_receiver(on):
     except Exception:
         pass
     st = receiver.set_on(on, nxt)
+    # [사용자 요청] 연패·퐁당 분석기는 리시버가 자동 고정이라 버튼으로 못 끄던 문제:
+    #   그 분석기일 땐 리시버 버튼이 '연패 분석기 리시버 고정'(r_lose_recv)도 같이 켜고 끈다 → 바로 정상 픽으로
+    try:
+        mode = (((cached(False) or {}).get('ox_panels')) or {}).get('daily_mode')
+        if mode in ('lose', 'pong'):
+            from services.prediction import rules as _rl
+            if _rl.on('r_lose_recv') != bool(on):
+                _rl.set_rules({'r_lose_recv': bool(on)})
+    except Exception as e:
+        print(f'[receiver] 연패 고정 전환 오류: {e}')
     try:
         from services import bet_log
         bet_log.add_event(f"리시버 {'ON' if on else 'OFF'}", nxt or 0)

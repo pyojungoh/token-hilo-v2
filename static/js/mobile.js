@@ -403,8 +403,13 @@ function renderRecv(state) {
         });
         label.prepend(btn);
     }
-    btn.classList.toggle('on', !!rv.on);
-    btn.textContent = rv.on ? '리시버 ON' : '리시버 OFF';
+    // 연패·퐁당 분석기: 버튼 = 실제로 리시버가 걸리는지 (리시버 고정 포함). 누르면 고정까지 같이 꺼짐/켜짐
+    const _md = state.prediction?.ox_panels?.daily_mode;
+    const _lf = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_lose_recv');
+    const _fixed = (_md === 'lose' || _md === 'pong') && !!_lf?.on;
+    const _rOn = _fixed || !!rv.on;
+    btn.classList.toggle('on', _rOn);
+    btn.textContent = _fixed ? '리시버 고정' : (rv.on ? '리시버 ON' : '리시버 OFF');
     // 자동 리시버 버튼: 평소엔 '자동' 켜기/끄기, 자동으로 픽 OFF 된 뒤엔 빨간 '교체완료'
     let ab = label.querySelector('.m-auto-btn');
     if (!ab) {
