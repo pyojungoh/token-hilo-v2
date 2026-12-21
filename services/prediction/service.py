@@ -213,6 +213,11 @@ def _fix_ox(ox, nxt):
                 from services.prediction import auto_swap
                 auto_swap.check(ox, nxt)
                 auto_swap.check_timed(ox, nxt)
+                try:
+                    from services.prediction import flip_auto
+                    flip_auto.check(ox, nxt)
+                except Exception as e:
+                    print(f'[flip_auto] 오류: {e}')
             except Exception as e:
                 print(f'[auto_swap] 오류: {e}')
             rs = receiver.get()
