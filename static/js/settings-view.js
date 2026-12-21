@@ -10,6 +10,7 @@ const ICON = {
 const GROUPS = [
     { id: 'auto', title: '자동 운전', color: '#00e5ff', items: [
         { key: 'c_timed_swap', name: '분석기 자동 교체', short: '자동 교체', sent: '마지막 교체에서 {timed_swap_min}분마다\n흐름 보고 정상·연패·퐁당 중 고름' },
+        { key: 'c_timed_keep', name: '잘 되면 교체 미룸', short: '잘 되면 미룸', sent: '최근 30번 최장 {timed_keep_max}연패 이하 · 사망 없으면 미룸\n나빠지면 그때 바로 교체' },
         { key: 'r_flip_swap', name: '사망 많으면 바로 교체', short: '사망 교체', sent: '사망 {flip_swap_n}개면 바로 추천대로 교체' },
         { key: 'r_flip_auto', name: '조합 % 자동 조정', short: '조합 % 자동', sent: '확실히 나을 때만 바꾸고\n바꾸면 {flip_auto_hold}분 유지' },
     ] },

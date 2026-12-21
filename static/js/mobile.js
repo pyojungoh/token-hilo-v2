@@ -673,16 +673,19 @@ document.getElementById('manual-toggle')?.addEventListener('click', async (e) =>
     } catch (err) { /* 다음 갱신 때 맞춰짐 */ }
     manualBusy = false;
 });
-document.querySelectorAll('[data-manual]').forEach((b) => b.addEventListener('click', async () => {
-    if (manualBusy) return;
-    manualBusy = true;
+// [사용자 요청] 수동은 급할 때 쓰니까: 누르는 즉시 표시 · 다른 색을 바로 다시 눌러도 됨(마지막 누른 것이 적용)
+//   서버는 가벼운 판만 바로 보내고 화면은 실시간 연결로 갱신 (응답을 기다리지 않음)
+let manualSeq = 0;
+let manualHoldUntil = 0;
+document.querySelectorAll('[data-manual]').forEach((b) => b.addEventListener('click', () => {
     const color = b.dataset.manual || null;
+    const seq = ++manualSeq;
+    manualHoldUntil = Date.now() + 4000;   // 서버 반영 전 잠깐은 화면에 누른 색 유지
     document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!color && x.dataset.manual === color));
-    try {
-        await fetch('/api/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ color }) });
-        await pollPick();
-    } catch (err) { /* 다음 갱신 때 맞춰짐 */ }
-    manualBusy = false;
+    try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) { /* 무시 */ }
+    fetch('/api/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ color }), keepalive: true })
+        .then(() => { if (seq === manualSeq) manualHoldUntil = 0; })
+        .catch(() => { if (seq === manualSeq) manualHoldUntil = 0; });
 }));
 function renderManual(state) {
     const m = state.prediction?.ox_panels?.manual || {};
@@ -698,7 +701,7 @@ function renderManual(state) {
     const amt = document.getElementById('desk-next')?.innerText?.replace(/\s+/g, ' ').trim() || '-';
     const info = document.getElementById('manual-info');
     if (info) info.textContent = `${m.gid ? String(m.gid).slice(-3) : '-'}회 · ${m.color ? `${m.color} 선택됨` : '아직 안 고름'} · 금액: ${amt}`;
-    if (!manualBusy) document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!m.color && x.dataset.manual === m.color));
+    if (!manualBusy && Date.now() > manualHoldUntil) document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!m.color && x.dataset.manual === m.color));
 }
 // 손익 '환전': 팝업에 금액을 적으면 환전으로 기록 → 손익에서 빼지 않음
 document.getElementById('cashout-open')?.addEventListener('click', () => {

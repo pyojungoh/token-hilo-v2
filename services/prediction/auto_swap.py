@@ -91,7 +91,23 @@ def check_timed(ox, nxt, now=None):
     rep = flow_report.build(ox)
     if not rep.get('blocks'):
         return None
+    # [사용자 요청] 시간이 됐어도 지금 분석기가 잘 되고 있으면 미룸 (나빠지면 그때 바로 교체)
+    if _r.on('c_timed_keep'):
+        keep, kwhy = flow_report.keep_current(rep.get('current'), _r.num('timed_keep_max'))
+        if keep:
+            if _auto_swap.get('deferred') != ox.get('daily_since'):
+                _auto_swap['deferred'] = ox.get('daily_since')
+                msg = f"⏸ {mins}분 됐지만 지금 분석기가 잘 되는 중이라 교체 미룸 ({kwhy})"
+                receiver._events.append(msg)
+                try:
+                    from services import bet_log
+                    bet_log.add_event(msg, nxt or 0)
+                except Exception as e:
+                    print(f'[auto_swap] 기록 오류: {e}')
+            return None
     reco = flow_report.recommend(rep, chop_state(ox)[0])
+    if _r.on('c_timed_keep'):
+        reco = dict(reco, why=f"{reco['why']} · 교체 이유: {flow_report.keep_current(rep.get('current'), _r.num('timed_keep_max'))[1]}")
     opts = auto_options(ox, nxt)
     daily_combo.request_repick(reco['kind'], reco=dict(reco, auto=True, timed=True, options=opts))
     apply_recv(reco, nxt)

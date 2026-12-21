@@ -373,6 +373,29 @@ def _emit():
     _refresh(emit=True)
 
 
+def _emit_fast():
+    """[사용자 요청] 수동 버튼처럼 급한 것: 가벼운 판(모바일·자동배팅이 보는 픽)만 바로 만들어 보내고,
+    무거운 전체 판(분석 표)은 뒤에서 만든다 → 누르자마자 반영."""
+    import threading
+    lp = tracker.payload_lite()
+    ox = lp.get('ox_panels') or {}
+    _fix_ox(ox, (lp.get('next') or {}).get('gameID'))
+    lite = _lite(dict(lp, server_time=time.time()))
+    with _cache_lock:
+        _cache['lite'] = lite
+    socketio.emit('prediction', lite, to='lite')
+
+    def _full():
+        try:
+            p = payload(ox=ox)
+            with _cache_lock:
+                _cache['full'] = p
+            socketio.emit('prediction', p, to='full')
+        except Exception as e:
+            print(f'[emit_fast] 전체 판 오류: {e}')
+    threading.Thread(target=_full, daemon=True).start()
+
+
 def set_receiver_auto(on):
     """자동 리시버 켜기/끄기."""
     from services.prediction import receiver
@@ -471,7 +494,7 @@ def set_manual(on):
         bet_log.add_event(f"수동 모드 {'켬' if on else '끔'}", 0)
     except Exception as e:
         print(f'[manual] 기록 오류: {e}')
-    _emit()
+    _emit_fast()
     return st
 
 
@@ -491,7 +514,7 @@ def manual_choose(color):
         bet_log.add_event(f"수동 선택: {str(nxt)[-3:]}회 {color or '취소'}", nxt)
     except Exception as e:
         print(f'[manual] 기록 오류: {e}')
-    _emit()
+    _emit_fast()
     return dict(st, ok=True)
 
 

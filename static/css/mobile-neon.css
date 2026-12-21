@@ -773,3 +773,4 @@ body.m-page .st-gfoot { display: flex; justify-content: flex-end; padding: 10px 
 .st-sh-b button { flex: 1; min-height: 50px; border-radius: 12px; border: 1px solid #2a2e48; background: #07070d; color: #c3c8e6; font-size: 15px; }
 .st-sh-b button.go { flex: 2; border: 0; background: #00e5ff; color: #04121a; font-weight: 900; }
 body.m-page .st-nw { white-space: nowrap; }
+body.m-page .m-ctrl + .m-tabs-top { margin-top: 5px; }

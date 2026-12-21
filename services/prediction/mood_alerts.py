@@ -10,8 +10,13 @@
   ※ 리시버 ON 중에는 리시버 관련 알림과 리시버 정기 보고만 보낸다
   🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
   ✅ 분위기 회복 : 경고 뒤 상태가 '좋음'(오늘 조합 55%↑·분석기 평소 이상·사망 1개 이하·종합 10번 6승↑)일 때만
-  ⏰ 교체 후 1시간 / 📊 30분마다 정기 보고
-같은 종류는 10분에 한 번만, 교체 직후 10분은 교체 알림을 보내지 않는다."""
+  ⏰ 교체 후 1시간 / 📊 1시간마다 정기 보고
+같은 종류는 10분에 한 번만, 교체 직후 10분은 교체 알림을 보내지 않는다.
+
+[2026-12-21 사용자 요청: 쓸데없는 알림 줄이기]
+  · 안 보냄: ⚠️ 분위기 나빠짐(분석기 21개 전체라 조합과 상관없음), 🔥 연승 올라옴(기록용), ✅ 분위기 회복, 🔥 리시버 연승
+  · 조합전환 켜져 있으면 안 보냄: 🔄 조합% 전환 한 번 한 번(화면·배팅 로그에는 남음), 🔄 리시버 ON 고려, ✅ 리시버 OFF 고려, 🛑 멈춤 경고(쉬는 구간 알림이 대신)
+  · 자동 교체(30분·사망) 켜져 있으면 안 보냄: 💀 사망 하나하나, 🚨 교체하세요, 🔁 교체 고려, ⏰ 교체 후 1시간 (자동으로 바꾸고 그 결과를 알려 줌)"""
 import threading
 import time
 
@@ -19,7 +24,7 @@ import requests
 
 COOLDOWN = 600
 DEAD_SWAP = 3   # 사망한 조합이 이만큼 되면 무조건 교체 알림
-REPORT_EVERY = 1800
+REPORT_EVERY = 3600
 _st = {'last': {}, 'dead': set(), 'warned': False, 'since': None, 'since_at': 0.0,
        'hour_sent': None, 'report_at': 0.0}
 _lock = threading.Lock()
@@ -146,7 +151,7 @@ def _summary(ox, md):
              f"• 분석기 전체 승률: {_pct(aw)}{_arrow(aw, a100)} (평소 100판 {_pct(a100)})",
              f"• 오늘 조합 승률: {_pct(cw)}{_arrow(cw, c100)} (평소 100판 {_pct(c100)})",
              f"• 종합 최근 {len(mb10)}번: {w10}승 {len(mb10) - w10}패 · 지금 {now_s}",
-             f"• 조합 5개 중 사망 {dead}개 · 2연패로 쉬는 중 {cold}개",
+             f"• 조합 {len(ox.get('daily_meta') or []) or 5}개 중 사망 {dead}개 · 연패로 쉬는 중 {cold}개",
              f"• {mode} · 리시버 {'ON' if rv.get('on') else 'OFF'}"]
     return '\n'.join(lines)
 
@@ -163,6 +168,17 @@ def _recv_cells(ox):
         return [('O' if pick[g] == ('RED' if acts[i] == 'R' else 'BLACK') else 'X') for i, g in enumerate(gids) if g in pick]
     except Exception:
         return []
+
+
+def _flip_text():
+    """조합전환이 켜져 있으면 그 기준 (예전 '자동 리시버' 대신 지금 쓰는 것)."""
+    try:
+        from services.prediction import rules as _rl
+        if _rl.on('r_flip'):
+            return f"조합전환 ON ({_rl.num('flip_on')}%↓ ON · {_rl.num('flip_off')}%↑ OFF)"
+    except Exception:
+        pass
+    return ''
 
 
 def _recv_summary(ox, md):
@@ -185,7 +201,7 @@ def _recv_summary(ox, md):
     lines = [f"리시버 상태: {state}",
              f"• 리시버 최근 {len(last10)}번: {w10}승 {len(last10) - w10}패 · 지금 {now_s}",
              f"• 리시버로 뜬 판 전체: {len(cur)}번 {cur_w}승 · 최장 {mx}연패",
-             f"• {mode} · 자동 리시버 {'ON' if rv.get('auto') else 'OFF'}"]
+             f"• {mode} · " + (_flip_text() or f"자동 리시버 {'ON' if rv.get('auto') else 'OFF'}")]
     if rv.get('normal_recovering'):
         lines.append('• 정상 종합이 회복 중 (20판 안 3연승 2번) → 리시버 OFF 고려')
     return '\n'.join(lines)
@@ -213,6 +229,13 @@ def check(ox, desk):
     since = ox.get('daily_since')
     msgs = []
     rmsgs = []   # 리시버 관련 알림 (리시버 ON 중엔 이것만 보냄)
+    try:
+        from services.prediction import rules as _rl
+        flip = _rl.on('r_flip')
+        auto = _rl.on('c_timed_swap') or (flip and _rl.on('r_flip_swap'))
+        cold_n = _rl.num('n_cold_n')
+    except Exception:
+        flip, auto, cold_n = False, False, 2
     recv_on = bool((ox.get('receiver') or {}).get('on'))
     with _lock:
         if since != _st['since']:
@@ -226,23 +249,22 @@ def check(ox, desk):
             return True
 
         if t == 'X' and ((len(mb10) >= 6 and w10 <= 3) or n >= 4):   # 지금 지고 있을 때만 멈춤 경고
-            if ok('stop'):
+            if not flip and ok('stop'):
                 msgs.append(f"🛑 멈춤 경고: 종합 최근 10번 {w10}승{len(mb10) - w10}패 · 지금 {n}{'연패' if t == 'X' else '연승'}. 쉬어 가는 걸 권해요")
             _st['warned'] = True
         if a20 is not None and a100 is not None and a20 - a100 <= -0.08:
-            if ok('mood'):
-                msgs.append(f"⚠️ 분위기 나빠짐: 분석기 전체 20판 {_pct(a20)} (100판 {_pct(a100)})")
-            _st['warned'] = True
+            _st['warned'] = True   # 알림은 안 보냄 (분석기 21개 전체 승률이라 오늘 조합과 상관없음)
         for k in sorted(retired - _st['dead']):
-            msgs.append(f"💀 {k.replace('daily', '오늘')} 사망 (고른 뒤 자기 최고 연패를 넘음). 그 자리만 교체하거나 전체 교체 고려")
+            if not auto:
+                msgs.append(f"💀 {k.replace('daily', '오늘')} 사망 (고른 뒤 자기 최고 연패를 넘음). 그 자리만 교체하거나 전체 교체 고려")
         _st['dead'] |= retired
         # 고정 규칙: 사망 3개 이상이면 무조건 교체 (결국 전부 사망하므로). 교체될 때까지 10분마다 다시 알림
         dead_now = [k for k in keys if k in retired]
         # 리시버 ON 중에는 무시 (리시버는 사망 조합도 다시 쓰므로)
-        if not (ox.get('receiver') or {}).get('on') and len(dead_now) >= DEAD_SWAP and ok('dead_swap'):
+        if not auto and not (ox.get('receiver') or {}).get('on') and len(dead_now) >= DEAD_SWAP and ok('dead_swap'):
             names = ', '.join(k.replace('daily', '') + '번' for k in sorted(dead_now))
             msgs.append(f"🚨 분석기 교체하세요: 사망 {len(dead_now)}개 ({names}). 사망 {DEAD_SWAP}개 이상이면 무조건 교체")
-        if not fresh:
+        if not fresh and not auto:
             runs20 = _lose_runs(_bets(mix_cells[-20:]))
             if runs20 >= 2 and ok('swap'):
                 msgs.append(f"🔁 교체 고려: 종합이 최근 20판 안에 4연패 이상을 {runs20}번")
@@ -274,39 +296,36 @@ def check(ox, desk):
         # 자동 리시버 전환 알림 (쿨다운 없이 그대로)
         try:
             from services.prediction import receiver as _rcv
-            rmsgs.extend(_rcv.pop_events())
+            evs = _rcv.pop_events()
+            # 조합전환 중엔 켜고 끌 때마다 보내면 너무 많음 → 화면·배팅 로그에만 (자동 교체·조합 % 조정 알림은 보냄)
+            rmsgs.extend(e for e in evs if not (flip and str(e).startswith('🔄')))
         except Exception:
             pass
         # 리시버
         rv = ox.get('receiver') or {}
-        if not rv.get('on') and rv.get('suggest_on') and ok('recv_on'):
+        if not flip and not rv.get('on') and rv.get('suggest_on') and ok('recv_on'):
             msgs.append('🔄 리시버 ON 고려: 정상 종합이 최근 20판 안에 4연패 이상을 2번')
         if rv.get('on'):
-            if rv.get('normal_recovering') and ok('recv_off'):
+            if not flip and rv.get('normal_recovering') and ok('recv_off'):
                 rmsgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
             rt, rn = _streak(_recv_cells(ox))
             if rt == 'X' and rn >= 4 and ok('recv_bad'):
                 rmsgs.append(f'⚠️ 리시버도 안 맞음: 리시버 {rn}연패')
-            # 리시버가 연승 중이면 한 번 알림
-            if rt == 'O' and rn >= 4 and ok('recv_good'):
-                rmsgs.append(f'🔥 리시버 {rn}연승 중')
         # 사용자 기준 '회복 분위기' = 경고 뒤 종합 연승이 갑자기 올라올 때 (3연승)
         if _st['warned'] and t == 'O' and n >= 3 and not _st.get('streak_sent'):
-            _st['streak_sent'] = True
-            msgs.append(f"🔥 연승 올라옴: 경고 뒤 종합 {n}연승 · 분석기 20판 {_pct(a20)} (100판 {_pct(a100)})\n"
-                        "(기록용: 과거엔 이 뒤 20판이 평소와 비슷했음 — 예측 아님)")
+            _st['streak_sent'] = True   # 알림은 안 보냄 (기록용이라 필요 없음)
         if not _st['warned']:
             _st['streak_sent'] = False
         # 회복: 경고 뒤, 상태가 '좋음'일 때만 (오늘 조합 55%↑ · 분석기 평소 이상 · 사망 1개 이하 · 종합 최근 10번 6승↑ · 2연패 중 아님)
         if _st['warned']:
             v, why, _x = _verdict(ox, md)
             if v.startswith('🟢'):
-                if ok('recover'):
-                    msgs.append(f"✅ 분위기 회복: {', '.join(why)} (예측 신호는 아님)")
-                _st['warned'] = False
+                _st['warned'] = False   # 알림은 안 보냄
         if since and _st['hour_sent'] != since and now - _st['since_at'] >= 3600:
             _st['hour_sent'] = since
-            if recv_on:
+            if auto:
+                pass   # 자동 교체 중엔 정기 보고로 충분
+            elif recv_on:
                 rmsgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _recv_summary(ox, md))
             else:
                 msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
