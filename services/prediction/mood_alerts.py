@@ -232,7 +232,7 @@ def check(ox, desk):
     try:
         from services.prediction import rules as _rl
         flip = _rl.on('r_flip')
-        auto = _rl.on('c_timed_swap') or (flip and _rl.on('r_flip_swap'))
+        auto = _rl.on('c_timed_swap') or _rl.on('r_flip_swap')
         cold_n = _rl.num('n_cold_n')
     except Exception:
         flip, auto, cold_n = False, False, 2

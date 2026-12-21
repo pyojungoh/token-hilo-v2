@@ -79,9 +79,10 @@ def test_flip_auto_swap(tmp_path, monkeypatch):
     monkeypatch.setattr(daily_combo, 'request_repick', lambda kind, reco=None: calls.append(kind))
     monkeypatch.setattr(service, '_auto_swap', {'at': 0.0})
     ox = {'daily_retired': ['daily1', 'daily2', 'daily3'], 'gids': [], 'acts': ''}
+    rules.set_rules({'r_flip_swap': False})
     service.check(ox, 1)
-    assert calls == []                       # 조합전환 꺼져 있으면 안 함
-    rules.set_rules({'r_flip': True})
+    assert calls == []                       # 사망 자동 교체 꺼져 있으면 안 함
+    rules.set_rules({'r_flip_swap': True})   # 조합전환과 상관없이 (2026-12-21)
     service.check(dict(ox, daily_retired=['daily1', 'daily2']), 1)
     assert calls == []                       # 사망 2개면 안 함
     service.check(ox, 1)
