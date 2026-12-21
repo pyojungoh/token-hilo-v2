@@ -21,7 +21,7 @@ def test_only_changes_listed():
 def test_calm_turns_off_chop_and_sentry_off_with_flip():
     info = {'chop': False, 'n_lose4': 1, 'r_lose4': 0, 'shake': 0, 'shake_k': 3, 'long_pct': 5}
     keys = {c['key']: c['to'] for c in option_reco.plan(_cur(chop_rest=True, r_flip_shake=True, r_flip_swap=True, sentry=True), info)}
-    assert keys == {'chop_rest': False, 'r_flip_shake': False, 'sentry': False}
+    assert keys == {'chop_rest': False, 'sentry': False}
 
 
 def test_no_flip_options_when_flip_off():

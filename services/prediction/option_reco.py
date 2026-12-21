@@ -29,8 +29,7 @@ def plan(cur, info):
         sc, k = info.get('shake', 0), info.get('shake_k', 3)
         if sc >= k:
             want('r_flip_shake', True, f'최근 30판 조합전환 {sc}번 → 흔들리는 중')
-        elif sc == 0:
-            want('r_flip_shake', False, '최근 30판 조합전환 0번 → 안 흔들림')
+        # (끄라는 추천은 안 함: 몇 분 사이에 켜라·끄라가 번갈아 나와서 설정만 흔들었음)
         # [사용자 결정 2026-12-21] 긴 줄 모드는 끔 (조합이 30%대여도 리시버를 막아서) → 자동으로 다시 켜지 않음
         want('r_flip_swap', True, '30분이 되기 전에 사망이 쌓이면 바로 교체')
         if cur.get('sentry'):

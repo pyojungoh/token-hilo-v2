@@ -180,7 +180,9 @@ def _fix_ox(ox, nxt):
             from services.prediction import receiver
             gl = ox.get('gids') or []
             from services.prediction import rules as _rf
-            if _rf.on('r_flip'):
+            # [사용자 규칙] 모양 따라 전환 (정상 분석기일 때): 줄이면 정상, 아니면(퐁당·줄 끊김) 리시버 — 조합% 전환 대신
+            _shape_on = _rf.on('r_shape') and (ox.get('daily_mode') or 'normal') == 'normal'
+            if _rf.on('r_flip') and not _shape_on:
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
                 line = None
                 if _rf.on('r_flip_line'):
@@ -221,8 +223,16 @@ def _fix_ox(ox, nxt):
             except Exception as e:
                 print(f'[auto_swap] 오류: {e}')
             rs = receiver.get()
+            _shape_recv = None
             if rs.get('pickoff'):
                 cur['daily_mix'] = None
+            elif _shape_on:
+                from services.prediction import line_guard as _lg0
+                _sn, _sc = _lg0.line_now(ox.get('acts') or '')
+                _sk = _rf.num('shape_k')
+                _shape_recv = not (_sn >= _sk)
+                cur['daily_mix'] = cur.get('daily_mix_recv') if _shape_recv else cur.get('daily_mix_normal', cur.get('daily_mix'))
+                ox['shape_switch'] = {'recv': _shape_recv, 'n': _sn, 'k': _sk}
             elif rs.get('on'):
                 cur['daily_mix'] = cur.get('daily_mix_recv')
             else:
@@ -239,7 +249,7 @@ def _fix_ox(ox, nxt):
             # (퐁당 분석기는 퐁당일 때만 거는 것이라 이 쉼은 안 씀)
             from services.prediction import rules as _rules
             ox['recv_pong_rest'] = bool(rs.get('on') and long_pong and ox.get('daily_mode') != 'pong'
-                                        and _rules.on('r_pong_rest'))
+                                        and _rules.on('r_pong_rest') and not _shape_on)
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
             if ox.get('shake_rest'):
@@ -280,6 +290,9 @@ def _fix_ox(ox, nxt):
             elif ox.get('shake_rest'):
                 _fs = ox.get('flip_shake') or {}
                 why = f"흔들림 쉼 · {_fs.get('left')}판 남음 (최근 {_fs.get('n')}판 전환 {_fs.get('count')}번)"
+            elif _shape_recv is not None and cur.get('daily_mix'):
+                why = (f"모양 전환 · {ox['shape_switch']['n']}장 줄 → 정상" if not _shape_recv
+                       else '모양 전환 · 줄 아님(퐁당·끊김) → 리시버')
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
             elif ox.get('line_guard'):
@@ -309,13 +322,23 @@ def _fix_ox(ox, nxt):
                 why = (f"MANUAL · {str(nxt)[-3:]}회 {_mcolor} 선택됨" if _mcolor
                        else 'MANUAL · RED/BLACK 를 눌러야 걸려요') + (f' (분석: {why})' if why else '')
             ox['pick_why'] = why
-            cur['daily_recv_on'] = bool(rs.get('on')) and not _man
+            cur['daily_recv_on'] = (bool(_shape_recv) if _shape_recv is not None else bool(rs.get('on'))) and not _man
             cur['daily_manual'] = _man
             cur['daily_pickoff'] = bool(rs.get('pickoff'))
             ox['receiver'] = dict(ox.get('receiver') or {}, on=bool(rs.get('on')), auto=bool(rs.get('auto')),
                                   stage=rs.get('stage'), pickoff=bool(rs.get('pickoff')))
         except Exception as e:
             print(f'[receiver] 자동 판단 오류: {e}')
+        # [점검 2026-12-21] 자동배팅이 이 회차에 이미 걸었으면 그 뒤로는 픽을 안 바꾼다
+        #   (걸고 나서 리시버를 끄는 등으로 픽이 바뀌면 화면 OX·사망 계산이 실제 배팅과 달라졌음 → 다음 회차부터 적용)
+        try:
+            from services import bet_log as _bl
+            if nxt and _bl.placed(nxt):
+                closed = True
+                _fz = (daily_live._live.get(nxt) or {}).get('daily_mix')
+                cur['daily_mix'] = _fz if _fz in ('RED', 'BLACK') else _bl.placed(nxt)
+        except Exception as e:
+            print(f'[placed] 오류: {e}')
         if nxt and nxt not in set(ox.get('gids') or []):
             daily_live.freeze(nxt, cur, keys, closed=closed, close_at=close_at)
         daily_live.apply(ox)

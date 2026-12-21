@@ -15,6 +15,7 @@ const GROUPS = [
         { key: 'r_flip_auto', name: '조합 % 자동 조정', short: '조합 % 자동', sent: '확실히 나을 때만 바꾸고\n바꾸면 {flip_auto_hold}분 유지' },
     ] },
     { id: 'flip', title: '리시버 전환', color: '#b46bff', master: 'r_flip', flipCard: true, items: [
+        { key: 'r_shape', name: '모양 따라 전환 (정상 분석기)', short: '모양 전환', sent: '같은 색 {shape_k}장 이상 이어지면 → 정상\n아니면(퐁당·줄 끊김) → 리시버 · 켜면 정상 분석기에선 조합 % 대신 이걸 씀' },
         { key: 'r_flip_shake', name: '흔들리면 잠깐 쉼', short: '흔들림 쉼', sent: '최근 {shake_n}판 안에 {shake_k}번 바뀌면\n→ {shake_rest}판 쉼' },
         { key: 'r_flip_line', name: '긴 줄 많으면 정상', short: '긴 줄 정상', sent: '최근 {line_n}장 중 {line_len}장 이상 줄이\n{line_pct}% 넘으면 → 정상', sent2: '풀림: 퐁당 나오거나 최근 {line_recent}장에 긴 줄 없을 때' },
         { key: 'r_pong_rest', name: '긴 퐁당이면 쉼', short: '긴 퐁당 쉼', sent: '리시버 ON일 때\n직전 {r_pong_k}장이 번갈아 나오면 쉼' },

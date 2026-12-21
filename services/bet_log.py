@@ -142,6 +142,17 @@ def note_deaths(excluded, game_id=0):
     _dead_seen.update(now)
 
 
+_placed = {}   # 회차 → 실제로 건 색 (자동배팅이 이미 건 회차는 픽을 더 안 바꾸려고)
+
+
+def placed(game_id):
+    """[점검 2026-12-21] 이 회차에 이미 실제로 건 색 (없으면 None)."""
+    try:
+        return _placed.get(int(game_id or 0))
+    except (TypeError, ValueError):
+        return None
+
+
 def add(data):
     """한 줄을 넣고 저장본을 돌려준다. 같은 번호가 있으면 넣지 않는다."""
     data = data if isinstance(data, dict) else {}
@@ -179,6 +190,10 @@ def add(data):
         'sent': data.get('sent') is not False,
     }
     row['line'] = line_text(row)
+    _placed[game_id] = color
+    if len(_placed) > 60:
+        for g in sorted(_placed)[:len(_placed) - 60]:
+            del _placed[g]
     with _lock:
         rows = _read()
         for i, old in enumerate(rows):
