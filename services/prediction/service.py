@@ -182,7 +182,9 @@ def _fix_ox(ox, nxt):
             from services.prediction import rules as _rf
             # [사용자 규칙] 모양 따라 전환 (정상 분석기일 때): 줄이면 정상, 아니면(퐁당·줄 끊김) 리시버 — 조합% 전환 대신
             _shape_on = _rf.on('r_shape') and (ox.get('daily_mode') or 'normal') == 'normal'
-            if _rf.on('r_flip') and not _shape_on:
+            # [사용자 규칙] 연패·퐁당 분석기는 리시버 고정 (조합% 전환 안 함 — 데이터상 계속 리시버가 연패 짧았음)
+            _lose_fix = _rf.on('r_lose_recv') and ox.get('daily_mode') in ('lose', 'pong')
+            if _rf.on('r_flip') and not _shape_on and not _lose_fix:
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
                 line = None
                 if _rf.on('r_flip_line'):
@@ -224,8 +226,14 @@ def _fix_ox(ox, nxt):
                 print(f'[auto_swap] 오류: {e}')
             rs = receiver.get()
             _shape_recv = None
+            ox['lose_fix'] = False
+            ox['shape_switch'] = None
             if rs.get('pickoff'):
                 cur['daily_mix'] = None
+            elif _lose_fix:
+                cur['daily_mix'] = cur.get('daily_mix_recv')
+                _shape_recv = True
+                ox['lose_fix'] = True
             elif _shape_on:
                 from services.prediction import line_guard as _lg0
                 _sn, _sc = _lg0.line_now(ox.get('acts') or '')
@@ -248,7 +256,7 @@ def _fix_ox(ox, nxt):
                 _ac[-j] != _ac[-j - 1] for j in range(1, _pk))
             # (퐁당 분석기는 퐁당일 때만 거는 것이라 이 쉼은 안 씀)
             from services.prediction import rules as _rules
-            ox['recv_pong_rest'] = bool(rs.get('on') and long_pong and ox.get('daily_mode') != 'pong'
+            ox['recv_pong_rest'] = bool((rs.get('on') or _lose_fix) and long_pong and ox.get('daily_mode') != 'pong'
                                         and _rules.on('r_pong_rest') and not _shape_on)
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
@@ -290,6 +298,8 @@ def _fix_ox(ox, nxt):
             elif ox.get('shake_rest'):
                 _fs = ox.get('flip_shake') or {}
                 why = f"흔들림 쉼 · {_fs.get('left')}판 남음 (최근 {_fs.get('n')}판 전환 {_fs.get('count')}번)"
+            elif ox.get('lose_fix') and cur.get('daily_mix'):
+                why = f"{'퐁당' if ox.get('daily_mode') == 'pong' else '연패'} 분석기 · 리시버 고정"
             elif _shape_recv is not None and cur.get('daily_mix'):
                 why = (f"모양 전환 · {ox['shape_switch']['n']}장 줄 → 정상" if not _shape_recv
                        else '모양 전환 · 줄 아님(퐁당·끊김) → 리시버')
