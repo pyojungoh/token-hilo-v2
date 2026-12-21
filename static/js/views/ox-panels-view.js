@@ -211,8 +211,7 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
         // 정상으로 건 판 = 노란 테두리(bn) · 리시버로 건 판 = 보라 테두리(brv) · 픽만 뜨고 안 건 판 = 테두리 없음(nb)
         const tb = p.top_board;
         src = { cells: tb.cells, gids: tb.gids };
-        extra = tb.cells.map((c, i) => (c === 'O' || c === 'X')
-            ? (tb.bet[i] ? (tb.kind[i] === 'r' ? 'brv' : 'bn') : 'nb') : '');
+        extra = boardClasses(tb);
     } else if (betsOnly === 'merged' && p.top_normal) {
         const nm = p.top_normal, rc = p.top_recv || { cells: [], gids: [] };
         const rmap = new Map((rc.gids || []).map((g, i) => [g, rc.cells[i]]));
@@ -241,6 +240,12 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
         el.dataset.boardBound = '1';
         el.addEventListener('click', (e) => { if (e.target.closest('.br-cells')) showTopBoardPopup(); });
     }
+}
+
+// 칸 종류: kn 정상 / kr 리시버 (안 건 판도 표시) + bt 실제 배팅 / nbt 안 건 판
+function boardClasses(tb) {
+    return tb.cells.map((c, i) => (c === 'O' || c === 'X')
+        ? `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}` : '');
 }
 
 // [사용자 요청] 상단 OX 를 누르면 최근 1000판 기록 (정상·리시버 합침, 실제 배팅 여부까지)
@@ -280,14 +285,14 @@ export async function showTopBoardPopup() {
     const bn = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'n'));
     const br = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'r'));
     const row = (label, s) => `<div class="anp-row"><span>${label}</span><b>${s.n}번 · <span class="pd-win">${s.w}승</span> <span class="pd-lose">${s.l}패</span> ${s.rate ?? '-'}% · 최장 ${s.mx}연패 · 4+ ${s.ge4} · 5+ ${s.ge5}</b></div>`;
-    const extra = tb.cells.map((c, i) => (c === 'O' || c === 'X') ? (tb.bet[i] ? (tb.kind[i] === 'r' ? 'brv' : 'bn') : 'nb') : '');
+    const extra = boardClasses(tb);
     card.innerHTML = `
         <div class="anp-head"><h3 class="anp-title">상단 OX · 최근 ${tb.cells.length}판</h3><button class="anp-close" type="button" aria-label="닫기">✕</button></div>
         ${row('실제 배팅 전체', bet)}
         ${row('　정상으로 건 판', bn)}
         ${row('　리시버로 건 판', br)}
         ${row('픽이 뜬 판 전체', all)}
-        <p class="muted small tb-legend"><span class="br-cell win bn">O</span> 정상 배팅 <span class="br-cell win brv">O</span> 리시버 배팅 <span class="br-cell win nb">O</span> 픽만 뜸(안 걸음) · ← 최신</p>
+        <p class="muted small tb-legend"><span class="br-cell win kn bt">O</span> 정상 배팅 <span class="br-cell win kr bt">O</span> 리시버 배팅 <span class="br-cell win kn nbt">O</span> 정상 안 걸음 <span class="br-cell win kr nbt">O</span> 리시버 안 걸음 · ← 최신</p>
         <div class="br-cells tb-cells">${cellsHtml(tb.cells, tb.gids, null, null, extra)}</div>`;
     card.querySelector('.anp-close').addEventListener('click', close);
 }
