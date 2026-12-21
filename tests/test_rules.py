@@ -88,3 +88,15 @@ def test_flip_auto_swap(tmp_path, monkeypatch):
     assert len(calls) == 1
     service.check(ox, 2)
     assert len(calls) == 1                   # 10분 안엔 다시 안 함
+
+
+def test_prefer_max4_first():
+    from services.prediction import daily_combo as dc
+    import random
+    random.seed(1)
+    acts = [random.choice((1, -1)) for _ in range(1000)]
+    # 소스 3개: 0번은 정답과 같음(연패 0), 1·2번은 무작위
+    cols = [list(acts), [random.choice((1, -1)) for _ in acts], [random.choice((1, -1)) for _ in acts]]
+    pool = dc._search(cols, acts, min_bets=1, min_recent=0)
+    tiers = [0 if p[4] <= dc.PREFER_MAX else 1 for p in pool]
+    assert tiers == sorted(tiers)   # 4회 이하가 항상 앞

@@ -19,6 +19,7 @@ TOP_N = 5            # 오늘의 조합 개수 (6 → 5로 줄임)
 # (flow: 최근 100판 최대 연패 짧은 것 → 최근 100판 승률 높은 것 → 1000판 최대 연패 짧은 것)
 MODE = 'flow'
 MAX_LOSE_OK = 5        # 고정: 각 조합은 1000판 동안 최대 5연패 이하만 (사용자: 픽이 너무 안 나와서 4→5로)
+PREFER_MAX = 4        # [사용자 규칙] 최고 연패 4회 이하가 있으면 먼저 고름 (없으면 5회 이하)
 FLOW_MIN_RECENT = 12   # flow 모드: 최근 100판에 12판 이상 건 조합만
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
 RECENT = 100        # 종합 5연패 검사는 최근 100판
@@ -195,7 +196,9 @@ def _search(cols, acts, mask=None, min_bets=None, min_recent=None):
                 if rn < min_recent:
                     continue
                 rrate = round(sum(recent) / rn, 2)
-                key = (rmx, -rrate, mx, l4 * 100.0 / n, -n)
+                # [사용자 규칙] 1000판 최고 연패 4회 이하 조합이 있으면 그걸 먼저, 모자라면 5회짜리로 채움
+                tier = 0 if mx <= PREFER_MAX else 1
+                key = (tier, rmx, -rrate, mx, l4 * 100.0 / n, -n)
             else:
                 key = (mx, l4 * 100.0 / n, -n)
             scored.append((key, comb, n, l4, mx, sum(bets)))

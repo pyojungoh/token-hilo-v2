@@ -774,3 +774,10 @@ body.m-page .st-gfoot { display: flex; justify-content: flex-end; padding: 10px 
 .st-sh-b button.go { flex: 2; border: 0; background: #00e5ff; color: #04121a; font-weight: 900; }
 body.m-page .st-nw { white-space: nowrap; }
 body.m-page .m-ctrl + .m-tabs-top { margin-top: 5px; }
+
+/* 5종 분석기: 1000판 최고 연패(MAX)를 잘 보이게 */
+body.m-page .m-tp-head { min-width: 0; }
+body.m-page .m-tp-mx { flex: none; padding: 1px 4px; border-radius: 4px; background: rgba(255, 155, 233, 0.14); font: 800 9px/1.1 Orbitron, sans-serif !important; color: #ffc2f0 !important; white-space: nowrap; }
+body.m-page .m-tp-head { gap: 3px !important; }
+body.m-page .m-tp-l { flex: none; overflow: visible !important; text-overflow: clip !important; }
+body.m-page .m-tp-mx { padding: 1px 3px; font-size: 8.5px !important; letter-spacing: -0.3px; }
