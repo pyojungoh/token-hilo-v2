@@ -415,6 +415,12 @@ def _fix_ox(ox, nxt):
             print(f'[placed] 오류: {e}')
         if nxt and nxt not in set(ox.get('gids') or []):
             daily_live.freeze(nxt, cur, keys, closed=closed, close_at=close_at)
+            # [사용자 요청] 회차마다 그림(분석기·조합·화살표·픽·쉼·배팅·결과)을 전부 남기고, 나쁜 그림은 따로 저장
+            try:
+                from services.prediction import pattern_log
+                pattern_log.note(nxt, ox, cur)
+            except Exception as e:
+                print(f'[pattern_log] 오류: {e}')
         daily_live.apply(ox)
     except Exception as e:
         print(f'[daily_live] 오류: {e}')

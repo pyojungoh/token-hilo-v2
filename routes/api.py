@@ -118,6 +118,24 @@ def flip_tune():
     return _no_store(ft.analyze(ox, rules.num('flip_on') / 100, rules.num('flip_off') / 100))
 
 
+@bp.get('/api/patterns')
+def patterns_get():
+    """[사용자 요청] 모아 둔 '나쁜 그림'(둘 다 죽는 구간 · 화살표 왔다 갔다) 최근 n개."""
+    from services.prediction import pattern_log
+    return _no_store({'ok': True, 'events': pattern_log.events(request.args.get('n') or 50)})
+
+
+@bp.get('/api/pattern-rounds')
+def pattern_rounds_get():
+    """회차별 그림 기록 (since 회차 이후). 긴 기간 다시 계산할 때 씀."""
+    from services.prediction import pattern_log
+    try:
+        since = int(request.args.get('since') or 0)
+    except ValueError:
+        since = 0
+    return _no_store({'ok': True, 'rows': pattern_log.rounds(since, request.args.get('limit') or 5000)})
+
+
 @bp.get('/api/top-board')
 def top_board_get():
     """상단 OX 한 줄 기록 (정상·리시버 합침, 실제 배팅 여부 포함). ?n=1000 까지."""

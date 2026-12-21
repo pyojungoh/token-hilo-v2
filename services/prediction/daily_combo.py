@@ -217,6 +217,37 @@ def _search(cols, acts, mask=None, min_bets=None, min_recent=None):
     return out
 
 
+ONE_FLOW_CANDS = 15   # 한 흐름 고르기: 연패 순위 상위 이만큼 안에서만 고름 (연패 기준이 먼저)
+
+
+def _agree(a, b, n=RECENT):
+    """두 조합이 최근 n판에서 둘 다 픽을 냈을 때 같은 색 비율 (겹친 판이 적으면 0.5)."""
+    same = tot = 0
+    for x, y in zip(a[-n:], b[-n:]):
+        if x and y:
+            tot += 1
+            same += x == y
+    return same / tot if tot >= 10 else 0.5
+
+
+def one_flow_pick(pool, k=TOP_N, cands=ONE_FLOW_CANDS):
+    """[사용자 규칙] 화살표 기준이면 분석기를 한 흐름으로: 연패 1위를 먼저 넣고,
+    나머지는 연패 순위 상위 cands 개 안에서 이미 고른 것들과 같은 색을 가장 많이 내는 것부터 채운다.
+    (같으면 원래 연패 순위가 앞선 것) · 최고 연패 4회 이하(tier 0)가 k개 넘게 있으면 그 안에서만."""
+    if len(pool) <= k:
+        return list(pool)
+    t0 = [p for p in pool if p[0][0] == 0]
+    base = t0 if len(t0) >= k else pool
+    base = base[:max(k, cands)]
+    chosen = [base[0]]
+    rest = list(base[1:])
+    while len(chosen) < k and rest:
+        best = max(range(len(rest)), key=lambda i: (sum(_agree(rest[i][-1], c[-1]) for c in chosen) / len(chosen), -i))
+        chosen.append(rest.pop(best))
+    order = {id(p): i for i, p in enumerate(pool)}
+    return sorted(chosen, key=lambda p: order[id(p)])
+
+
 def _mix_stats(colsets, acts):
     """6조합 종합(다수결, 3개 중 2:1·동점이면 쉼)의 (최대 연패, 4연패+ 횟수, -건 판수)."""
     bets = []
@@ -345,10 +376,13 @@ def _recent_key(colsets, acts):
     return (r[0], r[1], w[0], w[1], w[2])
 
 
-def _choose_set(pool, acts):
+def _choose_set(pool, acts, start=None):
     """종합 규칙만으로 최근 100판 5연패를 못 없애면: 상위 6개에서 한 자리씩 다른 후보(상위 40개)로
     바꿔 끼워 보며, 기본 종합 규칙으로 최근 100판 최대 연패가 4 이하가 되는 6개를 찾는다(가장 적게 바꾸는 쪽)."""
     chosen = list(range(min(TOP_N, len(pool))))
+    if start:   # 한 흐름으로 고른 묶음에서 출발 (가장 적게 바꾸는 쪽으로)
+        ids = {id(p): i for i, p in enumerate(pool)}
+        chosen = [ids[id(p)] for p in start if id(p) in ids] or chosen
     best = _recent_key([pool[i][-1] for i in chosen], acts)
     for _round in range(10):
         if best[0] <= MIX_MAX_OK:
@@ -414,6 +448,12 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
     else:
         pool = _search(cols, ac)
     top6 = pool[:TOP_N]
+    try:   # [사용자 규칙] 화살표 기준이면 정상 분석기는 한 흐름으로 움직이는 것끼리
+        from services.prediction import rules as _rules1
+        if mode == 'normal' and _rules1.on('c_one_flow') and _rules1.on('r_arrow'):
+            top6 = one_flow_pick(pool)
+    except Exception as e:
+        print(f'[daily_combo] 한 흐름 고르기 오류: {e}')
     mix_before = _mix_stats([p[-1] for p in top6], ac) if top6 else None
     rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac) if top6 else (DEFAULT_RULE, None)
     swapped = False
@@ -421,7 +461,7 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
         rule = DEFAULT_RULE   # 퐁당 분석기는 리시버로 쓰므로 종합 규칙 연구·자리 바꾸기 안 함
     elif top6 and _mix_with([p[-1][-RECENT:] for p in top6], ac[-RECENT:], rule)[0] > MIX_MAX_OK:
         # 규칙(2:1 쉼 고정)만으로 안 되면 조합을 바꿔 끼운다
-        top6, _st = _choose_set(pool, ac)
+        top6, _st = _choose_set(pool, ac, start=top6)
         rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac)
         swapped = True
     picked = []

@@ -1,0 +1,181 @@
+"""[사용자 요청 2026-12-21] '이런 그림과 패턴을 반드시 수집해 놔'
+
+1) 회차마다 그 판의 그림을 한 줄씩 남긴다 (무제한, data/pattern_rounds.jsonl)
+   - 분석기 종류·교체 회차, 조합/전체 승률(20판 가중 · 100판), 화살표·리시버 상태,
+     분석기 5개 픽(줄 타기 전/후), 정상·리시버 종합 픽, 최종 픽, 쉬는 이유, 실제 배팅 여부, 실제 결과
+   - 화면에 남는 픽 기록(daily_live)은 3000판만 보관해서, 나중에 긴 기간을 다시 계산하려면 이게 필요함
+2) '둘 다 죽는 그림'이 보이면 그 순간을 통째로 따로 남긴다 (data/pattern_events.jsonl)
+   - 최근 60번 안에 정상 최장 연패 ≥ 6 이고 리시버 최장 연패 ≥ 6
+   - 또는 최근 30판 안에 화살표(정상↔리시버)가 3번 이상 바뀜
+   - 같은 종류는 30분에 한 번만. 최근 60장 카드 · 정상/리시버 OX · 조합 흐름 · 분석기 목록을 같이 저장
+"""
+import json
+import os
+import threading
+import time
+from collections import deque
+
+from config import DATA_DIR
+
+ROUNDS_FILE = os.path.join(DATA_DIR, 'pattern_rounds.jsonl')
+EVENTS_FILE = os.path.join(DATA_DIR, 'pattern_events.jsonl')
+EVENT_GAP = 1800      # 같은 종류 그림은 30분에 한 번만
+BOTH_DIE_N = 60       # 최근 몇 번 안에서
+BOTH_DIE_K = 6        # 정상·리시버 둘 다 이 연패 이상이면
+FLIP_N = 30           # 최근 몇 판 안에서
+FLIP_K = 3            # 화살표가 이만큼 바뀌면
+
+_lock = threading.Lock()
+_cur = {'gid': None, 'snap': None}
+_recent = deque(maxlen=120)      # 최근 회차 그림 (흐름·전환 횟수 계산용)
+_last_event = {}
+
+
+def _max_run(cells, mark):
+    m = c = 0
+    for x in cells:
+        c = c + 1 if x == mark else 0
+        m = max(m, c)
+    return m
+
+
+def _append(path, row):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+    except OSError as e:
+        print(f'[pattern_log] 저장 오류: {e}')
+
+
+def _snapshot(gid, ox, cur):
+    md = ox.get('mood') or {}
+    rv = ox.get('receiver') or {}
+    try:
+        from services.prediction import rules as _r
+        arrow, lose_recv = _r.on('r_arrow'), _r.on('r_lose_recv')
+    except Exception:
+        arrow = lose_recv = None
+    snap = {
+        'gid': int(gid), 't': round(time.time(), 1),
+        'mode': ox.get('daily_mode') or 'normal', 'since': ox.get('daily_since'),
+        'combo_w': md.get('combo_w'), 'combo_100r': md.get('combo_100r'),
+        'ana_w': md.get('ana_w'), 'ana_100r': md.get('ana_100r'),
+        'arrow': arrow, 'lose_recv': lose_recv,
+        'recv_on': bool(rv.get('on')), 'pick_recv': bool((cur or {}).get('daily_recv_on')),
+        'pick': (cur or {}).get('daily_mix'),
+        'normal': (cur or {}).get('daily_mix_normal'), 'recv': (cur or {}).get('daily_mix_recv'),
+        'why': ox.get('pick_why'),
+        'chop': bool((ox.get('chop_rest') or {}).get('active')),
+    }
+    for j in range(1, 7):
+        k = f'daily{j}'
+        if k in (cur or {}):
+            snap[k] = cur.get(k)
+            snap[f'raw{j}'] = cur.get(f'daily_raw{j}')
+    return snap
+
+
+def note(gid, ox, cur):
+    """_fix_ox 가 다음 회차 픽을 정할 때마다 부른다. 회차가 넘어가면 지난 회차 그림을 저장."""
+    if not gid:
+        return
+    try:
+        gid = int(gid)
+    except (TypeError, ValueError):
+        return
+    snap = _snapshot(gid, ox, cur)
+    done = None
+    with _lock:
+        if _cur['gid'] is not None and gid > _cur['gid'] and _cur['snap']:
+            done = _cur['snap']
+        if _cur['gid'] is None or gid >= _cur['gid']:
+            _cur['gid'], _cur['snap'] = gid, snap
+    if done:
+        _finish(done, ox)
+
+
+def _finish(snap, ox):
+    """회차가 끝난 그림: 실제 결과·배팅 여부를 붙여 저장하고, 나쁜 그림이면 따로 남긴다."""
+    gids = ox.get('gids') or []
+    acts = ox.get('acts') or ''
+    g = snap['gid']
+    if gids and len(acts) == len(gids) and g in gids:
+        a = acts[gids.index(g)]
+        snap['actual'] = 'RED' if a == 'R' else 'BLACK' if a == 'B' else a
+    try:
+        from services import bet_log
+        snap['bet'] = bet_log.placed(g) or None
+    except Exception:
+        snap['bet'] = None
+    _append(ROUNDS_FILE, snap)
+    with _lock:
+        _recent.append(snap)
+        recent = list(_recent)
+    try:
+        _check_events(recent, ox)
+    except Exception as e:
+        print(f'[pattern_log] 그림 감지 오류: {e}')
+
+
+def _check_events(recent, ox):
+    now = time.time()
+    cells = (((ox.get('history') or {}).get('mix_plain') or {}).get('cells') or [])
+    bets = [c for c in cells if c in ('O', 'X')][-BOTH_DIE_N:]
+    nmx, rmx = _max_run(bets, 'X'), _max_run(bets, 'O')
+    flips = 0
+    prev = None
+    for s in recent[-FLIP_N:]:
+        if s.get('mode') != 'normal' or s.get('pick') not in ('RED', 'BLACK'):
+            continue
+        if prev is not None and s['pick_recv'] != prev:
+            flips += 1
+        prev = s['pick_recv']
+    kinds = []
+    if len(bets) >= 30 and nmx >= BOTH_DIE_K and rmx >= BOTH_DIE_K:
+        kinds.append(('both_die', f'최근 {len(bets)}번 정상 최장 {nmx}연패 · 리시버 최장 {rmx}연패'))
+    if flips >= FLIP_K:
+        kinds.append(('arrow_whipsaw', f'최근 {FLIP_N}판 안에 화살표 {flips}번 바뀜'))
+    for kind, text in kinds:
+        if now - _last_event.get(kind, 0) < EVENT_GAP:
+            continue
+        _last_event[kind] = now
+        gids = ox.get('gids') or []
+        acts = ox.get('acts') or ''
+        _append(EVENTS_FILE, {
+            't': round(now, 1), 'kind': kind, 'text': text,
+            'gid': recent[-1]['gid'] if recent else None,
+            'mode': ox.get('daily_mode'), 'since': ox.get('daily_since'),
+            'analyzers': [m.get('label') for m in (ox.get('daily_meta') or [])],
+            'cards60': acts[-60:], 'gids60': gids[-60:],
+            'normal_ox60': ''.join(bets),
+            'recv_ox60': ''.join('O' if c == 'X' else 'X' for c in bets),
+            'track': [{k: s.get(k) for k in ('gid', 'combo_w', 'combo_100r', 'pick_recv', 'pick', 'actual', 'bet', 'why')}
+                      for s in recent[-60:]],
+        })
+
+
+def events(n=50):
+    """저장된 '나쁜 그림' 최근 n개 (최신 먼저)."""
+    try:
+        with open(EVENTS_FILE, encoding='utf-8') as f:
+            rows = [json.loads(x) for x in f if x.strip()]
+    except OSError:
+        rows = []
+    return list(reversed(rows[-max(1, min(int(n or 50), 500)):]))
+
+
+def rounds(since=0, limit=5000):
+    """회차 그림 (since 회차 이후, 오래된 것 먼저, 최대 limit 줄)."""
+    out = []
+    try:
+        with open(ROUNDS_FILE, encoding='utf-8') as f:
+            for x in f:
+                if not x.strip():
+                    continue
+                r = json.loads(x)
+                if r.get('gid', 0) > since:
+                    out.append(r)
+    except OSError:
+        pass
+    return out[-max(1, min(int(limit or 5000), 20000)):]
