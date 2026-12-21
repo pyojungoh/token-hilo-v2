@@ -28,3 +28,14 @@ def test_one_flow_keeps_tier0_when_enough():
 def test_small_pool_unchanged():
     pool = [_item(i, [1] * 100) for i in range(3)]
     assert dc.one_flow_pick(pool, k=5) == pool
+
+
+def test_weak_agreeing_combo_skipped():
+    n = 100
+    base = [1 if i % 2 else -1 for i in range(n)]
+    good = [_item(i, base) for i in range(5)]
+    weak = ((0, 0, -0.5, 4, 1.0, -300), (9,), 300, 1, 4, 120, tuple(base))   # 40% 짜리
+    pool = good[:1] + [weak] + good[1:] + [_item(7, [-x for x in base])]
+    got = dc.one_flow_pick(pool, k=5)
+    assert all(p[1][0] != 9 for p in got)
+

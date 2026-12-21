@@ -197,7 +197,8 @@ def _search(cols, acts, mask=None, min_bets=None, min_recent=None):
                     continue
                 rrate = round(sum(recent) / rn, 2)
                 # [사용자 규칙] 1000판 최고 연패 4회 이하 조합이 있으면 그걸 먼저, 모자라면 5회짜리로 채움
-                tier = 0 if mx <= PREFER_MAX else 1
+                # [사용자 규칙 2026-12-22] 3연패 이하 → 4연패 → 5연패 순으로 먼저
+                tier = 0 if mx <= PREFER_MAX - 1 else (1 if mx <= PREFER_MAX else 2)
                 key = (tier, rmx, -rrate, mx, l4 * 100.0 / n, -n)
             else:
                 key = (mx, l4 * 100.0 / n, -n)
@@ -236,9 +237,14 @@ def one_flow_pick(pool, k=TOP_N, cands=ONE_FLOW_CANDS):
     (같으면 원래 연패 순위가 앞선 것) · 최고 연패 4회 이하(tier 0)가 k개 넘게 있으면 그 안에서만."""
     if len(pool) <= k:
         return list(pool)
-    t0 = [p for p in pool if p[0][0] == 0]
+    t0 = [p for p in pool if p[0][0] <= 1]   # 최고 연패 4회 이하 (3연패 · 4연패 등급)
     base = t0 if len(t0) >= k else pool
-    base = base[:max(k, cands)]
+    # [점검 2026-12-22] 같은 색만 많이 내는 약한 조합(1000판 50% 미만 · 최근 연패가 원래 5위보다 긴 것)은 후보에서 뺌
+    lim = base[min(k, len(base)) - 1][0][1]
+    good = [p for p in base[:max(k, cands)] if p[5] / max(1, p[2]) >= 0.5 and p[0][1] <= lim]
+    if base[0] not in good:
+        good = [base[0]] + good
+    base = good if len(good) >= k else base[:k]
     chosen = [base[0]]
     rest = list(base[1:])
     while len(chosen) < k and rest:
