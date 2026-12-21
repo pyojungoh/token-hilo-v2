@@ -118,4 +118,19 @@ def test_arrow_step(tmp_path, monkeypatch):
 
 def test_arrow_rule_defaults():
     assert rules.SPEC['r_arrow'][0] is True
-    assert rules.NUM_SPEC['arrow_pct'][0] == 8
+    assert rules.NUM_SPEC['arrow_pct'][0] == 5
+
+
+def test_arrow_reset_on_repick(tmp_path, monkeypatch):
+    from services.prediction import receiver
+    monkeypatch.setattr(receiver, 'FILE', str(tmp_path / 'ar2.json'))
+    for k in ('flip_hist', 'reset_gid', 'pickoff', 'arrow_since'):
+        monkeypatch.setitem(receiver._st, k, [] if k == 'flip_hist' else (False if k == 'pickoff' else None))
+    receiver.set_on(True, 1)
+    receiver._st['arrow_since'] = 100
+    # 분석기 바뀜(since 200): 새 조합 화살표 없음 → OFF 로 다시 시작
+    assert receiver.arrow_step(201, 0.50, 0.51, 0.05, since=200)[0] == 'off'
+    assert receiver.arrow_step(202, 0.50, 0.51, 0.05, since=200) is None
+    # 다시 바뀜(since 300): 새 조합 ↘ → ON
+    assert receiver.arrow_step(301, 0.40, 0.52, 0.05, since=300)[0] == 'on'
+    receiver.pop_events()

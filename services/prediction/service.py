@@ -192,7 +192,8 @@ def _fix_ox(ox, nxt):
             _lose_fix = _rf.on('r_lose_recv') and ox.get('daily_mode') in ('lose', 'pong')
             if _arrow_on:
                 _md0 = ox.get('mood') or {}
-                ev = receiver.arrow_step(nxt, _md0.get('combo_w'), _md0.get('combo_100r'), _rf.num('arrow_pct') / 100)
+                ev = receiver.arrow_step(nxt, _md0.get('combo_w'), _md0.get('combo_100r'), _rf.num('arrow_pct') / 100,
+                                         since=ox.get('daily_since'))
             elif _rf.on('r_flip') and not _shape_on and not _lose_fix:
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
                 line = None

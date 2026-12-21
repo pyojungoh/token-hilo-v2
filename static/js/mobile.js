@@ -159,16 +159,19 @@ function betRate(keys, ox, n) {
     return tot ? hit / tot : null;
 }
 // 상단 시간 그래프 옆 아이콘: 전체(분석기)·조합 지금 승률 (최근 가중) — 연승/연패 표시 대신
-function moodIcon(name, r, r100) {
+function moodIcon(name, r, r100, th = 0.05) {
     const cls = r == null ? '' : r <= 0.45 ? 'bad' : r >= 0.55 ? 'good' : 'mid';
-    const ar = r == null || r100 == null ? '' : r - r100 >= 0.05 ? '↗' : r - r100 <= -0.05 ? '↘' : '';
+    const ar = r == null || r100 == null ? '' : r - r100 >= th ? '↗' : r - r100 <= -th ? '↘' : '';
     return `<span class="mmi ${cls}"><small>${name}</small>${pct(r)}${ar}</span>`;
 }
 function renderMoodMini(state) {
     const el = document.getElementById('m-mood-mini');
     if (!el) return;
     const md = state.prediction?.ox_panels?.mood || {};
-    el.innerHTML = moodIcon('전체', md.ana_w ?? null, md.ana_100r ?? null) + moodIcon('조합', md.combo_w ?? null, md.combo_100r ?? null);
+    // [사용자 요청] 조합 화살표 = 실제 리시버 전환 기준(화살표 기준 %)과 똑같이
+    const ap = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'arrow_pct');
+    const th = ap && ap.value ? ap.value / 100 : 0.05;
+    el.innerHTML = moodIcon('전체', md.ana_w ?? null, md.ana_100r ?? null) + moodIcon('조합', md.combo_w ?? null, md.combo_100r ?? null, th);
 }
 // 기록 탭 맨 위: 분석기 교체 기록 (얼마나 썼는지 · 그동안 결과 · 사망)
 function renderRepickLog(state) {
