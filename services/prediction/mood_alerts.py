@@ -202,9 +202,20 @@ def _recv_summary(ox, md):
              f"• 리시버 최근 {len(last10)}번: {w10}승 {len(last10) - w10}패 · 지금 {now_s}",
              f"• 리시버로 뜬 판 전체: {len(cur)}번 {cur_w}승 · 최장 {mx}연패",
              f"• {mode} · " + (_flip_text() or f"자동 리시버 {'ON' if rv.get('auto') else 'OFF'}")]
-    if rv.get('normal_recovering'):
+    try:
+        from services.prediction import rules as _rl2
+        _ra = _recv_auto(_rl2)
+    except Exception:
+        _ra = False
+    if rv.get('normal_recovering') and not _ra:
         lines.append('• 정상 종합이 회복 중 (20판 안 3연승 2번) → 리시버 OFF 고려')
     return '\n'.join(lines)
+
+
+
+def _recv_auto(rl):
+    """리시버를 규칙이 자동으로 켜고 끄는 중인가 (화살표 · 모양 전환 · 연패 분석기 리시버 고정 · 조합전환)."""
+    return any(rl.on(k) for k in ('r_arrow', 'r_shape', 'r_lose_recv', 'r_flip'))
 
 
 def check(ox, desk):
@@ -233,9 +244,13 @@ def check(ox, desk):
         from services.prediction import rules as _rl
         flip = _rl.on('r_flip')
         auto = _rl.on('c_timed_swap') or _rl.on('r_flip_swap')
+        # [사용자 지적] 리시버를 화살표·모양·연패 분석기 규칙이 자동으로 켜고 끄는 중이면
+        # 옛 수동용 '리시버 ON 고려 / 정상 흐름 회복 중(OFF 고려)' 알림은 안 맞으니 안 보낸다.
+        # (백테스트: '20판 안 3연승 2번' 뒤 10판 정상 적중 49.2% vs 평소 48.3% → 신호 아님)
+        recv_auto = _recv_auto(_rl)
         cold_n = _rl.num('n_cold_n')
     except Exception:
-        flip, auto, cold_n = False, False, 2
+        flip, auto, cold_n, recv_auto = False, False, 2, False
     recv_on = bool((ox.get('receiver') or {}).get('on'))
     with _lock:
         if since != _st['since']:
@@ -303,10 +318,10 @@ def check(ox, desk):
             pass
         # 리시버
         rv = ox.get('receiver') or {}
-        if not flip and not rv.get('on') and rv.get('suggest_on') and ok('recv_on'):
+        if not flip and not recv_auto and not rv.get('on') and rv.get('suggest_on') and ok('recv_on'):
             msgs.append('🔄 리시버 ON 고려: 정상 종합이 최근 20판 안에 4연패 이상을 2번')
         if rv.get('on'):
-            if not flip and rv.get('normal_recovering') and ok('recv_off'):
+            if not flip and not recv_auto and rv.get('normal_recovering') and ok('recv_off'):
                 rmsgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
             rt, rn = _streak(_recv_cells(ox))
             if rt == 'X' and rn >= 4 and ok('recv_bad'):
