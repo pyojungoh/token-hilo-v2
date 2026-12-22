@@ -12,8 +12,8 @@ body.cn { font-family: 'JetBrains Mono', 'Nanum Gothic Coding', Consolas, monosp
 .cn-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 10px 6px 8px 12px; font-size: 10.5px; line-height: 1.5; }
 .cn-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 9px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .cn-lab { display: flex; justify-content: space-between; color: var(--dim); font-size: 9.5px; letter-spacing: .06em; }
-.cn-cards { display: flex; gap: 4px; }
-.cn-card { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #5a616b; background: #2b2f36; flex: 0 0 auto; }
+.cn-cards { display: flex; gap: 3px; }
+.cn-card { flex: 1 1 0; max-width: 16px; min-width: 0; aspect-ratio: 1 / 1; border-radius: 3px; border: 1px solid #5a616b; background: #2b2f36; }
 .cn-card.r { background: #e0446a; border-color: #ff6b8b; } .cn-card.j { background: var(--j); border-color: #ffd08a; }
 .cn-ox { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 3px; }
 .cn-c { aspect-ratio: 1 / 1; border-radius: 2px; border: 1px solid var(--line); }
@@ -24,7 +24,7 @@ body.cn { font-family: 'JetBrains Mono', 'Nanum Gothic Coding', Consolas, monosp
 .cn-log div { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 1px; }
 .cn-summ { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 4px; padding-top: 3px; border-top: 1px dashed #23272e; color: var(--n); font-size: 10px; line-height: 1.6; }
 .cn-summ span { white-space: nowrap; }
-.cn-sig { margin-top: 2px; color: #9aa3ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cn-sig { margin-top: 2px; color: #9aa3ad; white-space: normal; overflow-wrap: anywhere; line-height: 1.55; }
 .cn-sig .cur { color: var(--txt); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cn-sig .cur { animation: none; } .cn-drawer { animation: none !important; } }

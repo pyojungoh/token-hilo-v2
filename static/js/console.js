@@ -55,8 +55,9 @@ async function loadRounds(again = true) {
         // 부스트 단계: 기록의 step 은 결과 뒤 단계 → 실패면 그 값, 성공이면 바로 앞 실패 단계 + 1
         let prevStep = 0;
         list.forEach((r) => {
-            const lose = r.result !== r.color;
             const step = Math.floor(Number(r.step) || 0);
+            if (!r.result) { m.set(Number(r.gameID), { ...r, level: step + 1 }); return; }   // 결과 전: step = 지금까지 연속 실패 수
+            const lose = r.result !== r.color;
             m.set(Number(r.gameID), { ...r, level: lose ? Math.max(1, step) : prevStep + 1 });
             prevStep = lose ? step : 0;
         });
@@ -309,7 +310,7 @@ function renderSig() {
         }
     }
     if (!stealth && flash && Date.now() < flash.until) {
-        html = `&gt; job #${esc(flash.gid)} <b class="b ${flash.cls}">${esc(flash.text)}</b> · ${html.replace(/^&gt; /, 'next ')}`;
+        html = `<b class="b ${flash.cls}">${esc(flash.text)}</b> <span class="k-d">#${esc(String(flash.gid).slice(-3))}</span><br>${html}`;
     }
     $('cn-sig').innerHTML = `${html}<span class="cur"> _</span>`;
 }
@@ -617,9 +618,28 @@ subscribe((st) => {
     if (openKey && openKey !== 'chart' && !busy) renderDrawer();
 });
 socket = connect({ lite: true, onConnectionChange: (s) => { connState = s === 'ok' ? 'ok' : 'down'; renderRail(); } });
-socket.on('bet_log', () => loadRounds());
+socket.on('bet_log', (row) => {
+    // 봇이 결과를 보자마자 보내는 기록: 다시 불러오기 전에 바로 로그·HIT/MISS 에 반영
+    try {
+        if (row && row.color && row.gameID && row.result && row.kind !== 'event') {
+            const g = Number(row.gameID);
+            const lose = row.result !== row.color;
+            const prev = [...bets.values()].filter((b) => Number(b.gameID) < g).sort((a, b) => b.gameID - a.gameID)[0];
+            const prevStep = prev && prev.result !== prev.color ? Math.floor(Number(prev.step) || 0) : 0;
+            const step = Math.floor(Number(row.step) || 0);
+            bets.set(g, { ...row, level: lose ? Math.max(1, step) : prevStep + 1 });
+            if (!stealth && (!flashed.has(g) || (flash && flash.gid === g))) {
+                flashed.add(g);
+                flash = { until: Date.now() + 6000, gid: g, cls: row.result === 'JOKER' ? 'k-j' : lose ? 'k-r' : 'k-g',
+                    text: row.result === 'JOKER' ? `STALE ${SC(Number(row.delta) || -(Number(row.amount) || 0))}` : lose ? `MISS ${SC(-(Number(row.amount) || 0))}` : `HIT ${SC(Number(row.delta) || 0)}` };
+            }
+            renderAll();
+        }
+    } catch (e) { /* 아래에서 다시 불러옴 */ }
+    loadRounds();
+});
 socket.on('desk', (d) => { desk = d; renderStatus(); renderSig(); renderRail(); if (openKey === 'run' && !arm.key) renderDrawer(); });
-setInterval(refresh, 3000);
+setInterval(refresh, 2000);
 setInterval(renderSig, 250);          // 초가 건너뛰거나 멈춰 보이지 않게 자주 다시 그림
 setInterval(renderStatus, 1000);
 document.addEventListener('visibilitychange', () => {
