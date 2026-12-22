@@ -210,12 +210,24 @@ PONG_REST_K = 4   # 리시버 ON: 직전 이 장 수가 번갈아 나오면 쉼
 
 
 
-_mrest = {'armed': True, 'until': 0, 'k': 0}
+_mrest = {'armed': True, 'until': 0, 'k': 0, 'wins': 0, 'shadow': {}}
 
 
-def martin_rest_step(nxt):
-    """[사용자 규칙] 마틴 중 K연패면 R판 쉼. 쉬는 중이면 {'k','left'} 아니면 None.
-    마틴 단계(연패 수)는 배팅 컴퓨터가 보낸 값. 마틴이 끝나(단계 0) 다시 시작해야 다음 쉼이 걸린다."""
+def _mrest_actual(ox, g):
+    gids = (ox or {}).get('gids') or []
+    acts = (ox or {}).get('acts') or ''
+    if gids and len(acts) == len(gids) and g in gids:
+        a = acts[gids.index(g)]
+        return 'RED' if a == 'R' else 'BLACK' if a == 'B' else None
+    return None
+
+
+def martin_rest_step(nxt, pick=None, ox=None):
+    """[사용자 규칙] 마틴 중 K연패면 쉬면서 픽이 맞는지만 본다(가상).
+    가상으로 W번 맞으면 바로, 못 맞아도 최대 R판(픽이 나오든 말든 1판 = 1번)이 지나면 같은 마틴을 이어서 건다.
+    쉬는 중이면 {'k','left','wins','need'} 아니면 None.
+    마틴 단계(연패 수)는 배팅 컴퓨터가 보낸 값. 마틴이 끝나(단계 0) 다시 시작해야 다음 쉼이 걸린다.
+    (백테스트 2,003판·지금 옵션 전부: 무조건 10판 쉼 대비 거는 판 +8%, 4연패+ 2.21→2.05, 최장 7→6)"""
     from services.prediction import rules as _r
     if not nxt or not _r.on('c_martin_rest'):
         return None
@@ -224,21 +236,45 @@ def martin_rest_step(nxt):
         step = int((remote_desk.public() or {}).get('martinStep') or 0)
     except Exception:
         return None
+    nxt = int(nxt)
     k = _r.num('martin_rest_k')
+    need = int(_r.num('martin_rest_win') or 0)
     if step == 0:
         _mrest['armed'] = True
         if _mrest['until'] and nxt >= _mrest['until']:
             _mrest['until'] = 0
     elif _mrest['armed'] and step >= k:
-        _mrest.update(armed=False, until=int(nxt) + _r.num('martin_rest_n'), k=step)
+        _mrest.update(armed=False, until=nxt + _r.num('martin_rest_n'), k=step, wins=0, shadow={})
         try:
             from services import bet_log
-            bet_log.add_event(f"⏸ 마틴 {step}연패 → {_r.num('martin_rest_n')}판 쉬고 이어서 걸기", nxt)
+            _w = f"가상 {need}승 또는 최대 " if need else ""
+            bet_log.add_event(f"⏸ 마틴 {step}연패 → {_w}{_r.num('martin_rest_n')}판 쉬고 이어서 걸기", nxt)
         except Exception as e:
             print(f'[martin_rest] 기록 오류: {e}')
-    if _mrest['until'] and nxt < _mrest['until']:
-        return {'k': _mrest['k'], 'left': _mrest['until'] - int(nxt)}
-    return None
+    if not (_mrest['until'] and nxt < _mrest['until']):
+        return None
+    # 지난 판들의 가상 결과 채점
+    sh = _mrest.setdefault('shadow', {})
+    for g in sorted(x for x in sh if x < nxt):
+        a = _mrest_actual(ox, g)
+        if a is None and g >= nxt - 3:
+            continue                     # 결과가 아직 안 들어옴 → 다음에 다시
+        if a is not None and sh[g] == a:
+            _mrest['wins'] = _mrest.get('wins', 0) + 1
+        sh.pop(g, None)
+    if need and _mrest.get('wins', 0) >= need:
+        _mrest.update(until=0, shadow={})
+        try:
+            from services import bet_log
+            bet_log.add_event(f"▶ 마틴 쉼 중 가상 {need}승 → 이어서 걸기", nxt)
+        except Exception as e:
+            print(f'[martin_rest] 기록 오류: {e}')
+        return None
+    if pick in ('RED', 'BLACK'):
+        sh[nxt] = pick
+    else:
+        sh.pop(nxt, None)
+    return {'k': _mrest['k'], 'left': _mrest['until'] - nxt, 'wins': _mrest.get('wins', 0), 'need': need}
 
 
 def _fix_ox(ox, nxt):
@@ -386,10 +422,10 @@ def _fix_ox(ox, nxt):
                     cur['daily_mix'] = None
                     ox['line_guard'] = {'n': _ln, 'color': _lc}
             # [사용자 규칙 2026-12-22] 마틴 중 K연패가 되면 그 마틴은 R판(픽이 나오든 말든 1판 = 1번) 쉬고 이어서 건다
-            #   (백테스트 2,870판: 4연패에서 10판 쉼 → 8연패 1→0번, 세 구간 모두 최장 7)
+            #   쉬는 동안 픽이 가상으로 2번 맞으면 바로 복귀 (최대 10판)
             ox['martin_rest'] = None
             try:
-                _mr = martin_rest_step(nxt)
+                _mr = martin_rest_step(nxt, cur.get('daily_mix'), ox)
                 if _mr:
                     cur['daily_mix'] = None
                     ox['martin_rest'] = _mr
@@ -400,7 +436,8 @@ def _fix_ox(ox, nxt):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
             elif ox.get('martin_rest'):
                 _m = ox['martin_rest']
-                why = f"마틴 {_m['k']}연패 쉼 · {_m['left']}판 남음 (끝나면 이어서)"
+                why = (f"마틴 {_m['k']}연패 쉼 · 가상 {_m.get('wins', 0)}/{_m['need']}승 · 최대 {_m['left']}판"
+                       if _m.get('need') else f"마틴 {_m['k']}연패 쉼 · {_m['left']}판 남음 (끝나면 이어서)")
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}{ox.get('daily_warmup_unit') or '번'} 남음"
             elif ox.get('shake_rest'):
