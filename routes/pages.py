@@ -36,3 +36,9 @@ def bet_log_page():
 def mobile():
     """모바일 간단 보기: 상단바·시간 막대·카드/정꺽 그래프·예측기 4종만."""
     return render_template('mobile.html')
+
+
+@bp.get('/console')
+def console_page():
+    """[사용자 요청 2026-12-22] 채굴기 콘솔 모양 모바일 화면: 간단 조작 + 지금 상황만. 상세 설정은 /m."""
+    return render_template('console.html')

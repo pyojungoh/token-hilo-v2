@@ -1,0 +1,520 @@
+// [사용자 요청 2026-12-22] /console: 채굴기 콘솔 모양 모바일 화면. 간단 조작 + 지금 상황만 (상세 설정은 /m).
+// 화면 글자는 남이 봐도 채굴기처럼 영어 채굴 용어로. 위장 모드면 숫자·금액을 모두 감춘다.
+import { apply, getState, subscribe, serverNowSec } from './store.js';
+import { connect } from './realtime.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const C = (won) => `${(Math.round((Number(won) || 0) / 100) / 100).toFixed(2)}C`;   // 1C = 10,000원
+const SC = (won) => { const n = Number(won) || 0; return `${n > 0 ? '+' : n < 0 ? '−' : ''}${C(Math.abs(n))}`; };
+const pct = (r) => (r == null || !Number.isFinite(r) ? '-' : `${Math.round(r * 100)}`);
+const COLOR = { RED: 'RUBY', BLACK: 'ONYX' };
+const kst = (sec) => new Date(sec * 1000 + 9 * 3600 * 1000).toISOString().slice(11, 19);
+
+let desk = null;
+let rounds = [];          // /api/pattern-rounds (오래된 것 → 최신)
+let bets = new Map();     // gid → 실제 배팅 기록
+let openKey = null;
+let stealth = false;
+let busy = false;
+const arm = { key: null, timer: null };
+try { stealth = localStorage.getItem('cn-stealth') === '1'; } catch (e) { stealth = false; }
+
+// ---------- 데이터 ----------
+function ox() { return getState().prediction?.ox_panels || {}; }
+function rule(key) { return (ox().rules || []).find((r) => r.key === key) || {}; }
+function arrowPct() { const v = Number(rule('arrow_pct').value); return Number.isFinite(v) && v > 0 ? v : 7; }
+function laneRev() { const o = ox(); const pr = o.pick_recv; return pr !== undefined && pr !== null ? !!pr : !!o.receiver?.on; }
+
+async function loadRounds() {
+    try {
+        const d = await (await fetch('/api/pattern-rounds?limit=160', { cache: 'no-store' })).json();
+        if (d && Array.isArray(d.rows)) rounds = d.rows.filter((r) => r && r.gid).sort((a, b) => a.gid - b.gid);
+    } catch (e) { /* 다음 블록에 다시 */ }
+    try {
+        const d = await (await fetch('/api/bet-log', { cache: 'no-store' })).json();
+        const m = new Map();
+        (d.rows || []).forEach((r) => { if (r.color && r.gameID && r.kind !== 'event') m.set(Number(r.gameID), r); });
+        bets = m;
+    } catch (e) { /* 다음 블록에 다시 */ }
+    renderAll();
+}
+
+// 대기 이유(서버 한글) → 채굴기 말투
+function idleWhy(why) {
+    const w = String(why || '');
+    let m;
+    if ((m = w.match(/마틴\s*(\d+)연패 쉼 · 가상 (\d+)\/(\d+)승 · 최대 (\d+)판/))) return { key: 'idle', post: ` · boost rest L${m[1]} · v-hit ${m[2]}/${m[3]} · ≤${m[4]}`, k: 'k-c' };
+    if ((m = w.match(/교체 직후 쉼 · (\d+)/))) return { key: 'idle', post: ` · warmup ${m[1]} left`, k: 'k-y' };
+    if ((m = w.match(/흔들림 쉼 · (\d+)/))) return { key: 'idle', post: ` · shake rest ${m[1]}`, k: 'k-y' };
+    if (/긴 퐁당/.test(w)) return { key: 'idle', post: ' · long chop', k: 'k-y' };
+    if (/줄 역배팅/.test(w)) return { key: 'idle', post: ' · line guard', k: 'k-y' };
+    if (/퐁당 분석기/.test(w)) return { key: 'idle', post: ' · chop-only rig waiting', k: 'k-y' };
+    if (/쉬는 구간/.test(w)) return { key: 'idle', post: ' · chop guard', k: 'k-y' };
+    if (/동점/.test(w)) return { key: 'idle', post: ' · tie', k: 'k-d' };
+    if (/종합 규칙/.test(w)) return { key: 'idle', post: ' · split / no consensus', k: 'k-d' };
+    if (/교체완료/.test(w)) return { key: 'idle', post: ' · pick off (repick done)', k: 'k-r' };
+    if (/MANUAL/.test(w)) return { key: 'manual', post: ' · waiting for your pick', k: 'k-j' };
+    if (/승률|멈춤/.test(w)) return { key: 'idle', post: ' · sensor hold', k: 'k-y' };
+    return { key: 'idle', post: '', k: 'k-d' };
+}
+
+// 채굴기 1~5: 지금 세트(since 이후) 성공률·튐·같은 방향
+function rigStats() {
+    const since = Number(ox().daily_since) || 0;
+    const rows = rounds.filter((r) => r.gid >= since && (r.actual === 'RED' || r.actual === 'BLACK'));
+    const out = [];
+    for (let i = 1; i <= 5; i += 1) {
+        const seq = []; const agree = [];
+        rows.forEach((r) => {
+            const c = r[`raw${i}`];
+            if (c !== 'RED' && c !== 'BLACK') return;
+            seq.push(c === r.actual);
+            const others = [1, 2, 3, 4, 5].filter((j) => j !== i).map((j) => r[`raw${j}`]).filter((x) => x === 'RED' || x === 'BLACK');
+            const red = others.filter((x) => x === 'RED').length; const blk = others.length - red;
+            if (others.length && red !== blk) agree.push(c === (red > blk ? 'RED' : 'BLACK'));
+        });
+        const flips = seq.slice(1).filter((x, k) => x !== seq[k]).length;
+        out.push({ n: seq.length, hit: seq.length ? seq.filter(Boolean).length / seq.length : null,
+            flip: seq.length > 1 ? flips / (seq.length - 1) : null, sync: agree.length ? agree.filter(Boolean).length / agree.length : null });
+    }
+    return { rigs: out, blocks: rows.length };
+}
+
+function laneHit(n = 30) {
+    const rows = rounds.filter((r) => r.actual === 'RED' || r.actual === 'BLACK').slice(-n);
+    const rate = (key) => { const s = rows.filter((r) => r[key] === 'RED' || r[key] === 'BLACK'); return s.length ? s.filter((r) => r[key] === r.actual).length / s.length : null; };
+    return { fwd: rate('normal'), rev: rate('recv'), live: rate('pick') };
+}
+
+function shape() {
+    const cols = (getState().results || []).filter((c) => !c.joker && (c.color === 'RED' || c.color === 'BLACK')).slice(0, 30).map((c) => c.color);
+    const runs = []; let cur = 1;
+    for (let i = 1; i < cols.length; i += 1) { if (cols[i] === cols[i - 1]) cur += 1; else { runs.push(cur); cur = 1; } }
+    if (cols.length) runs.push(cur);
+    const tot = cols.length || 1;
+    const share = (f) => Math.round(runs.filter(f).reduce((s, r) => s + r, 0) / tot * 100);
+    return { line: share((r) => r >= 5), short: share((r) => r >= 3 && r <= 4), chop: share((r) => r === 1) };
+}
+
+function missNow() { return Math.max(0, Math.floor(Number(desk?.martinStep) || 0)); }
+function nextPower() {
+    if (!desk) return null;
+    const base = Math.floor(Number(desk.betAmount)) || 0;
+    if (desk.betMode !== 'martin') return base || null;
+    const step = missNow();
+    if (desk.martinCustom && Array.isArray(desk.martinPlan)) {
+        const n = Number(desk.martinPlan[step]) || 0;
+        if (n > 0) return n;
+    }
+    const amt = base * (2 ** step);
+    return Number.isFinite(amt) && amt > 0 ? amt : null;
+}
+
+// ---------- 그리기 ----------
+function renderCards() {
+    const cards = (getState().results || []).slice(0, 15);
+    $('cn-cards').innerHTML = cards.map((c) => `<span class="cn-card ${c.joker ? 'j' : c.color === 'RED' ? 'r' : ''}"></span>`).join('');
+    $('cn-cards-lab').textContent = stealth ? 'POOL BLOCKS' : 'LAST 15 · RUBY / ONYX';
+}
+
+function renderOx() {
+    const tb = ox().top_board || {};
+    const cells = tb.cells || []; const kind = tb.kind || []; const bet = tb.bet || []; const gids = tb.gids || [];
+    const jok = new Set((getState().results || []).filter((c) => c.joker).map((c) => Number(c.gameID)));
+    const out = [];
+    for (let i = cells.length - 1; i >= 0 && out.length < 50; i -= 1) {   // 왼쪽 = 최신
+        const c = cells[i]; let cls = 'cn-c';
+        if (jok.has(Number(gids[i]))) cls += ' j';
+        else if (c === 'O' || c === 'X') {
+            cls += c === 'O' ? ' o' : ' x';
+            if (kind[i] === 'r') cls += ' rv';
+            if (kind[i] === 'v') cls = `cn-c v${c === 'O' ? ' o p' : ' x p'}`;
+            else if (!bet[i]) cls += ' p';
+        }
+        out.push(`<span class="${cls}"></span>`);
+    }
+    $('cn-ox').innerHTML = out.join('');
+    $('cn-ox-lab').textContent = stealth ? 'SHARE MAP' : `SHARE MAP · ${out.length} jobs`;
+}
+
+function fakeLines(n) {
+    const rows = rounds.slice(-n);
+    const out = [];
+    rows.forEach((r, i) => {
+        const h = (r.gid * 2654435761) % 1000;
+        out.push(['k-c', `ETH: ${kst(r.t || 0)} - New job from asia.srx-pool.net:20535`]);
+        if (i % 3 === 0) out.push(['k-c', `ETH - Total Speed: ${(105 + h / 500).toFixed(3)} Mh/s, Total Shares: ${100 + i}, Rejected: 0`]);
+        if (i % 2 === 0) out.push(['k-g', `ETH: Share accepted (${240 + (h % 90)} ms)!`]);
+        if (i % 5 === 0) out.push(['k-m', `GPU0 t=${50 + (h % 6)}C fan=100%, GPU1 t=${51 + (h % 5)}C fan=100%, GPU2 t=${47 + (h % 4)}C fan=100%`]);
+    });
+    return out;
+}
+
+function realLines(n) {
+    const out = [];
+    const { rigs } = rigStats();
+    out.push(['k-m', `RIG ${rigs.map((g, i) => `${i + 1}:t=${g.hit == null ? '--' : pct(g.hit)}C`).join(' ')} fan=100%`]);
+    rounds.slice(-n).forEach((r) => {
+        out.push(['k-c', `SRX: ${kst(r.t || 0)} - New job #${r.gid}`]);
+        const b = bets.get(Number(r.gid));
+        const joker = r.actual && r.actual !== 'RED' && r.actual !== 'BLACK';
+        if (r.pick === 'RED' || r.pick === 'BLACK') {
+            const lane = r.pick_recv ? 'REV' : 'FWD';
+            const pw = b ? `${C(b.amount)} | Boost: L${Math.max(1, Number(b.step) || 1)}` : 'paper';
+            out.push(['k-y', `SC - Signal: ${COLOR[r.pick]} | Lane: ${lane} | Power: ${pw}`]);
+            if (joker) out.push(['k-j', `SRX: Stale share - orphan block #${r.gid}`]);
+            else if (r.actual) {
+                const win = r.pick === r.actual;
+                const amt = b ? ` (${win ? SC(Number(b.delta) || 0) : SC(-(Number(b.amount) || 0))})` : ' (paper)';
+                out.push([win ? 'k-g' : 'k-r', `SRX: Share ${win ? 'accepted' : 'rejected'}${amt}`]);
+            }
+        } else {
+            const iw = idleWhy(r.why);
+            out.push(['k-d', `SRX: Idle${iw.post.replace(/^ ·/, ' -')}`]);
+            if (joker) out.push(['k-j', `SRX: Stale share - orphan block #${r.gid}`]);
+        }
+    });
+    return out;
+}
+
+function renderLog() {
+    const lines = stealth ? fakeLines(16) : realLines(14);
+    $('cn-log').innerHTML = lines.map(([k, t]) => `<div class="${k}">${esc(t)}</div>`).join('');
+}
+
+function renderSumm() {
+    const el = $('cn-summ');
+    if (stealth) {
+        el.innerHTML = ['avg 52C', '· fan 100%', '· eff 98.7%', '· rej 0', '· 106.0 Mh/s'].map((t) => `<span>${t}</span>`).join('');
+        return;
+    }
+    const md = ox().mood || {};
+    const d = md.combo_w != null && md.combo_100r != null ? (md.combo_w - md.combo_100r) * 100 : null;
+    const rev = laneRev();
+    const lh = laneHit(30);
+    const { rigs } = rigStats();
+    const off = rigs.filter((g) => g.sync != null && g.n >= 5 && g.sync < 0.6).length;
+    const flipper = rigs.map((g, i) => ({ ...g, i })).filter((g) => g.flip != null && g.n >= 8 && g.flip >= 0.65).sort((a, b) => b.flip - a.flip)[0];
+    const miss = missNow();
+    const swap = Number(getState().latest_round) - Number(ox().daily_since);
+    const sh = shape();
+    const mismatch = lh.fwd != null && lh.rev != null && (rev ? lh.fwd - lh.rev >= 0.15 : lh.rev - lh.fwd >= 0.15);
+    const parts = [
+        [rev ? 'k-m' : 'k-c', `Δ ${d == null ? '-' : d.toFixed(1)}/${arrowPct()} ${rev ? 'REV' : 'FWD'}`],
+        [mismatch ? 'k-y' : '', `· fwd ${pct(lh.fwd)} rev ${pct(lh.rev)}`],
+        [off >= 2 ? 'k-r' : '', `· rig ${5 - off}/5 sync`],
+        flipper ? ['k-r', `· flip RIG${flipper.i + 1}`] : ['', '· flip -'],
+        [miss >= 5 ? 'k-r' : miss >= 3 ? 'k-y' : '', `· miss ${miss}`],
+        [Number.isFinite(swap) && swap > 90 ? 'k-y' : '', `· swap ${Number.isFinite(swap) ? swap : '-'}`],
+        ['', `· line ${sh.line} short ${sh.short} chop ${sh.chop}`],
+    ];
+    el.innerHTML = parts.map(([k, t]) => `<span class="${k}">${esc(t)}</span>`).join('');
+}
+
+function renderSig() {
+    const st = getState();
+    const gid = st.prediction?.next?.gameID || st.next_round || '-';
+    const t = st.timing?.next_bet_close_at;
+    const left = t ? Math.max(0, Math.round(t - serverNowSec())) : null;
+    let html;
+    if (stealth) {
+        const h = ((Number(gid) || 1) * 2654435761 >>> 0).toString(16).padStart(8, '0');
+        html = `&gt; job 0x${h.slice(0, 4)}…${h.slice(-4)} <b class="b">diff 4.21G</b> · 106.0 Mh/s`;
+    } else {
+        const cur = ox().current?.daily_mix;
+        if (cur === 'RED' || cur === 'BLACK') {
+            const pw = nextPower();
+            html = `&gt; job #${esc(gid)} <b class="b ${cur === 'RED' ? 'k-ruby' : 'k-onyx'}">${COLOR[cur]}</b> · ${laneRev() ? 'REV' : 'FWD'}`
+                + `${pw ? ` · ${C(pw)}` : ''} · L${missNow() + 1}${left != null ? ` · ${left}s` : ''}`;
+        } else {
+            const iw = idleWhy(ox().pick_why);
+            html = `&gt; job #${esc(gid)} <b class="b ${iw.k}">${iw.key}</b>${esc(iw.post)}${left != null ? ` · ${left}s` : ''}`;
+        }
+    }
+    $('cn-sig').innerHTML = `${html}<span class="cur"> _</span>`;
+}
+
+function clock(started, pausedAt) {
+    const t = Math.floor(Number(started) || 0);
+    if (!t) return '--:--:--';
+    const held = Math.floor(Number(pausedAt) || 0);
+    const sec = Math.max(0, Math.floor(((held > t ? held : Date.now()) - t) / 1000));
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(Math.floor(sec / 3600))}:${p(Math.floor((sec % 3600) / 60))}:${p(sec % 60)}`;
+}
+function runState() {
+    if (!desk) return { t: 'OFFLINE', k: 'k-d', cls: 'st-stop' };
+    if (desk.running && desk.stopAfterWin) return { t: 'STOPPING', k: 'k-y', cls: 'st-win' };
+    if (desk.running) return { t: 'MINING', k: 'k-g', cls: 'st-run' };
+    if (desk.paused) return { t: 'PAUSED', k: 'k-r', cls: 'st-stop' };
+    return { t: 'IDLE', k: 'k-d', cls: 'st-stop' };
+}
+function renderStatus() {
+    const el = $('cn-status');
+    const up = clock(desk?.sessionStartedAt, desk?.sessionPausedAt);
+    if (stealth) {
+        el.innerHTML = `<div><small>Uptime</small><b>${up}</b></div><div><small>Pool</small><b class="k-g">connected</b></div>`
+            + '<div><small>Ping</small><b>265ms</b></div>';
+        return;
+    }
+    const rs = runState();
+    const profit = Number(desk?.sessionProfit) || 0;
+    const goal = Number(desk?.stopWin) || 0; const lim = Number(desk?.stopLose) || 0;
+    const bal = desk?.tableMoney;
+    el.innerHTML = `<div><small>UPTIME</small><b>${up}</b></div>`
+        + `<div><small>PROFIT</small><b class="${profit > 0 ? 'k-g' : profit < 0 ? 'k-r' : ''}">${SC(profit)}</b></div>`
+        + `<div><small>BALANCE</small><b>${bal == null ? '-' : C(bal)}</b></div>`
+        + `<div><small>TARGET</small><b class="k-y">${goal ? `${(profit / 10000).toFixed(1)}/${(goal / 10000).toFixed(0)}C` : 'OFF'}</b></div>`
+        + `<div><small>LIMIT</small><b class="k-r">${lim ? `−${(lim / 10000).toFixed(0)}C` : 'OFF'}</b></div>`
+        + `<div><small>STATE</small><b class="${rs.k}">${rs.t}</b></div>`;
+}
+
+function renderRail() {
+    const rs = runState();
+    const run = document.querySelector('[data-open="run"]');
+    run.classList.remove('st-run', 'st-win', 'st-stop');
+    run.classList.add(rs.cls);
+    run.classList.toggle('paused', !(desk && desk.running));
+    const lane = document.querySelector('[data-open="lane"]');
+    lane.classList.toggle('lane-r', laneRev()); lane.classList.toggle('lane-f', !laneRev());
+    document.querySelectorAll('.cn-rb[data-open]').forEach((b) => b.classList.toggle('on', b.dataset.open === openKey));
+    const sb = $('cn-stealth'); sb.classList.toggle('on', stealth); sb.setAttribute('aria-pressed', stealth ? 'true' : 'false');
+    document.body.classList.toggle('stealth', stealth);
+    $('cn-dot').className = `cn-dot ${connState}`;
+}
+
+// ---------- 팝업 ----------
+const TITLES = { run: 'MINER CONTROL', lane: 'LANE', arrow: 'DIFF THRESHOLD', rig: 'RIG STATUS', chart: 'SESSION', now: 'NOW' };
+function row(k, v, cls = '') { return `<div class="cn-row"><span>${esc(k)}</span><span class="${cls}">${v}</span></div>`; }
+
+function drawerHtml(key) {
+    const o = ox();
+    if (key === 'run') {
+        const rs = runState();
+        const running = !!desk?.running; const martin = desk?.betMode === 'martin';
+        return row('state', `<b class="b ${rs.k}">${rs.t}</b>`)
+            + `<button type="button" class="cn-pb big g" data-act="start" ${running || !desk ? 'disabled' : ''}>START</button>`
+            + `<button type="button" class="cn-pb big yb ${desk?.stopAfterWin ? 'sel' : ''}" data-act="winstop" ${running && martin ? '' : 'disabled'}>HALT AFTER SHARE${desk?.stopAfterWin ? ' ✓' : ''}</button>`
+            + `<button type="button" class="cn-pb big rb" data-act="halt" ${running ? '' : 'disabled'}>HALT</button>`
+            + `<button type="button" class="cn-pb ${arm.key === 'reset' ? 'arm' : ''}" data-act="reset" ${running || !desk ? 'disabled' : ''}>${arm.key === 'reset' ? 'TAP AGAIN TO RESET' : 'RESET SESSION'}</button>`
+            + '<div class="cn-sub">HALT AFTER SHARE = 이번 부스트가 성공하면 멈춤 · RESET = 이번 판 정리(손익 저장)</div>';
+    }
+    if (key === 'lane') {
+        const auto = !!rule('r_arrow').on; const rev = laneRev();
+        const m = o.manual || {};
+        const sel = (k) => (k === 'AUTO' ? auto : !auto && (k === 'REV') === rev);
+        const lh = laneHit(30);
+        const lb = (k) => `<button type="button" class="cn-pb ${arm.key === `lane-${k}` ? 'arm' : sel(k) ? 'sel' : ''}" data-lane="${k}">${k}</button>`;
+        const mb = (c, label) => `<button type="button" class="cn-pb ${m.on && m.color === c ? 'sel' : ''}" data-man="${c}">${label}</button>`;
+        return `<div class="cn-g3">${lb('FWD')}${lb('REV')}${lb('AUTO')}</div>`
+            + `<div class="cn-sub">${auto ? 'AUTO = 화살표가 방향을 정해요' : '고정 중 · 화살표 꺼짐'} · 두 번 누르면 바뀜</div>`
+            + '<div class="cn-sub">MANUAL SIGNAL</div>'
+            + `<div class="cn-g3">${mb('RED', '<span class="k-ruby">RUBY</span>')}${mb('BLACK', 'ONYX')}<button type="button" class="cn-pb ${m.on ? '' : 'sel'}" data-man="OFF">OFF</button></div>`
+            + `<div class="cn-sub">${m.on ? 'MANUAL ON · 이번 블록 색을 골라야 걸려요' : '자동 신호로 채굴 중'}</div>`
+            + '<div class="cn-sub">HIT RATE · last 30 jobs</div>'
+            + row('FWD', `${pct(lh.fwd)}%`, 'k-c') + row('REV', `${pct(lh.rev)}%`, 'k-m') + row('LIVE', `${pct(lh.live)}%`);
+    }
+    if (key === 'arrow') {
+        const md = o.mood || {};
+        const d = md.combo_w != null && md.combo_100r != null ? (md.combo_w - md.combo_100r) * 100 : null;
+        return `<div style="display:flex;align-items:center;justify-content:space-between"><button type="button" class="cn-pb" data-arrow="-1" aria-label="화살표 % 내리기" style="width:48px;font-size:18px">−</button>`
+            + `<span class="cn-big">${arrowPct()}%</span><button type="button" class="cn-pb" data-arrow="1" aria-label="화살표 % 올리기" style="width:48px;font-size:18px">+</button></div>`
+            + row('avg20', pct(md.combo_w)) + row('avg100', pct(md.combo_100r))
+            + row('Δ', d == null ? '-' : d.toFixed(1), laneRev() ? 'k-m' : 'k-c')
+            + row('lane', laneRev() ? 'REV' : 'FWD', laneRev() ? 'k-m' : 'k-c')
+            + `<div class="cn-sub">Δ ≤ −${arrowPct()} → REV · Δ ≥ +${arrowPct()} → FWD${rule('r_arrow').on ? '' : ' · 지금 화살표 꺼짐'}</div>`;
+    }
+    if (key === 'rig') {
+        const { rigs, blocks } = rigStats();
+        const p = (r) => (r == null ? '-' : `${pct(r)}%`);
+        const body = rigs.map((g, i) => `<div class="cn-rig"><span class="k-m">RIG${i + 1}</span>`
+            + `<span class="${g.hit != null && g.n >= 8 ? (g.hit >= 0.58 ? 'k-g' : g.hit <= 0.42 ? 'k-r' : '') : ''}">${p(g.hit)}</span>`
+            + `<span class="${g.flip != null && g.n >= 8 && g.flip >= 0.65 ? 'k-r' : ''}">${p(g.flip)}</span>`
+            + `<span class="${g.sync != null && g.n >= 5 && g.sync < 0.6 ? 'k-r' : ''}">${p(g.sync)}</span></div>`).join('');
+        const reco = o.repick_reco || {};
+        const KIND = { normal: 'FWD', lose: 'MISS', pong: 'CHOP' };
+        const rb = (k, label) => `<button type="button" class="cn-pb ${arm.key === `rp-${k}` ? 'arm' : ''}" data-repick="${k}">${arm.key === `rp-${k}` ? 'TAP AGAIN' : label}</button>`;
+        return '<div class="cn-rig h"><span></span><span>HIT</span><span>FLIP</span><span>SYNC</span></div>' + body
+            + `<div class="cn-sub">mode ${KIND[o.daily_mode] || 'FWD'} · ${blocks} jobs since swap · pool reco ${KIND[reco.kind] || '-'}</div>`
+            + `<div class="cn-g2">${rb('auto', 'REPICK AUTO')}${rb('normal', 'REPICK FWD')}${rb('lose', 'REPICK MISS')}${rb('pong', 'REPICK CHOP')}</div>`
+            + '<div class="cn-sub">두 번 누르면 교체 · 교체 직후엔 대기 블록이 생겨요</div>';
+    }
+    if (key === 'chart') return '<div id="cn-chart" class="cn-sub">loading…</div>';
+    if (key === 'now') {
+        const md = o.mood || {};
+        const d = md.combo_w != null && md.combo_100r != null ? (md.combo_w - md.combo_100r) * 100 : null;
+        const lh = laneHit(30); const { rigs } = rigStats(); const rev = laneRev();
+        const off = rigs.map((g, i) => ({ ...g, i })).filter((g) => g.sync != null && g.n >= 5 && g.sync < 0.6);
+        const best = rigs.map((g, i) => ({ ...g, i })).filter((g) => g.hit != null && g.n >= 8).sort((a, b) => b.hit - a.hit)[0];
+        const flip = rigs.map((g, i) => ({ ...g, i })).filter((g) => g.flip != null && g.n >= 8 && g.flip >= 0.65).sort((a, b) => b.flip - a.flip)[0];
+        const miss = missNow(); const swap = Number(getState().latest_round) - Number(o.daily_since);
+        const mismatch = lh.fwd != null && lh.rev != null && (rev ? lh.fwd - lh.rev >= 0.15 : lh.rev - lh.fwd >= 0.15);
+        const live = rounds.filter((r) => (r.pick === 'RED' || r.pick === 'BLACK') && (r.actual === 'RED' || r.actual === 'BLACK')).slice(-30);
+        const idle = rounds.slice(-30).filter((r) => !(r.pick === 'RED' || r.pick === 'BLACK')).length / Math.max(1, Math.min(30, rounds.length));
+        let v = ['k-g', 'FLOW OK · keep'];
+        if (miss >= 4) v = ['k-y', `HOLD · miss ${miss} in a row`];
+        else if (mismatch) v = ['k-y', 'LANE MISMATCH · check lane'];
+        else if (off.length >= 2) v = ['k-y', 'RIGS SPLIT · consider repick'];
+        else if (Number.isFinite(swap) && swap > 90 && live.length >= 10 && live.filter((r) => r.pick === r.actual).length / live.length < 0.5) v = ['k-y', 'RIG AGING · consider repick'];
+        const sh = shape();
+        return `<div class="cn-verdict ${v[0]}">${v[1]}</div>`
+            + row('diff', `avg20 ${pct(md.combo_w)} / avg100 ${pct(md.combo_100r)} → ${rev ? 'REV' : 'FWD'}`, rev ? 'k-m' : 'k-c')
+            + row('Δ / threshold', `${d == null ? '-' : d.toFixed(1)} / ${arrowPct()}`)
+            + row('lane hit (30)', `FWD ${pct(lh.fwd)}% · REV ${pct(lh.rev)}%`, mismatch ? 'k-y' : '')
+            + row('rigs', off.length ? `${off.map((g) => `RIG${g.i + 1}`).join(', ')} off-sync` : `all in sync${best ? ` · best RIG${best.i + 1}` : ''}`, off.length ? 'k-r' : 'k-g')
+            + row('flip', flip ? `RIG${flip.i + 1} ${pct(flip.flip)}% (choppy)` : 'none', flip ? 'k-r' : '')
+            + row('idle (30)', `${pct(idle)}%`)
+            + row('miss streak', `${miss} · boost L${miss + 1}`, miss >= 5 ? 'k-r' : miss >= 3 ? 'k-y' : '')
+            + row('since swap', `${Number.isFinite(swap) ? swap : '-'} jobs`, Number.isFinite(swap) && swap > 90 ? 'k-y' : '')
+            + row('cards (30)', `line ${sh.line} · short ${sh.short} · chop ${sh.chop}`)
+            + '<div class="cn-sub">bot report every :36 (Telegram)</div>';
+    }
+    return '';
+}
+
+async function drawChart() {
+    const el = $('cn-chart');
+    if (!el) return;
+    const start = Math.floor(Number(desk?.sessionStartedAt) || 0);
+    if (!start) { el.textContent = 'session not started'; return; }
+    try {
+        const d = await (await fetch(`/api/session-curve?start=${start}`, { cache: 'no-store' })).json();
+        const pts = (d.points || []).map((p) => Number(p.profit) / 10000);
+        if (!$('cn-chart')) return;
+        if (pts.length < 2) { el.textContent = 'not enough shares yet'; return; }
+        const all = [0, ...pts]; const hi = Math.max(...all); const lo = Math.min(...all);
+        const W = 250; const H = 120; const sx = W / (all.length - 1); const sy = (hi - lo) || 1;
+        const y = (v) => (H - 6 - ((v - lo) / sy) * (H - 12)).toFixed(1);
+        const poly = all.map((v, i) => `${(i * sx).toFixed(1)},${y(v)}`).join(' ');
+        const last = all[all.length - 1];
+        const wins = (d.points || []).filter((p) => p.win).length;
+        el.className = '';
+        el.innerHTML = `<div class="cn-big ${last >= 0 ? 'k-g' : 'k-r'}" style="font-size:26px">${last >= 0 ? '+' : '−'}${Math.abs(last).toFixed(1)}C</div>`
+            + `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="이번 판 수익 흐름"><path d="M0 ${y(0)}H${W}" stroke="#2a2f37" stroke-dasharray="3 4"/>`
+            + `<polyline fill="none" stroke="${last >= 0 ? '#7cfc7c' : '#ff7b7b'}" stroke-width="2" stroke-linejoin="round" points="${poly}"/></svg>`
+            + row('peak', `+${hi.toFixed(1)}C`, 'k-g') + row('low', `${lo < 0 ? '−' : ''}${Math.abs(lo).toFixed(1)}C`, 'k-r')
+            + row('shares', `${pts.length} · hit ${Math.round(wins / pts.length * 100)}%`);
+    } catch (e) { el.textContent = 'chart unavailable'; }
+}
+
+function renderDrawer() {
+    const box = $('cn-drawer');
+    if (!openKey || stealth) { box.hidden = true; return; }
+    box.hidden = false;
+    $('cn-dt').textContent = TITLES[openKey] || '';
+    const html = drawerHtml(openKey);
+    if (openKey === 'chart') { if (!$('cn-chart')) { $('cn-db').innerHTML = html; drawChart(); } return; }
+    $('cn-db').innerHTML = html;
+}
+
+function renderAll() {
+    renderCards(); renderOx(); renderLog(); renderSumm(); renderSig(); renderStatus(); renderRail(); renderDrawer();
+}
+
+// ---------- 조작 ----------
+function armOr(key, fn) {
+    if (arm.key !== key) {
+        arm.key = key; clearTimeout(arm.timer);
+        arm.timer = setTimeout(() => { arm.key = null; renderDrawer(); }, 4000);
+        renderDrawer();
+        return;
+    }
+    arm.key = null; clearTimeout(arm.timer);
+    fn();
+}
+async function post(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return r.json().catch(() => ({}));
+}
+async function refresh() {
+    try {
+        const d = await (await fetch('/api/state?lite=1', { cache: 'no-store' })).json();
+        if (d.prediction) apply({ prediction: d.prediction, server_time: d.server_time, timing: d.timing || getState().timing });
+        if (d.results && d.latest_round !== getState().latest_round) apply({ results: d.results, latest_round: d.latest_round, next_round: d.next_round, timing: d.timing });
+    } catch (e) { /* 다음 번에 */ }
+}
+
+let socket = null;
+function sendDesk(body) { if (socket) socket.emit('desk_set', body); }
+
+$('cn-db').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button');
+    if (!b || b.disabled || busy) return;
+    const act = b.dataset.act;
+    if (act === 'start') sendDesk({ action: desk?.paused ? 'resume' : 'begin' });
+    else if (act === 'halt') sendDesk({ action: 'pause' });
+    else if (act === 'winstop') sendDesk({ action: 'winStop', stopAfterWin: !desk?.stopAfterWin });
+    else if (act === 'reset') armOr('reset', () => sendDesk({ action: 'reset', saveBook: true }));
+    else if (b.dataset.lane) {
+        const k = b.dataset.lane;
+        armOr(`lane-${k}`, async () => {
+            busy = true;
+            try {
+                if (k === 'AUTO') await post('/api/rules', { rules: { r_arrow: true } });
+                else {
+                    await post('/api/rules', { rules: { r_arrow: false } });
+                    await post('/api/receiver', { on: k === 'REV' });
+                }
+                await refresh();
+            } finally { busy = false; renderAll(); }
+        });
+        return;
+    } else if (b.dataset.man) {
+        const c = b.dataset.man;
+        busy = true;
+        try {
+            if (c === 'OFF') await post('/api/manual', { on: false, from: 'console' });
+            else {
+                if (!ox().manual?.on) await post('/api/manual', { on: true, from: 'console' });
+                await post('/api/manual', { color: c });
+            }
+            await refresh();
+        } finally { busy = false; renderAll(); }
+        return;
+    } else if (b.dataset.arrow) {
+        const v = Math.min(30, Math.max(1, arrowPct() + Number(b.dataset.arrow)));
+        busy = true;
+        try { await post('/api/rules', { rules: { arrow_pct: v } }); await refresh(); } finally { busy = false; renderAll(); }
+        return;
+    } else if (b.dataset.repick) {
+        const k = b.dataset.repick;
+        armOr(`rp-${k}`, async () => {
+            busy = true; b.textContent = '…';
+            try { await post('/api/repick', { kind: k }); await refresh(); await loadRounds(); } finally { busy = false; renderAll(); }
+        });
+        return;
+    }
+    renderDrawer();
+});
+
+document.querySelectorAll('.cn-rb[data-open]').forEach((b) => b.addEventListener('click', () => {
+    openKey = openKey === b.dataset.open ? null : b.dataset.open;
+    arm.key = null;
+    if (stealth) { stealth = false; try { localStorage.setItem('cn-stealth', '0'); } catch (e) { /* 무시 */ } }
+    $('cn-db').innerHTML = '';
+    renderAll();
+}));
+$('cn-close').addEventListener('click', () => { openKey = null; renderAll(); });
+$('cn-stealth').addEventListener('click', () => {
+    stealth = !stealth;
+    try { localStorage.setItem('cn-stealth', stealth ? '1' : '0'); } catch (e) { /* 무시 */ }
+    renderAll();
+});
+
+// ---------- 연결 ----------
+let connState = '';
+let lastRound = null;
+subscribe((st) => {
+    if (st.latest_round !== lastRound) { lastRound = st.latest_round; loadRounds(); return; }
+    renderCards(); renderOx(); renderSumm(); renderSig(); renderRail();
+    if (openKey && openKey !== 'chart' && !busy) renderDrawer();
+});
+socket = connect({ lite: true, onConnectionChange: (s) => { connState = s === 'ok' ? 'ok' : 'down'; renderRail(); } });
+socket.on('desk', (d) => { desk = d; renderStatus(); renderSig(); renderRail(); if (openKey === 'run' && !arm.key) renderDrawer(); });
+setInterval(refresh, 3000);
+setInterval(() => { renderSig(); renderStatus(); }, 1000);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { if (socket.connected) socket.disconnect(); socket.connect(); refresh(); loadRounds(); }
+});
+renderAll();

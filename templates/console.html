@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0c0e">
+    <title>srx-miner</title>
+    <meta name="apple-mobile-web-app-title" content="srx-miner">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css') }}">
+</head>
+<body class="cn">
+    <!-- [사용자 요청 2026-12-22] 채굴기 콘솔 모양 화면. 간단 조작 + 지금 상황만, 상세 설정은 /m -->
+    <div class="cn-app">
+        <div class="cn-cmd"><span id="cn-dot" class="cn-dot" aria-hidden="true">●</span><span class="cn-cmd-t">~/miner $ ./srx-miner --pool asia.srx-pool.net:20535</span></div>
+        <div class="cn-body">
+            <div class="cn-main">
+                <div class="cn-head">
+                    <div class="cn-lab"><span id="cn-cards-lab">LAST 15 · RUBY / ONYX</span><span>◀ NOW</span></div>
+                    <div id="cn-cards" class="cn-cards" aria-label="최근 15장 카드 (왼쪽이 최신)"></div>
+                    <div class="cn-lab"><span id="cn-ox-lab">SHARE MAP · 50 jobs</span><span>◀ NOW</span></div>
+                    <div id="cn-ox" class="cn-ox" aria-label="최근 50블록 성공·실패 (왼쪽이 최신)"></div>
+                </div>
+                <div class="cn-logwrap"><div id="cn-log" class="cn-log" aria-live="off"></div></div>
+                <div id="cn-summ" class="cn-summ" aria-label="흐름 요약"></div>
+                <div id="cn-sig" class="cn-sig" aria-label="다음 블록 신호·대기"></div>
+            </div>
+            <nav class="cn-rail" aria-label="조작">
+                <button type="button" class="cn-rb" data-open="run" aria-label="채굴 시작·멈춤"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-pause"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></g><path class="i-play" d="M7 5l12 7-12 7z"/></svg></button>
+                <button type="button" class="cn-rb" data-open="lane" aria-label="정방향·역방향·수동"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4"/><path d="M20 16H6l4 4"/></svg></button>
+                <button type="button" class="cn-rb" data-open="arrow" aria-label="화살표 % 조절"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.2"/></svg></button>
+                <button type="button" class="cn-rb" data-open="rig" aria-label="채굴기 상태·교체"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg></button>
+                <button type="button" class="cn-rb" data-open="chart" aria-label="수익 그래프"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-6"/></svg></button>
+                <button type="button" class="cn-rb" data-open="now" aria-label="지금 상황 분석"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></button>
+                <div class="cn-sp"></div>
+                <button type="button" id="cn-stealth" class="cn-rb" aria-label="위장 모드 (숫자 숨김)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 20L20 4"/></svg></button>
+                <a class="cn-rb cn-link" href="/m" aria-label="상세 설정 (기존 모바일 화면)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+            </nav>
+            <section id="cn-drawer" class="cn-drawer" hidden aria-label="팝업">
+                <div class="cn-dh"><span id="cn-dt"></span><button type="button" id="cn-close" class="cn-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+                <div id="cn-db" class="cn-db"></div>
+            </section>
+        </div>
+        <div id="cn-status" class="cn-status" aria-label="상태"></div>
+    </div>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script type="module" src="{{ url_for('static', filename='js/console.js') }}"></script>
+</body>
+</html>
