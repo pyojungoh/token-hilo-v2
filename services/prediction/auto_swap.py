@@ -55,15 +55,15 @@ def _opt_text(done):
 
 def martin_busy():
     """[사용자 규칙 2026-12-22] 마틴 중이면 분석기를 바꾸지 않는다.
-    마틴 단계가 1 이상(진 뒤 이어서 거는 중)이거나, 이번 회차에 걸어 둔 배팅이 아직 결과 전이면 마틴 중."""
+    마틴 중 = 한 번이라도 지고 이어서 거는 중(마틴 단계 1 이상).
+    (처음 금액 배팅이 걸려 있는 것만으로는 마틴 중으로 안 봄 — 봇이 거의 매판 걸어서 교체가 계속 밀리던 문제)"""
     try:
         from services import remote_desk
         d = remote_desk.public() or {}
     except Exception:
         return False, 0
     step = int(d.get('martinStep') or 0)
-    pending = str(d.get('nowBet') or '').strip() not in ('', '없음', 'None')
-    return (step > 0 or (pending and bool(d.get('running')))), step
+    return step > 0, step
 
 
 _martin_wait = {'logged': 0.0}
@@ -79,7 +79,7 @@ def _wait_martin(kind, nxt):
         return False
     if time.time() - _martin_wait['logged'] > 300:
         _martin_wait['logged'] = time.time()
-        msg = f"⏸ {kind} 교체할 때가 됐지만 마틴 중이라 미룸 (마틴 {step + 1}단계 · 마틴 끝나면 바로 교체)"
+        msg = f"⏸ {kind} 교체할 때가 됐지만 마틴 중이라 미룸 ({step}연패 중 · 마틴 끝나면 바로 교체)"
         try:
             from services import bet_log
             bet_log.add_event(msg, nxt or 0)

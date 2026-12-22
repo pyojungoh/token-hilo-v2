@@ -21,6 +21,29 @@ def bet_log_list():
     return _no_store({'rows': bet_log.recent(80)})
 
 
+@bp.get('/api/session-curve')
+def session_curve():
+    """[사용자 요청] 손익 기록 한 판(시작~초기화)의 배팅별 누적 손익 → 그래프용.
+    ?start=ms&end=ms (end 없으면 지금). 배팅 기록의 profit = 그 배팅 결과까지의 그 판 손익(입금·환전 반영 전)."""
+    try:
+        start = int(request.args.get('start') or 0)
+        end = int(request.args.get('end') or 0) or 10 ** 15
+    except ValueError:
+        return _no_store({'ok': False, 'error': '시간이 잘못됐어요'})
+    if not start:
+        return _no_store({'ok': False, 'error': '이 판은 시작 시각 기록이 없어 그래프를 못 그려요'})
+    pts = []
+    for r in bet_log.all_rows():
+        at = int(r.get('at') or 0)
+        if not r.get('color') or not r.get('result') or not (start <= at <= end):
+            continue
+        pts.append({'t': at, 'profit': int(r.get('profit') or 0), 'amount': int(r.get('amount') or 0),
+                    'win': r.get('color') == r.get('result'), 'step': int(r.get('step') or 0),
+                    'color': r.get('color'), 'result': r.get('result'), 'gid': r.get('gameID')})
+    pts.sort(key=lambda p: p['t'])
+    return _no_store({'ok': True, 'points': pts})
+
+
 @bp.get('/api/bet-log.txt')
 def bet_log_file():
     body = bet_log.as_text()

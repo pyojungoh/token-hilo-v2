@@ -18,9 +18,10 @@ def test_busy_when_martin_step(monkeypatch):
     assert auto_swap.martin_busy() == (True, 2)
 
 
-def test_busy_when_bet_pending(monkeypatch):
+def test_first_bet_pending_is_not_martin(monkeypatch):
+    # 처음 금액 배팅이 걸려 있는 것만으로는 마틴 중이 아님 (교체가 계속 밀리던 문제)
     _desk(monkeypatch, running=True, martinStep=0, nowBet='5,000원 빨강')
-    assert auto_swap.martin_busy()[0] is True
+    assert auto_swap.martin_busy()[0] is False
 
 
 def test_free_at_step0(monkeypatch):
