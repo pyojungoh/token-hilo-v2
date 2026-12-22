@@ -30,7 +30,19 @@ _st = {'last': {}, 'dead': set(), 'warned': False, 'since': None, 'since_at': 0.
 _lock = threading.Lock()
 
 
+QUIET = (0, 7)   # [사용자 요청 2026-12-22] 한국 시간 0시~7시에는 이 알림(멈춤·교체·보고 등)을 안 보냄
+
+
 def _send(token, chat, text):
+    from datetime import datetime, timedelta, timezone
+    if QUIET[0] <= datetime.now(timezone(timedelta(hours=9))).hour < QUIET[1]:
+        return
+    try:
+        from services.mining_words import convert   # [사용자 요청] 텔레그램 글도 채굴 말투로
+        text = convert(text)
+    except Exception:
+        pass
+
     def run():
         try:
             requests.post(f'https://api.telegram.org/bot{token}/sendMessage',

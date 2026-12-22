@@ -148,6 +148,20 @@ def patterns_get():
     return _no_store({'ok': True, 'events': pattern_log.events(request.args.get('n') or 50)})
 
 
+@bp.post('/api/claude-report')
+def claude_report_post():
+    """[사용자 요청] Claude 예약 보고 → 텔레그램 (10분에 한 번 · 1,500자). 토큰은 응답에 안 넣는다."""
+    from services import claude_report
+    data = request.get_json(silent=True) or {}
+    return _no_store(claude_report.send(data.get('text')))
+
+
+@bp.get('/api/claude-report')
+def claude_report_get():
+    from services import claude_report
+    return _no_store({'ok': True, 'rows': claude_report.recent(request.args.get('n', 20, type=int))})
+
+
 @bp.get('/api/copy-watch')
 def copy_watch_get():
     """[사용자 요청] 복사 분석기(감시용) 날짜별 적중: 전체·종류(same 같은 길이 줄 / chunk 덩어리)·줄 길이별."""

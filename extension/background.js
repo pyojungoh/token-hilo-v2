@@ -425,8 +425,23 @@ async function resetSession(saveBook) {
 
 let telegramBusy = false;
 
+// [사용자 요청 2026-12-22] 텔레그램 글도 채굴 말투로 (서버 services/mining_words.py 와 같은 뜻)
+const MINING_RULES = [
+    [/(\d+)\s*연패/g, '$1연속 실패'], [/연패/g, '연속 실패'], [/(\d+)\s*연승/g, '$1연속 성공'], [/연승/g, '연속 성공'],
+    [/목표 금액/g, '목표 채굴량'], [/금액/g, '투입량'], [/손해/g, '소모'], [/손익/g, '수익'],
+    [/역배팅/g, '역채굴'], [/배팅|베팅/g, '채굴'], [/마틴/g, '부스트'], [/리시버/g, '역방향'], [/분석기/g, '채굴기'],
+    [/다음 판/g, '다음 블록'], [/(\d+)\s*판/g, '$1블록'], [/빨강/g, '루비'], [/검정/g, '오닉스'],
+    [/\bRED\b/g, 'RUBY'], [/\bBLACK\b/g, 'ONYX'], [/사망/g, '다운'], [/퐁당/g, '교차'],
+];
+function miningText(t) {
+    let s = String(t || '');
+    for (const [re, to] of MINING_RULES) s = s.replace(re, to);
+    return s;
+}
+
 async function telegramSend(token, chat, text) {
     if (!token || !chat || !text) return;
+    text = miningText(text);
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -937,6 +952,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }, (saved) => {
             const allow = kind === 'goal' ? saved.telegramGoal : kind === 'miss' ? saved.telegramMiss : saved.telegramEmergency;
             if (allow === false) return;
+            // [사용자 요청] 새벽 0~7시(한국)엔 연속 실패(긴급) 알림만 보냄
+            const kh = new Date(Date.now() + 9 * 3600 * 1000).getUTCHours();
+            if (kh < 7 && kind !== 'emergency') return;
             telegramSend(String(saved.telegramToken || '').trim(), saved.telegramChat, msg.text).catch(() => {});
         });
         return;

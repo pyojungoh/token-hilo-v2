@@ -878,3 +878,12 @@ body.m-page .br-cell.kv { box-shadow: none; outline: 1.5px dashed #7fd8e6; outli
 body.m-page .br-cell.kv.nbt { opacity: 0.45; }
 /* 복사 분석기(감시용) 알림만 있을 때 */
 body.m-page .m-pick-why.copy-only { color: #7fd8e6; }
+/* [사용자 요청] 리시버 전환: 방식마다 덩어리 · 딸린 것은 들여쓰기 */
+body.m-page .st-sec { margin: 10px 10px 4px; border: 1px solid #2a2440; border-radius: 12px; overflow: hidden; background: rgba(180, 107, 255, 0.04); }
+body.m-page .st-sec > .st-item { border-top: 0; }
+body.m-page .st-sec .st-master { margin: 0; border: 0; border-radius: 0; }
+body.m-page .st-sec-note { margin: -6px 14px 10px; font-size: 11px; color: #a99cc4; }
+body.m-page .st-sec-t { margin: 0; padding: 10px 14px; font-weight: 800; font-size: 13px; color: #d9c8ff; background: rgba(180, 107, 255, 0.08); }
+body.m-page .st-kids { margin-left: 14px; border-left: 2px solid #5b3a8a; }
+body.m-page .st-kids .st-flip { margin: 8px 10px; }
+body.m-page .st-sec.off .st-kids .st-flip { opacity: 0.45; }

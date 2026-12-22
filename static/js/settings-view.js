@@ -18,12 +18,20 @@ const GROUPS = [
         { key: 'r_flip_swap', name: '사망 많으면 바로 교체', short: '사망 교체', sent: '사망 {flip_swap_n}개면 바로 추천대로 교체' },
         { key: 'r_flip_auto', name: '조합 % 자동 조정', short: '조합 % 자동', sent: '확실히 나을 때만 바꾸고\n바꾸면 {flip_auto_hold}분 유지' },
     ] },
-    { id: 'flip', title: '리시버 전환', color: '#b46bff', master: 'r_flip', flipCard: true, items: [
+    // [사용자 요청 2026-12-22] 전환 방식마다 그 방식에 딸린 것만 아래로 (화살표 / 조합 % / 모양 / 리시버일 때 공통)
+    { id: 'flip', title: '리시버 전환', color: '#b46bff', master: 'r_flip', flipCard: true,
+      sections: [
+        { head: 'r_arrow', note: '먼저 씀 · 켜져 있으면 아래 모양·조합 % 전환은 쉬어요', kids: [] },
+        { head: 'r_shape', note: '화살표가 꺼져 있을 때만 씀', kids: [] },
+        { head: 'r_flip', title: '조합 % 전환 (예전 방식)', note: '화살표·모양 전환이 다 꺼져 있을 때만 씀', card: true, kids: ['r_flip_line'] },
+        { title: '전환 공통 · 리시버일 때', kids: ['r_flip_shake', 'r_lose_recv', 'r_pong_rest', 'r_bet21', 'r_bet_all_same', 'r_off_reset'] },
+      ],
+      items: [
         { key: 'r_arrow', name: '조합 화살표 전환 (정상 분석기)', short: '화살표 전환', sent: '조합 %가 100판 평균보다 {arrow_pct}% 넘게 ↘ → 리시버 ON\n{arrow_pct}% 넘게 ↗ → 리시버 OFF · 켜면 모양 전환 대신 씀' },
         { key: 'r_lose_recv', name: '연패·퐁당 분석기는 리시버 고정', short: '연패=리시버 고정' },
         { key: 'r_shape', name: '모양 따라 전환 (정상 분석기)', short: '모양 전환', sent: '같은 색 {shape_k}장 이상 이어지면 → 정상\n아니면(퐁당·줄 끊김) → 리시버 · 켜면 정상 분석기에선 조합 % 대신 이걸 씀' },
         { key: 'r_flip_shake', name: '흔들리면 잠깐 쉼', short: '흔들림 쉼', sent: '최근 {shake_n}판 안에 {shake_k}번 바뀌면\n→ {shake_rest}판 쉼' },
-        { key: 'r_flip_line', name: '긴 줄 많으면 정상', short: '긴 줄 정상', sent: '최근 {line_n}장 중 {line_len}장 이상 줄이\n{line_pct}% 넘으면 → 정상', sent2: '풀림: 퐁당 나오거나 최근 {line_recent}장에 긴 줄 없을 때' },
+        { key: 'r_flip_line', flipOnly: true, name: '긴 줄 많으면 정상', short: '긴 줄 정상', sent: '최근 {line_n}장 중 {line_len}장 이상 줄이\n{line_pct}% 넘으면 → 정상', sent2: '풀림: 퐁당 나오거나 최근 {line_recent}장에 긴 줄 없을 때' },
         { key: 'r_pong_rest', name: '긴 퐁당이면 쉼', short: '긴 퐁당 쉼', sent: '리시버 ON일 때\n직전 {r_pong_k}장이 번갈아 나오면 쉼' },
         { key: 'r_bet21', name: '2:1로 갈려도 걸기', short: '2:1 걸기' },
         { key: 'r_bet_all_same', name: '5개 전부 같아도 걸기', short: '전부 같아도 걸기' },
@@ -122,7 +130,8 @@ function groupSummary(g) {
     const ons = g.items.filter((it) => model.tog[it.key]?.on);
     if (g.id === 'flip') {
         const m = model.tog.r_flip;
-        return m && m.on ? `조합전환 ON · ${model.num.flip_on?.value}% ↓ ON · ${model.num.flip_off?.value}% ↑ OFF` : '조합전환 OFF';
+        const ar = model.tog.r_arrow && model.tog.r_arrow.on ? `화살표 ${model.num.arrow_pct?.value}% · ` : '';
+        return ar + (m && m.on ? `조합 % 전환 ON · ${model.num.flip_on?.value}% ↓ ON · ${model.num.flip_off?.value}% ↑ OFF` : '조합 % 전환 OFF');
     }
     if (!ons.length) return '모두 OFF';
     return ons.slice(0, 3).map((it) => plain(it.short || it.name || model.tog[it.key].name)).join(' · ');
@@ -137,11 +146,33 @@ function groupHtml(g) {
     let body = '';
     if (isOpen) {
         body = '<div class="st-body">';
-        if (master) {
-            body += `<div class="st-master"><div class="st-txt"><b>조합전환</b><small>끄면 아래 규칙은 모두 쉬어요</small></div>${sw(g.master, master.on, '조합전환')}</div>`;
+        if (g.sections) {
+            // 방식마다 한 덩어리: 머리(켜기·끄기) + 그 방식에 딸린 것만 아래로 들여서
+            const byKey = Object.fromEntries(g.items.map((it) => [it.key, it]));
+            body += g.sections.map((sec) => {
+                const head = sec.head ? (byKey[sec.head] || { key: sec.head, name: sec.title }) : null;
+                const ht = head && model.tog[head.key];
+                if (sec.head && !ht) return '';
+                const headOff = ht ? !ht.on : false;
+                let h = `<div class="st-sec${headOff ? ' off' : ''}">`;
+                if (head) {
+                    h += sec.title
+                        ? `<div class="st-master"><div class="st-txt"><b>${esc(sec.title)}</b><small>${esc(sec.note || '')}</small></div>${sw(head.key, ht.on, sec.title)}</div>`
+                        : itemHtml(head, false) + (sec.note ? `<p class="st-sec-note">${esc(sec.note)}</p>` : '');
+                } else {
+                    h += `<p class="st-sec-t">${esc(sec.title)}</p>`;
+                }
+                const kids = (sec.card ? flipCard() : '') + sec.kids.map((k) => byKey[k] && model.tog[k] ? itemHtml(byKey[k], headOff) : '').join('');
+                if (kids) h += `<div class="${head ? 'st-kids' : ''}">${kids}</div>`;
+                return h + '</div>';
+            }).join('');
+        } else {
+            if (master) {
+                body += `<div class="st-master"><div class="st-txt"><b>조합 % 전환 (예전 방식)</b><small>화살표와 따로 움직여요</small></div>${sw(g.master, master.on, '조합 % 전환')}</div>`;
+            }
+            if (g.flipCard) body += flipCard();
+            body += items.map((it) => itemHtml(it, master && !master.on && it.flipOnly)).join('');
         }
-        if (g.flipCard) body += flipCard();
-        body += items.map((it) => itemHtml(it, master && !master.on)).join('');
         body += `<div class="st-gfoot"><button type="button" class="st-greset" data-st-greset="${g.id}">이 그룹 기본값</button></div></div>`;
     }
     return `<section class="st-group${g.dashed ? ' dashed' : ''}${isOpen ? ' open' : ''}">`
