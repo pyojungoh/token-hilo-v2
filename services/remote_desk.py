@@ -54,6 +54,7 @@ def _blank():
         'sessionPausedAt': 0,
         'sessionStart': None,
         'sessionCashout': 0,   # 이번 판 동안 환전한 돈 (손익에서 마이너스로 안 치게 다시 더함)
+        'sessionDeposit': 0,   # [사용자 규칙] 이번 판 동안 입금한 돈 (손익에서 이익으로 안 치게 뺌)
         'tableMoney': None,
         'stopTimerOn': False,
         'stopTimerMin': 60,
@@ -164,11 +165,12 @@ def _sessions(value):
             'losses': _whole(item.get('losses'), 0, 10 ** 6) or 0,
             'maxLose': _whole(item.get('maxLose'), 0, 10 ** 6) or 0,
             'cashout': _whole(item.get('cashout'), 0, 10 ** 12) or 0,
+            'deposit': _whole(item.get('deposit'), 0, 10 ** 12) or 0,
         })
     return out
 
 
-_EXTRA = ('startedAt', 'endedAt', 'bets', 'wins', 'losses', 'maxLose', 'cashout')
+_EXTRA = ('startedAt', 'endedAt', 'bets', 'wins', 'losses', 'maxLose', 'cashout', 'deposit')
 
 
 def _keep_extra(incoming, old_rows):
@@ -217,7 +219,7 @@ def _memos(value):
             continue
         out.append({
             'title': str(item.get('title') or '쪽지')[:40],
-            'body': str(item.get('body') or '')[:200],
+            'body': str(item.get('body') or '')[:400],
             'at': str(item.get('at') or '')[:40],
         })
     return out
@@ -270,7 +272,8 @@ def _finish_book(save_book):
     end = money_n
     # [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더한다
     cashout = max(0, int(_state.get('sessionCashout') or 0))
-    profit = end - start_n + cashout
+    deposit = max(0, int(_state.get('sessionDeposit') or 0))   # 판 도중 입금한 돈은 번 게 아니므로 뺀다
+    profit = end - start_n + cashout - deposit
     paused = int(_state.get('sessionPausedAt') or 0)
     end_at = paused if paused > started else int(time.time() * 1000)
     # 하루 기준 = 판을 시작한 날 (한국 시간, 자정)
@@ -293,6 +296,7 @@ def _finish_book(save_book):
         'losses': nl,
         'maxLose': nmx,
         'cashout': cashout,
+        'deposit': deposit,
     })
     _state['sessions'] = rows[-SESSIONS_KEEP:]
     _state['sessionsSet'] = True
@@ -393,9 +397,11 @@ def command(data):
             _state['sessionStartedAt'] = int(time.time() * 1000)
             _state['sessionPausedAt'] = 0
             _state['sessionCashout'] = 0
+            _state['sessionDeposit'] = 0
         elif action == 'reset':
             _finish_book(data.get('saveBook'))
             _state['sessionCashout'] = 0
+            _state['sessionDeposit'] = 0
             _state['sessionStart'] = None
             _state['sessionStartedAt'] = 0
             _state['sessionPausedAt'] = 0
@@ -438,6 +444,44 @@ def add_cashout(amount, apply_last=False):
             where = 'last'
         _save()
         return where, dict(_state)
+
+
+def apply_cash(kind, amount, at_ms=None):
+    """[사용자 규칙 2026-12-22] 입금·환전을 적은 날짜·시간 기준으로 그 판 손익에 넣는다.
+    - 지금 진행 중인 판(시작 시각 이후)이면 이번 판 입금/환전에 더함 (초기화 때 손익에 반영)
+    - 끝난 판의 시작~끝 사이 시각이면 그 판 손익을 바로 고침 (환전 +, 입금 -)
+    - 판 사이 시각이면 손익과 상관없으니 장부에만 (그날 입출금 줄에는 나옴)
+    → (어디에: 'live'|'session'|'ledger', 그 판 날짜)"""
+    amount = _whole(amount, 1, 10 ** 12)
+    if not amount or kind not in ('in', 'out'):
+        return None, None
+    now = int(time.time() * 1000)
+    at_ms = int(at_ms or now)
+    with _lock:
+        _load()
+        started = int(_state.get('sessionStartedAt') or 0)
+        if started and at_ms >= started:
+            key = 'sessionCashout' if kind == 'out' else 'sessionDeposit'
+            _state[key] = int(_state.get(key) or 0) + amount
+            _save()
+            return 'live', None
+        hit = None
+        for r in _state.get('sessions') or []:
+            if r.get('open'):
+                continue
+            st, en = int(r.get('startedAt') or 0), int(r.get('endedAt') or 0)
+            if st and en and st <= at_ms <= en:
+                hit = r
+        if hit is None:
+            return 'ledger', None
+        if kind == 'out':
+            hit['cashout'] = int(hit.get('cashout') or 0) + amount
+            hit['profit'] = int(hit.get('profit') or 0) + amount
+        else:
+            hit['deposit'] = int(hit.get('deposit') or 0) + amount
+            hit['profit'] = int(hit.get('profit') or 0) - amount
+        _save()
+        return 'session', hit.get('date')
 
 
 def report(data):
@@ -491,6 +535,11 @@ def report(data):
                     _state['sessionStart'] = n
         if isinstance(data.get('memos'), list):
             _state['memos'] = _memos(data.get('memos'))
+            try:   # [사용자 요청] 쪽지는 보관함에 계속 쌓아 둠 (상태엔 최근 5개만)
+                from services import memo_log
+                memo_log.save(_state['memos'])
+            except Exception as e:
+                print(f'[memo_log] 오류: {e}')
         _state['computerAt'] = time.time()
         _save()
         return dict(_state)

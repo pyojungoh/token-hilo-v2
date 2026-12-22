@@ -1226,7 +1226,7 @@ function cleanMemos(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(0, 5).map((item) => ({
         title: String((item && item.title) || '쪽지').slice(0, 40),
-        body: String((item && item.body) || '').slice(0, 200),
+        body: String((item && item.body) || '').slice(0, 400),
         at: String((item && item.at) || '').slice(0, 40),
     }));
 }

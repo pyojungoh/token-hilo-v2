@@ -95,7 +95,8 @@ export function sessionPreview(state) {
     if (startN !== null && moneyN !== null) {
         end = moneyN;
         // [사용자 규칙] 판 도중 환전한 돈은 손익에서 마이너스로 치지 않음
-        profit = moneyN - startN + Math.max(0, Math.floor(Number(state && state.sessionCashout) || 0));
+        profit = moneyN - startN + Math.max(0, Math.floor(Number(state && state.sessionCashout) || 0))
+            - Math.max(0, Math.floor(Number(state && state.sessionDeposit) || 0));   // 판 도중 입금은 번 게 아님
     }
     const paused = Math.floor(Number(state && state.sessionPausedAt) || 0);
     const endAt = started && paused > started ? paused : Date.now();
@@ -331,7 +332,7 @@ function editCard(row, index, rows, send) {
         const startN = Math.floor(Number(start.value) || 0);
         const endN = Math.floor(Number(end.value) || 0);
         // 환전한 돈은 손익에 다시 더한다 (잃은 게 아님)
-        const next = rows.map((item, i) => (i === index ? { ...item, start: startN, end: endN, profit: endN - startN + Math.floor(Number(item.cashout) || 0), open: false } : item));
+        const next = rows.map((item, i) => (i === index ? { ...item, start: startN, end: endN, profit: endN - startN + Math.floor(Number(item.cashout) || 0) - Math.floor(Number(item.deposit) || 0), open: false } : item));
         editing = -1;
         send({ sessions: next });
     });

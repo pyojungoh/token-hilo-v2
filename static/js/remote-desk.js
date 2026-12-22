@@ -269,7 +269,8 @@ function paint(state) {
         } else {
             // [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더함
             const cash = Math.max(0, Math.floor(Number(state.sessionCashout) || 0));
-            const profit = moneyN - startN + cash;
+            const dep = Math.max(0, Math.floor(Number(state.sessionDeposit) || 0));   // 판 도중 입금은 번 게 아님
+            const profit = moneyN - startN + cash - dep;
             const sign = profit > 0 ? '+' : '';
             book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
         }
@@ -372,21 +373,35 @@ function paintTelegram(state) {
     if (alert) alert.classList.toggle('on', state.telegramEmergency !== false);
 }
 
-function paintMemos(state) {
+// [사용자 요청] MEMO = 쪽지 보관함: 게임 컴퓨터가 보낸 쪽지를 지우지 않고 모아서 보여 줌 (최신 위, 글자만)
+let memoSig = null;
+async function paintMemos(state) {
     const box = document.getElementById('desk-memos');
     if (!box) return;
     const memos = Array.isArray(state.memos) ? state.memos : [];
+    const sig = JSON.stringify(memos);
+    if (sig === memoSig) return;
+    memoSig = sig;
+    let rows = [];
+    try {
+        rows = (await (await fetch('/api/memos?n=50', { cache: 'no-store' })).json()).rows || [];
+    } catch (e) { rows = memos; }
     box.textContent = '';
-    if (!memos.length) {
-        box.textContent = '새 쪽지 없음';
+    if (!rows.length) {
+        box.textContent = '받은 쪽지 없음';
         return;
     }
-    memos.forEach((item) => {
-        const line = document.createElement('p');
-        line.className = 'desk-book-line';
-        const text = document.createElement('span');
-        text.textContent = `${item.title || '쪽지'}${item.at ? ` ${item.at}` : ''}\n${item.body || ''}`;
-        line.appendChild(text);
+    const kst = (t) => (t ? new Date(t * 1000 + 9 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ') : '');
+    rows.forEach((item) => {
+        const line = document.createElement('div');
+        line.className = 'memo-row';
+        const head = document.createElement('p');
+        head.className = 'memo-head';
+        head.textContent = `${item.title || '쪽지'}${item.at ? ` · ${item.at}` : ''}${item.got ? ` (받음 ${kst(item.got)})` : ''}`;
+        const body = document.createElement('p');
+        body.className = 'memo-body';
+        body.textContent = item.body || '';
+        line.append(head, body);
         box.appendChild(line);
     });
 }

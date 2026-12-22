@@ -59,7 +59,7 @@ def report():
         return _summary(_read_all())
 
 
-def add(kind, amount, memo=''):
+def add(kind, amount, memo='', at=None):
     kind = 'in' if kind in ('in', '입금', 'deposit') else 'out' if kind in ('out', '출금', 'withdraw') else None
     if kind is None:
         return {'ok': False, 'error': '입금 또는 출금을 골라 주세요'}
@@ -74,7 +74,7 @@ def add(kind, amount, memo=''):
         'kind': kind,
         'amount': amount,
         'memo': str(memo or '').strip()[:80],
-        'at': time.time(),
+        'at': float(at) if at else time.time(),   # [사용자 규칙] 적은 날짜·시간 (안 적으면 지금)
     }
     with _lock:
         _append(row)

@@ -192,9 +192,10 @@ def manual_set():
     return _no_store(prediction_service.set_manual(bool(data.get('on')), src=src))
 
 
-@bp.post('/api/cashout')
-def cashout():
-    """손익 메뉴 '환전': {amount}. 입출금 장부에 '환전' 출금으로 남기고, 손익에서는 빼지 않게 더해 준다."""
+def _cash_entry(kind):
+    """[사용자 규칙 2026-12-22] 입금·환전: {amount, at:'YYYY-MM-DDTHH:MM'(한국 시간, 안 주면 지금)}.
+    장부에 그 시각으로 남기고, 그 시각이 든 판 손익에 반영 (환전은 손익에서 안 빼고, 입금은 이익으로 안 침)."""
+    from datetime import datetime, timedelta, timezone
     from core.realtime import socketio
     from services import remote_desk
     data = request.get_json(silent=True) or {}
@@ -204,17 +205,46 @@ def cashout():
         amount = 0
     if amount <= 0:
         return _no_store({'ok': False, 'error': '금액을 적어 주세요'})
-    where, st = remote_desk.add_cashout(amount, bool(data.get('apply_last')))
-    if where == 'none':
-        return _no_store({'ok': False, 'error': '손익 기록이 아직 없어요'})
-    cash_ledger.add('out', amount, '환전')
+    at_s = None
+    raw = str(data.get('at') or '').strip()
+    if raw:
+        try:
+            dt = datetime.strptime(raw[:16], '%Y-%m-%dT%H:%M').replace(tzinfo=timezone(timedelta(hours=9)))
+            at_s = dt.timestamp()
+        except ValueError:
+            return _no_store({'ok': False, 'error': '날짜·시간을 확인해 주세요'})
+        if at_s > datetime.now().timestamp() + 60:
+            return _no_store({'ok': False, 'error': '앞으로의 시간은 적을 수 없어요'})
+    where, day = remote_desk.apply_cash(kind, amount, int(at_s * 1000) if at_s else None)
+    name = '환전' if kind == 'out' else '입금'
+    cash_ledger.add(kind, amount, name, at=at_s)
+    when = datetime.fromtimestamp(at_s or datetime.now().timestamp(), timezone(timedelta(hours=9))).strftime('%m-%d %H:%M')
+    txt = {'live': '진행 중인 판 손익에 반영', 'session': f'{day} 그 판 손익에 반영', 'ledger': '판 사이 · 손익과 상관없음(장부에만)'}.get(where, '')
     try:
-        txt = {'live': '진행 중인 판 손익에 반영', 'last': '마지막 판 손익에 반영', 'ledger': '판 사이 · 장부에만'}[where]
-        bet_log.add_event(f"환전 {amount:,}원 ({txt})", 0)
+        bet_log.add_event(f"{name} {amount:,}원 · {when} ({txt})", 0)
     except Exception:
         pass
     socketio.emit('desk', remote_desk.public())
-    return _no_store({'ok': True, 'where': where, 'amount': amount})
+    return _no_store({'ok': True, 'where': where, 'day': day, 'amount': amount, 'text': txt})
+
+
+@bp.post('/api/cashout')
+def cashout():
+    """손익 메뉴 '환전'."""
+    return _cash_entry('out')
+
+
+@bp.post('/api/deposit')
+def deposit():
+    """손익 메뉴 '입금'."""
+    return _cash_entry('in')
+
+
+@bp.get('/api/memos')
+def memos_get():
+    """[사용자 요청] 쪽지 보관함 (최신 먼저)."""
+    from services import memo_log
+    return _no_store({'ok': True, 'rows': memo_log.recent(request.args.get('n') or 50)})
 
 
 @bp.post('/api/chop-rest')

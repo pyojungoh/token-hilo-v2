@@ -830,3 +830,16 @@ body.m-page .topbar .m-top-ox .m-flip-btn.idle { height: auto; min-height: 26px;
 body.m-page .topbar .m-top-ox.pick-manual .oxp-big { outline: 4px solid #ff9f1a; outline-offset: -2px; animation: manualOutline 0.8s ease-in-out infinite; }
 body.m-page .topbar .m-top-ox.pick-manual .oxp-big::before { content: 'PICK · MANUAL' !important; color: #ffb547 !important; }
 body.m-page #manual-toggle.on { background: #2a1604; border: 2px solid #ff9f1a; color: #ffb547; animation: manualBlink 0.8s ease-in-out infinite; }
+
+/* [사용자 요청] 입금·환전 기록 버튼 두 개 나란히 · 입금은 초록 */
+body.m-page .cash-open-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+body.m-page .cash-open-row .cashout-open { width: 100%; }
+body.m-page .deposit-open { border-color: #2bff88 !important; color: #7dffb5 !important; }
+body.m-page .m-pop-box.cash.dep .m-pop-k { color: #7dffb5; }
+body.m-page .m-pop-box.cash input[type="datetime-local"] { width: 100%; min-height: 40px; color-scheme: dark; }
+
+/* [사용자 요청] 쪽지 보관함 */
+body.m-page #desk-memos { max-height: 320px; overflow-y: auto; }
+body.m-page #desk-memos .memo-row { padding: 6px 0; border-bottom: 1px solid #23263a; }
+body.m-page #desk-memos .memo-head { margin: 0; font-size: 11px; color: #9aa0c0; }
+body.m-page #desk-memos .memo-body { margin: 2px 0 0; font-size: 13px; color: #e6e8ff; white-space: pre-wrap; }

@@ -22,3 +22,29 @@ def test_cashout_live_and_last(tmp_path, monkeypatch):
     assert st['sessions'][-1]['profit'] == 0
     assert rd.add_cashout(50000, True)[0] == 'last'
     assert st['sessions'][-1]['profit'] == 50000 and st['sessions'][-1]['cashout'] == 350000
+
+
+def test_apply_cash_by_time(tmp_path, monkeypatch):
+    """[사용자 규칙] 입금·환전은 적은 시각이 든 판 손익에 반영"""
+    monkeypatch.setattr(rd, '_save', lambda: None)
+    monkeypatch.setattr(rd, '_load', lambda: None)
+    st = rd._blank()
+    monkeypatch.setattr(rd, '_state', st)
+    st['sessions'] = [
+        {'date': '2026-12-21', 'start': 1000000, 'end': 1200000, 'profit': 200000, 'startedAt': 1000, 'endedAt': 2000, 'open': False},
+        {'date': '2026-12-22', 'start': 1200000, 'end': 900000, 'profit': -300000, 'startedAt': 3000, 'endedAt': 4000, 'open': False},
+    ]
+    # 21일 판 도중 입금 10만 → 그 판 이익에서 뺌
+    assert rd.apply_cash('in', 100000, 1500) == ('session', '2026-12-21')
+    assert st['sessions'][0]['profit'] == 100000 and st['sessions'][0]['deposit'] == 100000
+    # 22일 판 도중 환전 20만 → 그 판 손익에 더함
+    assert rd.apply_cash('out', 200000, 3500) == ('session', '2026-12-22')
+    assert st['sessions'][1]['profit'] == -100000
+    # 판 사이 → 장부만
+    assert rd.apply_cash('in', 50000, 2500) == ('ledger', None)
+    # 진행 중인 판 (시작 5000 이후)
+    st['sessionStartedAt'] = 5000
+    assert rd.apply_cash('in', 70000, 6000) == ('live', None) and st['sessionDeposit'] == 70000
+    st.update(sessionStart=1000000, tableMoney=1170000)
+    rd._finish_book(True)
+    assert st['sessions'][-1]['profit'] == 100000   # 117만 - 100만 - 입금 7만 = 10만

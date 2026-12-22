@@ -728,18 +728,27 @@ function renderManual(state) {
     if (!manualBusy && Date.now() > manualHoldUntil) document.querySelectorAll('[data-manual]').forEach((x) => x.classList.toggle('sel', !!m.color && x.dataset.manual === m.color));
 }
 // 손익 '환전': 팝업에 금액을 적으면 환전으로 기록 → 손익에서 빼지 않음
-document.getElementById('cashout-open')?.addEventListener('click', () => {
+// [사용자 규칙 2026-12-22] 입금·환전 기록: 날짜·시간(기본 = 버튼 누른 지금, 바꿀 수 있음)을 적으면 그 시각이 든 판 손익에 반영
+function nowLocal() {
+    const d = new Date(Date.now() + 9 * 3600 * 1000);   // 한국 시간
+    return d.toISOString().slice(0, 16);
+}
+function openCashPop(kind) {
     if (document.getElementById('m-cash-pop')) return;
+    const out = kind === 'out';
+    const name = out ? '환전' : '입금';
     const pop = document.createElement('div');
     pop.id = 'm-cash-pop';
     pop.className = 'm-pop';
-    pop.innerHTML = '<div class="m-pop-box cash"><p class="m-pop-k">CASH OUT · 환전</p><h4>얼마 환전했나요?</h4>'
-        + '<label class="cash-amt">금액<input id="cash-amt" type="text" inputmode="numeric" placeholder="예: 300,000"></label>'
-        + '<p class="m-pop-s">오늘 손익 기록에 <b>환전 얼마</b>로 남아요. 판이 진행 중이면 그 판 손익에서 마이너스로 치지 않아요.</p>'
+    pop.innerHTML = `<div class="m-pop-box cash ${out ? '' : 'dep'}"><p class="m-pop-k">${out ? 'CASH OUT · 환전' : 'DEPOSIT · 입금'}</p><h4>얼마 ${name}했나요?</h4>`
+        + `<label class="cash-amt">금액<input id="cash-amt" type="text" inputmode="numeric" placeholder="예: 300,000"></label>`
+        + `<label class="cash-amt">날짜·시간<input id="cash-at" type="datetime-local" value="${nowLocal()}" max="${nowLocal()}"></label>`
+        + `<p class="m-pop-s">${out ? '그 시간에 하던 판 손익에서 <b>마이너스로 치지 않아요</b>.' : '그 시간에 하던 판 손익에서 <b>번 돈으로 치지 않아요</b>.'} 판 사이 시간이면 손익과 상관없이 장부에만 남아요.</p>`
         + '<p id="cash-msg" class="cash-msg"></p>'
-        + '<div class="cash-btns"><button type="button" class="cash-cancel">취소</button><button type="button" class="cash-ok">환전 기록</button></div></div>';
+        + `<div class="cash-btns"><button type="button" class="cash-cancel">취소</button><button type="button" class="cash-ok">${name} 기록</button></div></div>`;
     document.body.appendChild(pop);
     const inp = pop.querySelector('#cash-amt');
+    const at = pop.querySelector('#cash-at');
     import('./money-input.js').then((m) => m.moneyInput(inp)).catch(() => {});
     pop.querySelector('.cash-cancel').addEventListener('click', () => pop.remove());
     pop.querySelector('.cash-ok').addEventListener('click', async (e) => {
@@ -749,15 +758,17 @@ document.getElementById('cashout-open')?.addEventListener('click', () => {
         if (!amount) { msg.textContent = '금액을 적어 주세요'; return; }
         btn.disabled = true; btn.textContent = '기록 중…';
         try {
-            const d = await (await fetch('/api/cashout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount }) })).json();
-            if (!d.ok) { msg.textContent = d.error || '기록 실패'; btn.disabled = false; btn.textContent = '환전 기록'; return; }
-            msg.textContent = d.where === 'live' ? `환전 ${amount.toLocaleString('ko-KR')}원 기록 · 이번 판 손익에서 안 빼요 ✅` : `환전 ${amount.toLocaleString('ko-KR')}원 기록했어요 ✅`;
+            const d = await (await fetch(out ? '/api/cashout' : '/api/deposit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amount, at: at.value || '' }) })).json();
+            if (!d.ok) { msg.textContent = d.error || '기록 실패'; btn.disabled = false; btn.textContent = `${name} 기록`; return; }
+            msg.textContent = `${name} ${amount.toLocaleString('ko-KR')}원 기록 · ${d.text || ''} ✅`;
             try { window.dispatchEvent(new Event('cash-changed')); } catch (err) { /* 무시 */ }
-            setTimeout(() => pop.remove(), 1200);
-        } catch (err) { msg.textContent = '기록 실패. 다시 눌러 주세요'; btn.disabled = false; btn.textContent = '환전 기록'; }
+            setTimeout(() => pop.remove(), 1600);
+        } catch (err) { msg.textContent = '기록 실패. 다시 눌러 주세요'; btn.disabled = false; btn.textContent = `${name} 기록`; }
     });
-});
+}
+document.getElementById('cashout-open')?.addEventListener('click', () => openCashPop('out'));
+document.getElementById('deposit-open')?.addEventListener('click', () => openCashPop('in'));
 // 고정바 바로가기: 메뉴의 START/STOP NOW · STOP ON WIN · RESET 을 그대로 누름 (글자·숨김·켜짐 상태도 따라감)
 document.querySelectorAll('.m-ctrl [data-proxy]').forEach((b) => {
     const src = document.getElementById(b.dataset.proxy);
