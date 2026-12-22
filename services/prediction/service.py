@@ -140,6 +140,7 @@ def _lite(p):
     # [사용자 요청] 이번 판 픽이 리시버 픽인지 (FINAL PICK 테두리 색: 정상 = 노랑)
     lox['pick_recv'] = bool((ox.get('current') or {}).get('daily_recv_on'))
     lox['shape_switch'] = ox.get('shape_switch')
+    lox['copy_watch'] = ox.get('copy_watch')
     try:
         from services.prediction import rules as _rules
         lox['rules'] = _rules.public()
@@ -529,6 +530,13 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = _fz if _fz in ('RED', 'BLACK') else _bl.placed(nxt)
         except Exception as e:
             print(f'[placed] 오류: {e}')
+        # [사용자 요청] 복사 분석기 (감시용 · 배팅엔 안 씀): 같은 길이 줄·같은 덩어리 반복을 잡아 픽과 결과를 기록
+        try:
+            from services.prediction import copy_watch
+            ox['copy_watch'] = copy_watch.read(ox.get('acts') or '')
+        except Exception as e:
+            print(f'[copy_watch] 오류: {e}')
+            ox['copy_watch'] = None
         if nxt and nxt not in set(ox.get('gids') or []):
             daily_live.freeze(nxt, cur, keys, closed=closed, close_at=close_at)
             # [사용자 요청] 회차마다 그림(분석기·조합·화살표·픽·쉼·배팅·결과)을 전부 남기고, 나쁜 그림은 따로 저장

@@ -876,3 +876,5 @@ body.m-page.mining .m-top-recv .oxp-label::before { content: '역방향'; }
 /* 마틴 쉼 중 가상으로 센 판: 흐린 하늘색 점선 (안 건 판) */
 body.m-page .br-cell.kv { box-shadow: none; outline: 1.5px dashed #7fd8e6; outline-offset: -2px; }
 body.m-page .br-cell.kv.nbt { opacity: 0.45; }
+/* 복사 분석기(감시용) 알림만 있을 때 */
+body.m-page .m-pick-why.copy-only { color: #7fd8e6; }

@@ -67,6 +67,7 @@ def _snapshot(gid, ox, cur):
         'normal': (cur or {}).get('daily_mix_normal'), 'recv': (cur or {}).get('daily_mix_recv'),
         'why': ox.get('pick_why'),
         'chop': bool((ox.get('chop_rest') or {}).get('active')),
+        'copy': ox.get('copy_watch'),   # 복사 분석기(감시용) 그 판 픽
     }
     for j in range(1, 7):
         k = f'daily{j}'

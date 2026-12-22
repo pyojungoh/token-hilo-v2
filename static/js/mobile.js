@@ -538,7 +538,12 @@ function renderRecv(state) {
     mirrorTopBet();
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
-    why.textContent = (state.prediction?.ox_panels?.pick_why || '').replace(/(^|[\s·(])쉼(?=$|[\s·)])/g, '$1REST');
+    const whyText = (state.prediction?.ox_panels?.pick_why || '').replace(/(^|[\s·(])쉼(?=$|[\s·)])/g, '$1REST');
+    // [사용자 요청] 복사 분석기(감시용 · 배팅엔 안 씀): 같은 길이 줄·덩어리 반복이 보이면 한 줄로 알려 줌
+    const cw = state.prediction?.ox_panels?.copy_watch || {};
+    const cwText = cw.pick ? `🔁 복사 ${cw.kind === 'same' ? `${cw.L}장 줄×${cw.k}` : '덩어리×2'} · 감시픽 ${cw.pick}` : '';
+    why.textContent = whyText && cwText ? `${whyText} · ${cwText}` : (whyText || cwText);
+    why.classList.toggle('copy-only', !whyText && !!cwText);
     let note = label.querySelector('.m-recv-note');
     if (!note) { note = document.createElement('span'); note.className = 'm-recv-note'; label.appendChild(note); }
     const warm = 0;   // 교체 직후 쉼은 픽 칸 아래 설명(m-pick-why)에 나옴

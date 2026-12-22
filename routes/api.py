@@ -148,6 +148,13 @@ def patterns_get():
     return _no_store({'ok': True, 'events': pattern_log.events(request.args.get('n') or 50)})
 
 
+@bp.get('/api/copy-watch')
+def copy_watch_get():
+    """[사용자 요청] 복사 분석기(감시용) 날짜별 적중: 전체·종류(same 같은 길이 줄 / chunk 덩어리)·줄 길이별."""
+    from services.prediction import copy_watch, pattern_log
+    return _no_store({'ok': True, 'days': copy_watch.stats(pattern_log.rounds(0, 20000))})
+
+
 @bp.get('/api/pattern-rounds')
 def pattern_rounds_get():
     """회차별 그림 기록 (since 회차 이후). 긴 기간 다시 계산할 때 씀."""
