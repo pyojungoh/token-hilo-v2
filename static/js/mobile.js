@@ -3,6 +3,7 @@ import { apply, getState, subscribe } from './store.js';
 import { connect } from './realtime.js';
 import { initDesk } from './remote-desk.js';
 import { startMoneyUnits } from './money-units.js';
+import { startMiningWords } from './mining-words.js';
 import { renderSettings, initSettings } from './settings-view.js';
 import { renderConnection } from './views/connection-view.js';
 import { renderRound, renderCountdown } from './views/round-view.js';
@@ -883,3 +884,4 @@ holdScreen();
 
 // 금액은 화면에서만 'C'(코인) 단위로 (10,000원 = 1C)
 startMoneyUnits(document.body);
+startMiningWords(document.body);

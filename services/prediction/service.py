@@ -61,7 +61,7 @@ LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을
 
 def top_board(ox, n=50):
     """[사용자 요청] 상단 OX 한 줄: 정상·리시버 합쳐서 최근 n판 (최대 1000).
-    칸마다 O/X(그때 화면에 뜬 픽으로 채점 · 분석기를 바꿔도 지난 칸은 그대로) · kind('n' 정상 / 'r' 리시버) · bet(실제로 배팅이 들어갔으면 1).
+    칸마다 O/X(그때 화면에 뜬 픽으로 채점 · 분석기를 바꿔도 지난 칸은 그대로) · kind('n' 정상 / 'r' 리시버 / 'v' 마틴 쉼 가상) · bet(실제로 배팅이 들어갔으면 1).
     → 화면: 정상으로 건 판 = 노란 테두리, 리시버로 건 판 = 보라 테두리, 픽만 뜨고 안 건 판 = 테두리 없음."""
     from services import bet_log
     gids = ox.get('gids') or []
@@ -97,6 +97,10 @@ def top_board(ox, n=50):
             if m in ('RED', 'BLACK'):
                 cells.append('O' if m == a else 'X')
                 kind.append('r' if sp.get('daily_recv_on') else 'n')
+            elif sp.get('daily_shadow') in ('RED', 'BLACK'):
+                # 마틴 쉼 중 가상으로 센 판 (안 걸었음) → 'v' 흐린 점선 칸
+                cells.append('O' if sp['daily_shadow'] == a else 'X')
+                kind.append('v')
             else:
                 cells.append('')
                 kind.append('')
@@ -233,7 +237,16 @@ def _mrest_actual(ox, g):
     return None
 
 
+_mrest_lock = threading.Lock()
+
+
 def martin_rest_step(nxt, pick=None, ox=None, closed=False):
+    """여러 요청이 동시에 와도 가상 승을 두 번 세지 않게 한 번에 하나씩."""
+    with _mrest_lock:
+        return _martin_rest_inner(nxt, pick, ox, closed)
+
+
+def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
     """[사용자 규칙] 마틴 중 K연패면 쉬면서 픽이 맞는지만 본다(가상).
     가상으로 W번 맞으면 바로, 못 맞아도 최대 R판(픽이 나오든 말든 1판 = 1번)이 지나면 같은 마틴을 이어서 건다.
     쉬는 중이면 {'k','left','wins','need'} 아니면 None.
@@ -300,6 +313,8 @@ def _fix_ox(ox, nxt):
     try:
         cur = ox.get('current') or {}
         keys = [k for k in cur if k.startswith('daily')]
+        if 'daily_shadow' not in keys:
+            keys.append('daily_shadow')   # 마틴 쉼 중 가상으로 센 픽 (상단 OX 흐린 칸)
         # 엄격 규칙: 배팅 마감 예상 3초 전부터는 픽을 바꾸지 않는다 (그 뒤에 온 픽은 채점에 안 씀)
         closed = False
         close_at = None
@@ -442,9 +457,11 @@ def _fix_ox(ox, nxt):
             # [사용자 규칙 2026-12-22] 마틴 중 K연패가 되면 그 마틴은 R판(픽이 나오든 말든 1판 = 1번) 쉬고 이어서 건다
             #   쉬는 동안 픽이 가상으로 2번 맞으면 바로 복귀 (최대 10판)
             ox['martin_rest'] = None
+            cur['daily_shadow'] = None
             try:
                 _mr = martin_rest_step(nxt, cur.get('daily_mix'), ox, closed)
                 if _mr:
+                    cur['daily_shadow'] = cur.get('daily_mix') if cur.get('daily_mix') in ('RED', 'BLACK') else None
                     cur['daily_mix'] = None
                     ox['martin_rest'] = _mr
             except Exception as e:

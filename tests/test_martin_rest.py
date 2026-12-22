@@ -8,8 +8,8 @@ from pathlib import Path
 def _load(monkeypatch, desk, events):
     src = Path(__file__).resolve().parents[1].joinpath('services/prediction/service.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
-    body = [n for n in tree.body if (isinstance(n, ast.Assign) and any(getattr(t, 'id', '') == '_mrest' for t in n.targets))
-            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_mrest_actual'))]
+    body = [n for n in tree.body if (isinstance(n, ast.Assign) and any(getattr(t, 'id', '') in ('_mrest', '_mrest_lock') for t in n.targets))
+            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual'))]
     rd = types.ModuleType('services.remote_desk')
     rd.public = lambda: dict(desk)
     bl = types.ModuleType('services.bet_log')
@@ -19,7 +19,8 @@ def _load(monkeypatch, desk, events):
     monkeypatch.setitem(sys.modules, 'services.bet_log', bl)
     monkeypatch.setattr(services, 'remote_desk', rd, raising=False)
     monkeypatch.setattr(services, 'bet_log', bl, raising=False)
-    ns = {}
+    import threading
+    ns = {'threading': threading}
     exec(compile(ast.Module(body=body, type_ignores=[]), 'service_part', 'exec'), ns)
     return ns
 
@@ -106,3 +107,18 @@ def test_virtual_pick_locked_at_close(monkeypatch):
     step(287, None, _ox(hist), True)             # 마감 뒤 픽이 사라져도 무시
     hist.append((287, 'R'))
     assert step(288, 'RED', _ox(hist)) is None   # 가상 2승 → 복귀
+
+
+def test_concurrent_calls_count_once(monkeypatch):
+    import threading
+    desk = {'martinStep': 3}
+    ns = _load(monkeypatch, desk, [])
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 3, 'martin_rest_n': 10, 'martin_rest_win': 2}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: True)
+    step = ns['martin_rest_step']
+    step(400, 'RED', _ox([]))
+    ox = _ox([(400, 'R')])
+    ts = [threading.Thread(target=step, args=(401, 'BLACK', ox)) for _ in range(20)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert ns['_mrest']['wins'] == 1

@@ -242,10 +242,10 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
     }
 }
 
-// 칸 종류: kn 정상 / kr 리시버 (안 건 판도 표시) + bt 실제 배팅 / nbt 안 건 판
+// 칸 종류: kn 정상 / kr 리시버 (안 건 판도 표시) + bt 실제 배팅 / nbt 안 건 판 · kv 마틴 쉼 중 가상으로 센 판(흐린 점선)
 function boardClasses(tb) {
     return tb.cells.map((c, i) => (c === 'O' || c === 'X')
-        ? `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}` : '');
+        ? (tb.kind[i] === 'v' ? 'kv nbt' : `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}`) : '');
 }
 
 // [사용자 요청] 상단 OX 를 누르면 최근 1000판 기록 (정상·리시버 합침, 실제 배팅 여부까지)
@@ -280,7 +280,8 @@ export async function showTopBoardPopup() {
     const card = ov.querySelector('.anp-card');
     if (!tb || !card) { if (card) card.querySelector('p').textContent = '기록을 불러오지 못했어요'; return; }
     const pick = (f) => tb.cells.map((c, i) => (f(i) ? c : ''));
-    const all = boardStats(tb.cells);
+    const all = boardStats(pick((i) => tb.kind[i] !== 'v'));
+    const vir = boardStats(pick((i) => tb.kind[i] === 'v'));
     const bet = boardStats(pick((i) => tb.bet[i]));
     const bn = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'n'));
     const br = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'r'));
@@ -292,7 +293,8 @@ export async function showTopBoardPopup() {
         ${row('　정상으로 건 판', bn)}
         ${row('　리시버로 건 판', br)}
         ${row('픽이 뜬 판 전체', all)}
-        <p class="muted small tb-legend"><span class="br-cell win kn bt">O</span> 정상 배팅 <span class="br-cell win kr bt">O</span> 리시버 배팅 <span class="br-cell win kn nbt">O</span> 정상 안 걸음 <span class="br-cell win kr nbt">O</span> 리시버 안 걸음 · ← 최신</p>
+        ${vir.n ? row('마틴 쉼 중 가상', vir) : ''}
+        <p class="muted small tb-legend"><span class="br-cell win kn bt">O</span> 정상 배팅 <span class="br-cell win kr bt">O</span> 리시버 배팅 <span class="br-cell win kn nbt">O</span> 정상 안 걸음 <span class="br-cell win kr nbt">O</span> 리시버 안 걸음 <span class="br-cell win kv nbt">O</span> 마틴 쉼 가상 · ← 최신</p>
         <div class="br-cells tb-cells">${cellsHtml(tb.cells, tb.gids, null, null, extra)}</div>`;
     card.querySelector('.anp-close').addEventListener('click', close);
 }
