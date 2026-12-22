@@ -283,8 +283,12 @@ function renderSumm() {
 function renderSig() {
     const st = getState();
     const gid = st.prediction?.next?.gameID || st.next_round || '-';
-    const t = st.timing?.next_bet_close_at;
-    const left = t ? Math.max(0, Math.round(t - serverNowSec())) : null;
+    // 마감 시각이 지나도 0에서 멈추지 않게: 다음 소식이 올 때까지 한 블록 주기(약 21초)씩 넘겨서 계속 센다
+    let t = Number(st.timing?.next_bet_close_at) || 0;
+    const per = Number(st.timing?.period) || Number(st.round_sec) || 21;
+    const now = serverNowSec();
+    if (t && t <= now && per > 5) t += Math.ceil((now - t) / per) * per;
+    const left = t ? Math.max(0, Math.floor(t - now)) : null;
     let html;
     if (stealth) {
         const h = ((Number(gid) || 1) * 2654435761 >>> 0).toString(16).padStart(8, '0');
@@ -616,7 +620,8 @@ socket = connect({ lite: true, onConnectionChange: (s) => { connState = s === 'o
 socket.on('bet_log', () => loadRounds());
 socket.on('desk', (d) => { desk = d; renderStatus(); renderSig(); renderRail(); if (openKey === 'run' && !arm.key) renderDrawer(); });
 setInterval(refresh, 3000);
-setInterval(() => { renderSig(); renderStatus(); }, 1000);
+setInterval(renderSig, 250);          // 초가 건너뛰거나 멈춰 보이지 않게 자주 다시 그림
+setInterval(renderStatus, 1000);
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { if (socket.connected) socket.disconnect(); socket.connect(); refresh(); loadRounds(); }
 });
