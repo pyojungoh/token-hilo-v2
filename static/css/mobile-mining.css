@@ -1,0 +1,54 @@
+/* ───────────────────────────────────────────────────────────
+   채굴 화면(body.mining)일 때 RUBY / ONYX 표시를 보석처럼
+   (mining-words.js 가 body 에 mining 을 붙임 · 끄면 원래 RED/BLACK 모양)
+   빨강 = 루비(붉은 보석) · 검정 = 오닉스(검은 보석). 색 구분은 그대로, 모양만 보석 면·광택.
+   ─────────────────────────────────────────────────────────── */
+body.m-page.mining {
+    --ruby: linear-gradient(135deg, #ff8aa1 0%, #e8183f 24%, #93082a 52%, #d3123d 74%, #ff9db0 100%);
+    --ruby-shine: radial-gradient(circle at 24% 22%, rgba(255, 255, 255, 0.65) 0 6%, rgba(255, 255, 255, 0) 22%);
+    --onyx: linear-gradient(135deg, #8b919d 0%, #24272e 24%, #050506 52%, #1d2027 74%, #a7adb8 100%);
+    --onyx-shine: radial-gradient(circle at 24% 22%, rgba(255, 255, 255, 0.5) 0 6%, rgba(255, 255, 255, 0) 22%);
+}
+
+/* 채굴기 5대 신호 · 큰 신호 칸 */
+body.m-page.mining .pd-color.v-red,
+body.m-page.mining .m-tp-c.v-red {
+    background: var(--ruby-shine), var(--ruby) !important;
+    color: #fff !important; border: 1px solid #ffb3c2 !important;
+    text-shadow: 0 1px 2px rgba(70, 0, 15, 0.9) !important;
+    box-shadow: 0 0 10px rgba(232, 24, 63, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.15) !important;
+}
+body.m-page.mining .pd-color.v-black,
+body.m-page.mining .m-tp-c.v-black {
+    background: var(--onyx-shine), var(--onyx) !important;
+    color: #f4f5f7 !important; border: 1px solid #b9bfca !important;
+    text-shadow: 0 1px 2px #000 !important;
+    box-shadow: 0 0 10px rgba(185, 191, 202, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+}
+body.m-page.mining .topbar .m-top-ox .oxp-big.v-red {
+    background: var(--ruby-shine), var(--ruby) !important; color: #fff !important;
+}
+body.m-page.mining .topbar .m-top-ox .oxp-big.v-black {
+    background: var(--onyx-shine), var(--onyx) !important; color: #fff !important;
+}
+
+/* 맨 위 최근 15장 */
+body.m-page.mining .m-l15.r { background: var(--ruby-shine), var(--ruby); color: #fff; border: 1px solid #ffb3c2; box-shadow: 0 0 6px rgba(232, 24, 63, 0.5); }
+body.m-page.mining .m-l15.b { background: var(--onyx-shine), var(--onyx); color: #f4f5f7; border: 1px solid #9aa0ad; }
+
+/* MY SIGNAL · 메뉴의 NOW SIGNAL 색 표시 */
+body.m-page.mining .m-top-bet.red .dnc-color,
+body.m-page.mining .desk-now-card.red .dnc-color {
+    background: var(--ruby-shine), var(--ruby); color: #fff !important; border-color: #ffb3c2 !important;
+    text-shadow: 0 1px 2px rgba(70, 0, 15, 0.9);
+}
+body.m-page.mining .m-top-bet.black .dnc-color,
+body.m-page.mining .desk-now-card.black .dnc-color {
+    background: var(--onyx-shine), var(--onyx); color: #f4f5f7 !important; border-color: #b9bfca !important;
+    text-shadow: 0 1px 2px #000;
+}
+
+/* 수동(MANUAL) 색 고르기 버튼 */
+body.m-page.mining [data-manual="RED"] { background: var(--ruby-shine), var(--ruby) !important; color: #fff !important; border-color: #ffb3c2 !important; text-shadow: 0 1px 2px rgba(70, 0, 15, 0.9); }
+body.m-page.mining [data-manual="BLACK"] { background: var(--onyx-shine), var(--onyx) !important; color: #f4f5f7 !important; border-color: #b9bfca !important; text-shadow: 0 1px 2px #000; }
+body.m-page.mining .mp-btns [data-manual].sel { outline: 3px solid #fcee0a; outline-offset: 2px; }
