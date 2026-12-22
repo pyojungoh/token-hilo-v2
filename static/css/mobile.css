@@ -357,3 +357,7 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .rp-table i { font-style: normal; font-size: 9px; color: #4ade80; }
 .m-page .rp-mode { padding: 0 5px; border-radius: 5px; font-weight: 800; font-size: 10px; background: #2a3140; }
 .m-page .rp-mode.lose { background: #7c3aed; color: #fff; }
+/* [사용자 요청 2026-12-23] 채굴기 콘솔(/console)로 가는 아이콘 */
+.m-console-link { flex: 0 0 auto; margin-left: 6px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #3a3f5c; border-radius: 7px; color: #7cfc7c; background: #0b0c0e; text-decoration: none; }
+.m-console-link svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.m-console-link:focus-visible { outline: 2px solid #5fd7ff; outline-offset: 2px; }

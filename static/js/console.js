@@ -26,7 +26,24 @@ function rule(key) { return (ox().rules || []).find((r) => r.key === key) || {};
 function arrowPct() { const v = Number(rule('arrow_pct').value); return Number.isFinite(v) && v > 0 ? v : 7; }
 function laneRev() { const o = ox(); const pr = o.pick_recv; return pr !== undefined && pr !== null ? !!pr : !!o.receiver?.on; }
 
-async function loadRounds() {
+let flash = null;            // 방금 나온 내 결과 (몇 초 크게)
+const pending = new Map();   // 지금 걸린 신호 (결과 나오면 기록보다 먼저 로그에 찍음): gid → {color, lane, power, level}
+const flashed = new Set();
+let lateTimer = null;
+function resultMap() {
+    const m = new Map();
+    (getState().results || []).forEach((c) => m.set(Number(c.gameID), c.joker ? 'JOKER' : c.color));
+    return m;
+}
+function actualOf(r, rm) {
+    const a = rm.get(Number(r.gid));
+    if (a) return a;
+    const b = bets.get(Number(r.gid));
+    if (b && b.result) return b.result;
+    return r.actual || null;
+}
+async function loadRounds(again = true) {
+    if (again) { clearTimeout(lateTimer); lateTimer = setTimeout(() => loadRounds(false), 4000); }   // 서버 기록이 늦게 붙는 경우
     try {
         const d = await (await fetch('/api/pattern-rounds?limit=160', { cache: 'no-store' })).json();
         if (d && Array.isArray(d.rows)) rounds = d.rows.filter((r) => r && r.gid).sort((a, b) => a.gid - b.gid);
@@ -34,8 +51,24 @@ async function loadRounds() {
     try {
         const d = await (await fetch('/api/bet-log', { cache: 'no-store' })).json();
         const m = new Map();
-        (d.rows || []).forEach((r) => { if (r.color && r.gameID && r.kind !== 'event') m.set(Number(r.gameID), r); });
+        const list = (d.rows || []).filter((r) => r.color && r.gameID && r.kind !== 'event').sort((a, b) => a.at - b.at);
+        // 부스트 단계: 기록의 step 은 결과 뒤 단계 → 실패면 그 값, 성공이면 바로 앞 실패 단계 + 1
+        let prevStep = 0;
+        list.forEach((r) => {
+            const lose = r.result !== r.color;
+            const step = Math.floor(Number(r.step) || 0);
+            m.set(Number(r.gameID), { ...r, level: lose ? Math.max(1, step) : prevStep + 1 });
+            prevStep = lose ? step : 0;
+        });
         bets = m;
+        const latest = Number(getState().latest_round);
+        const b = m.get(latest);
+        if (b && b.result && (!flashed.has(latest) || (flash && flash.gid === latest && Date.now() < flash.until))) {
+            flashed.add(latest);
+            const win = b.result === b.color;
+            flash = { until: Date.now() + 6000, cls: b.result === 'JOKER' ? 'k-j' : win ? 'k-g' : 'k-r',
+                text: b.result === 'JOKER' ? `STALE ${SC(Number(b.delta) || -(Number(b.amount) || 0))}` : win ? `HIT ${SC(Number(b.delta) || 0)}` : `MISS ${SC(-(Number(b.amount) || 0))}`, gid: latest };
+        }
     } catch (e) { /* 다음 블록에 다시 */ }
     renderAll();
 }
@@ -154,26 +187,56 @@ function fakeLines(n) {
 function realLines(n) {
     const out = [];
     const { rigs } = rigStats();
-    out.push(['k-m', `RIG ${rigs.map((g, i) => `${i + 1}:t=${g.hit == null ? '--' : pct(g.hit)}C`).join(' ')} fan=100%`]);
+    out.push(['k-m', `RIG ${rigs.map((g, i) => `${i + 1}:t=${g.hit == null || g.n < 5 ? '--' : pct(g.hit)}C`).join(' ')} fan=100%`]);
+    const rm = resultMap();
     rounds.slice(-n).forEach((r) => {
         out.push(['k-c', `SRX: ${kst(r.t || 0)} - New job #${r.gid}`]);
         const b = bets.get(Number(r.gid));
-        const joker = r.actual && r.actual !== 'RED' && r.actual !== 'BLACK';
-        if (r.pick === 'RED' || r.pick === 'BLACK') {
+        const act = actualOf(r, rm);
+        const joker = act === 'JOKER' || (b && b.result === 'JOKER');
+        const pick = (b && b.color) || r.pick;
+        if (pick === 'RED' || pick === 'BLACK') {
             const lane = r.pick_recv ? 'REV' : 'FWD';
-            const pw = b ? `${C(b.amount)} | Boost: L${Math.max(1, Number(b.step) || 1)}` : 'paper';
-            out.push(['k-y', `SC - Signal: ${COLOR[r.pick]} | Lane: ${lane} | Power: ${pw}`]);
-            if (joker) out.push(['k-j', `SRX: Stale share - orphan block #${r.gid}`]);
-            else if (r.actual) {
-                const win = r.pick === r.actual;
+            const pw = b ? `${C(b.amount)} | Boost: L${b.level || 1}` : 'paper';
+            out.push(['k-y', `SC - Signal: ${COLOR[pick]} | Lane: ${lane} | Power: ${pw}`]);
+            if (joker) out.push(['k-j', `SRX: Stale share - orphan block #${r.gid}${b ? ` (${SC(Number(b.delta) || -(Number(b.amount) || 0))})` : ''}`]);
+            else if (act === 'RED' || act === 'BLACK') {
+                const win = pick === act;
                 const amt = b ? ` (${win ? SC(Number(b.delta) || 0) : SC(-(Number(b.amount) || 0))})` : ' (paper)';
                 out.push([win ? 'k-g' : 'k-r', `SRX: Share ${win ? 'accepted' : 'rejected'}${amt}`]);
-            }
+            } else out.push(['k-d', 'SRX: waiting for share result…']);
         } else {
             const iw = idleWhy(r.why);
             out.push(['k-d', `SRX: Idle${iw.post.replace(/^ ·/, ' -')}`]);
             if (joker) out.push(['k-j', `SRX: Stale share - orphan block #${r.gid}`]);
         }
+    });
+    // 서버 블록 기록보다 먼저 들어온 실제 채굴(방금 건 것)도 바로 보여 준다
+    const lastGid = rounds.length ? rounds[rounds.length - 1].gid : 0;
+    const shownBets = new Set([...bets.keys()].filter((g) => g > lastGid));
+    const latest = Number(getState().latest_round) || 0;
+    [...pending.keys()].filter((g) => g > lastGid && g <= latest && !shownBets.has(g)).sort((a, b) => a - b).forEach((g) => {
+        const p = pending.get(g);
+        const act = rm.get(g) || null;
+        out.push(['k-c', `SRX: ${kst(p.at / 1000)} - New job #${g}`]);
+        out.push(['k-y', `SC - Signal: ${COLOR[p.color]} | Lane: ${p.lane} | Power: ${p.power ? C(p.power) : '-'} | Boost: L${p.level}`]);
+        if (act === 'JOKER') out.push(['k-j', `SRX: Stale share - orphan block #${g}`]);
+        else if (act === 'RED' || act === 'BLACK') {
+            const win = act === p.color;
+            const amt = p.power ? ` (${win ? SC(p.power * 0.97) : SC(-p.power)})` : '';
+            out.push([win ? 'k-g' : 'k-r', `SRX: Share ${win ? 'accepted' : 'rejected'}${amt}`]);
+        } else out.push(['k-d', 'SRX: waiting for share result…']);
+    });
+    [...bets.keys()].filter((g) => g > lastGid).sort((a, b) => a - b).forEach((g) => {
+        const b = bets.get(g);
+        const act = rm.get(g) || b.result || null;
+        out.push(['k-c', `SRX: ${kst((b.at || 0) / 1000)} - New job #${g}`]);
+        out.push(['k-y', `SC - Signal: ${COLOR[b.color] || b.color} | Lane: ${laneRev() ? 'REV' : 'FWD'} | Power: ${C(b.amount)} | Boost: L${b.level || 1}`]);
+        if (act === 'JOKER') out.push(['k-j', `SRX: Stale share - orphan block #${g} (${SC(Number(b.delta) || -(Number(b.amount) || 0))})`]);
+        else if (act === 'RED' || act === 'BLACK') {
+            const win = act === b.color;
+            out.push([win ? 'k-g' : 'k-r', `SRX: Share ${win ? 'accepted' : 'rejected'} (${win ? SC(Number(b.delta) || 0) : SC(-(Number(b.amount) || 0))})`]);
+        } else out.push(['k-d', 'SRX: waiting for share result…']);
     });
     return out;
 }
@@ -200,8 +263,13 @@ function renderSumm() {
     const swap = Number(getState().latest_round) - Number(ox().daily_since);
     const sh = shape();
     const mismatch = lh.fwd != null && lh.rev != null && (rev ? lh.fwd - lh.rev >= 0.15 : lh.rev - lh.fwd >= 0.15);
+    const trend = (r, r100, th) => (r == null || r100 == null ? ['', ''] : r - r100 >= th ? ['k-g', '↗'] : r - r100 <= -th ? ['k-r', '↘'] : ['', '→']);
+    const tc = trend(md.combo_w, md.combo_100r, arrowPct() / 100);
+    const ta = trend(md.ana_w, md.ana_100r, 0.05);
     const parts = [
-        [rev ? 'k-m' : 'k-c', `Δ ${d == null ? '-' : d.toFixed(1)}/${arrowPct()} ${rev ? 'REV' : 'FWD'}`],
+        [tc[0], `cmb ${pct(md.combo_w)}/${pct(md.combo_100r)}${tc[1]}`],
+        [ta[0], `· all ${pct(md.ana_w)}/${pct(md.ana_100r)}${ta[1]}`],
+        [rev ? 'k-m' : 'k-c', `· Δ ${d == null ? '-' : d.toFixed(1)}/${arrowPct()} ${rev ? 'REV' : 'FWD'}`],
         [mismatch ? 'k-y' : '', `· fwd ${pct(lh.fwd)} rev ${pct(lh.rev)}`],
         [off >= 2 ? 'k-r' : '', `· rig ${5 - off}/5 sync`],
         flipper ? ['k-r', `· flip RIG${flipper.i + 1}`] : ['', '· flip -'],
@@ -225,12 +293,19 @@ function renderSig() {
         const cur = ox().current?.daily_mix;
         if (cur === 'RED' || cur === 'BLACK') {
             const pw = nextPower();
+            if (desk?.running && Number(gid) > (Number(st.latest_round) || 0) && !pending.has(Number(gid))) {
+                pending.set(Number(gid), { color: cur, lane: laneRev() ? 'REV' : 'FWD', power: pw, level: missNow() + 1, at: Date.now() });
+                if (pending.size > 20) pending.delete(Math.min(...pending.keys()));
+            }
             html = `&gt; job #${esc(gid)} <b class="b ${cur === 'RED' ? 'k-ruby' : 'k-onyx'}">${COLOR[cur]}</b> · ${laneRev() ? 'REV' : 'FWD'}`
                 + `${pw ? ` · ${C(pw)}` : ''} · L${missNow() + 1}${left != null ? ` · ${left}s` : ''}`;
         } else {
             const iw = idleWhy(ox().pick_why);
             html = `&gt; job #${esc(gid)} <b class="b ${iw.k}">${iw.key}</b>${esc(iw.post)}${left != null ? ` · ${left}s` : ''}`;
         }
+    }
+    if (!stealth && flash && Date.now() < flash.until) {
+        html = `&gt; job #${esc(flash.gid)} <b class="b ${flash.cls}">${esc(flash.text)}</b> · ${html.replace(/^&gt; /, 'next ')}`;
     }
     $('cn-sig').innerHTML = `${html}<span class="cur"> _</span>`;
 }
@@ -250,6 +325,19 @@ function runState() {
     if (desk.paused) return { t: 'PAUSED', k: 'k-r', cls: 'st-stop' };
     return { t: 'IDLE', k: 'k-d', cls: 'st-stop' };
 }
+// 수익: 모바일 메뉴 '손익'과 같은 계산 = 지금 보유 − 시작 보유 + 판 도중 환전 − 판 도중 입금 (못 읽으면 봇이 센 수익)
+function deskProfit() {
+    if (!desk) return 0;
+    const start = desk.sessionStart; const money = desk.tableMoney;
+    const going = !!(desk.running || desk.paused || Math.floor(Number(desk.sessionStartedAt) || 0));
+    if (going && start !== null && start !== undefined && money !== null && money !== undefined
+        && Number.isFinite(Number(start)) && Number.isFinite(Number(money))) {
+        const cash = Math.max(0, Math.floor(Number(desk.sessionCashout) || 0));
+        const dep = Math.max(0, Math.floor(Number(desk.sessionDeposit) || 0));
+        return Math.floor(Number(money)) - Math.floor(Number(start)) + cash - dep;
+    }
+    return Number(desk.sessionProfit) || 0;
+}
 function renderStatus() {
     const el = $('cn-status');
     const up = clock(desk?.sessionStartedAt, desk?.sessionPausedAt);
@@ -259,7 +347,7 @@ function renderStatus() {
         return;
     }
     const rs = runState();
-    const profit = Number(desk?.sessionProfit) || 0;
+    const profit = deskProfit();
     const goal = Number(desk?.stopWin) || 0; const lim = Number(desk?.stopLose) || 0;
     const bal = desk?.tableMoney;
     el.innerHTML = `<div><small>UPTIME</small><b>${up}</b></div>`
@@ -320,7 +408,8 @@ function drawerHtml(key) {
         const d = md.combo_w != null && md.combo_100r != null ? (md.combo_w - md.combo_100r) * 100 : null;
         return `<div style="display:flex;align-items:center;justify-content:space-between"><button type="button" class="cn-pb" data-arrow="-1" aria-label="화살표 % 내리기" style="width:48px;font-size:18px">−</button>`
             + `<span class="cn-big">${arrowPct()}%</span><button type="button" class="cn-pb" data-arrow="1" aria-label="화살표 % 올리기" style="width:48px;font-size:18px">+</button></div>`
-            + row('avg20', pct(md.combo_w)) + row('avg100', pct(md.combo_100r))
+            + row('combo avg20 / avg100', `${pct(md.combo_w)} / ${pct(md.combo_100r)}`)
+            + row('all rigs avg20 / avg100', `${pct(md.ana_w)} / ${pct(md.ana_100r)}`)
             + row('Δ', d == null ? '-' : d.toFixed(1), laneRev() ? 'k-m' : 'k-c')
             + row('lane', laneRev() ? 'REV' : 'FWD', laneRev() ? 'k-m' : 'k-c')
             + `<div class="cn-sub">Δ ≤ −${arrowPct()} → REV · Δ ≥ +${arrowPct()} → FWD${rule('r_arrow').on ? '' : ' · 지금 화살표 꺼짐'}</div>`;
@@ -506,11 +595,25 @@ $('cn-stealth').addEventListener('click', () => {
 let connState = '';
 let lastRound = null;
 subscribe((st) => {
-    if (st.latest_round !== lastRound) { lastRound = st.latest_round; loadRounds(); return; }
+    if (st.latest_round !== lastRound) {
+        lastRound = st.latest_round;
+        const g = Number(st.latest_round); const p = pending.get(g);
+        const act = resultMap().get(g);
+        if (p && act && !flashed.has(g) && !stealth) {
+            flashed.add(g);
+            const win = act === p.color;
+            flash = { until: Date.now() + 6000, gid: g, cls: act === 'JOKER' ? 'k-j' : win ? 'k-g' : 'k-r',
+                text: act === 'JOKER' ? 'STALE' : win ? `HIT${p.power ? ` ${SC(p.power * 0.97)}` : ''}` : `MISS${p.power ? ` ${SC(-p.power)}` : ''}` };
+        }
+        renderAll();          // 결과 나오자마자 로그·카드부터 다시 그림
+        loadRounds();         // 정확한 금액은 기록이 오면 바뀜
+        return;
+    }
     renderCards(); renderOx(); renderSumm(); renderSig(); renderRail();
     if (openKey && openKey !== 'chart' && !busy) renderDrawer();
 });
 socket = connect({ lite: true, onConnectionChange: (s) => { connState = s === 'ok' ? 'ok' : 'down'; renderRail(); } });
+socket.on('bet_log', () => loadRounds());
 socket.on('desk', (d) => { desk = d; renderStatus(); renderSig(); renderRail(); if (openKey === 'run' && !arm.key) renderDrawer(); });
 setInterval(refresh, 3000);
 setInterval(() => { renderSig(); renderStatus(); }, 1000);
