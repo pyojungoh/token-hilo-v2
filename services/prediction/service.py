@@ -210,6 +210,37 @@ PONG_REST_K = 4   # 리시버 ON: 직전 이 장 수가 번갈아 나오면 쉼
 
 
 
+_mrest = {'armed': True, 'until': 0, 'k': 0}
+
+
+def martin_rest_step(nxt):
+    """[사용자 규칙] 마틴 중 K연패면 R판 쉼. 쉬는 중이면 {'k','left'} 아니면 None.
+    마틴 단계(연패 수)는 배팅 컴퓨터가 보낸 값. 마틴이 끝나(단계 0) 다시 시작해야 다음 쉼이 걸린다."""
+    from services.prediction import rules as _r
+    if not nxt or not _r.on('c_martin_rest'):
+        return None
+    try:
+        from services import remote_desk
+        step = int((remote_desk.public() or {}).get('martinStep') or 0)
+    except Exception:
+        return None
+    k = _r.num('martin_rest_k')
+    if step == 0:
+        _mrest['armed'] = True
+        if _mrest['until'] and nxt >= _mrest['until']:
+            _mrest['until'] = 0
+    elif _mrest['armed'] and step >= k:
+        _mrest.update(armed=False, until=int(nxt) + _r.num('martin_rest_n'), k=step)
+        try:
+            from services import bet_log
+            bet_log.add_event(f"⏸ 마틴 {step}연패 → {_r.num('martin_rest_n')}판 쉬고 이어서 걸기", nxt)
+        except Exception as e:
+            print(f'[martin_rest] 기록 오류: {e}')
+    if _mrest['until'] and nxt < _mrest['until']:
+        return {'k': _mrest['k'], 'left': _mrest['until'] - int(nxt)}
+    return None
+
+
 def _fix_ox(ox, nxt):
     """화면에 떴던 오늘 조합 픽을 얼려 두고(다음 회차), OX 를 그 픽으로 다시 채점."""
     try:
@@ -354,9 +385,22 @@ def _fix_ox(ox, nxt):
                 if _lg:
                     cur['daily_mix'] = None
                     ox['line_guard'] = {'n': _ln, 'color': _lc}
+            # [사용자 규칙 2026-12-22] 마틴 중 K연패가 되면 그 마틴은 R판(픽이 나오든 말든 1판 = 1번) 쉬고 이어서 건다
+            #   (백테스트 2,870판: 4연패에서 10판 쉼 → 8연패 1→0번, 세 구간 모두 최장 7)
+            ox['martin_rest'] = None
+            try:
+                _mr = martin_rest_step(nxt)
+                if _mr:
+                    cur['daily_mix'] = None
+                    ox['martin_rest'] = _mr
+            except Exception as e:
+                print(f'[martin_rest] 오류: {e}')
             # 픽 칸 아래 한 줄 설명
             if rs.get('pickoff'):
                 why = '픽 OFF · 분석기 교체 후 교체완료'
+            elif ox.get('martin_rest'):
+                _m = ox['martin_rest']
+                why = f"마틴 {_m['k']}연패 쉼 · {_m['left']}판 남음 (끝나면 이어서)"
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}{ox.get('daily_warmup_unit') or '번'} 남음"
             elif ox.get('shake_rest'):

@@ -10,6 +10,7 @@ const ICON = {
 const GROUPS = [
     { id: 'auto', title: '자동 운전', color: '#00e5ff', items: [
         { key: 'c_timed_swap', name: '분석기 자동 교체', short: '자동 교체', sent: '마지막 교체에서 {timed_swap_min}분마다\n흐름 보고 정상·연패·퐁당 중 고름' },
+        { key: 'c_martin_rest', name: '마틴 중 연패면 잠깐 쉼', short: '마틴 쉼', sent: '마틴이 {martin_rest_k}연패까지 가면 {martin_rest_n}판 쉬고\n같은 마틴을 이어서 (1판 = 1번)' },
         { key: 'c_warmup_norm', name: '정상 교체 직후 쉼', short: '교체 후 쉼', sent: '정상 분석기로 바뀐 뒤 {c_warmup_norm_n}판은 쉬고 흐름을 봄\n(자동 교체 포함 · 약 5분)' },
         { key: 'c_one_flow', name: '분석기 한 흐름으로', short: '한 흐름', sent: '화살표 쓸 때 정상 분석기는 같은 색을 많이 내는 것끼리\n(연패 적은 순위 상위 15개 안에서 · 자동 교체도)' },
         { key: 'c_swap_martin_wait', name: '마틴 중엔 교체 미룸', short: '마틴 중 미룸', sent: '자동 교체 때가 돼도 마틴 진행 중이면 미룸\n마틴 끝나면 바로 교체' },

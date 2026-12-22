@@ -623,12 +623,8 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     # (오늘 기록: 바꾼 뒤 1~10번째 리시버 34% → 고른 직후엔 반대로 맞는 경향)
     warm_left = 0
     if lose_mode and not pong_mode and since_g and _ru['c_warmup'] and len(gid_list) == len(acts):
-        _sn = daily_live.snapshots(gid_list, since_g)
-        seen = 0
-        for g in gid_list:
-            s_ = _sn.get(g) if g >= since_g else None
-            if s_ and _plain_major([enc(s_.get(k)) for k in daily_keys]):
-                seen += 1
+        # [사용자 규칙 2026-12-22] 쉼은 픽이 나오든 말든 1판 = 1번
+        seen = sum(1 for g in gid_list if g >= since_g)
         warm_left = max(0, _rules.num('c_warmup_n') - seen)
         if warm_left:
             current['daily_mix'] = None
@@ -636,7 +632,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             current['daily_mix_normal'] = None
     # [사용자 규칙 2026-12-22] 정상 분석기로 바뀐 직후 N판은 쉬고 흐름을 본다
     #   (백테스트 2,930판: 15판 쉼 → 4연패+ 3.98→3.39/100번, 세 구간 모두 줄어듦)
-    warm_unit = '번'
+    warm_unit = '판'
     if (not lose_mode and not pong_mode and since_g and _ru.get('c_warmup_norm')
             and len(gid_list) == len(acts)):
         passed = sum(1 for g in gid_list if g >= since_g)
