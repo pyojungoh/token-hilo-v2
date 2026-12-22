@@ -61,7 +61,7 @@ LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을
 
 def top_board(ox, n=50):
     """[사용자 요청] 상단 OX 한 줄: 정상·리시버 합쳐서 최근 n판 (최대 1000).
-    칸마다 O/X(그때 화면에 뜬 픽으로 채점) · kind('n' 정상 / 'r' 리시버) · bet(실제로 배팅이 들어갔으면 1).
+    칸마다 O/X(그때 화면에 뜬 픽으로 채점 · 분석기를 바꿔도 지난 칸은 그대로) · kind('n' 정상 / 'r' 리시버) · bet(실제로 배팅이 들어갔으면 1).
     → 화면: 정상으로 건 판 = 노란 테두리, 리시버로 건 판 = 보라 테두리, 픽만 뜨고 안 건 판 = 테두리 없음."""
     from services import bet_log
     gids = ox.get('gids') or []
@@ -86,10 +86,21 @@ def top_board(ox, n=50):
                 bets.add(g)
     except Exception:
         pass
+    # [사용자 요청 2026-12-22] 상단 OX는 그때 실제로 화면에 떴던(얼린) 픽으로만 채점 — 분석기를 바꿔도 지난 칸이 안 바뀜
+    snaps = daily_live.snapshots(gw, 0)
     cells, kind, bet = [], [], []
     for i, g in enumerate(gw):
         a = 'RED' if acts[off + i] == 'R' else 'BLACK'
-        if g in rpick:
+        if g in snaps:
+            sp = snaps[g]
+            m = sp.get('daily_mix')
+            if m in ('RED', 'BLACK'):
+                cells.append('O' if m == a else 'X')
+                kind.append('r' if sp.get('daily_recv_on') else 'n')
+            else:
+                cells.append('')
+                kind.append('')
+        elif g in rpick:
             cells.append('O' if rpick[g] == a else 'X')
             kind.append('r')
         elif mc[off + i] in ('O', 'X') and g not in rset:
@@ -222,7 +233,7 @@ def _mrest_actual(ox, g):
     return None
 
 
-def martin_rest_step(nxt, pick=None, ox=None):
+def martin_rest_step(nxt, pick=None, ox=None, closed=False):
     """[사용자 규칙] 마틴 중 K연패면 쉬면서 픽이 맞는지만 본다(가상).
     가상으로 W번 맞으면 바로, 못 맞아도 최대 R판(픽이 나오든 말든 1판 = 1번)이 지나면 같은 마틴을 이어서 건다.
     쉬는 중이면 {'k','left','wins','need'} 아니면 None.
@@ -270,10 +281,17 @@ def martin_rest_step(nxt, pick=None, ox=None):
         except Exception as e:
             print(f'[martin_rest] 기록 오류: {e}')
         return None
-    if pick in ('RED', 'BLACK'):
-        sh[nxt] = pick
-    else:
-        sh.pop(nxt, None)
+    # 가상 픽은 상단 OX판과 똑같이 배팅 마감(3초 전) 때 픽으로 고정 — 마감 뒤에 바뀐 픽으로 채점하지 않음
+    lk = _mrest.setdefault('locked', set())
+    if closed:
+        lk.add(nxt)
+    elif nxt not in lk:
+        if pick in ('RED', 'BLACK'):
+            sh[nxt] = pick
+        else:
+            sh.pop(nxt, None)
+    for g in [x for x in lk if x < nxt - 5]:
+        lk.discard(g)
     return {'k': _mrest['k'], 'left': _mrest['until'] - nxt, 'wins': _mrest.get('wins', 0), 'need': need}
 
 
@@ -425,7 +443,7 @@ def _fix_ox(ox, nxt):
             #   쉬는 동안 픽이 가상으로 2번 맞으면 바로 복귀 (최대 10판)
             ox['martin_rest'] = None
             try:
-                _mr = martin_rest_step(nxt, cur.get('daily_mix'), ox)
+                _mr = martin_rest_step(nxt, cur.get('daily_mix'), ox, closed)
                 if _mr:
                     cur['daily_mix'] = None
                     ox['martin_rest'] = _mr
@@ -499,7 +517,7 @@ def _fix_ox(ox, nxt):
             # [사용자 요청] 회차마다 그림(분석기·조합·화살표·픽·쉼·배팅·결과)을 전부 남기고, 나쁜 그림은 따로 저장
             try:
                 from services.prediction import pattern_log
-                pattern_log.note(nxt, ox, cur)
+                pattern_log.note(nxt, ox, cur, closed=closed)
             except Exception as e:
                 print(f'[pattern_log] 오류: {e}')
         daily_live.apply(ox)

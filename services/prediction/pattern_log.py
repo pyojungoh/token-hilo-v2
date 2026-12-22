@@ -76,8 +76,9 @@ def _snapshot(gid, ox, cur):
     return snap
 
 
-def note(gid, ox, cur):
-    """_fix_ox 가 다음 회차 픽을 정할 때마다 부른다. 회차가 넘어가면 지난 회차 그림을 저장."""
+def note(gid, ox, cur, closed=False):
+    """_fix_ox 가 다음 회차 픽을 정할 때마다 부른다. 회차가 넘어가면 지난 회차 그림을 저장.
+    배팅 마감(3초 전) 뒤에는 그 회차 그림을 더 덮어쓰지 않는다 (상단 OX판·실제 배팅과 같은 픽으로 남김)."""
     if not gid:
         return
     try:
@@ -89,7 +90,7 @@ def note(gid, ox, cur):
     with _lock:
         if _cur['gid'] is not None and gid > _cur['gid'] and _cur['snap']:
             done = _cur['snap']
-        if _cur['gid'] is None or gid >= _cur['gid']:
+        if _cur['gid'] is None or gid > _cur['gid'] or (gid == _cur['gid'] and not closed):
             _cur['gid'], _cur['snap'] = gid, snap
     if done:
         _finish(done, ox)

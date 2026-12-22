@@ -87,3 +87,22 @@ def test_virtual_rest_caps_at_max(monkeypatch):
         r = step(g, 'RED', _ox(hist)); assert r and r['left'] == 210 - g
         hist.append((g, 'B'))                     # 계속 못 맞힘
     assert step(210, 'RED', _ox(hist)) is None     # 최대 10판이면 복귀
+
+
+def test_virtual_pick_locked_at_close(monkeypatch):
+    # 마감 뒤에 픽이 바뀌어도 마감 때 픽으로 채점 (286·287 O인데 못 셌던 문제)
+    desk = {'martinStep': 3}
+    ev = []
+    ns = _load(monkeypatch, desk, ev)
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 3, 'martin_rest_n': 10, 'martin_rest_win': 2}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: True)
+    step = ns['martin_rest_step']
+    hist = []
+    step(286, 'RED', _ox(hist))
+    step(286, 'BLACK', _ox(hist), True)          # 마감 뒤 바뀐 픽 → 무시
+    hist.append((286, 'R'))
+    assert step(287, 'RED', _ox(hist))['wins'] == 1
+    step(287, None, _ox(hist), True)             # 마감 뒤 픽이 사라져도 무시
+    hist.append((287, 'R'))
+    assert step(288, 'RED', _ox(hist)) is None   # 가상 2승 → 복귀

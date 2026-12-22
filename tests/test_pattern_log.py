@@ -50,3 +50,12 @@ def test_arrow_whipsaw_event(tmp_path, monkeypatch):
         pl.note(g, _ox(list(range(150, g)), 'R' * (g - 150), []), {'daily_mix': 'RED', 'daily_recv_on': rv})
     kinds = [e['kind'] for e in pl.events()]
     assert 'arrow_whipsaw' in kinds
+
+
+def test_snapshot_locked_after_close(tmp_path, monkeypatch):
+    import services.prediction.pattern_log as pl2
+    monkeypatch.setattr(pl2, 'ROUNDS_FILE', tmp_path / 'r.jsonl', raising=False)
+    pl2._cur.update(gid=None, snap=None)
+    pl2.note(300, {'gids': [], 'acts': ''}, {'daily_mix': 'RED'})
+    pl2.note(300, {'gids': [], 'acts': ''}, {'daily_mix': 'BLACK'}, closed=True)
+    assert pl2._cur['snap']['pick'] == 'RED'
