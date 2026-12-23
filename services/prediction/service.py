@@ -494,6 +494,27 @@ def _fix_ox(ox, nxt):
                 if _ll:
                     cur['daily_mix'] = None
                     ox['long_line'] = _ll
+            # [사용자 요청 2026-12-23] 시간 쉼: 꾸준히 나빴던 시간(08:00~09:00·12:00~12:30·23:30~00:00)은 안 건다 (끝나면 이어서)
+            ox['time_rest'] = None
+            try:
+                from services.prediction import time_rest as _tr
+                _trw = _tr.now_window(_rules.on)
+                if _trw:
+                    cur['daily_mix'] = None
+                    ox['time_rest'] = _trw
+            except Exception as e:
+                print(f'[time_rest] 오류: {e}')
+            # [사용자 요청 2026-12-23] 긴 교차 구간(1~2장 짧은 줄만 이어짐): 주의 표시는 항상, 옵션 켜면 정한 블록 쉼
+            ox['pong_zone'] = None
+            try:
+                from services.prediction import pong_zone as _pz
+                _pzs = _pz.step(nxt, _ac, _rules.on('c_pong_zone'), _rules.num('pong_zone_n'), _rules.num('pong_zone_rest'))
+                if _pzs:
+                    ox['pong_zone'] = _pzs
+                    if _pzs['rest']:
+                        cur['daily_mix'] = None
+            except Exception as e:
+                print(f'[pong_zone] 오류: {e}')
             # [사용자 규칙 2026-12-22] 마틴 중 K연패가 되면 그 마틴은 R판(픽이 나오든 말든 1판 = 1번) 쉬고 이어서 건다
             #   쉬는 동안 픽이 가상으로 2번 맞으면 바로 복귀 (최대 10판)
             ox['martin_rest'] = None
@@ -525,6 +546,11 @@ def _fix_ox(ox, nxt):
                        else '모양 전환 · 줄 아님(퐁당·끊김) → 리시버')
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
+            elif (ox.get('pong_zone') or {}).get('rest'):
+                why = f"긴 교차 쉼 · {ox['pong_zone']['left']}블록 남음 (짧은 줄만 {ox['pong_zone']['n']}장+)"
+            elif ox.get('time_rest'):
+                _trd = ox['time_rest']
+                why = f"시간 쉼 · {_trd['label']} ({_trd['left_min']}분 남음, 끝나면 이어서)"
             elif ox.get('long_line'):
                 _lld = ox['long_line']
                 why = (f"장줄 쉼 · {_lld['color']} {_lld['n']}장 줄 끝날 때까지" if _lld['kind'] == 'line'
@@ -547,6 +573,8 @@ def _fix_ox(ox, nxt):
                            f"(정상 {cn}연패·리시버 {cr}연패)") + (f' · {why}' if why else '')
             except Exception:
                 pass
+            if ox.get('pong_zone') and not ox['pong_zone'].get('rest'):
+                why = '⚠️ 긴 교차 주의' + (f' · {why}' if why else '')
             # [사용자 규칙] 수동 모드: 다른 규칙보다 마지막에 — 사용자가 누른 색만 종합 픽으로 (안 누르면 비움)
             from services.prediction import manual
             _man, _mcolor = manual.pick_for(nxt)
