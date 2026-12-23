@@ -415,29 +415,10 @@ def _colors(cols, comb):
         yield first if first and all(v == first for v in vals) else 0
 
 
-def pick_today(src_keys, src_rows, acts, now=None, since=None):
-    """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
-    day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
-    _rp, _kind = current_repick()
-    sig = (_rp, _kind) + tuple(k for k in src_keys if not k.startswith('x_'))
-    if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
-        cached = _cache['picked']
-        if cached and len(cached) > TOP_N:
-            # 개수를 줄였으면 순위 위쪽 것만 남긴다 (조합은 그대로)
-            head = dict(cached[0])
-            cached = [head] + cached[1:TOP_N]
-            _cache['picked'] = cached
-            _save_pick()
-        if cached and cached[0].get('since_gid') is None and since:
-            cached[0]['since_gid'] = since   # 예전에 저장된 것엔 시작 회차가 없어 지금으로 채운다
-            _save_pick()
-        if cached and REPLACE[0] not in (cached[0].get('replaced') or []):
-            _replace_slots(cached, REPLACE[1], src_keys, src_rows, acts, since)
-            cached[0]['replaced'] = (cached[0].get('replaced') or []) + [REPLACE[0]]
-            _save_pick()
-        return cached
+def select_set(src_keys, src_rows, acts, mode='normal'):
+    """최근 1000판으로 채굴기 묶음을 새로 고른다 (캐시·저장 없음). pick_today 와 [사용자 요청 2026-12-23] 예비 채굴기가 같이 쓴다.
+    → (picked, rule, swapped, mix_before, mix_after)"""
     rows = src_rows[-WINDOW:]
-    mode = _kind if _kind in ('lose', 'pong') else 'normal'
     # 연패·퐁당 모드: 실제 결과를 뒤집어서 고른다 (뒤집어 잘 맞는 조합 = 원래 픽은 연패가 많은 조합)
     ac = [-t for t in acts[-WINDOW:]] if mode in ('lose', 'pong') else acts[-WINDOW:]
     cols = [[row[i] for row in rows] for i in range(len(src_keys))]
@@ -477,6 +458,32 @@ def pick_today(src_keys, src_rows, acts, now=None, since=None):
         picked.append({'sources': [src_keys[i] for i in comb], 'idx': list(comb),
                        'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins,
                        'recent_bets': rn, 'recent_wins': sum(rb), 'recent_max': rmx})
+    return picked, rule, swapped, mix_before, mix_after
+
+
+def pick_today(src_keys, src_rows, acts, now=None, since=None):
+    """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
+    day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
+    _rp, _kind = current_repick()
+    sig = (_rp, _kind) + tuple(k for k in src_keys if not k.startswith('x_'))
+    if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
+        cached = _cache['picked']
+        if cached and len(cached) > TOP_N:
+            # 개수를 줄였으면 순위 위쪽 것만 남긴다 (조합은 그대로)
+            head = dict(cached[0])
+            cached = [head] + cached[1:TOP_N]
+            _cache['picked'] = cached
+            _save_pick()
+        if cached and cached[0].get('since_gid') is None and since:
+            cached[0]['since_gid'] = since   # 예전에 저장된 것엔 시작 회차가 없어 지금으로 채운다
+            _save_pick()
+        if cached and REPLACE[0] not in (cached[0].get('replaced') or []):
+            _replace_slots(cached, REPLACE[1], src_keys, src_rows, acts, since)
+            cached[0]['replaced'] = (cached[0].get('replaced') or []) + [REPLACE[0]]
+            _save_pick()
+        return cached
+    mode = _kind if _kind in ('lose', 'pong') else 'normal'
+    picked, rule, swapped, mix_before, mix_after = select_set(src_keys, src_rows, acts, mode)
     if picked:
         picked[0]['since_gid'] = since   # 이 회차부터는 화면에 떴던 픽으로 채점, 그 전은 이 6개로 다시 계산한 과거
         picked[0]['mode'] = mode

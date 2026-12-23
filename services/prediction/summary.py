@@ -377,6 +377,11 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     picked = pick_today(src_keys, src_rows, acts, since=since) if src_rows else []
     now_row = ((enc(pred_now), enc(ls_now), enc(lr_now), enc(cold_now), enc(cold_all_now))
                + tuple(enc(bn_now.get(n)) for n in names) + tuple(enc(c) for c in x_now))
+    try:   # [사용자 요청 2026-12-23] 예비 채굴기: 기록만 (실제 신호에는 안 씀)
+        from services.prediction import prerun
+        prerun.step(src_keys, src_rows, now_row, acts, since, (picked[0].get('mode') if picked else None) or 'normal')
+    except Exception as e:
+        print(f'[prerun] 오류: {e}')
     daily_keys = []
     daily_series = {}
     daily_cols = {}

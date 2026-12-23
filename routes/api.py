@@ -169,6 +169,18 @@ def copy_watch_get():
     return _no_store({'ok': True, 'days': copy_watch.stats(pattern_log.rounds(0, 20000))})
 
 
+@bp.get('/api/prerun')
+def prerun_get():
+    """[사용자 요청 2026-12-23] 예비 채굴기 기록 (읽기 전용). ?since=회차&limit=N"""
+    from services.prediction import prerun
+    try:
+        since = int(request.args.get('since') or 0)
+    except ValueError:
+        since = 0
+    return _no_store({'ok': True, 'every': prerun.EVERY, 'life': prerun.LIFE,
+                      'rows': prerun.rows(since, request.args.get('limit') or 20000)})
+
+
 @bp.get('/api/pattern-rounds')
 def pattern_rounds_get():
     """회차별 그림 기록 (since 회차 이후). 긴 기간 다시 계산할 때 씀."""
