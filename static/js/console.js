@@ -81,6 +81,8 @@ function idleWhy(why) {
     if ((m = w.match(/마틴\s*(\d+)연패 쉼 · 가상 (\d+)\/(\d+)승 · 최대 (\d+)판/))) return { key: 'idle', post: ` · boost rest L${m[1]} · v-hit ${m[2]}/${m[3]} · ≤${m[4]}`, k: 'k-c' };
     if ((m = w.match(/교체 직후 쉼 · (\d+)/))) return { key: 'idle', post: ` · warmup ${m[1]} left`, k: 'k-y' };
     if ((m = w.match(/흔들림 쉼 · (\d+)/))) return { key: 'idle', post: ` · shake rest ${m[1]}`, k: 'k-y' };
+    if ((m = w.match(/장줄 쉼 · (RED|BLACK) (\d+)장/))) return { key: 'idle', post: ` · long line ${m[1] === 'RED' ? 'RUBY' : 'ONYX'} x${m[2]}`, k: 'k-y' };
+    if ((m = w.match(/장줄 끝 · 교차 구간 쉼 (\d+)/))) return { key: 'idle', post: ` · after long line ${m[1]} left`, k: 'k-y' };
     if (/긴 퐁당/.test(w)) return { key: 'idle', post: ' · long chop', k: 'k-y' };
     if (/줄 역배팅/.test(w)) return { key: 'idle', post: ' · line guard', k: 'k-y' };
     if (/퐁당 분석기/.test(w)) return { key: 'idle', post: ' · chop-only rig waiting', k: 'k-y' };

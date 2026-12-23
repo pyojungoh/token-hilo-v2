@@ -485,6 +485,15 @@ def _fix_ox(ox, nxt):
                 if _lg:
                     cur['daily_mix'] = None
                     ox['line_guard'] = {'n': _ln, 'color': _lc}
+            # [사용자 규칙 2026-12-23] 장줄 쉼: 같은 색 k장+ 줄이 이어지는 동안 + 끝난 뒤 몇 장은 안 건다 (줄 타기·꺾기 모두)
+            #   마틴 쉼보다 먼저 픽을 비워서, 장줄 동안 나온 가상 승은 복귀 조건에 세지 않는다
+            ox['long_line'] = None
+            if _rules.on('c_long_line'):
+                from services.prediction import line_guard as _lgl
+                _ll = _lgl.long_line(_ac, _rules.num('long_line_k'), _rules.num('long_line_after'))
+                if _ll:
+                    cur['daily_mix'] = None
+                    ox['long_line'] = _ll
             # [사용자 규칙 2026-12-22] 마틴 중 K연패가 되면 그 마틴은 R판(픽이 나오든 말든 1판 = 1번) 쉬고 이어서 건다
             #   쉬는 동안 픽이 가상으로 2번 맞으면 바로 복귀 (최대 10판)
             ox['martin_rest'] = None
@@ -516,6 +525,10 @@ def _fix_ox(ox, nxt):
                        else '모양 전환 · 줄 아님(퐁당·끊김) → 리시버')
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
+            elif ox.get('long_line'):
+                _lld = ox['long_line']
+                why = (f"장줄 쉼 · {_lld['color']} {_lld['n']}장 줄 끝날 때까지" if _lld['kind'] == 'line'
+                       else f"장줄 끝 · 교차 구간 쉼 {_lld['left']}장 남음")
             elif ox.get('line_guard'):
                 _lgd = ox['line_guard']
                 why = f"줄 역배팅 쉼 · {_lgd['color']} {_lgd['n']}줄 끝날 때까지"
