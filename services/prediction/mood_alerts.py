@@ -6,7 +6,7 @@
   💀 사망       : 오늘 조합이 고른 뒤 자기 최고 연패를 넘음
   🚨 교체하세요 : 사망 3개 이상이면 무조건 (교체될 때까지 10분마다, 리시버 ON 중엔 무시)
   🔁 교체 고려   : 종합이 최근 20판 안에 4연패 이상을 2번 / 종합에 쓰는 조합이 2개 이하
-  🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 리시버도 안 맞음 / 🔥 리시버 연승
+  🔄 리시버 ON 고려 / ✅ 정상 흐름 회복 중(리시버 OFF 고려) / ⚠️ 실제 채굴 4연속 실패(역방향 중) / 🔥 리시버 연승
   ※ 리시버 ON 중에는 리시버 관련 알림과 리시버 정기 보고만 보낸다
   🔥 연승 올라옴 : 경고 뒤 종합이 3연승 (사용자 기준 회복 분위기, 기록용)
   ✅ 분위기 회복 : 경고 뒤 상태가 '좋음'(오늘 조합 55%↑·분석기 평소 이상·사망 1개 이하·종합 10번 6승↑)일 때만
@@ -81,6 +81,24 @@ def _lose_runs(bets, at_least=4):
 
 CHOP_N = 15   # 쉬는 구간: 최근 이만큼의 (5개 다수결) 픽 안에서 (30→15: 지난 연패가 오래 남아 계속 울렸음)
 CHOP_K = 4    # 정상도 이만큼 이상 연패, 리시버도 이만큼 이상 연패(=정상 연승)가 있으면
+
+
+def _real_lose_streak():
+    """실제 배팅 기록에서 지금 이어지는 연속 실패 수 (결과 안 난 판·조커는 건너뜀)."""
+    try:
+        from services import bet_log
+        rows = bet_log.recent(60)
+    except Exception:
+        return 0
+    n = 0
+    for r in rows or []:
+        c, res = r.get('color'), r.get('result')
+        if c not in ('RED', 'BLACK') or not res or res == 'JOKER':
+            continue
+        if res == c:
+            break
+        n += 1
+    return n
 
 
 def _max_run(bets, mark):
@@ -335,9 +353,10 @@ def check(ox, desk):
         if rv.get('on'):
             if not flip and not recv_auto and rv.get('normal_recovering') and ok('recv_off'):
                 rmsgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
-            rt, rn = _streak(_recv_cells(ox))
-            if rt == 'X' and rn >= 4 and ok('recv_bad'):
-                rmsgs.append(f'⚠️ 리시버도 안 맞음: 리시버 {rn}연패')
+            # [사용자 요청 2026-12-23] 가상(역방향 신호만 본 것) 4연패로는 안 보낸다 → 실제로 걸어서 4연속 실패했을 때만
+            rn = _real_lose_streak()
+            if rn >= 4 and ok('recv_bad'):
+                rmsgs.append(f'⚠️ 실제 채굴 {rn}연속 실패 (역방향 중)')
         # 사용자 기준 '회복 분위기' = 경고 뒤 종합 연승이 갑자기 올라올 때 (3연승)
         if _st['warned'] and t == 'O' and n >= 3 and not _st.get('streak_sent'):
             _st['streak_sent'] = True   # 알림은 안 보냄 (기록용이라 필요 없음)
