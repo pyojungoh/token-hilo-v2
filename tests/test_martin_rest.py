@@ -9,18 +9,19 @@ def _load(monkeypatch, desk, events):
     src = Path(__file__).resolve().parents[1].joinpath('services/prediction/service.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     body = [n for n in tree.body if (isinstance(n, ast.Assign) and any(getattr(t, 'id', '') in ('_mrest', '_mrest_lock') for t in n.targets))
-            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual'))]
+            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual', '_joker_losses_now'))]
     rd = types.ModuleType('services.remote_desk')
     rd.public = lambda: dict(desk)
     bl = types.ModuleType('services.bet_log')
     bl.add_event = lambda t, g=0: events.append(t)
+    bl.recent = lambda n=60: list(getattr(bl, 'rows', []))
     import services
     monkeypatch.setitem(sys.modules, 'services.remote_desk', rd)
     monkeypatch.setitem(sys.modules, 'services.bet_log', bl)
     monkeypatch.setattr(services, 'remote_desk', rd, raising=False)
     monkeypatch.setattr(services, 'bet_log', bl, raising=False)
     import threading
-    ns = {'threading': threading}
+    ns = {'threading': threading, '_state': None}
     exec(compile(ast.Module(body=body, type_ignores=[]), 'service_part', 'exec'), ns)
     return ns
 
@@ -122,3 +123,50 @@ def test_concurrent_calls_count_once(monkeypatch):
     ts = [threading.Thread(target=step, args=(401, 'BLACK', ox)) for _ in range(20)]
     [t.start() for t in ts]; [t.join() for t in ts]
     assert ns['_mrest']['wins'] == 1
+
+
+def test_joker_not_counted_for_rest(monkeypatch):
+    """[사용자 규칙 2026-12-23] 조커로 진 판은 쉼 기준 연패에서 뺀다."""
+    desk = {'martinStep': 0}
+    ev = []
+    ns = _load(monkeypatch, desk, ev)
+    import services
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 4, 'martin_rest_n': 10, 'martin_rest_win': 2}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: True)
+    step = ns['martin_rest_step']
+    step(200)
+    # 최신부터: 실패 · 조커 · 실패 · 실패 · (성공)
+    services.bet_log.rows = [
+        {'color': 'RED', 'result': 'BLACK'}, {'color': 'RED', 'result': 'JOKER'},
+        {'color': 'BLACK', 'result': 'RED'}, {'color': 'RED', 'result': 'BLACK'},
+        {'color': 'RED', 'result': 'RED'}, {'color': 'RED', 'result': 'JOKER'}]
+    desk['martinStep'] = 4
+    assert step(201) is None               # 4연패지만 조커 1번 → 3연패로 셈 → 안 쉼
+    services.bet_log.rows = [{'color': 'BLACK', 'result': 'RED'}] + services.bet_log.rows
+    desk['martinStep'] = 5
+    r = step(202)
+    assert r and r['k'] == 4               # 조커 빼고 4연패 → 쉼
+    assert '조커 1번 빼고' in ev[-1]
+
+
+def test_joker_losses_skip_events_and_pending(monkeypatch):
+    ns = _load(monkeypatch, {'martinStep': 0}, [])
+    import services
+    services.bet_log.rows = [
+        {'color': 'RED', 'result': None}, {'text': '이벤트'}, {'color': 'RED', 'result': 'JOKER'},
+        {'color': 'RED', 'result': 'BLACK'}, {'color': 'BLACK', 'result': 'BLACK'}, {'color': 'RED', 'result': 'JOKER'}]
+    assert ns['_joker_losses_now']() == 1
+
+
+def test_joker_from_cards_when_row_pending(monkeypatch):
+    ns = _load(monkeypatch, {'martinStep': 0}, [])
+    import services
+
+    class _S:
+        def cards_ascending(self):
+            return [{'gameID': 10, 'joker': False}, {'gameID': 11, 'joker': True}]
+    ns['_state'] = _S()
+    services.bet_log.rows = [{'color': 'RED', 'result': None, 'gameID': 11}, {'color': 'RED', 'result': 'BLACK', 'gameID': 10},
+                             {'color': 'RED', 'result': 'RED', 'gameID': 9}]
+    assert ns['_joker_losses_now']() == 1

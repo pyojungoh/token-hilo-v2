@@ -247,6 +247,33 @@ def martin_rest_step(nxt, pick=None, ox=None, closed=False):
         return _martin_rest_inner(nxt, pick, ox, closed)
 
 
+def _joker_losses_now():
+    """[사용자 규칙 2026-12-23] 지금 연패 안에 든 조커 수. 조커도 진 건 맞지만 '마틴 쉼 K연패' 셈에서는 뺀다.
+    배팅 기록(최신부터)을 거꾸로 보며 마지막 성공 전까지의 조커 결과를 센다."""
+    try:
+        from services import bet_log
+        rows = bet_log.recent(60)
+    except Exception:
+        return 0
+    jokers = set()
+    try:                                  # 배팅 기록에 결과가 아직 안 붙었으면 카드에서 조커인지 본다
+        jokers = {int(c.get('gameID') or 0) for c in (_state.cards_ascending() if _state else [])[-40:] if c.get('joker')}
+    except Exception:
+        jokers = set()
+    n = 0
+    for r in rows or []:
+        c, res = r.get('color'), r.get('result')
+        if c in ('RED', 'BLACK') and not res and int(r.get('gameID') or 0) in jokers:
+            res = 'JOKER'
+        if c not in ('RED', 'BLACK') or not res:
+            continue                      # 이벤트 줄 · 아직 결과 없는 배팅
+        if res == c:
+            break                         # 마지막 성공 = 연패 시작 전
+        if res == 'JOKER':
+            n += 1
+    return n
+
+
 def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
     """[사용자 규칙] 마틴 중 K연패면 쉬면서 픽이 맞는지만 본다(가상).
     가상으로 W번 맞으면 바로, 못 맞아도 최대 R판(픽이 나오든 말든 1판 = 1번)이 지나면 같은 마틴을 이어서 건다.
@@ -261,6 +288,8 @@ def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
         step = int((remote_desk.public() or {}).get('martinStep') or 0)
     except Exception:
         return None
+    # 조커로 진 판은 쉼 기준 연패 수에서 뺀다 (마틴 단계 자체는 봇이 그대로 올림)
+    lose_n = max(0, step - _joker_losses_now()) if step else 0
     nxt = int(nxt)
     k = _r.num('martin_rest_k')
     need = int(_r.num('martin_rest_win') or 0)
@@ -268,12 +297,13 @@ def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
         _mrest['armed'] = True
         if _mrest['until'] and nxt >= _mrest['until']:
             _mrest['until'] = 0
-    elif _mrest['armed'] and step >= k:
-        _mrest.update(armed=False, until=nxt + _r.num('martin_rest_n'), k=step, wins=0, shadow={})
+    elif _mrest['armed'] and lose_n >= k:
+        _mrest.update(armed=False, until=nxt + _r.num('martin_rest_n'), k=lose_n, wins=0, shadow={})
         try:
             from services import bet_log
             _w = f"가상 {need}승 또는 최대 " if need else ""
-            bet_log.add_event(f"⏸ 마틴 {step}연패 → {_w}{_r.num('martin_rest_n')}판 쉬고 이어서 걸기", nxt)
+            _j = f" (조커 {step - lose_n}번 빼고)" if step > lose_n else ""
+            bet_log.add_event(f"⏸ 마틴 {lose_n}연패{_j} → {_w}{_r.num('martin_rest_n')}판 쉬고 이어서 걸기", nxt)
         except Exception as e:
             print(f'[martin_rest] 기록 오류: {e}')
     if not (_mrest['until'] and nxt < _mrest['until']):
