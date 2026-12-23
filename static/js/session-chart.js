@@ -146,13 +146,19 @@ function bind(box, pts) {
     hit.addEventListener('pointerleave', hide);
 }
 
-export async function openSessionChart(row, no) {
+/** [사용자 요청 2026-12-23] 손익 메뉴의 수익 숫자(오늘·이번 달·전체·날짜)를 눌러도 그래프:
+ *  여러 판을 이어서 배팅마다 누적 수익(delta 합)으로 그린다. */
+export function openRangeChart(title, startMs, endMs) {
+    return openSessionChart({ startedAt: startMs, endedAt: endMs, open: !endMs }, 0, { title, cumulative: true });
+}
+
+export async function openSessionChart(row, no, opt = {}) {
     const old = document.getElementById('sc-pop');
     if (old) old.remove();
     const pop = document.createElement('div');
     pop.id = 'sc-pop';
     pop.className = 'm-pop';
-    pop.innerHTML = `<div class="m-pop-box sc-box"><div class="sc-head"><p class="m-pop-k">SESSION #${no} · 손익 흐름</p>`
+    pop.innerHTML = `<div class="m-pop-box sc-box"><div class="sc-head"><p class="m-pop-k">${opt.title ? opt.title : `SESSION #${no}`} · 손익 흐름</p>`
         + '<button type="button" class="sc-close" aria-label="닫기">✕</button></div><p class="sc-load">불러오는 중…</p></div>';
     document.body.appendChild(pop);
     const close = () => pop.remove();
@@ -168,7 +174,11 @@ export async function openSessionChart(row, no) {
     const load = box.querySelector('.sc-load');
     if (!d || !d.ok) { load.textContent = (d && d.error) || '불러오지 못했어요'; return; }
     const pts = d.points || [];
-    if (pts.length < 2) { load.textContent = '이 판에는 그릴 배팅 기록이 없어요'; return; }
+    if (opt.cumulative) {   // 여러 판: 판마다 0부터 다시 세는 profit 대신 배팅 결과(delta)를 이어서 더함
+        let cum = 0;
+        pts.forEach((p) => { cum += Number(p.delta) || 0; p.profit = cum; });
+    }
+    if (pts.length < 2) { load.textContent = opt.cumulative ? '이 기간에는 그릴 배팅 기록이 없어요' : '이 판에는 그릴 배팅 기록이 없어요'; return; }
     load.remove();
     const s = summarize(pts);
     const busts = findBusts(pts);
@@ -184,6 +194,6 @@ export async function openSessionChart(row, no) {
     const bustList = busts.length
         ? `<ul class="sc-busts">${busts.map((i) => `<li>✕ ${hm(pts[i].t)} · ${amt(pts[i].amount)} 단계에서 짐 · 누적 ${won(pts[i].profit)}</li>`).join('')}</ul>` : '';
     box.insertAdjacentHTML('beforeend', `${stats}<div class="sc-chart">${chartSvg(pts, s, busts)}<div class="sc-tip" hidden></div></div>`
-        + `<p class="sc-note">선 = 배팅할 때마다 그 판 누적 손익 · ✕ = 사망 · 빨간 띠 = 최고점에서 가장 많이 빠진 구간 · 입금·환전 반영 전</p>${bustList}`);
+        + `<p class="sc-note">선 = 배팅할 때마다 ${opt.cumulative ? '그 기간 누적 수익(여러 판 이어서)' : '그 판 누적 손익'} · ✕ = 사망 · 빨간 띠 = 최고점에서 가장 많이 빠진 구간 · 입금·환전 반영 전</p>${bustList}`);
     bind(box, pts);
 }

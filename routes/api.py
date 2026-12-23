@@ -37,7 +37,7 @@ def session_curve():
         at = int(r.get('at') or 0)
         if not r.get('color') or not r.get('result') or not (start <= at <= end):
             continue
-        pts.append({'t': at, 'profit': int(r.get('profit') or 0), 'amount': int(r.get('amount') or 0),
+        pts.append({'t': at, 'profit': int(r.get('profit') or 0), 'delta': int(r.get('delta') or 0), 'amount': int(r.get('amount') or 0),
                     'win': r.get('color') == r.get('result'), 'step': int(r.get('step') or 0),
                     'color': r.get('color'), 'result': r.get('result'), 'gid': r.get('gameID')})
     pts.sort(key=lambda p: p['t'])

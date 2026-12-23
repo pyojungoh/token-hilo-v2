@@ -361,3 +361,8 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-console-link { flex: 0 0 auto; margin-left: 6px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #3a3f5c; border-radius: 7px; color: #7cfc7c; background: #0b0c0e; text-decoration: none; }
 .m-console-link svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .m-console-link:focus-visible { outline: 2px solid #5fd7ff; outline-offset: 2px; }
+
+/* [사용자 요청 2026-12-23] 손익 수익 숫자를 누르면 그래프 */
+.m-page .bk-chart-tap { cursor: pointer; }
+.m-page .bk-sum.bk-chart-tap:active, .m-page .bk-profit.bk-chart-tap:active { opacity: .7; }
+.m-page .bk-sum.bk-chart-tap small::after { content: ' 📈'; font-size: 10px; }

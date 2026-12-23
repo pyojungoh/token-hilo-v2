@@ -1,5 +1,5 @@
 import { moneyInput } from './money-input.js';
-import { openSessionChart } from './session-chart.js';
+import { openSessionChart, openRangeChart } from './session-chart.js';
 /* 손익: 날짜별로 묶어서 본다. 위에 오늘·이번 달·전체 요약, 아래에 날짜 카드(누르면 그날 판 목록).
    한 판 = 시작 → 초기화. 하루 = 판을 시작한 날(한국 시간, 자정 기준). 입금·출금은 손익에 섞지 않고 따로 보여 준다. */
 
@@ -193,8 +193,23 @@ function groupDays(rows) {
     }).sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
-function sumCard(label, value, sub) {
-    return `<div class="bk-sum"><small>${label}</small><b class="${cls(value)}">${signWon(value)}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+function sumCard(label, value, sub, key) {
+    return `<div class="bk-sum bk-chart-tap"${key ? ` data-chart="${key}"` : ''}><small>${label}</small><b class="${cls(value)}">${signWon(value)}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+}
+
+// [사용자 요청 2026-12-23] 수익 숫자를 누르면 그 기간 그래프 (한국 시간 자정 기준)
+const dayStartMs = (date) => Date.parse(`${date}T00:00:00+09:00`);
+function openChartFor(key) {
+    const today = kstDay(Date.now());
+    if (key === 'today') return openRangeChart('오늘', dayStartMs(today), 0);
+    if (key === 'month') return openRangeChart('이번 달', dayStartMs(`${today.slice(0, 7)}-01`), 0);
+    if (key === 'all') return openRangeChart('전체', 1, 0);
+    if (key && key.startsWith('d:')) {
+        const d = key.slice(2);
+        const end = d === today ? 0 : dayStartMs(d) + 86400000 - 1;
+        return openRangeChart(dayText(d), dayStartMs(d), end);
+    }
+    return null;
 }
 
 export function renderDeskBook({ sessions, send }) {
@@ -227,14 +242,15 @@ export function renderDeskBook({ sessions, send }) {
     const head = document.createElement('div');
     head.className = 'bk-head';
     const todayCash = cashOutsOf(today).reduce((s, r) => s + (Number(r.amount) || 0), 0);
-    head.innerHTML = `<div class="bk-sums">${sumCard('오늘', tDay ? tDay.profit : 0, `${tDay ? tDay.n : 0}판${todayCash ? ` · 환전 ${won(todayCash)}` : ''}`)}`
-        + `${sumCard('이번 달', sumOf(mDays), cashLine || `${mDays.length}일`)}`
-        + `${sumCard('전체', sumOf(days), `${days.length}일 · ${rows.filter((r) => !r.open).length}판`)}</div>`
+    head.innerHTML = `<div class="bk-sums">${sumCard('오늘', tDay ? tDay.profit : 0, `${tDay ? tDay.n : 0}판${todayCash ? ` · 환전 ${won(todayCash)}` : ''}`, 'today')}`
+        + `${sumCard('이번 달', sumOf(mDays), cashLine || `${mDays.length}일`, 'month')}`
+        + `${sumCard('전체', sumOf(days), `${days.length}일 · ${rows.filter((r) => !r.open).length}판`, 'all')}</div>`
         + '<div class="bk-range">'
         + [['today', '오늘'], ['7', '7일'], ['30', '30일'], ['all', '전체']]
             .map(([k, t]) => `<button type="button" data-range="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')
         + '</div>';
     head.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { range = b.dataset.range; redraw(); }));
+    head.querySelectorAll('[data-chart]').forEach((b) => b.addEventListener('click', () => openChartFor(b.dataset.chart)));
     box.appendChild(head);
     const shown = range === 'all' ? days : range === 'today' ? days.filter((d) => d.date === today) : days.slice(0, Number(range));
     if (!shown.length) {
@@ -260,9 +276,11 @@ function dayCard(d, rows, send, isToday) {
     });
     const sum = document.createElement('summary');
     sum.innerHTML = `<div class="bk-day-top"><span class="bk-date">${dayText(d.date)}${d.open ? ' <i class="bk-live">진행 중</i>' : ''}</span>`
-        + `<b class="bk-profit ${cls(d.profit)}">${signWon(d.profit)}</b></div>`
+        + `<b class="bk-profit bk-chart-tap ${cls(d.profit)}" data-chart="d:${d.date}">${signWon(d.profit)} 📈</b></div>`
         + `<div class="bk-day-sub"><span>${d.hours ? `${d.hours} · ` : ''}${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}${dayCash(d) ? ` · <em class="bk-cash">환전 ${won(dayCash(d))}</em>` : ''}</span>`
         + `<span>${d.start === null ? '-' : won(d.start)} → ${d.end === null ? '-' : won(d.end)}</span></div>`;
+    const pb = sum.querySelector('[data-chart]');
+    if (pb) pb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openChartFor(pb.dataset.chart); });
     card.appendChild(sum);
     const list = document.createElement('div');
     list.className = 'bk-list';
