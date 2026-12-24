@@ -15,7 +15,7 @@ body.cn { font-family: 'JetBrains Mono', 'Nanum Gothic Coding', Consolas, monosp
 .cn-cards { display: flex; gap: 3px; }
 .cn-card { flex: 1 1 0; max-width: 16px; min-width: 0; aspect-ratio: 1 / 1; border-radius: 3px; border: 1px solid #5a616b; background: #2b2f36; }
 .cn-card.r { background: #e0446a; border-color: #ff6b8b; } .cn-card.j { background: var(--j); border-color: #ffd08a; }
-.cn-ox { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 3px; }
+.cn-ox { display: grid; grid-template-columns: repeat(25, minmax(0, 16px)); gap: 3px; }   /* [사용자 요청 2026-12-24] PC에서 커지지 않게 카드(최대 16px)와 같은 크기 */
 .cn-c { aspect-ratio: 1 / 1; border-radius: 2px; border: 1px solid var(--line); }
 .cn-c.o { background: var(--g); border-color: var(--g); } .cn-c.x { background: var(--r); border-color: var(--r); }
 .cn-c.rv { border: 2px solid var(--m); } .cn-c.v { border: 1px dashed var(--c); } .cn-c.p { opacity: .45; }
@@ -70,3 +70,10 @@ body.stealth .cn-card, body.stealth .cn-card.r, body.stealth .cn-card.j { backgr
 body.stealth .cn-card.r { background: #2e6b3a; } body.stealth .cn-card.j { background: #3d4a2a; }
 body.stealth .cn-c.o, body.stealth .cn-c.rv { background: #2e6b3a; border: 1px solid #2b3a2f; } body.stealth .cn-c.x { background: #1c2a20; border-color: #2b3a2f; }
 body.stealth .cn-c.j { background: #3d4a2a; border-color: #2b3a2f; } body.stealth .cn-c.v { border: 1px dashed #2b3a2f; }
+
+/* [사용자 요청 2026-12-24] 오른쪽 메뉴 BLOCK MAP: 카드 그래프 · 정/꺽 그래프 (flow-graph.css 를 같이 씀) */
+.cn-drawer { --jung: #43a047; --kkeok: #fb8c00; --red: #e0446a; --accent: var(--y); --muted: #5a616b; }
+.cn-drawer.wide { width: min(760px, calc(100% - 64px)); }
+.cn-graph { height: 170px; background: #0f1114; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.cn-graph .jk-b { width: 15px; height: 13px; font-size: 8px; }
+.cn-graph .jk-num { font-size: 10px; color: var(--dim); }

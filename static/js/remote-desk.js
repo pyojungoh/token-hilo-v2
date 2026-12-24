@@ -2,6 +2,7 @@ import { moneyInput } from './money-input.js';
 import { askReset, renderDeskBook } from './desk-book.js';
 import { loadFullLog } from './desk-log.js';
 import { subscribe } from './store.js';
+import { openSessionChart } from './session-chart.js';
 import { bindMartin, paintMartin } from './desk-martin.js';
 
 const PICKS = [
@@ -453,6 +454,19 @@ export function initDesk(ioSocket) {
     socket = ioSocket;
     if (!socket) return;
     socket.on('desk', paint);
+    // [사용자 요청 2026-12-24] 메뉴 표의 '손익' 칸을 누르면 지금 판 손익 그래프
+    const bookCell = document.getElementById('desk-book');
+    const bookBox = bookCell ? (bookCell.closest('.dk-cell') || bookCell) : null;
+    if (bookBox) {
+        bookBox.classList.add('bk-chart-tap');
+        bookBox.setAttribute('role', 'button');
+        bookBox.setAttribute('aria-label', '이번 판 손익 그래프 보기');
+        bookBox.addEventListener('click', () => {
+            const started = Math.floor(Number(desk && desk.sessionStartedAt) || 0);
+            if (!started) { bookCell.textContent = '-'; return; }
+            openSessionChart({ startedAt: started, open: true }, 0, { title: '이번 판' });
+        });
+    }
     document.querySelectorAll('.m-tabs button').forEach((button) => {
         button.addEventListener('click', () => {
             const name = button.getAttribute('data-m');

@@ -2,6 +2,7 @@
 // 화면 글자는 남이 봐도 채굴기처럼 영어 채굴 용어로. 위장 모드면 숫자·금액을 모두 감춘다.
 import { apply, getState, subscribe, serverNowSec } from './store.js';
 import { connect } from './realtime.js';
+import { fillStrip } from './views/strip-graph.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -384,7 +385,7 @@ function renderRail() {
 }
 
 // ---------- 팝업 ----------
-const TITLES = { run: 'MINER CONTROL', lane: 'LANE', arrow: 'DIFF THRESHOLD', rig: 'RIG STATUS', chart: 'SESSION', now: 'NOW' };
+const TITLES = { run: 'MINER CONTROL', lane: 'LANE', arrow: 'DIFF THRESHOLD', rig: 'RIG STATUS', chart: 'SESSION', now: 'NOW', graph: 'BLOCK MAP' };
 function row(k, v, cls = '') { return `<div class="cn-row"><span>${esc(k)}</span><span class="${cls}">${v}</span></div>`; }
 
 function drawerHtml(key) {
@@ -441,6 +442,13 @@ function drawerHtml(key) {
             + '<div class="cn-sub">두 번 누르면 교체 · 교체 직후엔 대기 블록이 생겨요</div>';
     }
     if (key === 'chart') return '<div id="cn-chart" class="cn-sub">loading…</div>';
+    if (key === 'graph') {   // [사용자 요청 2026-12-24] 카드 그래프 · 정/꺽 그래프 (모바일 /m 과 같은 그림, 왼쪽 = 최신)
+        return '<div class="cn-lab"><span>CARD FLOW · RUBY / ONYX</span><span id="cn-g-card-n"></span></div>'
+            + '<div id="cn-g-card" class="jk-graph cn-graph"></div>'
+            + '<div class="cn-lab"><span>MATCH FLOW · 정 / 꺽</span><span id="cn-g-match-n"></span></div>'
+            + '<div id="cn-g-match" class="jk-graph cn-graph"></div>'
+            + '<div class="cn-sub">한 열 = 같은 결과가 이어진 구간 · 열 아래 숫자 = 개수 · 카드 귀퉁이 = 그 카드의 정/꺽</div>';
+    }
     if (key === 'now') {
         const md = o.mood || {};
         const d = md.combo_w != null && md.combo_100r != null ? (md.combo_w - md.combo_100r) * 100 : null;
@@ -498,10 +506,35 @@ async function drawChart() {
     } catch (e) { el.textContent = 'chart unavailable'; }
 }
 
+const G_CARD = { RED: { cls: 'red', text: '' }, BLACK: { cls: 'black', text: '' } };
+const G_MATCH = { true: { cls: 'jung', text: '정' }, false: { cls: 'kkeok', text: '꺽' } };
+let graphRound = null;
+function drawGraphs() {
+    const st = getState();
+    const flowRows = st.flow || [];
+    const mm = new Map();
+    flowRows.forEach((f) => { if (f.m === true) mm.set(f.g, { cls: 'sub-jung', text: '정' }); else if (f.m === false) mm.set(f.g, { cls: 'sub-kkeok', text: '꺽' }); });
+    const cards = (st.results || []).map((c) => ({ g: c.gameID, v: c.joker || (c.color !== 'RED' && c.color !== 'BLACK') ? null : c.color }));
+    const match = flowRows.map((f) => ({ g: f.g, v: f.m === true || f.m === false ? f.m : null }));
+    const nc = fillStrip($('cn-g-card'), cards, G_CARD, (g) => mm.get(g) || null);
+    const nm = fillStrip($('cn-g-match'), match, G_MATCH);
+    const m30 = match.filter((f) => f.v !== null).slice(0, 30);
+    if ($('cn-g-card-n')) $('cn-g-card-n').textContent = nc ? `${nc} cols ◀ NOW` : '';
+    if ($('cn-g-match-n')) $('cn-g-match-n').textContent = nm ? `last30 정 ${m30.filter((f) => f.v === true).length} · 꺽 ${m30.filter((f) => f.v === false).length}` : '';
+    graphRound = st.latest_round;
+}
+
 function renderDrawer() {
     const box = $('cn-drawer');
-    if (!openKey || stealth) { box.hidden = true; return; }
+    if (!openKey || stealth) { box.hidden = true; box.classList.remove('wide'); return; }
     box.hidden = false;
+    box.classList.toggle('wide', openKey === 'graph');
+    if (openKey === 'graph') {   // 블록이 바뀔 때만 다시 그림 (보던 자리 스크롤 유지)
+        $('cn-dt').textContent = TITLES.graph;
+        if (!$('cn-g-card')) { $('cn-db').innerHTML = drawerHtml('graph'); graphRound = null; }
+        if (graphRound !== getState().latest_round) drawGraphs();
+        return;
+    }
     $('cn-dt').textContent = TITLES[openKey] || '';
     const html = drawerHtml(openKey);
     if (openKey === 'chart') { if (!$('cn-chart')) { $('cn-db').innerHTML = html; drawChart(); } return; }
