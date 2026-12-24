@@ -504,6 +504,18 @@ def _fix_ox(ox, nxt):
                     ox['time_rest'] = _trw
             except Exception as e:
                 print(f'[time_rest] 오류: {e}')
+            # [사용자 요청 2026-12-24] 엇박자 쉼: 최근 n블록 안에 신호 방향이 k번 이상 바뀌면 쉼 (방향 기록은 항상)
+            ox['whip_rest'] = None
+            try:
+                from services.prediction import whip_rest as _wr
+                _wr.record(nxt, bool(_eff_recv) or ox.get('daily_mode') in ('lose', 'pong'))
+                if _rules.on('c_whip_rest'):
+                    _wrs = _wr.check(nxt, _rules.num('whip_n'), _rules.num('whip_k'))
+                    if _wrs:
+                        cur['daily_mix'] = None
+                        ox['whip_rest'] = _wrs
+            except Exception as e:
+                print(f'[whip_rest] 오류: {e}')
             # [사용자 요청 2026-12-23] 긴 교차 구간(1~2장 짧은 줄만 이어짐): 주의 표시는 항상, 옵션 켜면 정한 블록 쉼
             ox['pong_zone'] = None
             try:
@@ -546,6 +558,9 @@ def _fix_ox(ox, nxt):
                        else '모양 전환 · 줄 아님(퐁당·끊김) → 리시버')
             elif ox.get('recv_pong_rest'):
                 why = f'리시버 · 긴 퐁당({_pk}장 번갈아)이라 쉼'
+            elif ox.get('whip_rest'):
+                _wrd = ox['whip_rest']
+                why = f"엇박자 쉼 · 최근 {_wrd['n']}블록 방향 {_wrd['flips']}번 바뀜 (줄면 이어서)"
             elif (ox.get('pong_zone') or {}).get('rest'):
                 why = f"긴 교차 쉼 · {ox['pong_zone']['left']}블록 남음 (짧은 줄만 {ox['pong_zone']['n']}장+)"
             elif ox.get('time_rest'):
