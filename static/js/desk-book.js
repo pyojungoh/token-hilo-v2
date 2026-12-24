@@ -137,9 +137,15 @@ export function askReset(state) {
 
 // 그날 환전 기록 (입출금 장부의 '환전' 출금) [{at(초), amount}]
 function cashOutsOf(date) {
-    if (!cash || !Array.isArray(cash.rows)) return [];
-    return cash.rows.filter((r) => r.kind === 'out' && /환전/.test(r.memo || '') && kstDay((Number(r.at) || 0) * 1000) === date);
+    return cashOf(date).filter((r) => r.kind === 'out');
 }
+// [사용자 요청 2026-12-24] 그날 입금·환전 줄 전부 (시간 순)
+function cashOf(date) {
+    if (!cash || !Array.isArray(cash.rows)) return [];
+    return cash.rows.filter((r) => (r.kind === 'out' || r.kind === 'in') && kstDay((Number(r.at) || 0) * 1000) === date)
+        .sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
+}
+function sumKind(list, kind) { return list.filter((r) => r.kind === kind).reduce((s, r) => s + (Number(r.amount) || 0), 0); }
 // 환전을 기록하면 바로 다시 읽기
 try { window.addEventListener('cash-changed', () => { cashAt = 0; loadCash(); }); } catch (e) { /* 무시 */ }
 
@@ -241,8 +247,9 @@ export function renderDeskBook({ sessions, send }) {
     }
     const head = document.createElement('div');
     head.className = 'bk-head';
-    const todayCash = cashOutsOf(today).reduce((s, r) => s + (Number(r.amount) || 0), 0);
-    head.innerHTML = `<div class="bk-sums">${sumCard('오늘', tDay ? tDay.profit : 0, `${tDay ? tDay.n : 0}판${todayCash ? ` · 환전 ${won(todayCash)}` : ''}`, 'today')}`
+    const todayCash = sumKind(cashOf(today), 'out');
+    const todayDep = sumKind(cashOf(today), 'in');
+    head.innerHTML = `<div class="bk-sums">${sumCard('오늘', tDay ? tDay.profit : 0, `${tDay ? tDay.n : 0}판${todayDep ? ` · 입금 ${won(todayDep)}` : ''}${todayCash ? ` · 환전 ${won(todayCash)}` : ''}`, 'today')}`
         + `${sumCard('이번 달', sumOf(mDays), cashLine || `${mDays.length}일`, 'month')}`
         + `${sumCard('전체', sumOf(days), `${days.length}일 · ${rows.filter((r) => !r.open).length}판`, 'all')}</div>`
         + '<div class="bk-range">'
@@ -263,9 +270,10 @@ export function renderDeskBook({ sessions, send }) {
 }
 
 function dayCash(d) {
-    const fromLedger = cashOutsOf(d.date).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const fromLedger = sumKind(cashOf(d.date), 'out');
     return fromLedger || d.cashout || 0;
 }
+function dayDep(d) { return sumKind(cashOf(d.date), 'in'); }
 
 function dayCard(d, rows, send, isToday) {
     const card = document.createElement('details');
@@ -277,7 +285,7 @@ function dayCard(d, rows, send, isToday) {
     const sum = document.createElement('summary');
     sum.innerHTML = `<div class="bk-day-top"><span class="bk-date">${dayText(d.date)}${d.open ? ' <i class="bk-live">진행 중</i>' : ''}</span>`
         + `<b class="bk-profit bk-chart-tap ${cls(d.profit)}" data-chart="d:${d.date}">${signWon(d.profit)} 📈</b></div>`
-        + `<div class="bk-day-sub"><span>${d.hours ? `${d.hours} · ` : ''}${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}${dayCash(d) ? ` · <em class="bk-cash">환전 ${won(dayCash(d))}</em>` : ''}</span>`
+        + `<div class="bk-day-sub"><span>${d.hours ? `${d.hours} · ` : ''}${d.n}판 · <em class="plus">이익 ${d.up}</em> / <em class="minus">손실 ${d.down}</em> · ${spanText(d.time)}${dayDep(d) ? ` · <em class="bk-dep">입금 ${won(dayDep(d))}</em>` : ''}${dayCash(d) ? ` · <em class="bk-cash">환전 ${won(dayCash(d))}</em>` : ''}</span>`
         + `<span>${d.start === null ? '-' : won(d.start)} → ${d.end === null ? '-' : won(d.end)}</span></div>`;
     const pb = sum.querySelector('[data-chart]');
     if (pb) pb.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openChartFor(pb.dataset.chart); });
@@ -287,14 +295,27 @@ function dayCard(d, rows, send, isToday) {
     d.items.forEach(({ row, index }, i) => {
         list.appendChild(editing === index ? editCard(row, index, rows, send) : sessionRow(row, index, i + 1, rows, send));
     });
-    // 그날 환전 기록 줄
-    cashOutsOf(d.date).forEach((r) => {
+    // [사용자 요청 2026-12-24] 그날 입금·환전 줄 (누르면 고치기·지우기) + 보유로 본 실제 수익
+    const cl = cashOf(d.date);
+    cl.forEach((r) => {
         const line = document.createElement('div');
-        line.className = 'bk-row bk-cash-row';
-        line.innerHTML = `<div class="bk-row-main"><span class="bk-no">💵</span><span class="bk-time">${clock((Number(r.at) || 0) * 1000)} 환전</span>`
-            + `<b class="bk-cash">${won(r.amount)}</b></div>`;
+        const out = r.kind === 'out';
+        line.className = `bk-row bk-cash-row bk-row-click ${out ? '' : 'dep'}`;
+        line.innerHTML = `<div class="bk-row-main"><span class="bk-no">${out ? '💵' : '💳'}</span><span class="bk-time">${clock((Number(r.at) || 0) * 1000)} ${out ? '환전' : '입금'}${r.edited ? ' <small>(고침)</small>' : ''}</span>`
+            + `<b class="${out ? 'bk-cash' : 'bk-dep'}">${out ? '' : '+'}${won(r.amount)}</b><button type="button" class="bk-more" aria-label="고치기·지우기">✎</button></div>`;
+        line.addEventListener('click', () => { try { window.dispatchEvent(new CustomEvent('cash-edit', { detail: r })); } catch (e) { /* 무시 */ } });
         list.appendChild(line);
     });
+    if (cl.length && d.start !== null && d.end !== null) {
+        const dep = sumKind(cl, 'in'); const out = sumKind(cl, 'out');
+        const real = Math.floor(Number(d.end) || 0) - Math.floor(Number(d.start) || 0) - dep + out;
+        const gap = real - d.profit;
+        const note = document.createElement('p');
+        note.className = 'bk-real';
+        note.innerHTML = `보유로 본 수익 <b class="${cls(real)}">${signWon(real)}</b> = 끝 ${won(d.end)} − 처음 ${won(d.start)} − 입금 ${won(dep)} + 환전 ${won(out)}`
+            + (Math.abs(gap) >= 10000 ? ` · <em class="minus">판 손익 합과 ${signWon(gap)} 차이 (판 밖에서 생긴 돈이 있거나 기록 시각 확인 필요)</em>` : ' · 판 손익 합과 같음');
+        list.appendChild(note);
+    }
     card.appendChild(list);
     return card;
 }

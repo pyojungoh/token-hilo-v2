@@ -366,3 +366,16 @@ body.m-top-collapsed .m-mix-mini { display: inline-flex; align-items: center; ga
 .m-page .bk-chart-tap { cursor: pointer; }
 .m-page .bk-sum.bk-chart-tap:active, .m-page .bk-profit.bk-chart-tap:active { opacity: .7; }
 .m-page .bk-sum.bk-chart-tap small::after { content: ' 📈'; font-size: 10px; }
+
+/* [사용자 요청 2026-12-24] 입금·환전: 50만·100만 버튼 · 고치기 · 그날 보유로 본 수익 */
+.m-page .cash-quick { display: flex; gap: 8px; margin: -2px 0 8px; }
+.m-page .cash-quick button, .m-page .cash-kind button { flex: 1 1 0; padding: 9px 0; border-radius: 8px; border: 1px solid #3a3f5c; background: #12131f; color: #e8ecff; font-weight: 700; }
+.m-page .cash-quick button:active { opacity: .7; }
+.m-page .cash-kind { display: flex; gap: 8px; margin-bottom: 8px; }
+.m-page .cash-kind button.on { border-color: #8dffbb; color: #8dffbb; }
+.m-page .cash-del { color: #ff5c77; }
+.m-page .bk-dep { font-style: normal; color: #8fc8ff; }
+.m-page .bk-cash-row .bk-more { margin-left: 6px; }
+.m-page .bk-real { margin: 6px 2px 2px; font-size: 12px; line-height: 1.5; color: #aab1cc; }
+.m-page .bk-real b { font-size: 13px; }
+body.m-page .cash-btns:has(.cash-del) { grid-template-columns: 1fr 1fr 1fr; }

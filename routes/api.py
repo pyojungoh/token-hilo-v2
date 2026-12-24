@@ -273,7 +273,7 @@ def _cash_entry(kind):
             return _no_store({'ok': False, 'error': '앞으로의 시간은 적을 수 없어요'})
     where, day = remote_desk.apply_cash(kind, amount, int(at_s * 1000) if at_s else None)
     name = '환전' if kind == 'out' else '입금'
-    cash_ledger.add(kind, amount, name, at=at_s)
+    cash_ledger.add(kind, amount, name, at=at_s, applied=True)
     when = datetime.fromtimestamp(at_s or datetime.now().timestamp(), timezone(timedelta(hours=9))).strftime('%m-%d %H:%M')
     txt = {'live': '진행 중인 판 손익에 반영', 'session': f'{day} 그 판 손익에 반영', 'ledger': '판 사이 · 손익과 상관없음(장부에만)'}.get(where, '')
     try:
@@ -381,9 +381,68 @@ def cash_ledger_add():
     return _no_store(cash_ledger.add(body.get('kind'), body.get('amount'), body.get('memo') or ''))
 
 
+def _parse_kst(raw):
+    """'YYYY-MM-DDTHH:MM'(한국 시간) → 초. 비었으면 None, 틀리면 ValueError."""
+    from datetime import datetime, timedelta, timezone
+    raw = str(raw or '').strip()
+    if not raw:
+        return None
+    dt = datetime.strptime(raw[:16], '%Y-%m-%dT%H:%M').replace(tzinfo=timezone(timedelta(hours=9)))
+    return dt.timestamp()
+
+
+@bp.put('/api/cash-ledger/<row_id>')
+def cash_ledger_update(row_id):
+    """[사용자 요청 2026-12-24] 입금·환전 고치기: {kind:'in'|'out', amount, at}. 예전 반영을 되돌리고 새 값으로 다시 반영."""
+    import time as _t
+    from core.realtime import socketio
+    from services import remote_desk
+    data = request.get_json(silent=True) or {}
+    old = cash_ledger.get(row_id)
+    if not old:
+        return _no_store({'ok': False, 'error': '그 줄이 없습니다'})
+    kind = 'out' if data.get('kind') == 'out' else 'in' if data.get('kind') == 'in' else old.get('kind')
+    try:
+        amount = int(str(data.get('amount') or '0').replace(',', ''))
+    except ValueError:
+        amount = 0
+    if amount <= 0:
+        return _no_store({'ok': False, 'error': '금액을 적어 주세요'})
+    try:
+        at_s = _parse_kst(data.get('at')) or float(old.get('at') or _t.time())
+    except ValueError:
+        return _no_store({'ok': False, 'error': '날짜·시간을 확인해 주세요'})
+    if at_s > _t.time() + 60:
+        return _no_store({'ok': False, 'error': '앞으로의 시간은 적을 수 없어요'})
+    if cash_ledger.was_applied(old):
+        remote_desk.unapply_cash(old.get('kind'), old.get('amount'), int(float(old.get('at') or 0) * 1000))
+    where, day = remote_desk.apply_cash(kind, amount, int(at_s * 1000))
+    out = cash_ledger.update(row_id, kind, amount, at_s)
+    name = '환전' if kind == 'out' else '입금'
+    try:
+        bet_log.add_event(f"{name} 기록 고침 · {int(old.get('amount') or 0):,}원 → {amount:,}원", 0)
+    except Exception:
+        pass
+    socketio.emit('desk', remote_desk.public())
+    return _no_store({**out, 'where': where, 'day': day})
+
+
 @bp.delete('/api/cash-ledger/<row_id>')
 def cash_ledger_delete(row_id):
-    return _no_store(cash_ledger.remove(row_id))
+    """지우기: 판 손익에 반영했던 것도 되돌린다."""
+    from core.realtime import socketio
+    from services import remote_desk
+    old = cash_ledger.get(row_id)
+    if old and cash_ledger.was_applied(old):
+        remote_desk.unapply_cash(old.get('kind'), old.get('amount'), int(float(old.get('at') or 0) * 1000))
+    out = cash_ledger.remove(row_id)
+    if old:
+        try:
+            bet_log.add_event(f"{'환전' if old.get('kind') == 'out' else '입금'} 기록 지움 · {int(old.get('amount') or 0):,}원", 0)
+        except Exception:
+            pass
+        socketio.emit('desk', remote_desk.public())
+    return _no_store(out)
 
 
 @bp.get('/health')

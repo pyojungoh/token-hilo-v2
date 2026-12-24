@@ -48,3 +48,22 @@ def test_apply_cash_by_time(tmp_path, monkeypatch):
     st.update(sessionStart=1000000, tableMoney=1170000)
     rd._finish_book(True)
     assert st['sessions'][-1]['profit'] == 100000   # 117만 - 100만 - 입금 7만 = 10만
+
+
+def test_unapply_cash(monkeypatch):
+    """[사용자 요청 2026-12-24] 입금·환전 고치기/지우기 = 같은 시각 기준으로 되돌림"""
+    monkeypatch.setattr(rd, '_save', lambda: None)
+    monkeypatch.setattr(rd, '_load', lambda: None)
+    st = rd._blank()
+    monkeypatch.setattr(rd, '_state', st)
+    st['sessions'] = [{'date': '2026-12-21', 'start': 1000000, 'end': 1200000, 'profit': 200000, 'startedAt': 1000, 'endedAt': 2000, 'open': False}]
+    rd.apply_cash('in', 500000, 1500)
+    assert st['sessions'][0]['profit'] == -300000
+    assert rd.unapply_cash('in', 500000, 1500) == 'session'
+    assert st['sessions'][0]['profit'] == 200000 and st['sessions'][0]['deposit'] == 0
+    rd.apply_cash('out', 1000000, 1500)
+    assert rd.unapply_cash('out', 1000000, 1500) == 'session' and st['sessions'][0]['profit'] == 200000
+    assert rd.unapply_cash('in', 1000, 2500) == 'ledger'
+    st['sessionStartedAt'] = 5000
+    rd.apply_cash('in', 70000, 6000)
+    assert rd.unapply_cash('in', 70000, 6000) == 'live' and st['sessionDeposit'] == 0

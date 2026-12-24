@@ -484,6 +484,40 @@ def apply_cash(kind, amount, at_ms=None):
         return 'session', hit.get('date')
 
 
+def unapply_cash(kind, amount, at_ms):
+    """[사용자 요청 2026-12-24] 입금·환전 기록을 고치거나 지울 때: apply_cash 로 넣었던 것을 같은 시각 기준으로 되돌린다.
+    → 'live'|'session'|'ledger'"""
+    amount = _whole(amount, 1, 10 ** 12)
+    if not amount or kind not in ('in', 'out'):
+        return None
+    at_ms = int(at_ms or 0)
+    with _lock:
+        _load()
+        started = int(_state.get('sessionStartedAt') or 0)
+        if started and at_ms >= started:
+            key = 'sessionCashout' if kind == 'out' else 'sessionDeposit'
+            _state[key] = max(0, int(_state.get(key) or 0) - amount)
+            _save()
+            return 'live'
+        hit = None
+        for r in _state.get('sessions') or []:
+            if r.get('open'):
+                continue
+            st, en = int(r.get('startedAt') or 0), int(r.get('endedAt') or 0)
+            if st and en and st <= at_ms <= en:
+                hit = r
+        if hit is None:
+            return 'ledger'
+        if kind == 'out':
+            hit['cashout'] = max(0, int(hit.get('cashout') or 0) - amount)
+            hit['profit'] = int(hit.get('profit') or 0) - amount
+        else:
+            hit['deposit'] = max(0, int(hit.get('deposit') or 0) - amount)
+            hit['profit'] = int(hit.get('profit') or 0) + amount
+        _save()
+        return 'session'
+
+
 def report(data):
     """게임이 켜진 컴퓨터가 지금 상태를 알린다."""
     data = data if isinstance(data, dict) else {}
