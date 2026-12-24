@@ -16,6 +16,7 @@ def _set(rows, monkeypatch):
     monkeypatch.setattr(pl, '_recent', list(rows))
     monkeypatch.setattr(pl, '_cur', {'gid': None, 'snap': None})
     monkeypatch.setattr(pl, 'rounds', lambda *a, **k: [])
+    monkeypatch.setattr(wc, '_boot', {'rows': None})
 
 
 def test_rest_when_cold(monkeypatch):

@@ -6,6 +6,7 @@
 from services.prediction import pattern_log as _pl
 
 COLORS = ('RED', 'BLACK')
+_boot = {'rows': None}   # 서버를 막 켰을 때 파일에서 한 번만 읽어 둔 지난 블록 (매번 파일을 읽으면 느려짐)
 
 
 def _side_recv(r):
@@ -18,14 +19,15 @@ def hits(nxt, ox, limit=80):
     with _pl._lock:
         rows = list(_pl._recent)
         cur = dict(_pl._cur['snap']) if _pl._cur.get('snap') else None
-    if len(rows) < limit:   # 서버를 막 다시 켰으면 파일에서 채움
-        try:
-            old = _pl.rounds(0, limit + 20)
-            seen = {r.get('gid') for r in rows}
-            rows = [r for r in old if r.get('gid') not in seen] + rows
-            rows.sort(key=lambda r: r.get('gid') or 0)
-        except Exception:
-            pass
+    if len(rows) < limit:   # 서버를 막 다시 켰으면 파일에서 채움 (파일은 처음 한 번만 읽음)
+        if _boot['rows'] is None:
+            try:
+                _boot['rows'] = _pl.rounds(0, limit + 20)
+            except Exception:
+                _boot['rows'] = []
+        seen = {r.get('gid') for r in rows}
+        rows = [r for r in _boot['rows'] if r.get('gid') not in seen] + rows
+        rows.sort(key=lambda r: r.get('gid') or 0)
     if cur and cur.get('gid') and cur['gid'] < nxt and all(r.get('gid') != cur['gid'] for r in rows):
         rows.append(cur)
     gids = list((ox or {}).get('gids') or [])
