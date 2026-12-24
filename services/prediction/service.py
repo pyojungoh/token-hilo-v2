@@ -58,6 +58,56 @@ _cache = {'full': None, 'lite': None}
 # [2026-12-24] 전체 판(분석 표·연구 등, 블록마다 ~10초 계산)을 보는 접속(방 'full') — 없으면 블록마다 만들지 않음.
 # 그 10초 동안 서버가 바빠 모바일 신호·초 표시·자동배팅이 끊기던 문제. 필요할 때(/api/state 전체 요청·접속)는 그때 만든다.
 FULL_SIDS = set()
+# [2026-12-24] 봇(자동배팅)은 소켓으로 받은 가벼운 판만 본다. 블록 중간에 픽이 바뀌면(배팅 컴퓨터가 마틴 단계를 늦게 알려 와
+# 마틴 쉼이 바뀌는 등) 화면(2초마다 다시 읽음)에는 뜨는데 봇에는 안 가던 문제 → 픽이 바뀌면 그때마다 보낸다.
+_lite_sent = {'sig': None}
+_rl = {'busy': False, 'again': False}
+
+
+def _sig(lite):
+    ox = (lite or {}).get('ox_panels') or {}
+    cur = ox.get('current') or {}
+    return repr(((lite or {}).get('next') or {}).get('gameID')) + '|' + repr(cur.get('daily_mix')) + '|' + repr(ox.get('pick_recv')) + '|' + repr(ox.get('pick_why'))
+
+
+def _send_lite(lite, force=False):
+    sig = _sig(lite)
+    if force or sig != _lite_sent['sig']:
+        _lite_sent['sig'] = sig
+        socketio.emit('prediction', lite, to='lite')
+
+
+def _lite_now():
+    lp = tracker.payload_lite()
+    ox = lp.get('ox_panels') or {}
+    _fix_ox(ox, (lp.get('next') or {}).get('gameID'))
+    lite = _lite(dict(lp, server_time=time.time()))
+    with _cache_lock:
+        _cache['lite'] = lite
+    return lite, ox, lp
+
+
+def refresh_lite():
+    """가벼운 판만 다시 만들어, 픽이 바뀌었으면 봇·모바일에 보낸다 (뒤에서 · 겹치면 한 번 더)."""
+    if _rl['busy']:
+        _rl['again'] = True
+        return
+    _rl['busy'] = True
+
+    def run():
+        try:
+            while True:
+                _rl['again'] = False
+                try:
+                    lite, _ox, _lp = _lite_now()
+                    _send_lite(lite)
+                except Exception as e:
+                    print(f'[refresh_lite] 오류: {e}')
+                if not _rl['again']:
+                    break
+        finally:
+            _rl['busy'] = False
+    threading.Thread(target=run, daemon=True).start()
 _cache_lock = threading.Lock()
 LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을 잠글지
 
@@ -676,14 +726,9 @@ def _fix_ox(ox, nxt):
 
 def _refresh(emit=False):
     """① 모바일용 가벼운 판을 먼저 만들어 바로 보내고 ② 전체 판(분석 표 등)은 그다음에 만든다."""
-    lp = tracker.payload_lite()
-    ox = lp.get('ox_panels') or {}
-    _fix_ox(ox, (lp.get('next') or {}).get('gameID'))
-    lite = _lite(dict(lp, server_time=time.time()))
-    with _cache_lock:
-        _cache['lite'] = lite
+    lite, ox, lp = _lite_now()
+    _send_lite(lite, force=emit)   # 새 블록이면 늘 보내고, 그 밖에 다시 계산해서 픽이 바뀌었으면 그때도 보냄
     if emit:
-        socketio.emit('prediction', lite, to='lite')
         if not FULL_SIDS:   # 전체 판 보는 화면이 없으면 건너뜀 (다음 요청 때 새로 만듦)
             with _cache_lock:
                 _cache['full'] = None
@@ -714,13 +759,8 @@ def _emit_fast():
     """[사용자 요청] 수동 버튼처럼 급한 것: 가벼운 판(모바일·자동배팅이 보는 픽)만 바로 만들어 보내고,
     무거운 전체 판(분석 표)은 뒤에서 만든다 → 누르자마자 반영."""
     import threading
-    lp = tracker.payload_lite()
-    ox = lp.get('ox_panels') or {}
-    _fix_ox(ox, (lp.get('next') or {}).get('gameID'))
-    lite = _lite(dict(lp, server_time=time.time()))
-    with _cache_lock:
-        _cache['lite'] = lite
-    socketio.emit('prediction', lite, to='lite')
+    lite, ox, lp = _lite_now()
+    _send_lite(lite, force=True)
 
     def _full():
         try:

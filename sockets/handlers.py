@@ -50,7 +50,12 @@ def register(socketio, state):
 
     @socketio.on('desk_report')
     def on_desk_report(data=None):
-        emit('desk', remote_desk.report(data or {}), broadcast=True)
+        before = (remote_desk.public() or {}).get('martinStep')
+        out = remote_desk.report(data or {})
+        emit('desk', out, broadcast=True)
+        # [2026-12-24] 마틴 단계가 바뀌면(결과 뒤 봇이 알려 옴) 마틴 쉼 판단이 바뀔 수 있어 픽을 다시 보고, 바뀌었으면 봇에 보냄
+        if (out or {}).get('martinStep') != before:
+            prediction_service.refresh_lite()
 
     @socketio.on('request_snapshot')
     def on_request_snapshot(_data=None):
