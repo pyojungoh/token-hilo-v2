@@ -248,6 +248,44 @@ def _recv_auto(rl):
     return any(rl.on(k) for k in ('r_arrow', 'r_shape', 'r_lose_recv', 'r_flip'))
 
 
+_money = {'bad': 0, 'sent': 0.0}
+
+
+def money_gap(desk, rows):
+    """[사용자 요청 2026-12-24] 이번 판: 실제 보유 변화 vs 봇 채굴 기록 합. → (차이원, 기록합, 보유변화) 또는 None.
+    결과 안 난 배팅이 있으면 None (보유가 아직 안 바뀌었을 수 있음)."""
+    d = desk or {}
+    try:
+        started = int(d.get('sessionStartedAt') or 0)
+        start, money = d.get('sessionStart'), d.get('tableMoney')
+        if not started or start is None or money is None:
+            return None
+        real = int(money) - int(start) + int(d.get('sessionCashout') or 0) - int(d.get('sessionDeposit') or 0)
+    except (TypeError, ValueError):
+        return None
+    mine = [r for r in rows or [] if r.get('color') in ('RED', 'BLACK') and int(r.get('at') or 0) >= started]
+    if any(not r.get('result') for r in mine):
+        return None
+    rec = sum(int(r.get('delta') or 0) for r in mine)
+    return real - rec, rec, real
+
+
+def _money_check(desk, token, chat, now):
+    try:
+        from services import bet_log
+        g = money_gap(desk, bet_log.recent(300))
+    except Exception:
+        return
+    if g is None:
+        return
+    gap, rec, real = g
+    _money['bad'] = _money['bad'] + 1 if abs(gap) >= 10000 else 0
+    if _money['bad'] >= 3 and now - _money['sent'] > 1800:
+        _money['sent'] = now
+        _send(token, chat, f"⚠️ 채굴 기록과 실제 보유가 안 맞아요\n기록 합 {rec:+,}원 · 실제 보유 변화 {real:+,}원 (차이 {gap:+,}원)\n"
+                           "봇이 건 배팅이 게임에 안 들어갔거나, 보유 읽기가 멈췄을 수 있어요. 게임 화면을 확인해 주세요.")
+
+
 def check(ox, desk):
     """결과마다 부른다. 조건에 맞으면 텔레그램으로 보낸다."""
     token = (desk or {}).get('telegramToken')
@@ -255,6 +293,7 @@ def check(ox, desk):
     if not token or not chat or not ox:
         return
     now = time.time()
+    _money_check(desk, token, chat, now)   # [사용자 요청 2026-12-24] 기록 ↔ 보유 어긋남 경고
     hist = ox.get('history') or {}
     md = ox.get('mood') or {}
     a20 = (md.get('ana20') or {}).get('rate')
