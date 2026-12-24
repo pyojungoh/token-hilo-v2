@@ -405,6 +405,7 @@ def command(data):
             _state['sessionStart'] = None
             _state['sessionStartedAt'] = 0
             _state['sessionPausedAt'] = 0
+            _state['resetAt'] = int(time.time() * 1000)   # [2026-12-25] 이 시각보다 옛날 판 시작 시각은 다시 받지 않음
         elif action == 'martinReset':
             _state['martinStep'] = 0
         if action:
@@ -518,6 +519,15 @@ def unapply_cash(kind, amount, at_ms):
         return 'session'
 
 
+def _last_reset_ms():
+    """마지막 초기화 시각: 초기화 기록, 없으면 마지막으로 닫은 판의 끝 시각."""
+    cut = int(_state.get('resetAt') or 0)
+    for r in _state.get('sessions') or []:
+        if not r.get('open'):
+            cut = max(cut, int(r.get('endedAt') or 0))
+    return cut
+
+
 def report(data):
     """게임이 켜진 컴퓨터가 지금 상태를 알린다."""
     data = data if isinstance(data, dict) else {}
@@ -547,9 +557,19 @@ def report(data):
             _state['nextBet'] = str(data.get('nextBet') or '')[:120]
         if 'sessionStartedAt' in data:
             n = _whole(data.get('sessionStartedAt'), 0, 10 ** 15)
-            live = bool(_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0))
-            if n is not None and not (live and n == 0):
-                _state['sessionStartedAt'] = n
+            # [사용자 지적 2026-12-25] 초기화했는데 진행 시간이 안 지워짐: 초기화 직후 봇이 아직 옛 판 시작 시각을 보내면
+            # 그 값이 다시 들어가고, 그 뒤 봇이 0을 보내도 '판 진행 중'으로 보여 무시되던 문제.
+            # → 마지막 초기화(또는 마지막으로 닫은 판의 끝) 전에 시작한 시각은 옛 판이라 받지 않고, 남아 있으면 지운다.
+            cut = _last_reset_ms()
+            cur = int(_state.get('sessionStartedAt') or 0)
+            stale_now = bool(cur and cut and cur < cut)
+            live = bool(_state.get('running') or _state.get('paused') or (cur and not stale_now))
+            if n is not None:
+                if n and cut and n < cut:
+                    if stale_now and not _state.get('running') and not _state.get('paused'):
+                        _state['sessionStartedAt'] = 0
+                elif not (live and n == 0):
+                    _state['sessionStartedAt'] = n
         if 'sessionPausedAt' in data:
             n = _whole(data.get('sessionPausedAt'), 0, 10 ** 15)
             if n is not None:

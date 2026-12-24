@@ -239,9 +239,8 @@ async function settle(saved) {
         running = false;
         betState = `${streakN}연패로 멈춤`;
         tell('emergency', `${streakN}연패라서 멈췄습니다.`);
-    } else if (!win && step === 4) {
-        tell('emergency', 'Attention search bot check');
     }
+    // [사용자 요청 2026-12-25] 4연패 'Attention search bot check' 텔레그램은 안 보냄 (6연속 실패부터 서버가 결과·보유와 같이 보냄)
     const real = await readHeldProfit(saved);
     if (stopWin > 0 && real !== null && real >= stopWin) {
         running = false;

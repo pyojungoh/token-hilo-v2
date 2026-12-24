@@ -67,3 +67,28 @@ def test_unapply_cash(monkeypatch):
     st['sessionStartedAt'] = 5000
     rd.apply_cash('in', 70000, 6000)
     assert rd.unapply_cash('in', 70000, 6000) == 'live' and st['sessionDeposit'] == 0
+
+
+def test_reset_clears_elapsed(monkeypatch):
+    """[사용자 지적 2026-12-25] 초기화 뒤 봇이 옛 판 시작 시각을 보내도 진행 시간이 다시 살아나지 않음"""
+    monkeypatch.setattr(rd, '_save', lambda: None)
+    monkeypatch.setattr(rd, '_load', lambda: None)
+    st = rd._blank()
+    monkeypatch.setattr(rd, '_state', st)
+    old = 1000
+    st.update(sessionStartedAt=old, sessionStart=1000000, tableMoney=1100000)
+    rd.command({'action': 'reset', 'saveBook': True})
+    assert st['sessionStartedAt'] == 0
+    rd.report({'sessionStartedAt': old, 'running': False})          # 봇이 늦게 옛 값을 보냄
+    assert st['sessionStartedAt'] == 0
+    rd.report({'sessionStartedAt': 0, 'running': False})
+    assert st['sessionStartedAt'] == 0
+    # 예전에 이미 옛 값이 다시 들어가 버린 상태도, 봇 보고가 오면 지워짐
+    st['sessionStartedAt'] = old
+    rd.report({'sessionStartedAt': old, 'running': False})
+    assert st['sessionStartedAt'] == 0
+    # 새 판은 그대로 받음
+    import time
+    new = int(time.time() * 1000) + 5
+    rd.report({'sessionStartedAt': new, 'running': True})
+    assert st['sessionStartedAt'] == new
