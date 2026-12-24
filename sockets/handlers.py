@@ -1,6 +1,7 @@
 """브라우저 Socket.IO 이벤트. 접속 즉시 전체 스냅샷을 보낸다."""
 import time
 
+from flask import request
 from flask_socketio import emit, join_room
 
 from services import bet_log, cash_ledger, remote_desk
@@ -21,9 +22,15 @@ def register(socketio, state):
     def on_connect(auth=None):
         lite = bool((auth or {}).get('lite')) if isinstance(auth, dict) else False
         join_room('lite' if lite else 'full')
+        if not lite:   # [2026-12-24] 전체 판을 보는 화면이 없으면 무거운 전체 판 계산을 건너뛰려고 셈
+            prediction_service.FULL_SIDS.add(request.sid)
         emit('prediction', prediction_service.cached(lite))
         emit('snapshot', _snapshot(state))
         emit('desk', remote_desk.public())
+
+    @socketio.on('disconnect')
+    def on_disconnect(*_a):
+        prediction_service.FULL_SIDS.discard(request.sid)
 
     @socketio.on('desk_set')
     def on_desk_set(data=None):

@@ -55,6 +55,9 @@ def history(before=None, limit=None, live_only=False):
 # 접속할 때마다 몇 초씩 다시 계산하지 않도록, 마지막으로 만든 payload 를 보관해 바로 보낸다.
 # 모바일(/m)은 쓰는 것만 담은 가벼운 판을 받는다 (방: 'lite' / 나머지는 'full').
 _cache = {'full': None, 'lite': None}
+# [2026-12-24] 전체 판(분석 표·연구 등, 블록마다 ~10초 계산)을 보는 접속(방 'full') — 없으면 블록마다 만들지 않음.
+# 그 10초 동안 서버가 바빠 모바일 신호·초 표시·자동배팅이 끊기던 문제. 필요할 때(/api/state 전체 요청·접속)는 그때 만든다.
+FULL_SIDS = set()
 _cache_lock = threading.Lock()
 LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을 잠글지
 
@@ -681,6 +684,10 @@ def _refresh(emit=False):
         _cache['lite'] = lite
     if emit:
         socketio.emit('prediction', lite, to='lite')
+        if not FULL_SIDS:   # 전체 판 보는 화면이 없으면 건너뜀 (다음 요청 때 새로 만듦)
+            with _cache_lock:
+                _cache['full'] = None
+            return None, lite
     p = payload(ox=ox)
     with _cache_lock:
         _cache['full'] = p
