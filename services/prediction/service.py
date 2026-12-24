@@ -519,6 +519,17 @@ def _fix_ox(ox, nxt):
                         ox['whip_rest'] = _wrs
             except Exception as e:
                 print(f'[whip_rest] 오류: {e}')
+            # [사용자 요청 2026-12-24] 엇박자 강화 쉼: 최근 n번 가상 신호 중 성공 k번 이하면 쉼
+            ox['whip_cold'] = None
+            try:
+                if _rules.on('c_whip_cold'):
+                    from services.prediction import whip_cold as _wc
+                    _wcs = _wc.check(nxt, ox, _rules.num('whip_cold_n'), _rules.num('whip_cold_k'))
+                    if _wcs:
+                        cur['daily_mix'] = None
+                        ox['whip_cold'] = _wcs
+            except Exception as e:
+                print(f'[whip_cold] 오류: {e}')
             # [사용자 요청 2026-12-23] 긴 교차 구간(1~2장 짧은 줄만 이어짐): 주의 표시는 항상, 옵션 켜면 정한 블록 쉼
             ox['pong_zone'] = None
             try:
@@ -564,6 +575,9 @@ def _fix_ox(ox, nxt):
             elif ox.get('whip_rest'):
                 _wrd = ox['whip_rest']
                 why = f"엇박자 쉼 · 최근 {_wrd['n']}블록 방향 {_wrd['flips']}번 바뀜 (줄면 이어서)"
+            elif ox.get('whip_cold'):
+                _wcd = ox['whip_cold']
+                why = f"엇박자 강화 쉼 · 최근 {_wcd['n']}번 중 {_wcd['wins']}번 성공 ({_wcd['k'] + 1}번 넘으면 이어서)"
             elif (ox.get('pong_zone') or {}).get('rest'):
                 why = f"긴 교차 쉼 · {ox['pong_zone']['left']}블록 남음 (짧은 줄만 {ox['pong_zone']['n']}장+)"
             elif ox.get('time_rest'):

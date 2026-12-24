@@ -83,6 +83,7 @@ function idleWhy(why) {
     if ((m = w.match(/교체 직후 쉼 · (\d+)/))) return { key: 'idle', post: ` · warmup ${m[1]} left`, k: 'k-y' };
     if ((m = w.match(/흔들림 쉼 · (\d+)/))) return { key: 'idle', post: ` · shake rest ${m[1]}`, k: 'k-y' };
     if ((m = w.match(/엇박자 쉼 · 최근 (\d+)블록 방향 (\d+)번/))) return { key: 'idle', post: ` · whipsaw ${m[2]}x/${m[1]}`, k: 'k-y' };
+    if ((m = w.match(/엇박자 강화 쉼 · 최근 (\d+)번 중 (\d+)번/))) return { key: 'idle', post: ` · cold rig ${m[2]}/${m[1]}`, k: 'k-y' };
     if ((m = w.match(/긴 교차 쉼 · (\d+)블록/))) return { key: 'idle', post: ` · chop zone ${m[1]} left`, k: 'k-y' };
     if ((m = w.match(/시간 쉼 · (\S+) \((\d+)분/))) return { key: 'idle', post: ` · time rest ${m[1]} ${m[2]}m`, k: 'k-y' };
     if ((m = w.match(/장줄 쉼 · (RED|BLACK) (\d+)장/))) return { key: 'idle', post: ` · long line ${m[1] === 'RED' ? 'RUBY' : 'ONYX'} x${m[2]}`, k: 'k-y' };

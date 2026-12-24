@@ -46,6 +46,7 @@ const GROUPS = [
         { key: 'c_time_rest_night', name: '시간 쉼 · 밤 23:30~00:00', short: '밤 23:30 쉼', sent: '꾸준히 나빴던 30분은 안 걸고\n끝나면 그대로 이어서' },
         { key: 'c_time_rest_after_martin', name: '시간 쉼은 부스트 끝난 뒤', short: '부스트 끝나고 시간 쉼', sent: '쉬는 시간이 돼도 부스트 중이면\n그 부스트가 끝난 뒤에 쉼' },
         { key: 'c_whip_rest', name: '엇박자 쉼', short: '엇박자 {whip_n}블록 {whip_k}번', sent: '최근 {whip_n}블록 안에 정방향↔역방향이\n{whip_k}번 이상 바뀌면 쉼 · 줄면 이어서' },
+        { key: 'c_whip_cold', name: '엇박자 강화 쉼', short: '강화 {whip_cold_n}번 중 {whip_cold_k}↓', sent: '최근 {whip_cold_n}번 가상 신호 중\n성공이 {whip_cold_k}번 이하면 쉼 · 늘면 이어서' },
         { key: 'c_pong_zone', name: '긴 교차 쉼', short: '긴 교차 {pong_zone_n}장', sent: '1~2장 짧은 줄만 {pong_zone_n}장 이어지면\n{pong_zone_rest}블록 쉼 (주의 표시는 항상)' },
         { key: 'c_warmup', name: '연패 교체 직후 쉼', short: '교체 직후 {c_warmup_n}번', sent: '연패 분석기로 바꾼 직후 {c_warmup_n}번 쉼' },
         { key: 'c_pong_only', name: '퐁당 분석기는 퐁당일 때만', short: '퐁당일 때만', sent: '직전 {c_pong_k}장이 번갈아 나온 판만 픽' },
