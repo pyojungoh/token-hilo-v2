@@ -348,7 +348,8 @@ def check(ox, desk):
             _st['last'][kind] = now
             return True
 
-        if t == 'X' and ((len(mb10) >= 6 and w10 <= 3) or n >= 4):   # 지금 지고 있을 때만 멈춤 경고
+        # [사용자 요청 2026-12-24] 4연패 알림은 안 보냄 (보면 감정이 들어감) → 6연속 실패부터 boost_alert 가 결과와 같이 보냄
+        if False and t == 'X' and ((len(mb10) >= 6 and w10 <= 3) or n >= 4):
             if not flip and ok('stop'):
                 msgs.append(f"🛑 멈춤 경고: 종합 최근 10번 {w10}승{len(mb10) - w10}패 · 지금 {n}{'연패' if t == 'X' else '연승'}. 쉬어 가는 걸 권해요")
             _st['warned'] = True
@@ -410,7 +411,7 @@ def check(ox, desk):
                 rmsgs.append('✅ 정상 흐름 회복 중: 정상 종합이 최근 20판 안에 3연승 이상을 2번. 리시버 OFF 고려')
             # [사용자 요청 2026-12-23] 가상(역방향 신호만 본 것) 4연패로는 안 보낸다 → 실제로 걸어서 4연속 실패했을 때만
             rn = _real_lose_streak()
-            if rn >= 4 and ok('recv_bad'):
+            if False and rn >= 4 and ok('recv_bad'):   # [사용자 요청 2026-12-24] 끔 (6연속 실패부터 boost_alert)
                 rmsgs.append(f'⚠️ 실제 채굴 {rn}연속 실패 (역방향 중)')
         # 사용자 기준 '회복 분위기' = 경고 뒤 종합 연승이 갑자기 올라올 때 (3연승)
         if _st['warned'] and t == 'O' and n >= 3 and not _st.get('streak_sent'):
@@ -442,3 +443,79 @@ def check(ox, desk):
     out = rmsgs if recv_on else msgs + rmsgs
     for m in out:
         _send(token, chat, m)
+
+
+
+BOOST_FROM = 6   # [사용자 요청 2026-12-24] 이 연속 실패부터 결과마다 보냄
+_boost_sent = set()
+
+
+def _c(won):
+    try:
+        return f"{int(won) / 10000:.2f}C"
+    except (TypeError, ValueError):
+        return '-'
+
+
+def boost_text(row, desk, prev=None):
+    """배팅 결과 한 줄(row)로 보낼 글. 없으면 None.
+    6연속 실패부터: 실패면 '❌ N연속 실패 · 건 금액 → 실패 · 보유 · 다음' / 성공이면 '✅ 성공 · 부스트 끝' /
+    마지막 단계까지 실패면 '💥 부스트 실패'. prev = 바로 앞 배팅 결과 줄."""
+    d = desk or {}
+    if not row or row.get('color') not in ('RED', 'BLACK') or not row.get('result'):
+        return None
+    plan = [x for x in (d.get('martinPlan') or []) if x] if d.get('martinCustom') else []
+    steps = len(plan) or 9
+    step = int(row.get('step') or 0)
+    amt = int(row.get('amount') or 0)
+    money = _c(d.get('tableMoney'))
+    win = row.get('result') == row.get('color')
+    if not win:
+        prev_step = int((prev or {}).get('step') or 0) if prev and prev.get('result') and prev.get('result') != prev.get('color') else 0
+        if step >= steps or (step == 0 and prev_step >= steps - 1):
+            lost = sum(plan) if plan else None
+            return (f"💥 부스트 실패 · {steps}단계 모두 실패\n마지막 {_c(amt)} → 실패"
+                    + (f" · 이번 부스트 −{_c(lost)}" if lost else '') + f"\n보유 {money}")
+        if step >= BOOST_FROM:
+            nxt = plan[step] if plan and step < len(plan) else None
+            return (f"❌ {step}연속 실패 · {_c(amt)} → 실패\n보유 {money}"
+                    + (f" · 다음 {_c(nxt)} ({step + 1}단계)" if nxt else ''))
+        return None
+    prev_step = int((prev or {}).get('step') or 0) if prev and prev.get('result') and prev.get('result') != prev.get('color') else 0
+    if prev_step >= BOOST_FROM:
+        return f"✅ 성공 · {prev_step}연속 실패 끝\n{_c(amt)} → +{_c(row.get('delta') or 0)}\n보유 {money} · 부스트 끝"
+    return None
+
+
+def boost_alert(row, desk):
+    """배팅 결과가 들어올 때마다(소켓 bet_log) 부른다. 새벽에도 보냄(긴급)."""
+    d = desk or {}
+    token, chat = d.get('telegramToken'), d.get('telegramChat')
+    if not token or not chat or not row or not row.get('result'):
+        return
+    rid = str(row.get('id') or row.get('gameID'))
+    if rid in _boost_sent:   # 같은 줄을 봇이 두 번 보내도 한 번만
+        return
+    _boost_sent.add(rid)
+    if len(_boost_sent) > 200:
+        _boost_sent.clear()
+    prev = None
+    try:
+        from services import bet_log
+        g = int(row.get('gameID') or 0)
+        for r in bet_log.recent(40):   # 최신이 앞
+            if r.get('color') in ('RED', 'BLACK') and r.get('result') and int(r.get('gameID') or 0) < g:
+                prev = r
+                break
+    except Exception:
+        prev = None
+    text = boost_text(row, d, prev)
+    if not text:
+        return
+
+    def run():
+        try:
+            requests.post(f'https://api.telegram.org/bot{token}/sendMessage', json={'chat_id': chat, 'text': text}, timeout=10)
+        except Exception as e:
+            print(f'[boost_alert] 텔레그램 실패: {e}')
+    threading.Thread(target=run, daemon=True).start()

@@ -41,6 +41,12 @@ def register(socketio, state):
         row = bet_log.add(data or {})
         if row:
             emit('bet_log', row, broadcast=True)
+            if row.get('result'):   # [사용자 요청 2026-12-24] 6연속 실패부터 결과·보유·다음 금액 텔레그램
+                try:
+                    from services.prediction import mood_alerts
+                    mood_alerts.boost_alert(row, remote_desk.public())
+                except Exception as e:
+                    print(f'[boost_alert] 오류: {e}')
 
     @socketio.on('bet_log_drop')
     def on_bet_log_drop(data=None):
