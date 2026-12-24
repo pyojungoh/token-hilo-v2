@@ -741,13 +741,25 @@ def _refresh(emit=False):
     return p, lite
 
 
+_build_lock = threading.RLock()
+
+
 def cached(lite=False):
-    """보관한 payload (없으면 지금 만듦). 시계 맞춤용 server_time 만 새로."""
+    """보관한 payload (없으면 지금 만듦). 시계 맞춤용 server_time 만 새로.
+    [2026-12-24] 가벼운 판이 필요하면 가벼운 판만 만들고(무거운 전체 판은 안 만듦), 여러 접속이 한꺼번에 와도 한 번만 만든다
+    (배포 직후 봇·모바일이 다시 접속할 때마다 전체 판을 새로 만들어 몇 분씩 느리던 문제)."""
+    key = 'lite' if lite else 'full'
     with _cache_lock:
-        p = _cache['lite' if lite else 'full']
+        p = _cache[key]
     if p is None:
-        full, lt = _refresh()
-        p = lt if lite else full
+        with _build_lock:
+            with _cache_lock:
+                p = _cache[key]
+            if p is None:
+                if lite:
+                    p, _ox, _lp = _lite_now()
+                else:
+                    p, _lt = _refresh()
     return dict(p, server_time=time.time())
 
 
