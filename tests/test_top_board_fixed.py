@@ -15,6 +15,7 @@ def test_top_board_uses_frozen_picks(monkeypatch):
         recv_shown=lambda gids: {}, recv_gids=lambda gids: [])
     bl = types.ModuleType('services.bet_log')
     bl._read = lambda: [{'gameID': 288, 'color': 'RED'}]
+    bl._cached = bl._read   # [2026-12-24] 상단 OX는 읽기 전용 기억본을 씀
     import services
     monkeypatch.setitem(sys.modules, 'services.bet_log', bl)
     monkeypatch.setattr(services, 'bet_log', bl, raising=False)

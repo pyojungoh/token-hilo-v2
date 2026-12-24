@@ -248,7 +248,7 @@ def _recv_auto(rl):
     return any(rl.on(k) for k in ('r_arrow', 'r_shape', 'r_lose_recv', 'r_flip'))
 
 
-_money = {'bad': 0, 'sent': 0.0}
+_money = {'bad': 0, 'sent': 0.0, 'at': 0.0, 'busy': False}
 
 
 def money_gap(desk, rows):
@@ -271,6 +271,22 @@ def money_gap(desk, rows):
 
 
 def _money_check(desk, token, chat, now):
+    """배팅 기록 파일을 읽어야 해서 신호 계산을 막지 않게 따로 돌리고, 15초에 한 번만."""
+    if now - _money.get('at', 0.0) < 15 or _money.get('busy'):
+        return
+    _money['at'] = now
+    _money['busy'] = True
+    threading.Thread(target=_money_run, args=(dict(desk or {}), token, chat, now), daemon=True).start()
+
+
+def _money_run(desk, token, chat, now):
+    try:
+        _money_do(desk, token, chat, now)
+    finally:
+        _money['busy'] = False
+
+
+def _money_do(desk, token, chat, now):
     try:
         from services import bet_log
         g = money_gap(desk, bet_log.recent(300))

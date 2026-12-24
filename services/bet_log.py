@@ -21,7 +21,43 @@ _DEAD_NAMES = {
 }
 
 
+_rc = {'key': None, 'rows': [], 'lose4': None}   # [2026-12-24] 읽은 내용을 기억 (파일이 2만 줄이라 신호 계산마다 다시 읽으면 픽이 늦어짐)
+
+
 def _read():
+    """파일이 안 바뀌었으면(수정 시각·크기 같으면) 기억해 둔 줄을 돌려준다 (줄마다 복사본)."""
+    try:
+        st = os.stat(BET_LOG_FILE)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return []
+    if _rc['key'] != key:
+        _rc['rows'] = _read_file()
+        _rc['key'] = key
+        _rc['lose4'] = None
+    return [dict(r) for r in _rc['rows']]   # 부르는 쪽이 고쳐도 기억본은 그대로
+
+
+def _cached():
+    """읽기 전용 (고치지 말 것): 기억본 그대로."""
+    _read_key()
+    return _rc['rows']
+
+
+def _read_key():
+    try:
+        st = os.stat(BET_LOG_FILE)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        _rc['key'], _rc['rows'], _rc['lose4'] = None, [], None
+        return
+    if _rc['key'] != key:
+        _rc['rows'] = _read_file()
+        _rc['key'] = key
+        _rc['lose4'] = None
+
+
+def _read_file():
     rows = []
     try:
         with open(BET_LOG_FILE, encoding='utf-8') as f:
@@ -270,9 +306,12 @@ def remove(row_id):
 
 def _lose4_ids():
     """진 판이 네 번 이어진 지점부터, 다시 맞기 전까지 표시한다."""
+    _read_key()
+    if _rc.get('lose4') is not None:
+        return _rc['lose4']
     marked = set()
     streak = 0
-    for row in _read():
+    for row in _rc['rows']:
         if row.get('kind') == 'event':
             if '연패' in str(row.get('text') or row.get('note') or ''):
                 marked.add(row.get('id'))
@@ -287,6 +326,7 @@ def _lose4_ids():
         streak += 1
         if streak >= 4:
             marked.add(row.get('id'))
+    _rc['lose4'] = marked
     return marked
 
 
@@ -305,8 +345,8 @@ def all_rows():
 
 def recent(limit=80):
     limit = max(1, min(int(limit or 80), 400))
-    rows = _read()
-    return _show(list(reversed(rows[-limit:])))
+    rows = _cached()[-limit:]
+    return _show([dict(r) for r in reversed(rows)])
 
 
 def day(date):

@@ -77,7 +77,7 @@ def top_board(ox, n=50):
     lo = int(gw[0])
     bets = set()
     try:
-        for r in bet_log._read():
+        for r in bet_log._cached():   # 읽기만 (복사 안 함)
             try:
                 g = int(r.get('gameID') or 0)
             except (TypeError, ValueError):
