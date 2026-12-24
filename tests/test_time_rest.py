@@ -23,3 +23,16 @@ def test_each_can_be_off():
     off_noon = lambda k: k != 'c_time_rest_noon'
     assert now_window(off_noon, at(12, 10)) is None
     assert now_window(off_noon, at(23, 40)) is not None
+
+
+def test_after_martin():
+    from services.prediction.time_rest import check
+    on = lambda k: True
+    w, wait = check(on, lambda: True, at(12, 5))
+    assert w is None and wait['label'] == '12:00~12:30'      # 부스트 중이면 미룸
+    w, wait = check(on, lambda: False, at(12, 5))
+    assert w['label'] == '12:00~12:30' and wait is None      # 부스트 끝나면 쉼
+    off = lambda k: k != 'c_time_rest_after_martin'
+    w, wait = check(off, lambda: True, at(12, 5))
+    assert w is not None and wait is None                    # 옵션 끄면 예전처럼 바로 쉼
+    assert check(on, lambda: True, at(13, 0)) == (None, None)

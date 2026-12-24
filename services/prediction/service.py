@@ -496,12 +496,15 @@ def _fix_ox(ox, nxt):
                     ox['long_line'] = _ll
             # [사용자 요청 2026-12-23] 시간 쉼: 꾸준히 나빴던 시간(08:00~09:00·12:00~12:30·23:30~00:00)은 안 건다 (끝나면 이어서)
             ox['time_rest'] = None
+            ox['time_rest_wait'] = None
             try:
                 from services.prediction import time_rest as _tr
-                _trw = _tr.now_window(_rules.on)
+                from services.prediction.auto_swap import martin_busy as _mb
+                _trw, _trwait = _tr.check(_rules.on, lambda: _mb()[0])
                 if _trw:
                     cur['daily_mix'] = None
                     ox['time_rest'] = _trw
+                ox['time_rest_wait'] = _trwait   # [사용자 요청 2026-12-24] 부스트 중이라 시간 쉼을 미룬 중
             except Exception as e:
                 print(f'[time_rest] 오류: {e}')
             # [사용자 요청 2026-12-24] 엇박자 쉼: 최근 n블록 안에 신호 방향이 k번 이상 바뀌면 쉼 (방향 기록은 항상)

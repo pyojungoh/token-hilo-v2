@@ -44,6 +44,7 @@ const GROUPS = [
         { key: 'c_time_rest_am', name: '시간 쉼 · 아침 08:00~09:00', short: '아침 8시 쉼', sent: '가장 나빴던 한 시간은 안 걸고\n끝나면 그대로 이어서' },
         { key: 'c_time_rest_noon', name: '시간 쉼 · 낮 12:00~12:30', short: '낮 12:00 쉼', sent: '꾸준히 나빴던 30분은 안 걸고\n끝나면 그대로 이어서' },
         { key: 'c_time_rest_night', name: '시간 쉼 · 밤 23:30~00:00', short: '밤 23:30 쉼', sent: '꾸준히 나빴던 30분은 안 걸고\n끝나면 그대로 이어서' },
+        { key: 'c_time_rest_after_martin', name: '시간 쉼은 부스트 끝난 뒤', short: '부스트 끝나고 시간 쉼', sent: '쉬는 시간이 돼도 부스트 중이면\n그 부스트가 끝난 뒤에 쉼' },
         { key: 'c_whip_rest', name: '엇박자 쉼', short: '엇박자 {whip_n}블록 {whip_k}번', sent: '최근 {whip_n}블록 안에 정방향↔역방향이\n{whip_k}번 이상 바뀌면 쉼 · 줄면 이어서' },
         { key: 'c_pong_zone', name: '긴 교차 쉼', short: '긴 교차 {pong_zone_n}장', sent: '1~2장 짧은 줄만 {pong_zone_n}장 이어지면\n{pong_zone_rest}블록 쉼 (주의 표시는 항상)' },
         { key: 'c_warmup', name: '연패 교체 직후 쉼', short: '교체 직후 {c_warmup_n}번', sent: '연패 분석기로 바꾼 직후 {c_warmup_n}번 쉼' },
