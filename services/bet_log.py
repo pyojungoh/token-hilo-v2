@@ -139,7 +139,7 @@ def line_text(row):
 
 def add_event(text, game_id=0):
     """멈춤이나 사망처럼 배팅이 아닌 한 줄을 남긴다."""
-    text = str(text or '').strip()[:80]
+    text = str(text or '').strip()[:120]
     if not text:
         return None
     at = int(time.time() * 1000)
@@ -247,7 +247,7 @@ def add(data):
 
 def _add_event(data):
     row_id = str(data.get('id') or '').strip()[:80]
-    text = str(data.get('text') or '').strip()[:80]
+    text = str(data.get('text') or '').strip()[:120]
     if not row_id or not text:
         return None
     try:

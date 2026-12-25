@@ -83,6 +83,62 @@ function callPage(kind, amount, color, gameID) {
     });
 }
 
+/* [2026-12-25] 못 건 이유 기록: 픽(gameID)마다 arm·commit 실패 이유를 모아 두고,
+   픽이 바뀌었는데 그 판에 배팅이 없었으면 서버 기록(event)으로 한 줄 남긴다. 배팅 로직은 건드리지 않는다. */
+const miss = { gameID: 0, pickAt: 0, seenAt: 0, firstTry: 0, lastTry: 0, tries: 0, reasons: {}, bet: false };
+
+function sec(ms) {
+    return (Math.max(0, ms) / 1000).toFixed(1) + 's';
+}
+
+function flushMiss(lastBet) {
+    const gid = miss.gameID;
+    if (!gid) return;
+    const placed = miss.bet || (lastBet && Number(lastBet.gameID) === gid);
+    if (!placed) {
+        let text;
+        if (!miss.tries) {
+            text = `❌ 못 걸음 #${gid} · 시도 없음(탭 멈춤 의심) · 픽 뒤 첫 확인 +${sec(miss.seenAt - miss.pickAt)}`;
+        } else {
+            const why = Object.entries(miss.reasons).sort((a, b) => b[1] - a[1])
+                .map(([k, n]) => `${k} ${n}`).join(', ');
+            text = `❌ 못 걸음 #${gid} · ${why} · 시도 ${miss.tries}번 · 첫 확인 +${sec(miss.seenAt - miss.pickAt)} 첫 시도 +${sec(miss.firstTry - miss.pickAt)} 마지막 +${sec(miss.lastTry - miss.pickAt)}`;
+        }
+        logEvent(text, gid);
+    }
+    miss.gameID = 0;
+}
+
+function trackPick(saved) {
+    const pick = saved.lastPick || {};
+    const gid = Number(pick.gameID) || 0;
+    if (!gid || (pick.color !== 'RED' && pick.color !== 'BLACK')) return;
+    if (miss.gameID === gid) return;
+    flushMiss(saved.lastBet);
+    miss.gameID = gid;
+    miss.pickAt = Math.floor(Number(pick.at) || Date.now());
+    miss.seenAt = Date.now();
+    miss.firstTry = 0;
+    miss.lastTry = 0;
+    miss.tries = 0;
+    miss.reasons = {};
+    miss.bet = false;
+}
+
+function noteMiss(gameID, stage, reason) {
+    if (Number(gameID) !== miss.gameID) return;
+    const now = Date.now();
+    miss.tries += 1;
+    miss.firstTry = miss.firstTry || now;
+    miss.lastTry = now;
+    const key = `${stage} ${reason || '이유 없음'}`;
+    miss.reasons[key] = (miss.reasons[key] || 0) + 1;
+}
+
+function noteBet(gameID) {
+    if (Number(gameID) === miss.gameID) miss.bet = true;
+}
+
 function heldProfit(saved, money) {
     const start = Math.floor(Number(saved && saved.sessionStart));
     const now = Math.floor(Number(money));
@@ -316,10 +372,12 @@ async function place(saved) {
     if (Number(fresh.betLock) === Number(pick.gameID) || (fresh.lastBet && Number(fresh.lastBet.gameID) === Number(pick.gameID))) return;
     const armed = await callPage('arm', amount, pick.color, pick.gameID);
     if (!armed.ok) {
+        noteMiss(pick.gameID, '준비', armed.reason);
         const wait = ['시간 아님', '잠김', '처리중', '응답 없음', '실행 실패', '프레임 없음'];
         if (wait.includes(armed.reason)) return;
         await callPage('clear', 0, '');
         await holdClock({ betState: armed.reason === '금액 불일치' ? '금액이 달라 멈춤' : '금액 확인이 안 되어 멈춤' });
+        flushMiss(null);
         return;
     }
     const again = await storageGet({ running: false });
@@ -330,6 +388,7 @@ async function place(saved) {
     await storageSet({ betLock: pick.gameID });
     const committed = await callPage('commit', amount, pick.color, pick.gameID);
     if (!committed.clicked) {
+        noteMiss(pick.gameID, '클릭', committed.reason);
         const held = await storageGet({ lastBet: null });
         if (held.lastBet && Number(held.lastBet.gameID) === Number(pick.gameID)) return;
         await callPage('clear', 0, '');
@@ -346,9 +405,11 @@ async function place(saved) {
                 step: Math.floor(Number(saved.martinStep) || 0),
             });
             await holdClock({ betState: '금액이 달라 멈춤' });
+            flushMiss(null);
         }
         return;
     }
+    noteBet(pick.gameID);
     await storageSet({
         betLock: pick.gameID,
         lastBet: {
@@ -452,6 +513,7 @@ async function tick() {
         noteRound(saved);
         rememberMoney();
         if (!saved.running) {
+            miss.gameID = 0; // 멈춘 동안의 픽은 못 건 게 아니므로 기록하지 않는다
             if (!stopCleared) {
                 stopCleared = true;
                 await callPage('clear', 0, '');
@@ -463,6 +525,7 @@ async function tick() {
             return;
         }
         stopCleared = false;
+        trackPick(saved);
         const settled = await settle(saved);
         if (settled.running) {
             const stopWin = Math.floor(Number(settled.stopWin) || 0);

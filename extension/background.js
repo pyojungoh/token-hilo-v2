@@ -527,13 +527,45 @@ async function pollTelegram() {
     finally { telegramBusy = false; }
 }
 
-async function openMenuWindow(tab) {
+/* [2026-12-25] 메뉴 창을 모니터 안쪽에 띄운다. 크롬 창 오른쪽에 자리가 있으면 그 옆, 없으면 크롬 창 안 오른쪽 위에 겹쳐서. */
+async function menuPlace(win, width, height) {
+    let area = null;
+    try {
+        const displays = await chrome.system.display.getInfo();
+        const cx = (win.left || 0) + (win.width || 800) / 2;
+        const cy = (win.top || 0) + (win.height || 600) / 2;
+        const hit = displays.find((d) => {
+            const a = d.workArea;
+            return cx >= a.left && cx < a.left + a.width && cy >= a.top && cy < a.top + a.height;
+        }) || displays.find((d) => d.isPrimary) || displays[0];
+        if (hit) area = hit.workArea;
+    } catch (e) { /* 모니터 정보를 못 읽으면 크롬 창 기준으로 한다 */ }
+    const winLeft = win.left || 0;
+    const winTop = win.top || 0;
+    const winWidth = win.width || 800;
+    const winHeight = win.height || 600;
+    const gap = 8;
+    let left = winLeft + winWidth + gap;
+    let top = winTop;
+    if (area) {
+        if (left + width > area.left + area.width) left = winLeft + winWidth - width - gap;
+        left = Math.min(Math.max(left, area.left), area.left + area.width - width);
+        height = Math.min(height, area.height);
+        top = Math.min(Math.max(top, area.top), area.top + area.height - height);
+    } else {
+        left = winLeft + winWidth - width - gap;
+        top = winTop + 60;
+        height = Math.min(height, winHeight - 60);
+    }
+    return { left: Math.round(left), top: Math.round(top), width, height: Math.max(480, Math.round(height)) };
+}
+
+async function openMenuWindow(tab, focus) {
     const win = await chrome.windows.get(tab.windowId);
     const width = 360;
     const height = Math.max(640, Math.min(win.height || 800, 900));
-    const left = (win.left || 0) + (win.width || 800);
-    const top = win.top || 40;
-    const place = { left, top, width, height, state: 'normal', focused: false };
+    const box = await menuPlace(win, width, height);
+    const place = { ...box, state: 'normal', focused: !!focus };
     const saved = await chrome.storage.local.get({ menuWindowId: 0 });
     if (saved.menuWindowId) {
         try {
@@ -548,11 +580,8 @@ async function openMenuWindow(tab) {
     const created = await chrome.windows.create({
         url: chrome.runtime.getURL('sidepanel.html'),
         type: 'popup',
-        width,
-        height,
-        left,
-        top,
-        focused: false,
+        ...box,
+        focused: !!focus,
     });
     if (created && created.id) {
         await chrome.storage.local.set({ menuWindowId: created.id });
@@ -560,10 +589,19 @@ async function openMenuWindow(tab) {
     }
 }
 
-async function showMenu(tab) {
+async function showMenu(tab, focus) {
     if (!tab || !tab.windowId) return;
-    try { await openMenuWindow(tab); } catch (e) { /* 창을 못 열면 다음 로드에 다시 시도한다 */ }
+    try { await openMenuWindow(tab, focus); } catch (e) { /* 창을 못 열면 다음 로드에 다시 시도한다 */ }
 }
+
+// [2026-12-25] 툴바 확장 아이콘을 누르면 메뉴 창을 연다(이미 있으면 화면 안으로 옮기고 앞으로 가져온다)
+chrome.action.onClicked.addListener((tab) => {
+    if (tab && tab.windowId) {
+        showMenu(tab, true);
+        return;
+    }
+    chrome.windows.getLastFocused().then((win) => showMenu({ windowId: win.id }, true)).catch(() => {});
+});
 
 async function betAct(kind, amount, color, gameID) {
     function colorFromCode(code) {
@@ -891,7 +929,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const amount = Math.floor(Number(row.amount));
         const color = row.color === 'RED' || row.color === 'BLACK' ? row.color : '';
         if (row.kind === 'event') {
-            const text = String(row.text || '').trim().slice(0, 80);
+            const text = String(row.text || '').trim().slice(0, 120);
             if (!id || !text) return;
             emitRaw('bet_log', {
                 id,
