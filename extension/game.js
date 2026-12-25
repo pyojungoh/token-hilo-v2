@@ -88,7 +88,8 @@ function callPage(kind, amount, color, gameID) {
 
 /* [2026-12-25] 못 건 이유 기록: 픽(gameID)마다 arm·commit 실패 이유를 모아 두고,
    픽이 바뀌었는데 그 판에 배팅이 없었으면 서버 기록(event)으로 한 줄 남긴다. 배팅 로직은 건드리지 않는다. */
-const miss = { gameID: 0, pickAt: 0, seenAt: 0, firstTry: 0, lastTry: 0, tries: 0, reasons: {}, bet: false };
+const miss = { gameID: 0, pickAt: 0, seenAt: 0, firstTry: 0, lastTry: 0, tries: 0, reasons: {}, bet: false, ticks: {} };
+let tickSource = '';
 
 function sec(ms) {
     return (Math.max(0, ms) / 1000).toFixed(1) + 's';
@@ -107,6 +108,8 @@ function flushMiss(lastBet) {
                 .map(([k, n]) => `${k} ${n}`).join(', ');
             text = `❌ 못 걸음 #${gid} · ${why} · 시도 ${miss.tries}번 · 첫 확인 +${sec(miss.seenAt - miss.pickAt)} 첫 시도 +${sec(miss.firstTry - miss.pickAt)} 마지막 +${sec(miss.lastTry - miss.pickAt)}`;
         }
+        const ticks = Object.entries(miss.ticks).map(([k, n]) => `${k} ${n}`).join('/');
+        if (ticks) text += ` · 틱 ${ticks}`;
         logEvent(text, gid);
     }
     miss.gameID = 0;
@@ -126,6 +129,21 @@ function trackPick(saved) {
     miss.tries = 0;
     miss.reasons = {};
     miss.bet = false;
+    miss.ticks = {};
+}
+
+function noteTick(source) {
+    if (!miss.gameID) return;
+    miss.ticks[source] = (miss.ticks[source] || 0) + 1;
+}
+
+// '시간 아님'을 남은 시간으로 나눠 적는다: 판번호 다름(아직 다음 판 안 뜸) / 시간 촉박(1.5초 이하) / 시간 지남
+function timeWhy(result) {
+    const remain = Number(result && result.remain);
+    if (!Number.isFinite(remain)) return '시간 아님';
+    if (remain > 1500) return '시간 아님·판번호 다름';
+    if (remain > 0) return '시간 아님·촉박';
+    return '시간 아님·지남';
 }
 
 function noteMiss(gameID, stage, reason) {
@@ -375,7 +393,7 @@ async function place(saved) {
     if (Number(fresh.betLock) === Number(pick.gameID) || (fresh.lastBet && Number(fresh.lastBet.gameID) === Number(pick.gameID))) return;
     const armed = await callPage('arm', amount, pick.color, pick.gameID);
     if (!armed.ok) {
-        noteMiss(pick.gameID, '준비', armed.reason);
+        noteMiss(pick.gameID, '준비', armed.reason === '시간 아님' ? timeWhy(armed) : armed.reason);
         const wait = ['시간 아님', '잠김', '처리중', '응답 없음', '실행 실패', '프레임 없음'];
         if (wait.includes(armed.reason)) return;
         await callPage('clear', 0, '');
@@ -391,7 +409,7 @@ async function place(saved) {
     await storageSet({ betLock: pick.gameID });
     const committed = await callPage('commit', amount, pick.color, pick.gameID);
     if (!committed.clicked) {
-        noteMiss(pick.gameID, '클릭', committed.reason);
+        noteMiss(pick.gameID, '클릭', committed.reason === '시간 아님' ? timeWhy(committed) : committed.reason);
         const held = await storageGet({ lastBet: null });
         if (held.lastBet && Number(held.lastBet.gameID) === Number(pick.gameID)) return;
         await callPage('clear', 0, '');
@@ -502,8 +520,9 @@ async function stopForTime() {
     await callPage('clear', 0, '');
 }
 
-async function tick() {
+async function tick(source) {
     if (!isHilo()) return;
+    if (typeof source === 'string') tickSource = source;
     if (busy) {
         tickAgain = true;
         return;
@@ -512,6 +531,7 @@ async function tick() {
     tickAgain = false;
     try {
         const saved = await storageGet(SAVED_KEYS);
+        noteTick(tickSource || '기타');
         paint(saved);
         noteRound(saved);
         rememberMoney();
@@ -553,7 +573,7 @@ async function tick() {
 
 if (!globalThis.__hiloGameLoop) {
     globalThis.__hiloGameLoop = true;
-    globalThis.__hiloTick = tick;
+    globalThis.__hiloTick = () => tick('깨움');
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local') return;
         if (changes.running && changes.running.newValue === false) {
@@ -561,10 +581,10 @@ if (!globalThis.__hiloGameLoop) {
             callPage('clear', 0, '');
             storageSet({ bettingNow: false });
         }
-        if (changes.knownResults || changes.lastPick) tick();
+        if (changes.knownResults || changes.lastPick) tick('신호');
         if (changes.lastPick) storageGet({ lastPick: null }).then(paint);
     });
-    setInterval(tick, 400);
-    tick();
+    setInterval(() => tick('시계'), 400);
+    tick('시계');
 }
 })();

@@ -1223,6 +1223,9 @@ chrome.storage.local.get({ siteHosts: null }, (saved) => {
 });
 applySiteScripts().then(() => injectOpenTabs()).catch(() => injectOpenTabs());
 ensureOffscreen();
+// [2026-12-25] 깨우기를 서비스워커 시계로도 돌린다. 사무실처럼 소리 장치가 없으면 offscreen 시계가 1초/1분으로 느려져
+// 게임 탭이 신호 시각을 놓친다(못 걸음 '시간 아님'). 서비스워커 시계는 탭 절전의 영향을 안 받는다.
+setInterval(betPulse, 400);
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
     if (info.status !== 'complete' || !tab || !tab.url) return;
