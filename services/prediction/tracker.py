@@ -227,6 +227,16 @@ class PredictionTracker:
                 continue
             if g < first or g > gids[-1] + 1:
                 continue
+            # [2026-12-25] 새 분석기가 붙었을 때 옛 회차(최근 PREDICT_BACKFILL 밖)까지 전부 다시 계산하면
+            # 기록 2만 개를 한 번에 돌리느라 실시간 픽이 멈춘다(전환 그림 추가 때 14분). 옛 회차는 빈 투표만 붙인다.
+            if missing and g < recent_from:
+                rec['votes'] = (rec.get('votes') or []) + [
+                    {'name': n, 'label': LABELS.get(n, n), 'color': None, 'why': '늦게 붙은 분석기 · 옛 회차는 계산 안 함', 'late': True}
+                    for n in sorted(missing)]
+                missing = set()
+                if rec.get('calc') == CALC_VERSION:
+                    self._complete.add(g)
+                    continue
             # 투표는 있는데 calc 만 구버전이면, 오래된 회차는 표시만 맞춘다.
             if not missing and rec.get('calc') != CALC_VERSION and g < recent_from:
                 rec['calc'] = CALC_VERSION

@@ -988,7 +988,7 @@ def refresh_pick():
 def _run(state):
     cards = state.cards_ascending()
     try:
-        tracker.sync(cards)
+        tracker.sync(cards, fill_limit=20)   # [2026-12-25] 실시간 픽이 옛 회차 재계산에 막히지 않게
         research.refresh_live(cards)
     except Exception as e:
         print(f'[prediction] 예측 처리 오류: {e}')
