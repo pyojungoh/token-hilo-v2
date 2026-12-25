@@ -1,15 +1,21 @@
 {
   "manifest_version": 3,
   "name": "하이로우 픽 받기",
-  "version": "0.7.12",
+  "version": "0.7.14",
   "description": "배팅 사이트 밖에 메뉴를 두고, 고른 픽과 금액 방식을 보여 줍니다.",
   "permissions": ["storage", "scripting", "alarms", "sidePanel", "tabs", "offscreen", "system.display"],
   "host_permissions": [
     "https://web-production-e9925121.up.railway.app/*",
     "https://bt-7979.com/*",
+    "https://*.bt-7979.com/*",
+    "https://bt-7777.com/*",
+    "https://*.bt-7777.com/*",
     "https://*.tgame365.com/*",
     "http://127.0.0.1/*",
     "https://api.telegram.org/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; frame-src https://web-production-e9925121.up.railway.app"
@@ -19,18 +25,18 @@
   "side_panel": { "default_path": "sidepanel.html" },
   "content_scripts": [
     {
-      "matches": ["https://bt-7979.com/*"],
+      "matches": ["https://bt-7979.com/*", "https://*.bt-7979.com/*", "https://bt-7777.com/*", "https://*.bt-7777.com/*"],
       "js": ["site.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://bt-7979.com/*", "https://*.tgame365.com/*"],
+      "matches": ["https://bt-7979.com/*", "https://*.bt-7979.com/*", "https://bt-7777.com/*", "https://*.bt-7777.com/*", "https://*.tgame365.com/*"],
       "js": ["awake.js"],
       "all_frames": true,
       "run_at": "document_start"
     },
     {
-      "matches": ["https://*.tgame365.com/*"],
+      "matches": ["https://bt-7979.com/*", "https://*.bt-7979.com/*", "https://bt-7777.com/*", "https://*.bt-7777.com/*", "https://*.tgame365.com/*"],
       "js": ["game.js"],
       "all_frames": true,
       "run_at": "document_idle"

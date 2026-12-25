@@ -1,4 +1,7 @@
 /* 시작이 켜져 있으면 금액을 확인하고 색 버튼을 누른 뒤 정정한다. 정지가 오면 바로 멈춘다. */
+(() => {
+if (globalThis.__hiloGameFile) return;
+globalThis.__hiloGameFile = true;
 const MARK = 'hilo-pick-mark';
 const RED_MAX = 50000000;
 
@@ -564,3 +567,4 @@ if (!globalThis.__hiloGameLoop) {
     setInterval(tick, 400);
     tick();
 }
+})();

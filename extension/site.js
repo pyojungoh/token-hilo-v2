@@ -1,4 +1,7 @@
 /* 사이트 위에 얹지 않는다. 쪽지 알림은 누르지 않고 치우고, 글만 메뉴로 가져온다. */
+(() => {
+if (globalThis.__hiloSiteFile) return;
+globalThis.__hiloSiteFile = true;
 function clearOverlay() {
     ['hilo-panel', 'hilo-site-style', 'hilo-site-badge'].forEach((id) => {
         const el = document.getElementById(id);
@@ -21,6 +24,23 @@ function day(date) {
 let pulling = false;
 let lastPull = 0;
 
+async function fetchSiteJson(path, options) {
+    const prefixes = ['/_', ''];
+    let lastError = null;
+    for (const prefix of prefixes) {
+        try {
+            const res = await fetch(`${prefix}${path}`, options);
+            const text = await res.text();
+            const trimmed = String(text || '').trim();
+            if (!res.ok || !trimmed || trimmed.startsWith('<')) continue;
+            return JSON.parse(trimmed);
+        } catch (e) {
+            lastError = e;
+        }
+    }
+    throw lastError || new Error('쪽지 응답이 없습니다.');
+}
+
 async function pullMemos(quiet = false) {
     const now = Date.now();
     if (pulling || now - lastPull < 3000) return;
@@ -35,12 +55,12 @@ async function pullMemos(quiet = false) {
             start_at: `${day(start)} 00:00:00`,
             end_at: `${day(end)} 23:59:59`,
         });
-        const res = await fetch(`/app/mypage/memo?${params}`, {
+        const json = await fetchSiteJson(`/app/mypage/memo?${params}`, {
             credentials: 'include',
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         });
-        const json = await res.json();
-        const items = (json && json.data && (json.data.items || json.data.list)) || [];
+        if (!json || json.success === false) return;
+        const items = (json && json.data && (json.data.items || json.data.list)) || json.items || [];
         const unread = items.filter((item) => item && !item.read_dt && !item.read_date);
         const picked = unread.length ? unread : items.slice(0, 1);
         const memos = picked.map((item) => ({
@@ -50,16 +70,11 @@ async function pullMemos(quiet = false) {
             at: plain(item.send_dt || ''),
         })).filter((item) => item.body || item.title);
         if (memos.length) chrome.storage.local.set({ memos });
-        else if (!quiet) chrome.storage.local.get({ memos: [] }, (saved) => {
-            if (!saved.memos.length) {
-                chrome.storage.local.set({ memos: [{ title: '쪽지', body: '새 쪽지가 왔습니다.', at: '' }] });
-            }
-        });
         for (const item of unread) {
             if (!item.idx) continue;
             const body = new FormData();
             body.append('idx', String(item.idx));
-            await fetch('/app/mypage/memo/view', {
+            await fetchSiteJson('/app/mypage/memo/view', {
                 method: 'POST',
                 credentials: 'include',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -67,18 +82,22 @@ async function pullMemos(quiet = false) {
             }).catch(() => {});
         }
     } catch (e) {
-        if (!quiet) chrome.storage.local.get({ memos: [] }, (saved) => {
-            if (!saved.memos.length) {
-                chrome.storage.local.set({ memos: [{ title: '쪽지', body: '새 쪽지가 왔습니다.', at: '' }] });
-            }
-        });
+        if (!quiet) { /* 로그인 전이거나 주소가 아직 안 맞으면 다음 확인에서 다시 가져온다 */ }
     } finally {
         pulling = false;
     }
 }
 
+function idlePull() {
+    chrome.storage.local.get({ bettingNow: false, running: false }, (st) => {
+        if (st.running && st.bettingNow) return;
+        pullMemos(true);
+    });
+}
+
 if (!globalThis.__hiloSiteLoop) {
     globalThis.__hiloSiteLoop = true;
+    globalThis.__hiloPullMemos = pullMemos;
     clearOverlay();
     chrome.runtime.sendMessage({ type: 'open-menu' }).catch(() => {});
     chrome.runtime.sendMessage({ type: 'memo-guard' }).catch(() => {});
@@ -86,20 +105,27 @@ if (!globalThis.__hiloSiteLoop) {
         if (event.source !== window || !event.data || event.data.source !== 'hilo-memo') return;
         pullMemos();
     });
-    // [사용자 요청 2026-12-22] 쪽지 알림이 안 떠도, 배팅이 안 들어가는 틈에 쪽지함을 직접 확인해서 가져온다 (1분마다)
-    //   가져온 쪽지는 서버 '쪽지 보관함'에 쌓인다 (사진은 안 가져오고 글자만)
+    // 쪽지 알림이 안 떠도, 배팅이 멈춘 동안 쪽지함을 직접 확인해서 가져온다
     let lastIdlePull = 0;
+    idlePull();
     setInterval(() => {
         if (Date.now() - lastIdlePull < 60000) return;
-        chrome.storage.local.get({ bettingNow: false }, (st) => {
-            if (st.bettingNow) return;
+        chrome.storage.local.get({ bettingNow: false, running: false }, (st) => {
+            if (st.running && st.bettingNow) return;
             lastIdlePull = Date.now();
             pullMemos(true);
         });
     }, 5000);
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        if (changes.running && changes.running.newValue === false) pullMemos(true);
+        if (changes.paused && changes.paused.newValue === true) pullMemos(true);
+        if (changes.bettingNow && changes.bettingNow.newValue === false) idlePull();
+    });
     setInterval(() => {
         clearOverlay();
         chrome.runtime.sendMessage({ type: 'check-rev' }).catch(() => {});
         chrome.runtime.sendMessage({ type: 'memo-guard' }).catch(() => {});
     }, 2000);
 }
+})();

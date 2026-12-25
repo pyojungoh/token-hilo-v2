@@ -1,5 +1,129 @@
 /* 모바일 페이지와 같은 소켓을 듣고, 사용자가 고른 칸의 색만 저장한다. 클릭은 하지 않는다. */
 const DEFAULT_ORIGIN = 'https://web-production-e9925121.up.railway.app';
+const DEFAULT_SITE_HOSTS = ['bt-7979.com', 'bt-7777.com'];
+const GAME_HOST_MATCH = 'https://*.tgame365.com/*';
+
+function normalizeHost(raw) {
+    let text = String(raw || '').trim().toLowerCase();
+    if (!text) return '';
+    text = text.replace(/^https?:\/\//, '');
+    text = text.split('/')[0].split('?')[0].split('#')[0];
+    text = text.replace(/:\d+$/, '');
+    if (text.startsWith('www.')) text = text.slice(4);
+    if (!/^[a-z0-9.-]+\.[a-z0-9.-]+$/.test(text) || text.includes('..')) return '';
+    return text;
+}
+
+function hostMatches(host) {
+    return [`https://${host}/*`, `https://*.${host}/*`];
+}
+
+function siteUrlPatterns(hosts) {
+    const urls = [GAME_HOST_MATCH];
+    (hosts || []).forEach((host) => {
+        hostMatches(host).forEach((item) => {
+            if (!urls.includes(item)) urls.push(item);
+        });
+    });
+    return urls;
+}
+
+function cleanHosts(list) {
+    const hosts = [];
+    (Array.isArray(list) ? list : []).forEach((item) => {
+        const host = normalizeHost(item);
+        if (host && !hosts.includes(host)) hosts.push(host);
+    });
+    DEFAULT_SITE_HOSTS.forEach((host) => {
+        if (!hosts.includes(host)) hosts.push(host);
+    });
+    return hosts;
+}
+
+function loadSiteHosts() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get({ siteHosts: DEFAULT_SITE_HOSTS }, (saved) => {
+            resolve(cleanHosts(saved.siteHosts));
+        });
+    });
+}
+
+function urlOnHost(url, host) {
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'https:' && (parsed.hostname === host || parsed.hostname.endsWith(`.${host}`));
+    } catch (e) {
+        return false;
+    }
+}
+
+async function queryTabs(patterns) {
+    const found = [];
+    const seen = new Set();
+    for (const url of patterns || []) {
+        try {
+            const tabs = await chrome.tabs.query({ url });
+            (tabs || []).forEach((tab) => {
+                if (!tab || !tab.id || seen.has(tab.id)) return;
+                seen.add(tab.id);
+                found.push(tab);
+            });
+        } catch (e) { /* 아직 허용되지 않은 주소는 건너뛴다 */ }
+    }
+    return found;
+}
+
+async function applySiteScripts() {
+    const hosts = await loadSiteHosts();
+    try {
+        const existing = await chrome.scripting.getRegisteredContentScripts();
+        const ids = (existing || [])
+            .filter((row) => String(row.id || '').startsWith('hilo-site-'))
+            .map((row) => row.id);
+        if (ids.length) await chrome.scripting.unregisterContentScripts({ ids });
+    } catch (e) { /* 등록된 스크립트가 없으면 그대로 둔다 */ }
+    const extra = hosts.filter((host) => !DEFAULT_SITE_HOSTS.includes(host));
+    const jobs = [];
+    extra.forEach((host) => {
+        const matches = hostMatches(host);
+        const key = host.replace(/\./g, '_');
+        jobs.push({
+            id: `hilo-site-${key}-site`,
+            matches,
+            js: ['site.js'],
+            runAt: 'document_idle',
+        });
+        jobs.push({
+            id: `hilo-site-${key}-awake`,
+            matches,
+            js: ['awake.js'],
+            allFrames: true,
+            runAt: 'document_start',
+        });
+        jobs.push({
+            id: `hilo-site-${key}-game`,
+            matches,
+            js: ['game.js'],
+            allFrames: true,
+            runAt: 'document_idle',
+        });
+    });
+    if (!jobs.length) return;
+    try { await chrome.scripting.registerContentScripts(jobs); } catch (e) { /* 권한이 없으면 메뉴에서 다시 허용한다 */ }
+}
+
+async function pullSiteMemos() {
+    const hosts = await loadSiteHosts();
+    const tabs = await queryTabs(siteUrlPatterns(hosts).filter((item) => item !== GAME_HOST_MATCH));
+    (tabs || []).forEach((tab) => {
+        chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            func: () => {
+                if (typeof globalThis.__hiloPullMemos === 'function') globalThis.__hiloPullMemos(true);
+            },
+        }).catch(() => {});
+    });
+}
 
 let origin = DEFAULT_ORIGIN;
 let pickKey = 'daily_mix';
@@ -814,16 +938,23 @@ function installMemoGuard() {
     window.__hiloMemoGuard = true;
     const mark = '읽지 않은 쪽지';
     function hit(node) {
-        return !!(node && node.nodeType === 1 && node.classList && node.classList.contains('confirm-dialog-overlay') && (node.textContent || '').includes(mark));
+        if (!node || node.nodeType !== 1) return false;
+        const text = node.textContent || '';
+        if (!text.includes(mark)) return false;
+        if (node.classList && node.classList.contains('confirm-dialog-overlay')) return true;
+        return !!(node.getAttribute && (node.getAttribute('role') === 'dialog' || node.classList.contains('confirm-dialog-box')));
     }
     function note() {
         if (!document.querySelector('.confirm-dialog-overlay')) document.body.style.overflow = '';
         window.postMessage({ source: 'hilo-memo' }, '*');
     }
     function sweep() {
-        document.querySelectorAll('.confirm-dialog-overlay').forEach((el) => {
+        document.querySelectorAll('.confirm-dialog-overlay, [role="dialog"], .confirm-dialog-box').forEach((el) => {
             if ((el.textContent || '').includes(mark)) {
-                el.remove();
+                const box = el.classList && el.classList.contains('confirm-dialog-overlay')
+                    ? el
+                    : (el.closest && el.closest('.confirm-dialog-overlay')) || el;
+                box.remove();
                 note();
             }
         });
@@ -903,6 +1034,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg.type === 'open-menu') {
         showMenu(sender.tab);
+        return;
+    }
+    if (msg.type === 'apply-sites') {
+        applySiteScripts().then(() => injectOpenTabs()).catch(() => {});
         return;
     }
     if (msg.type === 'check-rev') {
@@ -1022,7 +1157,7 @@ let commitBusyRound = 0;
 function betPulse() {
     if (pulseBusy) return;
     pulseBusy = true;
-    chrome.tabs.query({ url: ['https://*.tgame365.com/*', 'https://bt-7979.com/*'] }, (tabs) => {
+    loadSiteHosts().then((hosts) => queryTabs(siteUrlPatterns(hosts))).then((tabs) => {
         const jobs = (tabs || []).map((tab) => chrome.scripting.executeScript({
             target: { tabId: tab.id, allFrames: true },
             world: 'ISOLATED',
@@ -1030,8 +1165,8 @@ function betPulse() {
                 if (typeof globalThis.__hiloTick === 'function') globalThis.__hiloTick();
             },
         }).catch(() => {}));
-        Promise.all(jobs).finally(() => { pulseBusy = false; });
-    });
+        return Promise.all(jobs);
+    }).catch(() => {}).finally(() => { pulseBusy = false; });
 }
 
 async function ensureOffscreen() {
@@ -1046,7 +1181,7 @@ async function ensureOffscreen() {
 }
 
 function injectOpenTabs() {
-    chrome.tabs.query({ url: 'https://*.tgame365.com/*' }, (tabs) => {
+    chrome.tabs.query({ url: GAME_HOST_MATCH }, (tabs) => {
         (tabs || []).forEach((tab) => {
             chrome.scripting.executeScript({
                 target: { tabId: tab.id, allFrames: true },
@@ -1058,27 +1193,60 @@ function injectOpenTabs() {
             }).catch(() => {});
         });
     });
-    chrome.tabs.query({ url: 'https://bt-7979.com/*' }, (tabs) => {
-        (tabs || []).forEach((tab) => {
-            chrome.scripting.executeScript({
-                target: { tabId: tab.id, allFrames: true },
-                files: ['awake.js'],
-            }).catch(() => {});
-            chrome.scripting.executeScript({
-                target: { tabId: tab.id, allFrames: true },
-                files: ['game.js'],
-            }).catch(() => {});
-            chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                files: ['site.js'],
-            }).catch(() => {});
-            showMenu(tab);
+    loadSiteHosts().then((hosts) => {
+        const urls = siteUrlPatterns(hosts).filter((item) => item !== GAME_HOST_MATCH);
+        if (!urls.length) return;
+        queryTabs(urls).then((tabs) => {
+            (tabs || []).forEach((tab) => {
+                chrome.scripting.executeScript({
+                    target: { tabId: tab.id, allFrames: true },
+                    files: ['awake.js'],
+                }).catch(() => {});
+                chrome.scripting.executeScript({
+                    target: { tabId: tab.id, allFrames: true },
+                    files: ['game.js'],
+                }).catch(() => {});
+                chrome.scripting.executeScript({
+                    target: { tabId: tab.id },
+                    files: ['site.js'],
+                }).catch(() => {});
+                showMenu(tab);
+            });
         });
-    });
+    }).catch(() => {});
 }
 
-injectOpenTabs();
+chrome.storage.local.get({ siteHosts: null }, (saved) => {
+    if (!Array.isArray(saved.siteHosts) || !saved.siteHosts.length) {
+        chrome.storage.local.set({ siteHosts: DEFAULT_SITE_HOSTS.slice() });
+    }
+});
+applySiteScripts().then(() => injectOpenTabs()).catch(() => injectOpenTabs());
 ensureOffscreen();
+
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+    if (info.status !== 'complete' || !tab || !tab.url) return;
+    loadSiteHosts().then((hosts) => {
+        const url = String(tab.url || '');
+        const game = /^https:\/\/[^/]*tgame365\.com\//i.test(url);
+        const site = hosts.some((host) => urlOnHost(url, host));
+        if (!game && !site) return;
+        chrome.scripting.executeScript({
+            target: { tabId, allFrames: true },
+            files: ['awake.js'],
+        }).catch(() => {});
+        chrome.scripting.executeScript({
+            target: { tabId, allFrames: true },
+            files: ['game.js'],
+        }).catch(() => {});
+        if (site) {
+            chrome.scripting.executeScript({
+                target: { tabId },
+                files: ['site.js'],
+            }).catch(() => {});
+        }
+    }).catch(() => {});
+});
 
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -1095,6 +1263,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
     if (changes.tableMoney) rememberStart(changes.tableMoney.newValue);
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
+    if (changes.siteHosts) applySiteScripts().then(() => injectOpenTabs()).catch(() => {});
+    if ((changes.running && changes.running.newValue === false) || (changes.paused && changes.paused.newValue === true)) {
+        pullSiteMemos().catch(() => {});
+    }
 });
 
 function rememberStart(value) {

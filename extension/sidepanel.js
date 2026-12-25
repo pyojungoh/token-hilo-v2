@@ -54,7 +54,33 @@ const DEFAULTS = {
     telegramGoal: true,
     telegramMiss: true,
     telegramEmergency: true,
+    siteHosts: ['bt-7979.com', 'bt-7777.com'],
 };
+
+const DEFAULT_SITE_HOSTS = ['bt-7979.com', 'bt-7777.com'];
+
+function normalizeHost(raw) {
+    let text = String(raw || '').trim().toLowerCase();
+    if (!text) return '';
+    text = text.replace(/^https?:\/\//, '');
+    text = text.split('/')[0].split('?')[0].split('#')[0];
+    text = text.replace(/:\d+$/, '');
+    if (text.startsWith('www.')) text = text.slice(4);
+    if (!/^[a-z0-9.-]+\.[a-z0-9.-]+$/.test(text) || text.includes('..')) return '';
+    return text;
+}
+
+function cleanHosts(list) {
+    const hosts = [];
+    (Array.isArray(list) ? list : []).forEach((item) => {
+        const host = normalizeHost(item);
+        if (host && !hosts.includes(host)) hosts.push(host);
+    });
+    DEFAULT_SITE_HOSTS.forEach((host) => {
+        if (!hosts.includes(host)) hosts.push(host);
+    });
+    return hosts;
+}
 
 const pickEl = document.getElementById('pick');
 const statusEl = document.getElementById('status');
@@ -280,6 +306,31 @@ function showToday(saved) {
         : `오늘은 시작할 때 ${won(start)}에서 손익 ${won(profit)}입니다.`;
 }
 
+function showSites(saved) {
+    const box = document.getElementById('site-hosts');
+    if (!box) return;
+    const hosts = cleanHosts(saved.siteHosts);
+    box.textContent = '';
+    hosts.forEach((host) => {
+        const row = document.createElement('div');
+        row.className = 'site-host';
+        const name = document.createElement('span');
+        name.textContent = host;
+        row.appendChild(name);
+        if (!DEFAULT_SITE_HOSTS.includes(host)) {
+            const drop = document.createElement('button');
+            drop.type = 'button';
+            drop.textContent = '삭제';
+            drop.addEventListener('click', () => {
+                chrome.storage.local.set({ siteHosts: hosts.filter((item) => item !== host) });
+                chrome.runtime.sendMessage({ type: 'apply-sites' }).catch(() => {});
+            });
+            row.appendChild(drop);
+        }
+        box.appendChild(row);
+    });
+}
+
 function showMemos(saved) {
     const box = document.getElementById('memos');
     const memos = Array.isArray(saved.memos) ? saved.memos : [];
@@ -304,6 +355,7 @@ function paint(saved) {
     showBook(saved);
     showToday(saved);
     showMemos(saved);
+    showSites(saved);
     if (typeof renderMartin === 'function') renderMartin(saved);
     if (typeof renderLiveLog === 'function') renderLiveLog(saved);
 }
@@ -433,6 +485,38 @@ function toggleFlag(id, key) {
 toggleFlag('tg-goal', 'telegramGoal');
 toggleFlag('tg-miss', 'telegramMiss');
 toggleFlag('tg-alert', 'telegramEmergency');
+
+const siteHostEl = document.getElementById('site-host');
+const siteHelpEl = document.getElementById('site-help');
+document.getElementById('site-add').addEventListener('click', async () => {
+    const host = normalizeHost(siteHostEl && siteHostEl.value);
+    if (!host) {
+        if (siteHelpEl) siteHelpEl.textContent = '주소를 다시 확인해 주세요. 예: bt-7777.com';
+        return;
+    }
+    try {
+        const origins = [`https://${host}/*`, `https://*.${host}/*`];
+        const granted = await chrome.permissions.request({ origins });
+        if (!granted) {
+            if (siteHelpEl) siteHelpEl.textContent = '이 주소 사용을 허용해야 배팅할 수 있습니다.';
+            return;
+        }
+        const saved = await chrome.storage.local.get({ siteHosts: DEFAULT_SITE_HOSTS });
+        const hosts = cleanHosts(saved.siteHosts);
+        if (!hosts.includes(host)) hosts.push(host);
+        await chrome.storage.local.set({ siteHosts: hosts });
+        await chrome.runtime.sendMessage({ type: 'apply-sites' }).catch(() => {});
+        if (siteHostEl) siteHostEl.value = '';
+        if (siteHelpEl) siteHelpEl.textContent = `${host} 에서도 배팅과 쪽지 확인이 됩니다.`;
+    } catch (e) {
+        if (siteHelpEl) siteHelpEl.textContent = '주소를 추가하지 못했습니다. 메뉴를 다시 연 뒤 시도해 주세요.';
+    }
+});
+if (siteHostEl) {
+    siteHostEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') document.getElementById('site-add').click();
+    });
+}
 
 chrome.storage.local.get(DEFAULTS, paint);
 chrome.storage.onChanged.addListener((changes, area) => {
