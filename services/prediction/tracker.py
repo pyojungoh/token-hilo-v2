@@ -157,7 +157,7 @@ class PredictionTracker:
     def _context(target, cards_asc, gids, by_gid):
         i = bisect.bisect_left(gids, target)
         return Context(target, cards_asc[max(0, i - PREDICT_WINDOW):i], by_gid.get(target - COMPARE_OFFSET),
-                       cards_asc[max(0, i - SHAPE_WINDOW):i])
+                       cards_asc[max(0, i - SHAPE_WINDOW):i], all_cards=cards_asc)
 
     def _decisions(self, rec, ctx):
         """다수결(당시 투표한 분석기만)과 종합 픽을 계산해 rec 에 넣는다."""

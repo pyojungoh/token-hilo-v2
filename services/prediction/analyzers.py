@@ -11,7 +11,7 @@ from services.prediction.context import COLOR_TEXT, Context, flip_match, opposit
 from services.prediction.context import match_vote as _match_vote
 from services.prediction.situation_pick import vote as situation_vote
 from services.prediction.shape_analyzers import (
-    group_color, group_match, picture_color, shape_both, shape_color, shape_match,
+    group_color, group_match, picture_color, shape_both, shape_color, shape_match, turn_picture_color,
 )
 from services.prediction.research_analyzer import ai_research
 from services.prediction.trend_analyzers import balance_color, line_momentum, rotation_color, rotation_match
@@ -141,6 +141,7 @@ ANALYZERS = (
     ('group_color', '줄·덩어리 흐름 (색)', group_color),
     ('group_match', '줄·덩어리 흐름 (정/꺽)', group_match),
     ('picture_color', '그림 반복', picture_color),
+    ('turn_picture', '전환 그림 (덩어리↔퐁당)', turn_picture_color),
     ('balance_color', '15장 색 밸런스', balance_color),
     ('line_momentum', '최근 줄/퐁당 추세', line_momentum),
     ('rotation_color', '흐름 로테이션 (색)', rotation_color),

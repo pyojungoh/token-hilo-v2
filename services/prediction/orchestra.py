@@ -17,7 +17,7 @@ SEATS = (
     ('match', '정/꺽', ('match_run', 'match_pattern', 'run_impact', 'post_pong_match', 'rotation_match')),
     ('balance', '15장', ('balance_color',)),
     ('shape', '모양', ('picture_color', 'shape_both', 'shape_color', 'shape_match',
-                     'group_color', 'group_match', 'post_pong_color', 'rotation_color')),
+                     'group_color', 'group_match', 'post_pong_color', 'rotation_color', 'turn_picture')),
     ('research', '연구', ('ai_research',)),
 )
 KO = {'RED': '빨강', 'BLACK': '검정'}

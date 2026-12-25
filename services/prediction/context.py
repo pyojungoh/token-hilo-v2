@@ -16,8 +16,9 @@ def flip_match(m):
 class Context:
     """window_cards = 직전 PREDICT_WINDOW 회차, history_cards = 모양 사전용 더 긴 직전 기록 (없으면 window 사용)."""
 
-    def __init__(self, target, window_cards, compare_card, history_cards=None):
+    def __init__(self, target, window_cards, compare_card, history_cards=None, all_cards=None):
         self.target = target
+        self._all_cards = all_cards   # [2026-12-25] 전환 그림 채굴기용 더 긴 기록 (참조만, 복사 안 함)
         self.cards = window_cards
         self.compare_color = compare_card.get('color') if compare_card else None
         self.color_flow = color_flow(window_cards)
@@ -29,6 +30,22 @@ class Context:
     @property
     def history_cards(self):
         return self._history_cards
+
+    def long_flow(self, n):
+        """직전 n 회차 색 흐름 (all_cards 가 없으면 history_cards 에서)."""
+        key = f'_long_{n}'
+        if key not in self.__dict__:
+            src = self._all_cards if self._all_cards is not None else self._history_cards
+            if self._all_cards is not None:
+                # all_cards 는 target 이후 카드도 들어 있을 수 있어 target 앞까지만 자른다
+                import bisect
+                gids = [c.get('gameID') or 0 for c in src]
+                i = bisect.bisect_left(gids, self.target)
+                src = src[max(0, i - n):i]
+            else:
+                src = src[-n:]
+            self.__dict__[key] = color_flow(src)
+        return self.__dict__[key]
 
     def history_flows(self):
         if self._history_flows is None:

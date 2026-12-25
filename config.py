@@ -114,6 +114,13 @@ PICTURE_K_MIN = _int('PICTURE_K_MIN', 2)          # 그림 최소 길이
 PICTURE_CAP = _int('PICTURE_CAP', 3)              # 이 길이 이상 구간은 같게 봄 (3 = 3개·4개·5개 줄을 '3+'로)
 PICTURE_MIN_N = _int('PICTURE_MIN_N', 3)          # 같은 그림 최소 반복 수
 PICTURE_MIN_RATE = _float('PICTURE_MIN_RATE', 0.75)  # 한쪽(이어짐/꺾임) 쏠림 최소 비율
+# [사용자 요청 2026-12-25] 전환 그림 (덩어리↔퐁당) 채굴기
+TURN_HISTORY = _int('TURN_HISTORY', 6000)        # 같은 그림을 찾는 직전 회차 수
+TURN_K = _int('TURN_K', 2)                       # 그림 = 끝난 줄 K개 + 지금 줄
+TURN_CAP = _int('TURN_CAP', 5)                   # 이 길이 이상 줄은 같게 봄 (덩어리)
+TURN_WINDOW = _int('TURN_WINDOW', 80)            # 같은 그림 최근 몇 번까지 셀지
+TURN_MIN_N = _int('TURN_MIN_N', 12)              # 표본 최소
+TURN_MIN_RATE = _float('TURN_MIN_RATE', 0.62)    # 한쪽(이어감/꺾임) 쏠림 최소 비율
 PICTURE_LIB_K = _int('PICTURE_LIB_K', 4)          # '자주 나온 그림' 목록의 그림 길이
 PICTURE_LIB_TOP = _int('PICTURE_LIB_TOP', 10)     # '자주 나온 그림' 목록 수
 PICTURE_EXAMPLES = _int('PICTURE_EXAMPLES', 8)    # 화면에 보여주는 같은 그림 예시 수
