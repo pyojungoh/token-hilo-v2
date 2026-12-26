@@ -607,7 +607,7 @@ $('cn-db').addEventListener('click', async (ev) => {
         } finally { busy = false; renderAll(); }
         return;
     } else if (b.dataset.arrow) {
-        const v = Math.min(30, Math.max(1, arrowPct() + Number(b.dataset.arrow)));
+        const v = Math.min(50, Math.max(1, arrowPct() + Number(b.dataset.arrow)));
         busy = true;
         try { await post('/api/rules', { rules: { arrow_pct: v } }); await refresh(); } finally { busy = false; renderAll(); }
         return;
