@@ -18,8 +18,8 @@ TOP_N = 5            # 오늘의 조합 개수 (6 → 5로 줄임)
 # 고르는 방식: 'long' = 1000판 최대 연패 짧은 순 / 'flow' = 최근 100판 흐름을 잘 탄 순
 # (flow: 최근 100판 최대 연패 짧은 것 → 최근 100판 승률 높은 것 → 1000판 최대 연패 짧은 것)
 MODE = 'flow'
-# [사용자 규칙 2026-12-27] "4연패 이하인 것들로 계속 해 왔다": 1000판 최고 연패 4 이하 조합만 쓴다. 모자라면 세트가 5개 미만이어도 5연패짜리로 채우지 않는다.
-MAX_LOSE_OK = int(os.environ.get('COMBO_MAX_LOSE_OK', '4') or 4)   # (예전 5 · 12-22 "픽이 너무 안 나와서 4→5" 는 되돌림)
+# [사용자 규칙 2026-12-27 확정] 최고 연패 4 이하 조합을 먼저 쓰고, 모자랄 때만 5연패짜리로 채운다 (4짜리는 절대 건너뛰지 않음)
+MAX_LOSE_OK = int(os.environ.get('COMBO_MAX_LOSE_OK', '5') or 5)
 PREFER_MAX = 4        # [사용자 규칙] 최고 연패 4회 이하가 있으면 먼저 고름 (없으면 5회 이하)
 # [사용자 규칙 2026-12-27] "분석기 연패 4% 이하를 우선으로": 1000판 4연패+ 비율이 이 값 이하인 조합을 맨 먼저 고른다 (0 = 안 씀)
 GE4_PCT_FIRST = float(os.environ.get('COMBO_GE4_PCT_FIRST', '4') or 0)
@@ -244,15 +244,19 @@ def one_flow_pick(pool, k=TOP_N, cands=ONE_FLOW_CANDS):
     if len(pool) <= k:
         return list(pool)
     # 4연패+ 비율 4% 이하(g4=0) 이면서 최고 연패 4회 이하(tier 0·1) — key = (g4, tier, …) · flow 가 아니면 key 가 (mx, …) 라 그대로
-    t0 = [p for p in pool if p[0][0] == 0 and p[0][1] <= 1] if MODE == 'flow' else [p for p in pool if p[0][0] <= 1]
+    ti = 1 if MODE == 'flow' else 0   # key 안의 '최고 연패 등급' 자리 (flow: (g4, tier, rmx, …) / long: (mx, …))
+    t0 = [p for p in pool if p[0][ti] <= 1] if MODE == 'flow' else [p for p in pool if p[0][0] <= 4]
     base = t0 if len(t0) >= k else pool
     # [점검 2026-12-22] 같은 색만 많이 내는 약한 조합(1000판 50% 미만 · 최근 연패가 원래 5위보다 긴 것)은 후보에서 뺌
-    ri = 2 if MODE == 'flow' else 1   # key 안의 '최근 연패' 자리 (flow: (g4, tier, rmx, …))
+    ri = 2 if MODE == 'flow' else 1   # key 안의 '최근 연패' 자리
     lim = base[min(k, len(base)) - 1][0][ri]
     good = [p for p in base[:max(k, cands)] if p[5] / max(1, p[2]) >= 0.5 and p[0][ri] <= lim]
     if base[0] not in good:
         good = [base[0]] + good
     base = good if len(good) >= k else base[:k]
+    # [사용자 규칙 2026-12-27] 최고 연패 4 이하 조합은 모자라더라도 전부 먼저 넣고, 그 다음에 5짜리로 채운다 (4짜리를 걸러내지 않음)
+    must = [p for p in t0 if p not in base][:k]
+    base = (t0[:k] + [p for p in base if p not in t0])[:max(k, len(base))] if len(t0) < k else base
     chosen = [base[0]]
     rest = list(base[1:])
     while len(chosen) < k and rest:
