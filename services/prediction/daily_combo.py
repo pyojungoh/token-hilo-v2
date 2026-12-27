@@ -1,5 +1,5 @@
 """오늘의 조합: 하루 한 번(또는 '분석기 바꿔줘' 때), 최근 1000판으로 '실제 베팅 기준 4연패 이상'이 가장 적었던 조합 6개를 고른다.
-순서: 최대 연패가 짧은 것 → 4연패+ 비율이 적은 것 → 많이 거는 것.
+순서: 4연패+ 비율 4% 이하 먼저(2026-12-27) → 최대 연패가 짧은 것 → 최근 연패·적중 → 4연패+ 비율 → 많이 거는 것.
 6개 종합이 최근 100판에서 5연패 이상이면 ① 종합 규칙(같은 색 몇 개 이상·차이·반대 없음)을 다시 연구,
 '3개 중 2:1이면 쉼'은 항상 고정. ② 그래도 안 되면 6개 중 일부를 상위 후보로 바꿔 끼운다.
 
@@ -20,6 +20,8 @@ TOP_N = 5            # 오늘의 조합 개수 (6 → 5로 줄임)
 MODE = 'flow'
 MAX_LOSE_OK = 5        # 고정: 각 조합은 1000판 동안 최대 5연패 이하만 (사용자: 픽이 너무 안 나와서 4→5로)
 PREFER_MAX = 4        # [사용자 규칙] 최고 연패 4회 이하가 있으면 먼저 고름 (없으면 5회 이하)
+# [사용자 규칙 2026-12-27] "분석기 연패 4% 이하를 우선으로": 1000판 4연패+ 비율이 이 값 이하인 조합을 맨 먼저 고른다 (0 = 안 씀)
+GE4_PCT_FIRST = float(os.environ.get('COMBO_GE4_PCT_FIRST', '4') or 0)
 FLOW_MIN_RECENT = 12   # flow 모드: 최근 100판에 12판 이상 건 조합만
 POOL = 40           # 6조합 종합을 맞춰 볼 후보 수 (개별 순위 상위)
 RECENT = 100        # 종합 5연패 검사는 최근 100판
@@ -199,7 +201,10 @@ def _search(cols, acts, mask=None, min_bets=None, min_recent=None):
                 # [사용자 규칙] 1000판 최고 연패 4회 이하 조합이 있으면 그걸 먼저, 모자라면 5회짜리로 채움
                 # [사용자 규칙 2026-12-22] 3연패 이하 → 4연패 → 5연패 순으로 먼저
                 tier = 0 if mx <= PREFER_MAX - 1 else (1 if mx <= PREFER_MAX else 2)
-                key = (tier, rmx, -rrate, mx, l4 * 100.0 / n, -n)
+                l4p = l4 * 100.0 / n
+                # [사용자 규칙 2026-12-27] 4연패+ 비율 4% 이하가 먼저, 그 안에서 기존 순서
+                g4 = 0 if (GE4_PCT_FIRST and l4p <= GE4_PCT_FIRST) else 1
+                key = (g4, tier, rmx, -rrate, mx, l4p, -n)
             else:
                 key = (mx, l4 * 100.0 / n, -n)
             scored.append((key, comb, n, l4, mx, sum(bets)))
@@ -237,11 +242,13 @@ def one_flow_pick(pool, k=TOP_N, cands=ONE_FLOW_CANDS):
     (같으면 원래 연패 순위가 앞선 것) · 최고 연패 4회 이하(tier 0)가 k개 넘게 있으면 그 안에서만."""
     if len(pool) <= k:
         return list(pool)
-    t0 = [p for p in pool if p[0][0] <= 1]   # 최고 연패 4회 이하 (3연패 · 4연패 등급)
+    # 4연패+ 비율 4% 이하(g4=0) 이면서 최고 연패 4회 이하(tier 0·1) — key = (g4, tier, …) · flow 가 아니면 key 가 (mx, …) 라 그대로
+    t0 = [p for p in pool if p[0][0] == 0 and p[0][1] <= 1] if MODE == 'flow' else [p for p in pool if p[0][0] <= 1]
     base = t0 if len(t0) >= k else pool
     # [점검 2026-12-22] 같은 색만 많이 내는 약한 조합(1000판 50% 미만 · 최근 연패가 원래 5위보다 긴 것)은 후보에서 뺌
-    lim = base[min(k, len(base)) - 1][0][1]
-    good = [p for p in base[:max(k, cands)] if p[5] / max(1, p[2]) >= 0.5 and p[0][1] <= lim]
+    ri = 2 if MODE == 'flow' else 1   # key 안의 '최근 연패' 자리 (flow: (g4, tier, rmx, …))
+    lim = base[min(k, len(base)) - 1][0][ri]
+    good = [p for p in base[:max(k, cands)] if p[5] / max(1, p[2]) >= 0.5 and p[0][ri] <= lim]
     if base[0] not in good:
         good = [base[0]] + good
     base = good if len(good) >= k else base[:k]
