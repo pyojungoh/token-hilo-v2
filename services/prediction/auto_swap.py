@@ -21,9 +21,14 @@ def apply_recv(reco, nxt):
 def arrow_kind(reco):
     """[사용자 규칙] 화살표 전환을 쓸 때는 연패·퐁당 분석기를 가져오지 않는다 (화살표는 정상 분석기에서만 돎)."""
     from services.prediction import rules as _r
-    if _r.on('r_arrow') and reco.get('kind') in ('lose', 'pong'):
+    if reco.get('kind') in ('lose', 'pong'):
         old = {'lose': '연패', 'pong': '퐁당'}[reco['kind']]
-        return dict(reco, kind='normal', why=f"{reco.get('why', '')} · 화살표 사용 중이라 {old} 대신 정상".strip(' ·'))
+        if _r.on('r_arrow'):
+            return dict(reco, kind='normal', why=f"{reco.get('why', '')} · 화살표 사용 중이라 {old} 대신 정상".strip(' ·'))
+        # [사용자 규칙 2026-12-27] 화살표를 끄고 리시버를 직접 고정해도 연패·퐁당 분석기는 안 가져온다
+        #   (12-27 16:59·17:43 연패 분석기 자동 선택 + 리시버 고정이 겹쳐 9연속 실패 → 다운)
+        if not (_r.on('r_flip') or _r.on('r_shape')):
+            return dict(reco, kind='normal', why=f"{reco.get('why', '')} · 리시버 직접 고정 중이라 {old} 대신 정상".strip(' ·'))
     return reco
 
 
