@@ -83,6 +83,7 @@
             <nav class="m-subtabs" aria-label="기록 종류">
                 <button type="button" data-log-tab="repick" class="on">교체 기록</button>
                 <button type="button" data-log-tab="bets">배팅 로그</button>
+                <button type="button" data-log-tab="practice">연습</button>
             </nav>
             <div data-log-pane="repick">
                 <div id="m-repick" class="m-repick"></div>
@@ -90,6 +91,11 @@
             <div data-log-pane="bets" hidden>
                 <h3><span class="h-en">PICK LOG</span> 배팅 기록 <small>전체 · 스크롤</small></h3>
                 <div id="m-log-lines" class="log-scroll">불러오는 중</div>
+            </div>
+            <!-- [사용자 요청 2026-12-28] 연습 모드: 돈 안 걸고 서버 신호대로 가상 잔고 (100C 시작) -->
+            <div data-log-pane="practice" hidden>
+                <h3><span class="h-en">PRACTICE</span> 연습 모드 <small>돈 안 걸고 신호대로 · 서버가 계산</small></h3>
+                <div id="m-practice" class="m-practice">불러오는 중</div>
             </div>
         </section>
         <section id="m-desk" class="panel m-sec" hidden>

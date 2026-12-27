@@ -241,3 +241,15 @@ def _reset_for_test():
     global _desks
     with _lock:
         _desks = None
+
+
+def line():
+    """텔레그램 정기 보고용 한 줄 (데스크마다). 없으면 ''."""
+    try:
+        parts = []
+        for x in summary():
+            t = x['today']
+            parts.append(f"🧪 연습 {x['name']}: 잔고 {x['balance']:.1f}C (오늘 {t['pl']:+.1f}C {t['wins']}/{t['bets']} · 다운 {t['downs']} · 최장 {t['max_lose']}) · {x['step']}단계")
+        return '\n'.join(parts)
+    except Exception:
+        return ''

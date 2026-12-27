@@ -183,7 +183,17 @@ def _summary(ox, md):
              f"• 종합 최근 {len(mb10)}번: {w10}승 {len(mb10) - w10}패 · 지금 {now_s}",
              f"• 조합 {len(ox.get('daily_meta') or []) or 5}개 중 사망 {dead}개 · 연패로 쉬는 중 {cold}개",
              f"• {mode} · 리시버 {'ON' if rv.get('on') else 'OFF'}"]
-    return '\n'.join(lines)
+    return '\n'.join(lines) + _practice_tail()
+
+
+def _practice_tail():
+    """[사용자 요청 2026-12-28] 연습 데스크 잔고 한 줄 (정기 보고 끝에)."""
+    try:
+        from services import practice
+        t = practice.line()
+        return ('\n' + t) if t else ''
+    except Exception:
+        return ''
 
 
 def _recv_cells(ox):
@@ -239,7 +249,7 @@ def _recv_summary(ox, md):
         _ra = False
     if rv.get('normal_recovering') and not _ra:
         lines.append('• 정상 종합이 회복 중 (20판 안 3연승 2번) → 리시버 OFF 고려')
-    return '\n'.join(lines)
+    return '\n'.join(lines) + _practice_tail()
 
 
 

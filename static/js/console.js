@@ -386,7 +386,7 @@ function renderRail() {
 }
 
 // ---------- 팝업 ----------
-const TITLES = { run: 'MINER CONTROL', lane: 'LANE', arrow: 'DIFF THRESHOLD', rig: 'RIG STATUS', chart: 'SESSION', now: 'NOW', graph: 'BLOCK MAP' };
+const TITLES = { run: 'MINER CONTROL', lane: 'LANE', arrow: 'DIFF THRESHOLD', rig: 'RIG STATUS', chart: 'SESSION', now: 'NOW', graph: 'BLOCK MAP', lab: 'PRACTICE' };
 function row(k, v, cls = '') { return `<div class="cn-row"><span>${esc(k)}</span><span class="${cls}">${v}</span></div>`; }
 
 function drawerHtml(key) {
@@ -443,6 +443,7 @@ function drawerHtml(key) {
             + '<div class="cn-sub">두 번 누르면 교체 · 교체 직후엔 대기 블록이 생겨요</div>';
     }
     if (key === 'chart') return '<div id="cn-chart" class="cn-sub">loading…</div>';
+    if (key === 'lab') return '<div id="cn-lab" class="cn-sub">loading…</div>';   // [사용자 요청 2026-12-28] 연습 모드
     if (key === 'graph') {   // [사용자 요청 2026-12-24] 카드 그래프 · 정/꺽 그래프 (모바일 /m 과 같은 그림, 왼쪽 = 최신)
         return '<div class="cn-lab"><span>CARD FLOW · RUBY / ONYX</span><span id="cn-g-card-n"></span></div>'
             + '<div id="cn-g-card" class="jk-graph cn-graph"></div>'
@@ -525,6 +526,24 @@ function drawGraphs() {
     graphRound = st.latest_round;
 }
 
+let labRound = null;
+async function drawLab() {
+    try {
+        const d = await (await fetch('/api/practice', { cache: 'no-store' })).json();
+        const el = $('cn-lab'); if (!el) return;
+        const c = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}C`;
+        el.innerHTML = (d.desks || []).map((x) => {
+            const t = x.today || {};
+            const rec = (x.recent || []).slice(-30).map((r) => `<b class="${r.down ? 'k-r' : (r.win ? 'k-g' : 'k-y')}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</b>`).join('');
+            return `<div class="cn-verdict ${x.total_pl >= 0 ? 'k-g' : 'k-r'}">${esc(x.name)} · ${Number(x.balance).toFixed(1)}C (start ${x.start}C · ${c(x.total_pl)})</div>`
+                + row('today', `${c(t.pl || 0)} · ${t.wins || 0}/${t.bets || 0} · down ${t.downs || 0} · max ${t.max_lose || 0}`, (t.pl || 0) >= 0 ? 'k-g' : 'k-r')
+                + row('step', `${x.step} · next ${x.next_amount ?? '-'}C · miss ${x.lose_run}`)
+                + row('total', `${x.rate ?? '-'}% · ${x.wins}/${x.bets} · down ${x.downs} · max ${x.max_lose}`)
+                + `<div class="cn-sub" style="letter-spacing:2px">${rec || 'no data'}</div>`
+                + `<button type="button" class="cn-pb" data-act="labreset" data-name="${esc(x.name)}">RESET ${esc(x.name)}</button>`;
+        }).join('') + '<div class="cn-sub">paper trading · no real bets · follows server signals &amp; rests</div>';
+    } catch (e) { const el = $('cn-lab'); if (el) el.textContent = 'practice: load failed'; }
+}
 function renderDrawer() {
     const box = $('cn-drawer');
     if (!openKey || stealth) { box.hidden = true; box.classList.remove('wide'); return; }
@@ -539,6 +558,7 @@ function renderDrawer() {
     $('cn-dt').textContent = TITLES[openKey] || '';
     const html = drawerHtml(openKey);
     if (openKey === 'chart') { if (!$('cn-chart')) { $('cn-db').innerHTML = html; drawChart(); } return; }
+    if (openKey === 'lab') { if (!$('cn-lab') || labRound !== getState().latest_round) { labRound = getState().latest_round; if (!$('cn-lab')) $('cn-db').innerHTML = html; drawLab(); } return; }
     $('cn-db').innerHTML = html;
 }
 
@@ -580,6 +600,7 @@ $('cn-db').addEventListener('click', async (ev) => {
     else if (act === 'halt') sendDesk({ action: 'pause' });
     else if (act === 'winstop') sendDesk({ action: 'winStop', stopAfterWin: !desk?.stopAfterWin });
     else if (act === 'reset') armOr('reset', () => sendDesk({ action: 'reset', saveBook: true }));
+    else if (act === 'labreset') armOr(`lab-${b.dataset.name}`, async () => { await fetch(`/api/practice/${encodeURIComponent(b.dataset.name)}/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); labRound = null; renderDrawer(); });
     else if (b.dataset.lane) {
         const k = b.dataset.lane;
         armOr(`lane-${k}`, async () => {

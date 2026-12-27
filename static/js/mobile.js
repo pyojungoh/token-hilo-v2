@@ -893,11 +893,57 @@ function setLogTab(name) {
     document.querySelectorAll('[data-log-tab]').forEach((b) => b.classList.toggle('on', b.dataset.logTab === name));
     document.querySelectorAll('[data-log-pane]').forEach((p) => { p.hidden = p.dataset.logPane !== name; });
     try { localStorage.setItem('m-log-tab', name); } catch (e) { /* 무시 */ }
+    practiceWatch(name === 'practice');
 }
 document.querySelectorAll('[data-log-tab]').forEach((b) => b.addEventListener('click', () => setLogTab(b.dataset.logTab)));
+// [사용자 요청 2026-12-28] 연습 모드 탭: /api/practice 를 30초마다 (탭이 보일 때만)
+let practiceTimer = null;
+function practiceHtml(d) {
+    const c = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}C`;
+    return (d.desks || []).map((x) => {
+        const t = x.today || {};
+        const rec = (x.recent || []).slice(-30).map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
+        const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
+        return `<div class="pr-desk" data-name="${x.name}">
+            <div class="pr-head"><b>${x.name}</b> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span> <small>시작 ${x.start}C · 누적 ${c(x.total_pl)} · ${x.plan_name === 'home' ? '집 표' : x.plan_name === 'office' ? '사무실 표' : '직접 표'}</small></div>
+            <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 ${t.max_lose || 0}</span></div>
+            <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C · 연속 실패 ${x.lose_run}</span></div>
+            <div class="pr-row"><span>전체</span><span>${x.rate ?? '-'}%</span><span>${x.wins}/${x.bets} · 다운 ${x.downs} · 최장 ${x.max_lose} · 4연속+ ${x.l4}</span></div>
+            <div class="pr-rec">${rec || '<small>아직 기록 없음</small>'}</div>
+            ${days}
+            <div class="pr-btns"><button type="button" data-pr-reset="${x.name}">처음부터(리셋)</button>${(d.desks || []).length > 1 ? `<button type="button" data-pr-del="${x.name}">지우기</button>` : ''}</div>
+        </div>`;
+    }).join('') + `<div class="pr-new"><button type="button" id="pr-add">새 연습 데스크</button><small>이름·시작 금액·금액표(집/사무실)를 물어봐요</small></div>`;
+}
+async function loadPractice() {
+    const el = document.getElementById('m-practice');
+    if (!el) return;
+    try {
+        const r = await fetch('/api/practice', { cache: 'no-store' });
+        el.innerHTML = practiceHtml(await r.json());
+    } catch (e) { el.textContent = '연습 기록을 못 읽었어요'; }
+}
+document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    if (b.dataset.prReset) { if (!confirm(`'${b.dataset.prReset}' 연습을 처음(시작 금액)부터 다시 할까요?`)) return; await post(`/api/practice/${encodeURIComponent(b.dataset.prReset)}/reset`); }
+    else if (b.dataset.prDel) { if (!confirm(`'${b.dataset.prDel}' 연습 데스크를 지울까요?`)) return; await fetch(`/api/practice/${encodeURIComponent(b.dataset.prDel)}`, { method: 'DELETE' }); }
+    else if (b.id === 'pr-add') {
+        const name = prompt('연습 데스크 이름', ''); if (!name) return;
+        const start = Number(prompt('시작 금액 (C)', '100')) || 100;
+        const plan = (prompt('금액표: 집 / 사무실', '집') || '').includes('사') ? 'office' : 'home';
+        const r = await post('/api/practice', { name, start, plan }); const j = await r.json();
+        if (!j.ok) alert(j.error || '못 만들었어요');
+    }
+    loadPractice();
+});
+function practiceWatch(on) {
+    clearInterval(practiceTimer); practiceTimer = null;
+    if (on) { loadPractice(); practiceTimer = setInterval(loadPractice, 30000); }
+}
 // 메뉴의 '로그 보기' 버튼으로 오면 배팅 로그를 연다
 document.querySelectorAll('.log-open').forEach((b) => b.addEventListener('click', () => setLogTab('bets')));
-try { setLogTab(localStorage.getItem('m-log-tab') === 'bets' ? 'bets' : 'repick'); } catch (e) { setLogTab('repick'); }
+try { const lt = localStorage.getItem('m-log-tab'); setLogTab(lt === 'bets' || lt === 'practice' ? lt : 'repick'); } catch (e) { setLogTab('repick'); }
 const socket = connect({ onConnectionChange: renderConnection, lite: true });
 initDesk(socket);
 setInterval(() => renderCountdown(getState()), 100);
