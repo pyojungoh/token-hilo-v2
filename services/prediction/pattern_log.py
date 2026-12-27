@@ -111,6 +111,11 @@ def _finish(snap, ox):
     except Exception:
         snap['bet'] = None
     _append(ROUNDS_FILE, snap)
+    try:
+        from services import practice   # [2026-12-28] 연습 데스크: 신호·결과로 가상 잔고를 움직인다
+        practice.on_round(snap)
+    except Exception as e:
+        print(f'[practice] 오류: {e}')
     with _lock:
         _recent.append(snap)
         recent = list(_recent)

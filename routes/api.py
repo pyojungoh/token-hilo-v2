@@ -1,6 +1,6 @@
 from flask import Blueprint, Response, jsonify, request
 
-from services import bet_log, cash_ledger
+from services import bet_log, cash_ledger, practice
 from services.analysis import picture_notes
 from services.game_state import state
 from services.prediction import service as prediction_service
@@ -448,3 +448,26 @@ def cash_ledger_delete(row_id):
 @bp.get('/health')
 def health():
     return jsonify({'ok': True})
+
+
+# [사용자 요청 2026-12-28] 연습 모드 — 서버 연습 데스크 (돈 안 걸고 실제처럼)
+@bp.get('/api/practice')
+def practice_list():
+    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS})
+
+
+@bp.post('/api/practice')
+def practice_create():
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.create(body.get('name'), body.get('start', 100), body.get('plan', 'home'), body.get('note', '')))
+
+
+@bp.post('/api/practice/<name>/reset')
+def practice_reset(name):
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.reset(name, body.get('start'), body.get('plan')))
+
+
+@bp.delete('/api/practice/<name>')
+def practice_delete(name):
+    return _no_store(practice.remove(name))

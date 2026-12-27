@@ -1,0 +1,73 @@
+"""[사용자 요청 2026-12-28] 연습 모드 — 서버 연습 데스크."""
+import json
+
+import pytest
+
+from services import practice
+
+
+@pytest.fixture(autouse=True)
+def _tmp(tmp_path, monkeypatch):
+    monkeypatch.setattr(practice, 'STATE_FILE', str(tmp_path / 'practice.json'))
+    monkeypatch.setattr(practice, 'ROWS_FILE', str(tmp_path / 'practice_rows.jsonl'))
+    practice._reset_for_test()
+    yield
+    practice._reset_for_test()
+
+
+def _round(gid, pick, actual):
+    practice.on_round({'gid': gid, 'pick': pick, 'actual': actual, 't': 1.0})
+
+
+def test_default_desk_100c_home_plan():
+    s = practice.summary()
+    assert len(s) == 1 and s[0]['name'] == '연습' and s[0]['balance'] == 100 and s[0]['plan'][0] == 0.5
+
+
+def test_win_and_lose_moves_balance_and_step():
+    _round(1, 'RED', 'RED')          # 0.5 성공 → +0.485
+    _round(2, 'RED', 'BLACK')        # 0.5 실패 → 1단계
+    _round(3, 'RED', 'JOKER')        # 조커 = 실패 (1C) → 2단계
+    s = practice.summary()[0]
+    assert s['step'] == 2 and s['lose_run'] == 2
+    assert abs(s['balance'] - (100 + 0.485 - 0.5 - 1)) < 0.01
+    assert s['bets'] == 3 and s['wins'] == 1
+
+
+def test_skips_rest_blocks_and_duplicates():
+    _round(1, None, 'RED')           # 쉼: 건너뜀
+    _round(2, 'RED', 'RED')
+    _round(2, 'RED', 'RED')          # 같은 블록 두 번: 한 번만
+    _round(1, 'RED', 'RED')          # 지난 블록: 무시
+    assert practice.summary()[0]['bets'] == 1
+
+
+def test_full_plan_fail_counts_down_and_restarts():
+    practice.create('넉넉', 1000, 'home')
+    for g in range(1, 10):           # 9단계 전부 실패
+        _round(g, 'RED', 'BLACK')
+    s = {x['name']: x for x in practice.summary()}['넉넉']
+    assert s['downs'] == 1 and s['step'] == 0 and s['max_lose'] == 9
+    assert abs(s['balance'] - (1000 - 113.25)) < 0.01
+    # 기본 데스크(100C)는 8단계까지 75.5C 잃고 9단계 37.75C 가 잔고(24.5C)보다 커서 '잔고 부족' 다운
+    d = {x['name']: x for x in practice.summary()}['연습']
+    assert d['downs'] == 1 and abs(d['balance'] - 24.5) < 0.01 and d['max_lose'] == 8
+
+
+def test_balance_short_counts_down():
+    practice.create('작은', 5, 'home')
+    for g in range(1, 6):            # 0.5·1·1.75 실패(3.25) → 다음 3.5 > 잔고 1.75 → 다운
+        _round(g, 'RED', 'BLACK')
+    d = {x['name']: x for x in practice.summary()}['작은']
+    assert d['downs'] >= 1 and d['step'] in (0, 1, 2)
+
+
+def test_create_reset_remove():
+    assert practice.create('비교', 50, 'office')['ok']
+    assert not practice.create('비교', 50, 'office')['ok']
+    _round(1, 'RED', 'BLACK')
+    assert practice.reset('비교')['ok']
+    d = {x['name']: x for x in practice.summary()}['비교']
+    assert d['balance'] == 50 and d['bets'] == 0 and d['plan'][-1] == 50
+    assert practice.remove('비교')['ok']
+    assert [x['name'] for x in practice.summary()] == ['연습']

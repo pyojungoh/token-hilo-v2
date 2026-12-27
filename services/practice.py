@@ -1,0 +1,243 @@
+"""[사용자 요청 2026-12-28] 연습 모드 — 실제 채굴하는 것처럼 돌리되 돈은 안 거는 서버 쪽 '연습 데스크'.
+
+- 서버 신호(pick)가 나온 블록마다, 봇과 같은 규칙으로 가상 금액을 걸고 결과(actual)로 잔고를 움직인다.
+  · 조커는 실패로 셈(봇과 동일) · 성공은 건 돈의 97% 이익 · 실패면 다음 단계
+  · 금액표 끝까지 실패하거나 잔고가 다음 금액보다 적으면 '다운' 1회로 세고 0단계부터 다시 (연습이라 멈추지 않고 이어감)
+- 서버가 쉬는 블록(마틴 쉼·엇박자 쉼·시간 쉼 등, pick 없음)은 건너뛴다 → 서버 설정을 그대로 따라감.
+- 데스크는 여러 개 둘 수 있다(이름별). 기본 데스크 '연습' 은 시작 100C · 집 금액표.
+- 실제 기록(bet_log)·재현·답안지와는 완전히 분리 (data/practice.json, data/practice_rows.jsonl).
+"""
+import json
+import os
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+
+from config import DATA_DIR
+
+_KST = timezone(timedelta(hours=9))
+STATE_FILE = os.path.join(DATA_DIR, 'practice.json')
+ROWS_FILE = os.path.join(DATA_DIR, 'practice_rows.jsonl')
+PLANS = {
+    'home': [0.5, 1, 1.75, 3.5, 6, 10, 15, 37.75, 37.75],     # 집 표 113.25C
+    'office': [0.5, 1, 2, 4, 7, 12, 20, 30, 50],              # 사무실 표 126.5C
+}
+WIN_RATE = 0.97
+_lock = threading.Lock()
+_desks = None   # name -> desk dict
+_KEEP_ROWS = 60
+
+
+def _today():
+    return datetime.now(_KST).strftime('%Y-%m-%d')
+
+
+def _plan(spec):
+    if isinstance(spec, str):
+        return list(PLANS.get(spec, PLANS['home']))
+    out = []
+    for x in spec or []:
+        try:
+            v = float(x)
+        except (TypeError, ValueError):
+            continue
+        if v > 0:
+            out.append(v)
+    return out or list(PLANS['home'])
+
+
+def _new(name, start=100.0, plan='home', note=''):
+    return {
+        'name': str(name)[:20], 'start': float(start), 'plan': _plan(plan), 'plan_name': plan if isinstance(plan, str) else 'custom',
+        'note': str(note or '')[:80], 'created': time.time(),
+        'balance': float(start), 'step': 0, 'lose_run': 0, 'max_lose': 0,
+        'bets': 0, 'wins': 0, 'downs': 0, 'l4': 0, 'l6': 0,
+        'day': _today(), 'day_pl': 0.0, 'day_bets': 0, 'day_wins': 0, 'day_downs': 0, 'day_max_lose': 0,
+        'days': {},        # 'YYYY-MM-DD' -> {pl, bets, wins, downs, max_lose, end}
+        'last_gid': 0, 'rows': [],
+    }
+
+
+def _load():
+    global _desks
+    if _desks is not None:
+        return _desks
+    try:
+        with open(STATE_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+        _desks = {d['name']: d for d in data.get('desks', []) if d.get('name')}
+    except (OSError, ValueError, KeyError, TypeError):
+        _desks = {}
+    if not _desks:
+        _desks = {'연습': _new('연습', 100, 'home')}
+        _save()
+    return _desks
+
+
+def _save():
+    tmp = STATE_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump({'desks': list(_desks.values())}, f, ensure_ascii=False)
+    os.replace(tmp, STATE_FILE)
+
+
+def _append_row(row):
+    try:
+        with open(ROWS_FILE, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+    except OSError:
+        pass
+
+
+def _roll_day(d, today):
+    if d['day'] == today:
+        return
+    d['days'][d['day']] = {'pl': round(d['day_pl'], 2), 'bets': d['day_bets'], 'wins': d['day_wins'],
+                           'downs': d['day_downs'], 'max_lose': d['day_max_lose'], 'end': round(d['balance'], 2)}
+    # 30일만 보관
+    for k in sorted(d['days'])[:-30]:
+        d['days'].pop(k, None)
+    d['day'], d['day_pl'], d['day_bets'], d['day_wins'], d['day_downs'], d['day_max_lose'] = today, 0.0, 0, 0, 0, 0
+
+
+def _apply(d, gid, pick, actual, when):
+    """한 블록 처리. 돌려주는 값: 기록 한 줄(없으면 None)."""
+    plan = d['plan']
+    if d['step'] >= len(plan):
+        d['step'] = 0
+    amount = plan[d['step']]
+    if amount > d['balance'] + 1e-9:
+        # 봇이면 '클릭 전송 안 됨' 으로 멈추는 자리. 연습은 다운 1회로 세고 0단계부터 이어간다.
+        d['downs'] += 1; d['day_downs'] += 1
+        row = {'desk': d['name'], 'gid': gid, 't': when, 'kind': 'down', 'why': '잔고 부족', 'step': d['step'],
+               'need': amount, 'balance': round(d['balance'], 2)}
+        d['step'] = 0; d['lose_run'] = 0
+        return row
+    win = (pick == actual)
+    d['bets'] += 1; d['day_bets'] += 1
+    if win:
+        delta = round(amount * WIN_RATE, 4)
+        d['balance'] += delta; d['wins'] += 1; d['day_wins'] += 1
+        d['step'] = 0; d['lose_run'] = 0
+    else:
+        delta = -amount
+        d['balance'] += delta
+        d['lose_run'] += 1
+        d['max_lose'] = max(d['max_lose'], d['lose_run']); d['day_max_lose'] = max(d['day_max_lose'], d['lose_run'])
+        if d['lose_run'] == 4: d['l4'] += 1
+        if d['lose_run'] == 6: d['l6'] += 1
+        d['step'] += 1
+    d['day_pl'] += delta
+    row = {'desk': d['name'], 'gid': gid, 't': when, 'kind': 'bet', 'pick': pick, 'actual': actual, 'amount': amount,
+           'win': win, 'delta': round(delta, 4), 'step': d['step'], 'balance': round(d['balance'], 2), 'lose_run': d['lose_run']}
+    if d['step'] >= len(plan):
+        # 금액표 끝까지 실패 = 다운 (봇은 '정한 금액이 없어 멈춤')
+        d['downs'] += 1; d['day_downs'] += 1
+        row['down'] = True
+        d['step'] = 0; d['lose_run'] = 0
+    return row
+
+
+def on_round(snap):
+    """pattern_log._finish 가 회차마다 부른다: snap 에 gid · pick · actual 이 있다."""
+    try:
+        gid = int(snap.get('gid') or 0)
+    except (TypeError, ValueError):
+        return
+    pick = snap.get('pick')
+    actual = snap.get('actual')
+    if not gid or pick not in ('RED', 'BLACK') or actual not in ('RED', 'BLACK', 'JOKER'):
+        return
+    when = round(float(snap.get('t') or time.time()), 1)
+    today = _today()
+    with _lock:
+        desks = _load()
+        changed = False
+        for d in desks.values():
+            if gid <= int(d.get('last_gid') or 0):
+                continue
+            _roll_day(d, today)
+            row = _apply(d, gid, pick, actual, when)
+            d['last_gid'] = gid
+            if row:
+                d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
+                _append_row(row)
+            changed = True
+        if changed:
+            _save()
+
+
+def summary():
+    with _lock:
+        desks = _load()
+        out = []
+        for d in desks.values():
+            _roll_day(d, _today())
+            rows = d.get('rows') or []
+            out.append({
+                'name': d['name'], 'note': d.get('note', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
+                'start': d['start'], 'balance': round(d['balance'], 2), 'total_pl': round(d['balance'] - d['start'], 2),
+                'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,
+                'lose_run': d['lose_run'], 'max_lose': d['max_lose'], 'bets': d['bets'], 'wins': d['wins'],
+                'rate': round(d['wins'] * 100.0 / d['bets'], 1) if d['bets'] else None,
+                'downs': d['downs'], 'l4': d['l4'], 'l6': d['l6'],
+                'today': {'date': d['day'], 'pl': round(d['day_pl'], 2), 'bets': d['day_bets'], 'wins': d['day_wins'],
+                          'downs': d['day_downs'], 'max_lose': d['day_max_lose']},
+                'days': d.get('days') or {},
+                'recent': [{'gid': r.get('gid'), 'kind': r.get('kind'), 'pick': r.get('pick'), 'actual': r.get('actual'),
+                            'win': r.get('win'), 'amount': r.get('amount'), 'delta': r.get('delta'), 'balance': r.get('balance'),
+                            'step': r.get('step'), 'down': r.get('down') or r.get('kind') == 'down'} for r in rows[-30:]],
+                'last_gid': d.get('last_gid') or 0, 'created': d.get('created'),
+            })
+        return out
+
+
+def create(name, start=100, plan='home', note=''):
+    name = str(name or '').strip()[:20]
+    if not name:
+        return {'ok': False, 'error': '이름이 없어요'}
+    try:
+        start = float(start)
+    except (TypeError, ValueError):
+        start = 100.0
+    if start <= 0:
+        start = 100.0
+    with _lock:
+        desks = _load()
+        if name in desks:
+            return {'ok': False, 'error': '같은 이름이 있어요'}
+        if len(desks) >= 8:
+            return {'ok': False, 'error': '연습 데스크는 8개까지'}
+        desks[name] = _new(name, start, plan, note)
+        _save()
+    return {'ok': True}
+
+
+def reset(name, start=None, plan=None):
+    with _lock:
+        desks = _load()
+        d = desks.get(name)
+        if not d:
+            return {'ok': False, 'error': '없는 데스크'}
+        desks[name] = _new(name, float(start) if start else d['start'], plan if plan else (d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan']), d.get('note', ''))
+        desks[name]['last_gid'] = d.get('last_gid') or 0   # 지난 블록은 다시 안 셈
+        _save()
+    return {'ok': True}
+
+
+def remove(name):
+    with _lock:
+        desks = _load()
+        if name not in desks:
+            return {'ok': False, 'error': '없는 데스크'}
+        desks.pop(name)
+        if not desks:
+            desks['연습'] = _new('연습', 100, 'home')
+        _save()
+    return {'ok': True}
+
+
+def _reset_for_test():
+    global _desks
+    with _lock:
+        _desks = None
