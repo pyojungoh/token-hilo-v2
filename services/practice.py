@@ -50,7 +50,7 @@ def _new(name, start=100.0, plan='home', note=''):
     return {
         'name': str(name)[:20], 'start': float(start), 'plan': _plan(plan), 'plan_name': plan if isinstance(plan, str) else 'custom',
         'note': str(note or '')[:80], 'created': time.time(),
-        'balance': float(start), 'step': 0, 'lose_run': 0, 'max_lose': 0,
+        'on': True, 'balance': float(start), 'step': 0, 'lose_run': 0, 'max_lose': 0,
         'bets': 0, 'wins': 0, 'downs': 0, 'l4': 0, 'l6': 0,
         'day': _today(), 'day_pl': 0.0, 'day_bets': 0, 'day_wins': 0, 'day_downs': 0, 'day_max_lose': 0,
         'days': {},        # 'YYYY-MM-DD' -> {pl, bets, wins, downs, max_lose, end}
@@ -154,8 +154,8 @@ def on_round(snap):
         desks = _load()
         changed = False
         for d in desks.values():
-            if gid <= int(d.get('last_gid') or 0):
-                continue
+            if gid <= int(d.get('last_gid') or 0) or not d.get('on', True):
+                continue   # 지난 블록이거나 멈춰 둔 데스크
             _roll_day(d, today)
             row = _apply(d, gid, pick, actual, when)
             d['last_gid'] = gid
@@ -175,7 +175,7 @@ def summary():
             _roll_day(d, _today())
             rows = d.get('rows') or []
             out.append({
-                'name': d['name'], 'note': d.get('note', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
+                'name': d['name'], 'on': bool(d.get('on', True)), 'note': d.get('note', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
                 'start': d['start'], 'balance': round(d['balance'], 2), 'total_pl': round(d['balance'] - d['start'], 2),
                 'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,
                 'lose_run': d['lose_run'], 'max_lose': d['max_lose'], 'bets': d['bets'], 'wins': d['wins'],
@@ -221,8 +221,21 @@ def reset(name, start=None, plan=None):
             return {'ok': False, 'error': '없는 데스크'}
         desks[name] = _new(name, float(start) if start else d['start'], plan if plan else (d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan']), d.get('note', ''))
         desks[name]['last_gid'] = d.get('last_gid') or 0   # 지난 블록은 다시 안 셈
+        desks[name]['on'] = bool(d.get('on', True))
         _save()
     return {'ok': True}
+
+
+def run(name, on):
+    """[사용자 요청 2026-12-28] 연습 켜고 끄기. 끄면 그동안 블록은 안 셈(단계·잔고 그대로 멈춤)."""
+    with _lock:
+        desks = _load()
+        d = desks.get(name)
+        if not d:
+            return {'ok': False, 'error': '없는 데스크'}
+        d['on'] = bool(on)
+        _save()
+    return {'ok': True, 'on': d['on']}
 
 
 def remove(name):
@@ -249,7 +262,7 @@ def line():
         parts = []
         for x in summary():
             t = x['today']
-            parts.append(f"🧪 연습 {x['name']}: 잔고 {x['balance']:.1f}C (오늘 {t['pl']:+.1f}C {t['wins']}/{t['bets']} · 다운 {t['downs']} · 최장 {t['max_lose']}) · {x['step']}단계")
+            parts.append(f"🧪 연습 {x['name']}{'' if x['on'] else '(멈춤)'}: 잔고 {x['balance']:.1f}C (오늘 {t['pl']:+.1f}C {t['wins']}/{t['bets']} · 다운 {t['downs']} · 최장 {t['max_lose']}) · {x['step']}단계")
         return '\n'.join(parts)
     except Exception:
         return ''

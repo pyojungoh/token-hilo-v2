@@ -540,6 +540,7 @@ async function drawLab() {
                 + row('step', `${x.step} · next ${x.next_amount ?? '-'}C · miss ${x.lose_run}`)
                 + row('total', `${x.rate ?? '-'}% · ${x.wins}/${x.bets} · down ${x.downs} · max ${x.max_lose}`)
                 + `<div class="cn-sub" style="letter-spacing:2px">${rec || 'no data'}</div>`
+                + `<button type="button" class="cn-pb ${x.on ? 'rb' : 'g'}" data-act="labrun" data-name="${esc(x.name)}" data-on="${x.on ? '0' : '1'}">${x.on ? 'STOP' : 'START'} ${esc(x.name)}</button>`
                 + `<button type="button" class="cn-pb" data-act="labreset" data-name="${esc(x.name)}">RESET ${esc(x.name)}</button>`;
         }).join('') + '<div class="cn-sub">paper trading · no real bets · follows server signals &amp; rests</div>';
     } catch (e) { const el = $('cn-lab'); if (el) el.textContent = 'practice: load failed'; }
@@ -600,6 +601,7 @@ $('cn-db').addEventListener('click', async (ev) => {
     else if (act === 'halt') sendDesk({ action: 'pause' });
     else if (act === 'winstop') sendDesk({ action: 'winStop', stopAfterWin: !desk?.stopAfterWin });
     else if (act === 'reset') armOr('reset', () => sendDesk({ action: 'reset', saveBook: true }));
+    else if (act === 'labrun') { await fetch(`/api/practice/${encodeURIComponent(b.dataset.name)}/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: b.dataset.on === '1' }) }); labRound = null; renderDrawer(); }
     else if (act === 'labreset') armOr(`lab-${b.dataset.name}`, async () => { await fetch(`/api/practice/${encodeURIComponent(b.dataset.name)}/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); labRound = null; renderDrawer(); });
     else if (b.dataset.lane) {
         const k = b.dataset.lane;

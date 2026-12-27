@@ -71,3 +71,14 @@ def test_create_reset_remove():
     assert d['balance'] == 50 and d['bets'] == 0 and d['plan'][-1] == 50
     assert practice.remove('비교')['ok']
     assert [x['name'] for x in practice.summary()] == ['연습']
+
+
+def test_run_off_skips_rounds():
+    _round(1, 'RED', 'RED')
+    assert practice.run('연습', False)['ok']
+    _round(2, 'RED', 'BLACK')
+    s = practice.summary()[0]
+    assert s['bets'] == 1 and not s['on']
+    practice.run('연습', True)
+    _round(3, 'RED', 'BLACK')
+    assert practice.summary()[0]['bets'] == 2

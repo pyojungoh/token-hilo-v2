@@ -468,6 +468,12 @@ def practice_reset(name):
     return _no_store(practice.reset(name, body.get('start'), body.get('plan')))
 
 
+@bp.post('/api/practice/<name>/run')
+def practice_run(name):
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.run(name, body.get('on', True)))
+
+
 @bp.delete('/api/practice/<name>')
 def practice_delete(name):
     return _no_store(practice.remove(name))
