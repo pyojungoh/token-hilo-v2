@@ -8,6 +8,7 @@
 """
 import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 
@@ -463,6 +464,7 @@ def select_set(src_keys, src_rows, acts, mode='normal'):
         top6, _st = _choose_set(pool, ac, start=top6)
         rule, mix_after = choose_mix_rule([p[-1] for p in top6], ac)
         swapped = True
+    _remember_pool(pool, top6, mode, swapped)
     picked = []
     for _key, comb, n, l4, mx, wins, _cols in top6:
         rb = [v == t for v, t in zip(_cols[-RECENT:], ac[-RECENT:]) if v]
@@ -471,6 +473,26 @@ def select_set(src_keys, src_rows, acts, mode='normal'):
                        'bets': n, 'ge4': l4, 'max_lose': mx, 'wins': wins,
                        'recent_bets': rn, 'recent_wins': sum(rb), 'recent_max': rmx})
     return picked, rule, swapped, mix_before, mix_after
+
+
+LAST_POOL = {}   # [사용자 질문 2026-12-28 "4연패 분석기는 없는 건가"] 마지막 고르기의 후보 상위를 남겨 /api/daily-pool 로 본다
+
+
+def _remember_pool(pool, top6, mode, swapped):
+    try:
+        chosen = {id(p) for p in top6}
+        rows = []
+        for i, p in enumerate(pool[:60]):
+            key, comb, n, l4, mx, wins, _c = p
+            rows.append({'rank': i + 1, 'idx': list(comb), 'max_lose': mx, 'ge4': l4, 'ge4_pct': round(l4 * 100.0 / max(1, n), 1),
+                         'bets': n, 'rate': round(wins * 100.0 / max(1, n), 1), 'recent_max': key[2] if MODE == 'flow' else None,
+                         'chosen': id(p) in chosen})
+        LAST_POOL.clear()
+        LAST_POOL.update({'at': time.time(), 'mode': mode, 'swapped': swapped, 'pool_n': len(pool),
+                          'n_max4': sum(1 for p in pool if p[4] <= 4), 'n_max4_ge4ok': sum(1 for p in pool if p[4] <= 4 and p[3] * 100.0 / max(1, p[2]) <= (GE4_PCT_FIRST or 100)),
+                          'rows': rows})
+    except Exception as e:
+        print(f'[daily_combo] 후보 기록 오류: {e}')
 
 
 def pick_today(src_keys, src_rows, acts, now=None, since=None):

@@ -477,3 +477,10 @@ def practice_run(name):
 @bp.delete('/api/practice/<name>')
 def practice_delete(name):
     return _no_store(practice.remove(name))
+
+
+@bp.get('/api/daily-pool')
+def daily_pool():
+    """분석용(읽기 전용): 마지막 채굴기 고르기 때 후보 상위 60개 (최고 연패·4연패+%·고른 것)."""
+    from services.prediction import daily_combo
+    return _no_store(dict(daily_combo.LAST_POOL))
