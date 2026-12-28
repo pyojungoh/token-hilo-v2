@@ -864,11 +864,16 @@ class PredictionTracker:
                      'pick': r['llm'].get('pick'), 'reason': r['llm'].get('reason'), 'ms': r['llm'].get('ms')}
                     for g, r in sorted(self._records.items()) if r.get('llm')]
 
-    def review_records(self):
-        """연패 복기용: 회차 오름차순, 판정·모양에 필요한 값만."""
+    def review_records(self, last=3000):
+        """연패 복기용: 회차 오름차순, 판정·모양에 필요한 값만.
+        [2026-12-28] 기록 2만 개를 블록마다 전부 복사하느라 1.4초씩 걸려(서버) 최근 last 개만 돌려준다
+        (복기는 최근 연패 구간, 승률 감시는 300판 창만 쓴다)."""
         keys = ('gameID', 'pick', 'actual', 'hit', 'skip', 'method', 'final', 'shape', 'last_color', 'intervene')
         with self._lock:
-            return [{k: r.get(k) for k in keys} for _, r in sorted(self._records.items())]
+            gids = sorted(self._records)
+            if last:
+                gids = gids[-int(last):]
+            return [{k: self._records[g].get(k) for k in keys} for g in gids]
 
     def actuals(self, gids):
         with self._lock:
