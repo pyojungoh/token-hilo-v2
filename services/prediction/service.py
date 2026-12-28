@@ -996,11 +996,13 @@ def _tick(marks, name, t0):
 
 def _run(state):
     cards = state.cards_ascending()
-    marks = {'gid': cards[-1]['gameID'] if cards else None, 'at': time.time()}
+    marks = {'gid': cards[-1]['gameID'] if cards else None, 'at': time.time(),
+             'queue': round(time.time() - TIMING['woke_at'], 3) if TIMING.get('woke_at') else None}
     t0 = time.perf_counter(); t_start = t0
     try:
         tracker.sync(cards, fill_limit=20)   # [2026-12-25] 실시간 픽이 옛 회차 재계산에 막히지 않게
         t0 = _tick(marks, 'sync', t0)
+        marks['sync_parts'] = dict(getattr(tracker, 'timing', {}) or {})
         research.refresh_live(cards)
         t0 = _tick(marks, 'research_live', t0)
     except Exception as e:
@@ -1129,6 +1131,7 @@ def attach(state):
 
     def on_change(event, _payload):
         if event == 'cards_changed':
+            TIMING['woke_at'] = time.time()
             _wake.set()
 
     state.subscribe(on_change)

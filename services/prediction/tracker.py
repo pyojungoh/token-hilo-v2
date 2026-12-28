@@ -582,19 +582,24 @@ class PredictionTracker:
             return 0
         gids = [c['gameID'] for c in cards_asc]
         by_gid = {c['gameID']: c for c in cards_asc}
+        import time as _t
+        _tm = self.timing = {}; _t0 = _t.perf_counter()
         with self._lock:
             # 연패 연구가 자리를 바꾸면 파일을 다시 읽어 지휘에 바로 쓴다.
             self._roster = load_roster() or self._roster
+            _tm['roster'] = round(_t.perf_counter() - _t0, 3); _t0 = _t.perf_counter()
             if len(gids) > PREDICT_MIN_HISTORY:
                 filled, more = self._fill_missing(cards_asc, gids, by_gid, limit=fill_limit)
                 self._last_fill_more = more
             else:
                 filled, self._last_fill_more = [], False
+            _tm['fill'] = round(_t.perf_counter() - _t0, 3); _t0 = _t.perf_counter()
             changed = list(filled)
             for g, rec in self._records.items():
                 if rec.get('actual') is None and g in by_gid:
                     self._resolve(rec, by_gid[g])
                     changed.append(rec)
+            _tm['resolve'] = round(_t.perf_counter() - _t0, 3); _t0 = _t.perf_counter()
             for i in range(max(PREDICT_MIN_HISTORY, len(gids) - PREDICT_BACKFILL), len(gids)):
                 g = gids[i]
                 if g not in self._records:
@@ -665,7 +670,9 @@ class PredictionTracker:
                          (pending.get('pong_short_surge') or {}).get('why'))
                 if after != before and pending not in changed:
                     changed.append(pending)
+            _tm['predict'] = round(_t.perf_counter() - _t0, 3); _t0 = _t.perf_counter()
         self._store.save(changed)
+        _tm['save'] = round(_t.perf_counter() - _t0, 3); _tm['n_changed'] = len(changed)
         return len(changed)
 
     def command_context(self):
