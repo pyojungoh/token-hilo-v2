@@ -453,13 +453,19 @@ def health():
 # [사용자 요청 2026-12-28] 연습 모드 — 서버 연습 데스크 (돈 안 걸고 실제처럼)
 @bp.get('/api/practice')
 def practice_list():
-    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS})
+    practice.ensure_defaults()
+    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS, 'presets': practice.presets()})
 
 
 @bp.post('/api/practice')
 def practice_create():
     body = request.get_json(silent=True) or {}
-    return _no_store(practice.create(body.get('name'), body.get('start', 100), body.get('plan', 'home'), body.get('note', '')))
+    return _no_store(practice.create(body.get('name'), body.get('start', 100), body.get('plan', 'home'), body.get('note', ''), body.get('preset', 'server')))
+
+
+@bp.get('/api/practice/presets')
+def practice_presets():
+    return _no_store({'presets': practice.presets()})
 
 
 @bp.post('/api/practice/<name>/reset')

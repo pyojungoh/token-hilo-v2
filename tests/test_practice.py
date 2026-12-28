@@ -87,3 +87,20 @@ def test_run_off_skips_rounds():
     practice.run('연습', True)
     _round(3, 'RED', 'BLACK')
     assert practice.summary()[0]['bets'] == 2
+
+
+def test_profile_desk_computes_own_pick(monkeypatch):
+    """[3단계] 프로필 데스크(역방향 고정)는 서버 신호와 상관없이 자기 설정으로 건다."""
+    from services import practice_engine as engine
+    monkeypatch.setattr(practice, '_server_cfg', lambda: engine.base_cfg({'r_arrow': True, 'arrow_pct': 8}, False))
+    practice._rows_loaded = True
+    practice._rows.clear()
+    assert practice.create('역고정', 100, 'home', '', 'recv_only')['ok']
+    for g in range(1, 8):
+        # 서버 신호 RED(쉼일 수도) · 정방향 RED · 역방향 BLACK · 실제 BLACK → 역고정 데스크만 성공
+        practice.on_round({'gid': g, 'pick': 'RED' if g % 2 else None, 'normal': 'RED', 'recv': 'BLACK', 'actual': 'BLACK',
+                           'mode': 'normal', 'since': 1, 'combo_w': 0.5, 'combo_100r': 0.5, 't': 1.0 + g})
+    d = {x['name']: x for x in practice.summary()}
+    assert d['역고정']['wins'] >= 1 and d['역고정']['bets'] >= 1
+    assert d['역고정']['preset_label'] == '역방향 고정'
+    assert d['연습']['wins'] == 0 and d['연습']['bets'] == 4   # 서버 그대로: 신호 난 4번만, 전부 실패

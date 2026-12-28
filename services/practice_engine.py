@@ -1,0 +1,266 @@
+"""[사용자 요청 2026-12-28] 연습 데스크 3단계 — 설정 묶음(프로필)마다 "그 설정이었다면 이번 블록에 무엇을 걸었나"를
+서버 블록 기록(pattern_log 의 snap: normal·recv·combo·daily1~5·actual)으로 실시간 계산한다.
+스킬 재현 계산기(replay_lab)와 같은 규칙을 쓴다 — 화살표·부스트 대기·줄 역배팅·장줄·엇박자 쉼·강화 쉼·시간 쉼·짧은 줄 구간·성적 전환·1등 채굴기.
+한 데스크 = 한 프로필. 블록마다 최근 WINDOW 개 기록으로 다시 돌려 마지막 블록의 픽만 쓴다(상태가 있는 규칙도 그 창 안에서 재현)."""
+import datetime as _D
+
+_KST = _D.timezone(_D.timedelta(hours=9))
+WINDOW = 400
+
+# 프로필 미리 짜 둔 것 (이름 → 설명 · cfg 조각). 'server' 는 프로필 없이 서버 신호 그대로.
+PRESETS = {
+    'server': {'label': '지금 설정 그대로', 'desc': '서버가 실제로 낸 신호를 그대로 따라감 (실제 봇과 같음)', 'cfg': None},
+    'arrow12': {'label': '화살표 12', 'desc': '화살표 기준 8 → 12 (덜 자주 뒤집힘)', 'cfg': {'arrow': 0.12}},
+    'arrow6': {'label': '화살표 6', 'desc': '화살표 기준 8 → 6 (더 자주 뒤집힘)', 'cfg': {'arrow': 0.06}},
+    'sz_rest': {'label': '짧은 줄 구간 쉼', 'desc': '짧은 줄 구간에선 1등 채굴기 대신 아예 쉼', 'cfg': {'srmode': 'rest'}},
+    'sz_recv': {'label': '짧은 줄 구간 역방향만', 'desc': '짧은 줄 구간에선 역방향 신호만', 'cfg': {'srmode': 'r'}},
+    'sz_off': {'label': '짧은 줄 구간 끔', 'desc': '짧은 줄 구간 옵션 없이 (옛 설정)', 'cfg': {'srw': 0}},
+    'recv_only': {'label': '역방향 고정', 'desc': '화살표 없이 항상 역방향', 'cfg': {'side': 'r'}},
+    'normal_only': {'label': '정방향 고정', 'desc': '화살표 없이 항상 정방향', 'cfg': {'side': 'n'}},
+    'mix6': {'label': '화살표+성적 혼합', 'desc': '최근 30블록 정·역 성적이 6점 이상 벌어지면 성적 쪽 우선', 'cfg': {'side': 'mix', 'sn': 30, 'sm': 6}},
+    'no_whip': {'label': '엇박자 쉼 끔', 'desc': '엇박자 쉼·강화 쉼 없이', 'cfg': {'ww': 0, 'wc': 0}},
+    'no_rest': {'label': '부스트 대기 끔', 'desc': '4연패 뒤 가상 2승 대기 없이 바로 이어 걸기', 'cfg': {'K': 0}},
+}
+
+
+def base_cfg(rules, recv_on):
+    """서버 옵션 → 재현 cfg (replay_lab.current_settings 와 같음)."""
+    rl = rules or {}
+    fixed = None if (rl.get('r_arrow') or rl.get('r_flip')) else ('r' if recv_on else 'n')
+    return dict(
+        arrow=(float(rl.get('arrow_pct', 5)) / 100) if rl.get('r_arrow') else 0, color=None, side=fixed,
+        K=int(rl.get('martin_rest_k', 4)) if rl.get('c_martin_rest') else 0, win=int(rl.get('martin_rest_win', 2)), cap=int(rl.get('martin_rest_n', 10)),
+        line=int(rl.get('line_guard_k', 4)) if rl.get('c_line_guard') else 0,
+        warm=int(rl.get('c_warmup_norm_n', 15)) if rl.get('c_warmup_norm') else 0, warml=int(rl.get('c_warmup_n', 3)) if rl.get('c_warmup') else 0,
+        chop=1, pong=1 if rl.get('r_pong_rest', True) else 0,
+        ll=int(rl.get('long_line_k', 6)) if rl.get('c_long_line') else 0, lla=int(rl.get('long_line_after', 2)), llv=True,
+        asn=1 if rl.get('n_all_same') else 0, asr=0 if rl.get('r_bet_all_same', True) else 1,
+        ww=int(rl.get('whip_n', 20)) if rl.get('c_whip_rest') else 0, wk=int(rl.get('whip_k', 2)),
+        wc=int(rl.get('whip_cold_n', 20)) if rl.get('c_whip_cold') else 0, wck=int(rl.get('whip_cold_k', 7)),
+        srw=int(rl.get('short_zone_n', 30)) if rl.get('c_short_zone') else 0, srl=int(rl.get('short_zone_k', 5)),
+        srmode={0: 'rest', 1: 'best', 2: 'r'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
+        tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
+
+
+def describe(cfg):
+    """사람이 읽는 설정 요약 한 줄."""
+    if not cfg:
+        return '서버 신호 그대로'
+    p = []
+    if cfg.get('side') in ('n', 'r'):
+        p.append('정방향 고정' if cfg['side'] == 'n' else '역방향 고정')
+    elif cfg.get('side') in ('score', 'mix'):
+        p.append(f"화살표 {int(round((cfg.get('arrow') or 0) * 100))}+성적{cfg.get('sn', 30)}·차{cfg.get('sm', 3)}")
+    else:
+        p.append(f"화살표 {int(round((cfg.get('arrow') or 0) * 100))}" if cfg.get('arrow') else '화살표 없음')
+    p.append(f"부스트대기 {cfg['K']}({cfg.get('win')}승·{cfg.get('cap')}판)" if cfg.get('K') else '부스트대기 끔')
+    p.append(f"줄역배팅 {cfg['line']}장" if cfg.get('line') else '줄역배팅 끔')
+    p.append(f"장줄 {cfg['ll']}" if cfg.get('ll') else '장줄 끔')
+    p.append(f"엇박자 {cfg['ww']}/{cfg.get('wk')}" if cfg.get('ww') else '엇박자 끔')
+    p.append(f"강화쉼 {cfg['wc']}중{cfg.get('wck')}" if cfg.get('wc') else '강화쉼 끔')
+    if cfg.get('srw'):
+        p.append(f"짧은줄 {cfg['srw']}/{cfg.get('srl')} " + {'rest': '쉼', 'best': '1등채굴기', 'r': '역방향', 'n': '정방향'}.get(cfg.get('srmode'), cfg.get('srmode')))
+    else:
+        p.append('짧은줄 끔')
+    if cfg.get('tr'):
+        p.append('시간쉼')
+    return ' · '.join(p)
+
+
+def best_rig_pick(PR, i, n=20):
+    best, bh, tie = None, -1, False
+    for kx in ('daily1', 'daily2', 'daily3', 'daily4', 'daily5'):
+        h = sum(1 for q in PR[max(0, i - n):i] if q.get(kx) in ('RED', 'BLACK') and q.get(kx) == q.get('actual'))
+        if h > bh:
+            best, bh, tie = kx, h, False
+        elif h == bh:
+            tie = True
+    if not best or tie:
+        return None
+    pk = PR[i].get(best)
+    return pk if pk in ('RED', 'BLACK') else None
+
+
+def short_zone(acts, i, srw, srl):
+    t = [a for a in acts[max(0, i - srw):i] if a in ('RED', 'BLACK')]
+    c = mx = 0
+    pv = None
+    for a in t:
+        c = c + 1 if a == pv else 1
+        pv = a
+        mx = max(mx, c)
+    return len(t) >= srw * 0.8 and mx < srl
+
+
+def sides(PR, cfg):
+    th, color, side = cfg['arrow'], cfg.get('color'), cfg.get('side')
+    on, since, out = False, None, []
+    last_sw = [-10 ** 9]
+    acts_all = [r.get('actual') for r in PR]
+    srmode = cfg.get('srmode') or 'rest'
+    for n, r in enumerate(PR):
+        if r.get('mode') != 'normal':
+            out.append(True)
+            since = r.get('since')
+            continue
+        zone = bool(cfg.get('srw')) and srmode in ('n', 'r', 'arrow') and short_zone(acts_all, n, cfg['srw'], cfg.get('srl', 5))
+        if zone and srmode in ('n', 'r'):
+            out.append(srmode == 'r')
+            continue
+        if side in ('n', 'r'):
+            out.append(side == 'r')
+            continue
+        score_vote = None
+        if side in ('score', 'mix'):
+            sn, sm = cfg.get('sn') or 30, cfg.get('sm') or 3
+            hn = hr = 0
+            for q in PR[max(0, n - sn):n]:
+                a, nm, rc = q.get('actual'), q.get('normal'), q.get('recv')
+                if a not in ('RED', 'BLACK'):
+                    continue
+                if nm in ('RED', 'BLACK'):
+                    hn += (nm == a)
+                if rc in ('RED', 'BLACK'):
+                    hr += (rc == a)
+            diff = hr - hn
+            if side == 'score':
+                if diff >= sm:
+                    on = True
+                elif diff <= -sm:
+                    on = False
+                out.append(on)
+                continue
+            score_vote = True if diff >= sm else (False if diff <= -sm else None)
+        cw, c1 = r.get('combo_w'), r.get('combo_100r')
+        d = None if cw is None or c1 is None else cw - c1
+        if r.get('since') != since:
+            since = r.get('since')
+            if th and d is not None:
+                on = d <= -th
+        if th and d is not None:
+            hold = cfg.get('hold') or 0
+            k = th
+            if zone and srmode == 'arrow':
+                k = th * cfg.get('srx', 0.5)
+            if n - last_sw[0] >= hold:
+                if not on and d <= -k:
+                    on = True
+                    last_sw[0] = n
+                elif on and d >= k:
+                    on = False
+                    last_sw[0] = n
+        if color and cw is not None:
+            lo, hi = color
+            if cw <= lo:
+                on = True
+            elif cw >= hi:
+                on = False
+        out.append(on if score_vote is None else score_vote)
+    return out
+
+
+def picks(PR, cfg):
+    """블록마다 그 설정의 픽(또는 None=쉼). 부스트 대기 포함."""
+    acts = [r.get('actual') for r in PR]
+    S = sides(PR, cfg)
+    whip = [False] * len(PR)
+    if cfg.get('ww'):
+        fl = [j for j in range(1, len(S)) if S[j] != S[j - 1]]
+        for j in range(len(PR)):
+            whip[j] = sum(1 for f in fl if j - cfg['ww'] < f <= j) >= cfg.get('wk', 2)
+    vh = []
+    cold = [False] * len(PR)
+    if cfg.get('wc'):
+        for j, (r, recv) in enumerate(zip(PR, S)):
+            h = vh[-cfg['wc']:]
+            cold[j] = len(h) >= cfg['wc'] and sum(h) <= cfg.get('wck', 7)
+            n_, v_, a_ = r.get('normal'), r.get('recv'), r.get('actual')
+            if a_ in ('RED', 'BLACK') and n_ in ('RED', 'BLACK') and v_ in ('RED', 'BLACK'):
+                vh.append((v_ if recv else n_) == a_)
+    trw = cfg.get('tr') or []
+    out = []
+    since = None; age = 0; run = 0; armed = True; rest = False; restn = 0; wins = 0; sp = None; sp_ll = False
+    for i, (r, recv) in enumerate(zip(PR, S)):
+        if r.get('since') != since:
+            since = r.get('since'); age = 0
+        else:
+            age += 1
+        mode = r.get('mode')
+        p = r.get('recv') if recv else r.get('normal')
+        p = p if p in ('RED', 'BLACK') else None
+        srmode = cfg.get('srmode') or 'rest'
+        if p and cfg.get('srw') and srmode in ('rest', 'best') and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
+            p = None if srmode == 'rest' else best_rig_pick(PR, i)
+        last = acts[max(0, i - 4):i]
+        if p and cfg.get('pong') and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
+            p = None
+        if p and mode == 'pong' and not (len(last) >= 3 and last[-1] != last[-2] and last[-2] != last[-3]):
+            p = None
+        if p and cfg.get('line'):
+            n = 0
+            while n < i and acts[i - 1 - n] == acts[i - 1]:
+                n += 1
+            if n >= cfg['line'] and p != acts[i - 1]:
+                p = None
+        if p and cfg.get('chop') and r.get('chop'):
+            p = None
+        if p and whip[i]:
+            p = None
+        if p and cold[i]:
+            p = None
+        if p and trw and r.get('t'):
+            mn = _D.datetime.fromtimestamp(r['t'], _KST)
+            mn = mn.hour * 60 + mn.minute
+            if any(a <= mn < b for a, b in trw):
+                p = None
+        if p and (cfg.get('asr') if recv else cfg.get('asn')):
+            v5 = [r.get(f'raw{q}') for q in range(1, 6)]
+            if all(x in ('RED', 'BLACK') for x in v5) and len(set(v5)) == 1:
+                p = None
+        inll = False
+        llk = cfg.get('ll') or 0
+        if llk:
+            seq = [x for x in acts[max(0, i - 80):i] if x in ('RED', 'BLACK')]
+            j = len(seq); d = 0
+            while j > 0:
+                c = seq[j - 1]; m = 0
+                while j - m > 0 and seq[j - 1 - m] == c:
+                    m += 1
+                if m >= llk:
+                    inll = d == 0 or d <= (cfg.get('lla') or 0)
+                    break
+                d += m; j -= m
+                if d > (cfg.get('lla') or 0):
+                    break
+            if inll:
+                p = None
+        if p and ((mode == 'normal' and age < (cfg.get('warm') or 0)) or (mode == 'lose' and age < (cfg.get('warml') or 0))):
+            p = None
+        if rest:
+            restn += 1
+            if sp is not None and sp == acts[i - 1] and not (cfg.get('llv') and sp_ll):
+                wins += 1
+            sp = p
+            sp_ll = inll
+            if (cfg.get('win') and wins >= cfg['win']) or restn > cfg.get('cap', 15):
+                rest = False
+            else:
+                out.append(None)
+                continue
+        if p:
+            if p == r.get('actual'):
+                run = 0; armed = True
+            else:
+                run += 1
+                if cfg.get('K') and armed and run >= cfg['K']:
+                    armed = False; rest = True; restn = 0; wins = 0; sp = None
+        out.append(p)
+    return out
+
+
+def pick_last(rows, cfg):
+    """최근 기록(마지막이 이번 블록, actual 포함)으로 이번 블록의 픽을 돌려준다."""
+    PR = [r for r in rows if r.get('actual') in ('RED', 'BLACK')][-WINDOW:]
+    if not PR or PR[-1] is not rows[-1] and PR[-1].get('gid') != rows[-1].get('gid'):
+        return None
+    return picks(PR, cfg)[-1]

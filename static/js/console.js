@@ -536,6 +536,7 @@ async function drawLab() {
             const t = x.today || {};
             const rec = (x.recent || []).slice(-30).map((r) => `<b class="${r.down ? 'k-r' : (r.win ? 'k-g' : 'k-y')}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</b>`).join('');
             return `<div class="cn-verdict ${x.total_pl >= 0 ? 'k-g' : 'k-r'}">${esc(x.name)} · ${Number(x.balance).toFixed(1)}C (start ${x.start}C · ${c(x.total_pl)})</div>`
+                + row('setup', esc(x.preset_label || '지금 설정 그대로'))
                 + row('today', `${c(t.pl || 0)} · ${t.wins || 0}/${t.bets || 0} · down ${t.downs || 0} · max ${t.max_lose || 0}`, (t.pl || 0) >= 0 ? 'k-g' : 'k-r')
                 + row('step', `${x.step} · next ${x.next_amount ?? '-'}C · miss ${x.lose_run}`)
                 + row('total', `${x.rate ?? '-'}% · ${x.wins}/${x.bets} · down ${x.downs} · max ${x.max_lose}`)

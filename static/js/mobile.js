@@ -900,20 +900,31 @@ document.querySelectorAll('[data-log-tab]').forEach((b) => b.addEventListener('c
 let practiceTimer = null;
 function practiceHtml(d) {
     const c = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}C`;
-    return (d.desks || []).map((x) => {
+    const desks = d.desks || [];
+    // 오늘 순위: 다운 적은 순 → 최장 연속 실패 짧은 순 → 수익 많은 순
+    const rank = desks.slice().sort((a, b) => ((a.today?.downs || 0) - (b.today?.downs || 0)) || ((a.today?.max_lose || 0) - (b.today?.max_lose || 0)) || ((b.today?.pl || 0) - (a.today?.pl || 0)));
+    const table = `<div class="pr-help">돈을 안 걸고, 각 데스크가 <b>자기 설정</b>대로 가상으로 걸어 봅니다. 모두 100C에서 시작 · 다운 나면 100C 다시 충전. 아래 순위로 <b>오늘 어느 설정이 좋은지</b> 바로 비교하세요.</div>
+        <table class="pr-rank"><thead><tr><th>#</th><th>데스크 (설정)</th><th>오늘</th><th>다운</th><th>최장</th></tr></thead><tbody>
+        ${rank.map((x, i) => `<tr class="${x.preset === 'server' ? 'srv' : ''}"><td>${i + 1}</td><td><b>${x.name}</b><br><small>${x.preset_label || ''}</small></td><td class="${(x.today?.pl || 0) >= 0 ? 'up' : 'dn'}">${c(x.today?.pl || 0)}</td><td>${x.today?.downs || 0}</td><td>${x.today?.max_lose || 0}</td></tr>`).join('')}
+        </tbody></table>
+        <div class="pr-legend">최근 30판 표시: <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(100C 충전) · 쉰 판은 안 그림</div>`;
+    const cards = desks.map((x) => {
         const t = x.today || {};
         const rec = (x.recent || []).slice(-30).map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
-        return `<div class="pr-desk" data-name="${x.name}">
-            <div class="pr-head"><b>${x.name}</b> <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span> <small>시작 ${x.start}C · 누적 ${c(x.total_pl)} · ${x.plan_name === 'home' ? '집 표' : x.plan_name === 'office' ? '사무실 표' : '직접 표'}</small></div>
-            <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 ${t.max_lose || 0}</span></div>
-            <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C · 연속 실패 ${x.lose_run}</span></div>
-            <div class="pr-row"><span>전체</span><span>${x.rate ?? '-'}%</span><span>${x.wins}/${x.bets} · 다운 ${x.downs} · 최장 ${x.max_lose} · 4연속+ ${x.l4}</span></div>
+        return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
+            <div class="pr-head"><b>${x.name}</b> <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
+            <div class="pr-set"><b>${x.preset_label || '지금 설정 그대로'}</b> — ${x.preset_desc || ''}</div>
+            <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>성공 ${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 연속 실패 ${t.max_lose || 0}</span></div>
+            <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C 걸 차례 · 연속 실패 ${x.lose_run}</span></div>
+            <div class="pr-row"><span>누적</span><span>${c(x.total_pl)}</span><span>${x.wins}/${x.bets} · 다운 ${x.downs}번(충전 ${x.refills || 0}) · 최장 ${x.max_lose}</span></div>
             <div class="pr-rec">${rec || '<small>아직 기록 없음</small>'}</div>
             ${days}
-            <div class="pr-btns"><button type="button" class="${x.on ? 'stop' : 'go'}" data-pr-run="${x.name}" data-on="${x.on ? '0' : '1'}">${x.on ? '연습 멈춤' : '연습 시작'}</button><button type="button" data-pr-reset="${x.name}">처음부터(리셋)</button>${(d.desks || []).length > 1 ? `<button type="button" data-pr-del="${x.name}">지우기</button>` : ''}</div>
+            <div class="pr-btns"><button type="button" class="${x.on ? 'stop' : 'go'}" data-pr-run="${x.name}" data-on="${x.on ? '0' : '1'}">${x.on ? '연습 멈춤' : '연습 시작'}</button><button type="button" data-pr-reset="${x.name}">100C부터 다시</button>${desks.length > 1 ? `<button type="button" data-pr-del="${x.name}">지우기</button>` : ''}</div>
         </div>`;
-    }).join('') + `<div class="pr-new"><button type="button" id="pr-add">새 연습 데스크</button><small>이름·시작 금액·금액표(집/사무실)를 물어봐요</small></div>`;
+    }).join('');
+    const opts = (d.presets || []).map((p) => `<option value="${p.key}">${p.label} — ${p.desc}</option>`).join('');
+    return table + cards + `<div class="pr-new"><select id="pr-preset">${opts}</select><button type="button" id="pr-add">이 설정으로 데스크 추가</button><small>이름은 자동(설정 이름) · 100C · 집 금액표. 서버 옵션이 바뀌면 각 데스크는 "그 한 가지만 다른" 설정으로 계속 따라갑니다.</small></div>`;
 }
 async function loadPractice() {
     const el = document.getElementById('m-practice');
@@ -930,10 +941,11 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     else if (b.dataset.prReset) { if (!confirm(`'${b.dataset.prReset}' 연습을 처음(시작 금액)부터 다시 할까요?`)) return; await post(`/api/practice/${encodeURIComponent(b.dataset.prReset)}/reset`); }
     else if (b.dataset.prDel) { if (!confirm(`'${b.dataset.prDel}' 연습 데스크를 지울까요?`)) return; await fetch(`/api/practice/${encodeURIComponent(b.dataset.prDel)}`, { method: 'DELETE' }); }
     else if (b.id === 'pr-add') {
-        const name = prompt('연습 데스크 이름', ''); if (!name) return;
-        const start = Number(prompt('시작 금액 (C)', '100')) || 100;
-        const plan = (prompt('금액표: 집 / 사무실', '집') || '').includes('사') ? 'office' : 'home';
-        const r = await post('/api/practice', { name, start, plan }); const j = await r.json();
+        const sel = document.getElementById('pr-preset');
+        const preset = sel ? sel.value : 'server';
+        const label = sel ? (sel.options[sel.selectedIndex].text.split(' — ')[0]) : '연습';
+        const name = prompt('데스크 이름', label.replace(/\s+/g, '').slice(0, 12)); if (!name) return;
+        const r = await post('/api/practice', { name, start: 100, plan: 'home', preset }); const j = await r.json();
         if (!j.ok) alert(j.error || '못 만들었어요');
     }
     loadPractice();

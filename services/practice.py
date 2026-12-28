@@ -11,9 +11,11 @@ import json
 import os
 import threading
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 
 from config import DATA_DIR
+from services import practice_engine as engine
 
 _KST = timezone(timedelta(hours=9))
 STATE_FILE = os.path.join(DATA_DIR, 'practice.json')
@@ -26,6 +28,43 @@ WIN_RATE = 0.97
 _lock = threading.Lock()
 _desks = None   # name -> desk dict
 _KEEP_ROWS = 60
+_rows = deque(maxlen=engine.WINDOW + 50)   # [3단계] 프로필 데스크 계산용 최근 블록 기록
+_rows_loaded = False
+
+
+def _load_rows():
+    """서버가 켜진 뒤 처음엔 지난 블록 기록을 파일에서 채운다 (프로필 데스크가 바로 계산할 수 있게)."""
+    global _rows_loaded
+    if _rows_loaded:
+        return
+    _rows_loaded = True
+    try:
+        from services.prediction.pattern_log import ROUNDS_FILE
+        with open(ROUNDS_FILE, encoding='utf-8') as f:
+            tail = deque(f, maxlen=engine.WINDOW + 50)
+        for line in tail:
+            try:
+                _rows.append(json.loads(line))
+            except ValueError:
+                pass
+    except Exception:
+        pass
+
+
+def _server_cfg():
+    try:
+        from services.prediction import rules, receiver
+        rl = dict(rules.get())
+        for k in ('arrow_pct', 'martin_rest_k', 'martin_rest_win', 'martin_rest_n', 'line_guard_k', 'c_warmup_norm_n', 'c_warmup_n',
+                  'long_line_k', 'long_line_after', 'whip_n', 'whip_k', 'whip_cold_n', 'whip_cold_k', 'short_zone_n', 'short_zone_k', 'short_zone_mode'):
+            try:
+                rl[k] = rules.num(k)
+            except Exception:
+                pass
+        recv_on = bool((receiver.get() or {}).get('on'))
+        return engine.base_cfg(rl, recv_on)
+    except Exception:
+        return engine.base_cfg({}, False)
 
 
 def _today():
@@ -46,9 +85,10 @@ def _plan(spec):
     return out or list(PLANS['home'])
 
 
-def _new(name, start=100.0, plan='home', note=''):
+def _new(name, start=100.0, plan='home', note='', preset='server'):
     return {
         'name': str(name)[:20], 'start': float(start), 'plan': _plan(plan), 'plan_name': plan if isinstance(plan, str) else 'custom',
+        'preset': preset if preset in engine.PRESETS else 'server',
         'note': str(note or '')[:80], 'created': time.time(),
         'on': True, 'balance': float(start), 'pl': 0.0, 'step': 0, 'lose_run': 0, 'max_lose': 0,
         'bets': 0, 'wins': 0, 'downs': 0, 'l4': 0, 'l6': 0,
@@ -149,18 +189,42 @@ def on_round(snap):
         return
     pick = snap.get('pick')
     actual = snap.get('actual')
-    if not gid or pick not in ('RED', 'BLACK') or actual not in ('RED', 'BLACK', 'JOKER'):
+    if not gid or actual not in ('RED', 'BLACK', 'JOKER'):
         return
+    if pick not in ('RED', 'BLACK'):
+        pick = None   # 서버는 쉼 — 서버 그대로 데스크는 안 걸고, 프로필 데스크는 각자 계산
     when = round(float(snap.get('t') or time.time()), 1)
     today = _today()
     with _lock:
+        _load_rows()
+        if not _rows or int(_rows[-1].get('gid') or 0) < gid:
+            _rows.append(dict(snap))
         desks = _load()
         changed = False
+        base = None
         for d in desks.values():
             if gid <= int(d.get('last_gid') or 0) or not d.get('on', True):
                 continue   # 지난 블록이거나 멈춰 둔 데스크
             _roll_day(d, today)
-            row = _apply(d, gid, pick, actual, when)
+            my_pick = pick
+            preset = d.get('preset') or 'server'
+            if preset == 'server' and my_pick is None:
+                continue
+            if preset != 'server' and engine.PRESETS.get(preset, {}).get('cfg') is not None:
+                # [3단계] 이 데스크 설정이었다면 이번 블록에 무엇을 걸었나 (조커 블록은 계산에서 빠져 안 검)
+                try:
+                    if base is None:
+                        base = _server_cfg()
+                    cfg = dict(base, **engine.PRESETS[preset]['cfg'])
+                    my_pick = engine.pick_last(list(_rows), cfg) if actual != 'JOKER' else None
+                except Exception as e:
+                    print(f'[practice] {d["name"]} 계산 오류: {e}')
+                    my_pick = None
+                d['last_gid'] = gid
+                changed = True
+                if my_pick not in ('RED', 'BLACK'):
+                    continue
+            row = _apply(d, gid, my_pick, actual, when)
             d['last_gid'] = gid
             if row:
                 d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
@@ -178,7 +242,9 @@ def summary():
             _roll_day(d, _today())
             rows = d.get('rows') or []
             out.append({
-                'name': d['name'], 'on': bool(d.get('on', True)), 'note': d.get('note', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
+                'name': d['name'], 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
+                'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
+                'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
                 'total_pl': round(float(d.get('pl') or 0), 2),
                 'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,
@@ -196,7 +262,7 @@ def summary():
         return out
 
 
-def create(name, start=100, plan='home', note=''):
+def create(name, start=100, plan='home', note='', preset='server'):
     name = str(name or '').strip()[:20]
     if not name:
         return {'ok': False, 'error': '이름이 없어요'}
@@ -210,9 +276,9 @@ def create(name, start=100, plan='home', note=''):
         desks = _load()
         if name in desks:
             return {'ok': False, 'error': '같은 이름이 있어요'}
-        if len(desks) >= 8:
-            return {'ok': False, 'error': '연습 데스크는 8개까지'}
-        desks[name] = _new(name, start, plan, note)
+        if len(desks) >= 12:
+            return {'ok': False, 'error': '연습 데스크는 12개까지'}
+        desks[name] = _new(name, start, plan, note, preset)
         _save()
     return {'ok': True}
 
@@ -223,7 +289,7 @@ def reset(name, start=None, plan=None):
         d = desks.get(name)
         if not d:
             return {'ok': False, 'error': '없는 데스크'}
-        desks[name] = _new(name, float(start) if start else d['start'], plan if plan else (d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan']), d.get('note', ''))
+        desks[name] = _new(name, float(start) if start else d['start'], plan if plan else (d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan']), d.get('note', ''), d.get('preset') or 'server')
         desks[name]['last_gid'] = d.get('last_gid') or 0   # 지난 블록은 다시 안 셈
         desks[name]['on'] = bool(d.get('on', True))
         _save()
@@ -270,3 +336,17 @@ def line():
         return '\n'.join(parts)
     except Exception:
         return ''
+
+
+def presets():
+    return [{'key': k, 'label': v['label'], 'desc': v['desc']} for k, v in engine.PRESETS.items()]
+
+
+def ensure_defaults():
+    """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
+    with _lock:
+        desks = _load()
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('recv_only', '역방향고정')):
+            if name not in desks and not any(x.get('preset') == key for x in desks.values()):
+                desks[name] = _new(name, 100, 'home', '', key)
+        _save()
