@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>연습 모드 · Serch</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-neon.css') }}">
+    <style>
+        body.m-page.pr-page { padding: 10px 10px 40px; }
+        .pr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+        .pr-top h1 { font-size: 16px; margin: 0; color: #ffc2f2; letter-spacing: 1px; }
+        .pr-top h1 small { display: block; font-size: 11px; color: #7f86b0; font-weight: 400; letter-spacing: 0; }
+        .pr-back { height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid #ffc2f2; background: transparent; color: #ffc2f2; font-weight: 800; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; }
+        .pr-foot { margin-top: 16px; text-align: center; }
+    </style>
+</head>
+<body class="m-page pr-page">
+    <!-- [사용자 요청 2026-12-28] 연습 모드 전용 페이지: 돈 안 걸고 설정별로 가상 채굴 · 분석기 화면(/m)으로 돌아가는 버튼 -->
+    <div class="pr-top">
+        <h1>PRACTICE <small>연습 모드 · 돈 안 걸고 설정별 비교</small></h1>
+        <a href="/m" class="pr-back">← 분석기로</a>
+    </div>
+    <div id="m-practice">불러오는 중</div>
+    <div class="pr-foot"><a href="/m" class="pr-back">← 분석기 화면으로 돌아가기</a></div>
+    <script src="{{ url_for('static', filename='js/practice.js') }}"></script>
+    <script>
+    (function () {
+        const el = document.getElementById('m-practice');
+        async function load() {
+            try { const r = await fetch('/api/practice', { cache: 'no-store' }); el.innerHTML = window.practiceHtml(await r.json()); }
+            catch (e) { el.textContent = '연습 기록을 못 읽었어요'; }
+        }
+        el.addEventListener('click', async (ev) => {
+            const b = ev.target.closest('button'); if (!b) return;
+            const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+            if (b.dataset.prRun) { await post(`/api/practice/${encodeURIComponent(b.dataset.prRun)}/run`, { on: b.dataset.on === '1' }); }
+            else if (b.dataset.prReset) { if (!confirm(`'${b.dataset.prReset}' 연습을 100C부터 다시 할까요?`)) return; await post(`/api/practice/${encodeURIComponent(b.dataset.prReset)}/reset`); }
+            else if (b.dataset.prDel) { if (!confirm(`'${b.dataset.prDel}' 데스크를 지울까요?`)) return; await fetch(`/api/practice/${encodeURIComponent(b.dataset.prDel)}`, { method: 'DELETE' }); }
+            else if (b.id === 'pr-add') {
+                const sel = document.getElementById('pr-preset');
+                const preset = sel ? sel.value : 'server';
+                const label = sel ? sel.options[sel.selectedIndex].text.split(' — ')[0] : '연습';
+                const name = prompt('데스크 이름', label.replace(/\s+/g, '').slice(0, 12)); if (!name) return;
+                const r = await post('/api/practice', { name, start: 100, plan: 'home', preset }); const j = await r.json();
+                if (!j.ok) alert(j.error || '못 만들었어요');
+            }
+            load();
+        });
+        load(); setInterval(load, 20000);
+    })();
+    </script>
+</body>
+</html>

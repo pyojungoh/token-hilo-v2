@@ -32,6 +32,12 @@ def bet_log_page():
     return render_template('log.html', rows=rows, count=len(rows))
 
 
+@bp.get('/practice')
+def practice_page():
+    """[사용자 요청 2026-12-28] 연습 모드 전용 페이지 (돈 안 걸고 설정별 가상 채굴 비교)."""
+    return render_template('practice.html')
+
+
 @bp.get('/m')
 def mobile():
     """모바일 간단 보기: 상단바·시간 막대·카드/정꺽 그래프·예측기 4종만."""
