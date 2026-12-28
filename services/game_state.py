@@ -131,6 +131,11 @@ class GameState:
             'round_sec': DEFAULT_ROUND_SEC,
         }
 
+    def latest_round(self):
+        """가장 최근 회차 번호만 (무거운 결과판은 안 만듦) — 모바일 가벼운 확인용."""
+        with self._lock:
+            return self._results[0]['gameID'] if self._results else None
+
     def snapshot(self):
         with self._lock:
             return {

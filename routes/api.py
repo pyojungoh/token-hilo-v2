@@ -67,6 +67,21 @@ def bet_log_delete(row_id):
     return _no_store(bet_log.remove(row_id))
 
 
+@bp.get('/api/pick-lite')
+def pick_lite():
+    """[2026-12-29 사용자: 모바일 느림] 2초마다 확인하는 용도의 아주 작은 응답: 회차·지금 픽·이유만 (~1KB).
+    모바일은 이게 달라졌을 때만 전체(/api/state?lite=1, ~380KB)를 다시 받는다."""
+    import time as _t
+    p = prediction_service.cached(True) or {}
+    ox = p.get('ox_panels') or {}
+    latest = state.latest_round()
+    return _no_store({
+        'server_time': _t.time(), 'latest_round': latest, 'next_round': (latest + 1) if latest else None,
+        'next_gid': (p.get('next') or {}).get('gameID'), 'current': ox.get('current'),
+        'pick_why': p.get('pick_why'), 'short_zone': (ox.get('short_zone') or {}).get('why') if ox.get('short_zone') else None,
+    })
+
+
 @bp.get('/api/state')
 def get_state():
     snap = state.snapshot()

@@ -613,18 +613,28 @@ subscribe((state) => {
 renderConnection('connecting');
 initTopToggle();
 // 소켓 알림을 놓쳐도 픽이 화면에 늦게 뜨지 않게: 2초마다 서버에 지금 픽을 물어 다르면 바로 바꾼다
+// [2026-12-29 사용자: 모바일 느림] 전엔 2초마다 전체 상태(~380KB)를 받았다 → 이제 1KB짜리 /api/pick-lite 로 회차·픽만 확인하고, 달라졌을 때만 전체를 받는다
+let pollBusy = false;
 async function pollPick() {
+    if (pollBusy) return;
+    pollBusy = true;
     try {
-        const res = await fetch('/api/state?lite=1', { cache: 'no-store' });
+        const res = await fetch('/api/pick-lite', { cache: 'no-store' });
         if (!res.ok) return;
-        const d = await res.json();
-        const p = d.prediction;
+        const q = await res.json();
         const cur = getState().prediction;
-        const sameRound = p?.next?.gameID === cur?.next?.gameID;
-        const samePick = JSON.stringify(p?.ox_panels?.current || {}) === JSON.stringify(cur?.ox_panels?.current || {});
-        if (p && !(sameRound && samePick)) apply({ prediction: p, server_time: d.server_time });
+        const sameRound = q.next_gid === cur?.next?.gameID;
+        const samePick = JSON.stringify(q.current || {}) === JSON.stringify(cur?.ox_panels?.current || {});
+        const sameResult = q.latest_round === getState().latest_round;
+        if (sameRound && samePick && sameResult) return;
+        const full = await fetch('/api/state?lite=1', { cache: 'no-store' });
+        if (!full.ok) return;
+        const d = await full.json();
+        const p = d.prediction;
+        if (p) apply({ prediction: p, server_time: d.server_time });
         if (d.results && d.latest_round !== getState().latest_round) apply({ results: d.results, flow: d.flow, latest_round: d.latest_round, next_round: d.next_round });
     } catch (e) { /* 다음 번에 다시 */ }
+    finally { pollBusy = false; }
 }
 setInterval(pollPick, 2000);
 // 메뉴 > 설정 > ANALYZER: 분석기 교체 버튼 (두 번 눌러야 교체) + 지금 분석기·최근 흐름
