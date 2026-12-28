@@ -41,7 +41,7 @@ def base_cfg(rules, recv_on):
         srw=int(rl.get('short_zone_n', 30)) if rl.get('c_short_zone') else 0, srl=int(rl.get('short_zone_k', 5)),
         srmode={0: 'rest', 1: 'best', 2: 'r'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
         bls=int(rl.get('short_zone_lose', 2) or 0),
-        tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
+        tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
 def describe(cfg):

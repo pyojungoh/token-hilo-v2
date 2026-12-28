@@ -36,3 +36,13 @@ def test_after_martin():
     w, wait = check(off, lambda: True, at(12, 5))
     assert w is not None and wait is None                    # 옵션 끄면 예전처럼 바로 쉼
     assert check(on, lambda: True, at(13, 0)) == (None, None)
+
+
+def test_evening_window():
+    # [2026-12-28 사용자] 저녁 18:00~19:00 쉼
+    from datetime import datetime
+    on = lambda k: True
+    w = now_window(on, datetime(2026, 12, 28, 18, 12, tzinfo=KST))
+    assert w and w['key'] == 'c_time_rest_eve' and w['left_min'] == 48
+    assert now_window(on, datetime(2026, 12, 28, 19, 0, tzinfo=KST)) is None
+    assert now_window(lambda k: k != 'c_time_rest_eve', datetime(2026, 12, 28, 18, 30, tzinfo=KST)) is None
