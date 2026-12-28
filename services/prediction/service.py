@@ -327,6 +327,19 @@ def _joker_losses_now():
     return n
 
 
+def _last_bet_won():
+    """마지막으로 결과가 붙은 채굴이 성공이면 True (마틴 단계 0 보고가 진짜인지 확인용)."""
+    try:
+        from services import bet_log
+        for r in bet_log.recent(20) or []:
+            c, res = r.get('color'), r.get('result')
+            if c in ('RED', 'BLACK') and res:
+                return res == c
+    except Exception:
+        return False
+    return False
+
+
 def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
     """[사용자 규칙] 마틴 중 K연패면 쉬면서 픽이 맞는지만 본다(가상).
     가상으로 W번 맞으면 바로, 못 맞아도 최대 R판(픽이 나오든 말든 1판 = 1번)이 지나면 같은 마틴을 이어서 건다.
@@ -343,13 +356,21 @@ def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
         return None
     # 조커로 진 판은 쉼 기준 연패 수에서 뺀다 (마틴 단계 자체는 봇이 그대로 올림)
     lose_n = max(0, step - _joker_losses_now()) if step else 0
+    if step:
+        _mrest['zero_since'] = 0
     nxt = int(nxt)
     k = _r.num('martin_rest_k')
     need = int(_r.num('martin_rest_win') or 0)
     if step == 0:
-        _mrest['armed'] = True
-        if _mrest['until'] and nxt >= _mrest['until']:
-            _mrest['until'] = 0
+        # [2026-12-28 버그] 데스크 보고의 마틴 단계가 한순간 0으로 깜빡여(2→0→2) 쉼이 같은 마틴 안에서 계속 다시 걸렸다
+        # (18:38~18:47 가상 2승 → 1판 → 또 쉼 반복). 0이 '진짜'일 때만 다시 무장: 마지막 채굴 기록이 성공이거나, 0이 2초 넘게 이어질 때.
+        import time as _t
+        if not _mrest.get('zero_since'):
+            _mrest['zero_since'] = _t.time()
+        if _last_bet_won() or _t.time() - _mrest['zero_since'] >= 2:
+            _mrest['armed'] = True
+            if _mrest['until'] and nxt >= _mrest['until']:
+                _mrest['until'] = 0
     elif _mrest['armed'] and lose_n >= k:
         _mrest.update(armed=False, until=nxt + _r.num('martin_rest_n'), k=lose_n, wins=0, shadow={})
         try:

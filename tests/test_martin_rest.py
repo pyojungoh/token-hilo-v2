@@ -9,7 +9,7 @@ def _load(monkeypatch, desk, events):
     src = Path(__file__).resolve().parents[1].joinpath('services/prediction/service.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     body = [n for n in tree.body if (isinstance(n, ast.Assign) and any(getattr(t, 'id', '') in ('_mrest', '_mrest_lock') for t in n.targets))
-            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual', '_joker_losses_now'))]
+            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual', '_joker_losses_now', '_last_bet_won'))]
     rd = types.ModuleType('services.remote_desk')
     rd.public = lambda: dict(desk)
     bl = types.ModuleType('services.bet_log')
@@ -43,9 +43,38 @@ def test_rest_counts_rounds_and_rearms(monkeypatch):
     desk['martinStep'] = 5
     assert step(112) is None               # 같은 마틴에선 다시 안 쉼
     desk['martinStep'] = 0
+    ns['_mrest']['zero_since'] = 1          # 0이 2초 넘게 이어진 것으로
     step(113)
     desk['martinStep'] = 4
     assert step(120)['left'] == 10         # 새 마틴에선 다시 쉼
+
+
+def test_step_zero_flicker_does_not_rearm(monkeypatch):
+    # [2026-12-28 버그] 데스크 보고가 한순간 0으로 깜빡여도(마지막 채굴은 실패) 같은 마틴 안에서 다시 쉬지 않는다
+    desk = {'martinStep': 0}
+    ev = []
+    ns = _load(monkeypatch, desk, ev)
+    import sys
+    sys.modules['services.bet_log'].rows = [{'color': 'RED', 'result': 'BLACK'}]   # 마지막 채굴 실패
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 4, 'martin_rest_n': 10, 'martin_rest_win': 0}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: True)
+    ns['_mrest']['zero_since'] = 1
+    step = ns['martin_rest_step']
+    step(100)
+    desk['martinStep'] = 4
+    assert step(101)['left'] == 10
+    assert step(111) is None
+    desk['martinStep'] = 0                 # 깜빡임
+    assert step(111) is None
+    desk['martinStep'] = 5
+    assert step(112) is None               # 다시 쉬면 안 됨
+    assert len([e for e in ev if e.startswith('⏸')]) == 1
+    sys.modules['services.bet_log'].rows = [{'color': 'RED', 'result': 'RED'}]   # 진짜 성공
+    desk['martinStep'] = 0
+    step(113)
+    desk['martinStep'] = 4
+    assert step(120)['left'] == 10
 
 
 def _ox(pairs):
