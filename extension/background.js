@@ -1263,7 +1263,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
     if (changes.sessionProfit || changes.sessionWagered) syncBook();
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
-    if (!applyingDesk && deskKeys.some((key) => changes[key])) pushDesk();
+    // [사용자 요청 2026-12-28] 서버가 설정의 유일한 저장소: 여기서 바뀐 칸만 올린다(전체를 올리면 다른 컴퓨터 설정을 덮어씀).
+    const changedDesk = deskKeys.filter((key) => changes[key]);
+    if (!applyingDesk && changedDesk.length) pushDesk(changedDesk);
     if (changes.tableMoney) rememberStart(changes.tableMoney.newValue);
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
     if (changes.siteHosts) applySiteScripts().then(() => injectOpenTabs()).catch(() => {});
@@ -1308,8 +1310,9 @@ function emitRaw(event, payload) {
     try { ws.send('42' + JSON.stringify([event, payload])); } catch (e) { /* 끊기면 다음 연결에서 다시 보낸다 */ }
 }
 
-function pushDesk() {
+function pushDesk(onlyKeys) {
     if (applyingDesk) return;
+    const only = Array.isArray(onlyKeys) && onlyKeys.length ? new Set(onlyKeys) : null;
     chrome.storage.local.get({
         pickKey: 'daily_mix',
         betMode: 'fixed',
@@ -1337,7 +1340,7 @@ function pushDesk() {
         telegramEmergency: true,
         deskActionId: 0,
         stopAfterWin: false,
-    }, (saved) => emitRaw('desk_set', {
+    }, (saved) => emitRaw('desk_set', pickDesk(only, {
         pickKey: saved.pickKey || 'daily_mix',
         betMode: saved.betMode === 'martin' ? 'martin' : 'fixed',
         betAmount: Math.floor(Number(saved.betAmount) || 10000),
@@ -1364,7 +1367,22 @@ function pushDesk() {
         telegramEmergency: saved.telegramEmergency !== false,
         deskActionId: Math.max(deskActionId, Math.floor(Number(saved.deskActionId) || 0)),
         stopAfterWin: !!saved.stopAfterWin,
-    }));
+    })));
+}
+
+// 바뀐 칸만 남긴다. 'books' 는 서버 이름이 'sessions'. 시작/멈춤은 deskActionId 와 같이 가야 서버가 순서를 안다.
+function pickDesk(only, full) {
+    if (!only) return full;
+    const out = {};
+    only.forEach((key) => {
+        const name = key === 'books' ? 'sessions' : key;
+        if (full[name] !== undefined) out[name] = full[name];
+    });
+    if (only.has('running') || only.has('paused') || only.has('stopAfterWin') || only.has('sessionStart')) {
+        out.deskActionId = full.deskActionId;
+        if (only.has('running') || only.has('paused')) { out.running = full.running; out.paused = full.paused; }
+    }
+    return out;
 }
 
 function cleanSessions(list) {
@@ -1517,9 +1535,17 @@ function applyDesk(data) {
                 }
             } finally {
                 applyingDesk = false;
-                if ((!data.martinBooksSet || !data.sessionsSet || !data.telegramSet) && !uploadedBooks) {
+                // 서버에 아직 없는 묶음만(최초 1회) 로컬 값으로 채운다. 서버에 이미 있으면 절대 안 올림.
+                if (!uploadedBooks) {
                     uploadedBooks = true;
-                    pushDesk();
+                    const fill = [];
+                    if (!data.martinBooksSet) fill.push('martinBooks');
+                    if (!data.sessionsSet) fill.push('books');
+                    if (!data.telegramSet) fill.push('telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency');
+                    if (fill.length) chrome.storage.local.get({ telegramToken: '' }, (loc) => {
+                        const keys = fill.filter((k) => !k.startsWith('telegram') || String(loc.telegramToken || '').trim());
+                        if (keys.length) pushDesk(keys);
+                    });
                 }
             }
         });
