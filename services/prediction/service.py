@@ -1009,7 +1009,7 @@ def _run(state):
     _emit()
     t0 = _tick(marks, 'emit', t0)
     try:
-        _run_rest(state, cards)
+        _run_rest(state, cards, marks)
     finally:
         _tick(marks, 'rest', t0)
         marks['total'] = round(time.perf_counter() - t_start, 3)
@@ -1019,7 +1019,9 @@ def _run(state):
             print(f"[prediction] 느린 블록 {marks}")
 
 
-def _run_rest(state, cards):
+def _run_rest(state, cards, marks=None):
+    marks = marks if marks is not None else {}
+    t0 = time.perf_counter()
     busy = bool(research.status().get('busy'))
     if streak_gate.tick(busy=busy):
         # 연구가 멈춘 채로 문이 남아 있으면 바로 참여로 돌리고 픽을 다시 계산한다.
@@ -1042,17 +1044,24 @@ def _run_rest(state, cards):
         except Exception as e:
             print(f'[prediction] 연패 쉼 반영 오류: {e}')
         _emit()
+    t0 = _tick(marks, 'r_gate', t0)
     job = _job(len(cards))
+    t0 = _tick(marks, 'r_job', t0)
     if job['name'] == '자리재배치':
         llm.maybe_request(cards, on_update=_emit)
     elif not streak_gate.needs_research():
         brief = job['why'] if job['name'] == '연구' else ''
         research.maybe_run(cards, on_update=_emit, brief=brief)
-    review.refresh(tracker.review_records(), cards, on_update=_emit)
+    t0 = _tick(marks, 'r_research', t0)
+    recs = tracker.review_records()
+    t0 = _tick(marks, 'r_records', t0)
+    review.refresh(recs, cards, on_update=_emit)
+    t0 = _tick(marks, 'r_review', t0)
     try:
-        winrate.check(tracker.review_records())
+        winrate.check(recs)
     except Exception as e:
         print(f'[prediction] 승률 감시 오류: {e}')
+    _tick(marks, 'r_winrate', t0)
 
 
 def _worker():
