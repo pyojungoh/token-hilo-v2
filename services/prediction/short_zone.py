@@ -16,25 +16,24 @@ def auto_reset():
     _auto['hist'] = []
 
 
-def _auto_resolve(acts, njok=0):
-    """지난 구간 블록의 결과가 나왔으면 가상 성적에 적는다. 그 블록이 조커였으면(acts 안 늘고 조커 수 늘면) 버린다."""
-    pend = _auto.get('pending')
-    if pend and len(pend) == 4 and pend[3] != njok:   # 그 사이 조커가 끼었으면 어느 블록 결과인지 알 수 없으니 버림
-        _auto['pending'] = None
-        return
-    if pend and len(pend) == 4:
-        _auto['pending'] = pend[:3]
+def _auto_resolve(acts, gids, njok=0):
+    """지난 구간 블록의 결과가 나왔으면 가상 성적에 적는다.
+    [2026-12-29 버그] acts 는 길이가 고정된 꼬리라 len 으로는 새 블록을 못 알아챘다(밤새 성적 0 vs 0) → 회차 번호(gids)로 본다.
+    그 사이 조커가 끼었으면(조커 수 변함) 어느 블록 결과인지 알 수 없으니 버린다."""
     pend = _auto.get('pending')
     if not pend:
         return
-    ln, rp, bp = pend
-    if len(acts) == ln + 1:
+    gid, rp, bp, jk = pend
+    if jk != njok:
+        _auto['pending'] = None
+        return
+    if not gids or gids[-1] == gid:
+        return                      # 아직 그 블록 결과 안 나옴
+    if len(gids) >= 2 and gids[-2] == gid and acts:
         a = 'RED' if acts[-1] == 'R' else 'BLACK'
         _auto['hist'].append((rp == a if rp else False, bp == a if bp else False))
         _auto['hist'] = _auto['hist'][-100:]
-        _auto['pending'] = None
-    elif len(acts) > ln + 1:
-        _auto['pending'] = None
+    _auto['pending'] = None         # 두 블록 이상 지났으면 버림
 
 
 def auto_score(n):
@@ -94,7 +93,7 @@ def check(ox, cur, n, k, mode, lose=0, auto_n=20, auto_m=2):
     """구간이면 {'mode','max','pick','why', ...} (pick 은 None 이면 쉼), 아니면 None.
     lose: [2026-12-28 사용자] 1등 채굴기가 최근 lose번 연속 실패 중이면 안 따라감(쉼). 0=끔."""
     acts = ox.get('acts') or ''
-    _auto_resolve(acts, len(ox.get('jokers') or ()))
+    _auto_resolve(acts, ox.get('gids') or [], len(ox.get('jokers') or ()))
     on, mx = zone(acts, n, k)
     if not on:
         return None
@@ -104,7 +103,7 @@ def check(ox, cur, n, k, mode, lose=0, auto_n=20, auto_m=2):
         rb = check(ox, cur, n, k, MODE_BEST, lose)
         rr = check(ox, cur, n, k, MODE_RECV, lose)
         rp, bp = rr.get('pick'), rb.get('pick')
-        _auto['pending'] = (len(acts), rp, bp, len(ox.get('jokers') or ()))
+        _auto['pending'] = ((ox.get('gids') or [None])[-1], rp, bp, len(ox.get('jokers') or ()))
         hr, hb, cnt = auto_score(auto_n)
         use_r = (hr - hb) >= int(auto_m)
         out = dict(rr if use_r else rb)
