@@ -1462,6 +1462,7 @@ function pushReport() {
         sessionStartedAt: 0,
         sessionPausedAt: 0,
         memos: [],
+        running: false,
     }, (saved) => {
         const pick = saved.lastPick || {};
         const texts = betTexts(saved);
@@ -1469,6 +1470,7 @@ function pushReport() {
         emitRaw('desk_report', {
             computer: computerId,
             computerName,
+            running: !!saved.running && !standbyMode,
             betState: saved.betState || '',
             sessionProfit: Math.floor(Number(saved.sessionProfit) || 0),
             sessionWagered: Math.floor(Number(saved.sessionWagered) || 0),

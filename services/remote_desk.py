@@ -553,7 +553,9 @@ def report(data):
         if cid:
             now = time.time()
             active = _state.get('activeComputer') or ''
-            if not active or active == cid or now - float(_state.get('activeAt') or 0) > ACTIVE_STALE:
+            # 처음이거나, 활성 컴퓨터가 오래 조용하거나, 서버는 멈춤인데 이 컴퓨터가 실제로 돌고 있으면 이 컴퓨터가 활성
+            running_here = bool(data.get('running'))
+            if not active or active == cid or now - float(_state.get('activeAt') or 0) > ACTIVE_STALE or (running_here and not _state.get('running')):
                 if active != cid:
                     print(f"[desk] 활성 컴퓨터 → {data.get('computerName') or cid} ({'처음' if not active else '이전 컴퓨터 소식 없음'})")
                 _state['activeComputer'] = cid
