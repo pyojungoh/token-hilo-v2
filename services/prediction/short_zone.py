@@ -2,8 +2,38 @@
 종합 픽 대신 ① 쉼 / ② 그 구간 최근 20번 성적 1등 채굴기 픽만 / ③ 역방향 픽만 을 쓴다. 항상 켜 두면 감지될 때 알아서 바뀐다.
 재현(스킬 replay_lab srw/srl/srmode)과 같은 규칙: 사흘 기준 다운 1→0, 최장 9→7~8."""
 
-MODE_REST, MODE_BEST, MODE_RECV = 0, 1, 2
+MODE_REST, MODE_BEST, MODE_RECV, MODE_AUTO = 0, 1, 2, 3
 RECENT = 20
+
+# [사용자 요청 2026-12-29 "능동적인 자동화"] 모드 3 자동: 구간 블록마다 역방향 픽·1등 픽을 가상으로 기록해 두고
+# 최근 auto_n개 구간 블록에서 더 많이 맞춘 쪽을 따라감 (역방향이 auto_m 이상 앞설 때만 역방향, 아니면 안전한 1등).
+# 재현(replay_lab2 srmode=auto,aw=20,am=2): 12-27~29 역방향만과 같은 수익(+384 vs +386)·다운 0, 역방향이 식으면 1등으로 넘어감.
+_auto = {'pending': None, 'hist': []}   # pending: (len(acts), rp, bp) · hist: [(역방향 맞음, 1등 맞음), …]
+
+
+def auto_reset():
+    _auto['pending'] = None
+    _auto['hist'] = []
+
+
+def _auto_resolve(acts):
+    """지난 구간 블록의 결과가 나왔으면 가상 성적에 적는다."""
+    pend = _auto.get('pending')
+    if not pend:
+        return
+    ln, rp, bp = pend
+    if len(acts) == ln + 1:
+        a = 'RED' if acts[-1] == 'R' else 'BLACK'
+        _auto['hist'].append((rp == a if rp else False, bp == a if bp else False))
+        _auto['hist'] = _auto['hist'][-100:]
+        _auto['pending'] = None
+    elif len(acts) > ln + 1:
+        _auto['pending'] = None
+
+
+def auto_score(n):
+    h = _auto['hist'][-int(n):]
+    return sum(1 for x, y in h if x), sum(1 for x, y in h if y), len(h)
 
 
 def zone(acts, n, k):
@@ -54,14 +84,28 @@ def best_rig(ox, cur):
     return best, bh, (pick if pick in ('RED', 'BLACK') else None)
 
 
-def check(ox, cur, n, k, mode, lose=0):
+def check(ox, cur, n, k, mode, lose=0, auto_n=20, auto_m=2):
     """구간이면 {'mode','max','pick','why', ...} (pick 은 None 이면 쉼), 아니면 None.
     lose: [2026-12-28 사용자] 1등 채굴기가 최근 lose번 연속 실패 중이면 안 따라감(쉼). 0=끔."""
-    on, mx = zone(ox.get('acts') or '', n, k)
+    acts = ox.get('acts') or ''
+    _auto_resolve(acts)
+    on, mx = zone(acts, n, k)
     if not on:
         return None
     mode = int(mode or 0)
     base = f'짧은 줄 구간(최근 {int(n)}블록 최장 {mx}장)'
+    if mode == MODE_AUTO:
+        rb = check(ox, cur, n, k, MODE_BEST, lose)
+        rr = check(ox, cur, n, k, MODE_RECV, lose)
+        rp, bp = rr.get('pick'), rb.get('pick')
+        _auto['pending'] = (len(acts), rp, bp)
+        hr, hb, cnt = auto_score(auto_n)
+        use_r = (hr - hb) >= int(auto_m)
+        out = dict(rr if use_r else rb)
+        out['mode'] = mode
+        out['auto'] = {'recv': hr, 'best': hb, 'n': cnt, 'use': 'recv' if use_r else 'best'}
+        out['why'] = out['why'].replace(base, f'{base} · 자동(역방향 {hr} vs 1등 {hb} /{cnt})')
+        return out
     if mode == MODE_BEST:
         key, hits, pick = best_rig(ox, cur)
         label = (ox.get('daily_labels') or {}).get(key) if key else None

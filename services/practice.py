@@ -346,7 +346,7 @@ def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_nolose', '1등연패무시'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()

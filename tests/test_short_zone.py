@@ -38,3 +38,25 @@ def test_best_rig_losing_streak_skip():
     ox2 = _ox([['O'] * 10, ['O'] * 14 + ['X'] * 5 + ['O'], ['X'] * 20, [], []])
     assert sz.check(ox2, cur, 30, 5, 1, lose=2)['pick'] == 'BLACK'     # 직전 성공이면 따라감
     assert sz.losing(['X', 'X'], 2) and not sz.losing(['X', 'O'], 1) and not sz.losing([], 2)
+
+
+def test_auto_mode_switches_by_score():
+    # [2026-12-29 사용자] 자동 모드: 역방향이 최근 구간 블록에서 더 맞추면 역방향, 아니면 1등
+    sz.auto_reset()
+    ox = _ox([['O'] * 10, ['O'] * 18, ['X'] * 20, [], []])
+    ox['acts'] = 'RB' * 15
+    cur = {'daily2': 'BLACK', 'daily_mix': 'RED', 'daily_mix_recv': 'RED'}
+    r = sz.check(ox, cur, 30, 5, 3, lose=0, auto_n=20, auto_m=2)
+    assert r['pick'] == 'BLACK' and r['auto']['use'] == 'best'      # 기록 없으면 1등(안전)
+    # 다음 블록 결과 RED → 역방향 맞음·1등 틀림, 세 번 반복
+    for _ in range(3):
+        ox['acts'] += 'R'
+        r = sz.check(ox, cur, 30, 5, 3, lose=0, auto_n=20, auto_m=2)
+    assert r['auto']['recv'] == 3 and r['auto']['best'] == 0
+    assert r['pick'] == 'RED' and r['auto']['use'] == 'recv' and '자동' in r['why']
+    # 역방향이 연달아 틀리면(결과 BLACK) 다시 1등으로
+    for _ in range(3):
+        ox['acts'] += 'B'
+        r = sz.check(ox, cur, 30, 5, 3, lose=0, auto_n=20, auto_m=2)
+    assert r['auto']['use'] == 'best' and r['pick'] == 'BLACK'
+    sz.auto_reset()

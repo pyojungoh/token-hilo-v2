@@ -13,6 +13,7 @@ PRESETS = {
     'arrow12': {'label': '화살표 12', 'desc': '화살표 기준 8 → 12 (덜 자주 뒤집힘)', 'cfg': {'arrow': 0.12}},
     'arrow6': {'label': '화살표 6', 'desc': '화살표 기준 8 → 6 (더 자주 뒤집힘)', 'cfg': {'arrow': 0.06}},
     'sz_rest': {'label': '짧은 줄 구간 쉼', 'desc': '짧은 줄 구간에선 1등 채굴기 대신 아예 쉼', 'cfg': {'srmode': 'rest'}},
+    'sz_auto': {'label': '짧은 줄 구간 자동', 'desc': '짧은 줄 구간에서 역방향·1등 채굴기 최근 성적이 좋은 쪽을 자동으로 따라감', 'cfg': {'srmode': 'auto'}},
     'sz_nolose': {'label': '1등 연패 무시', 'desc': '짧은 줄 구간 1등 채굴기를 연패 중이어도 그대로 따라감 (연패 쉼 끔)', 'cfg': {'bls': 0}},
     'sz_recv': {'label': '짧은 줄 구간 역방향만', 'desc': '짧은 줄 구간에선 역방향 신호만', 'cfg': {'srmode': 'r'}},
     'sz_off': {'label': '짧은 줄 구간 끔', 'desc': '짧은 줄 구간 옵션 없이 (옛 설정)', 'cfg': {'srw': 0}},
@@ -39,7 +40,8 @@ def base_cfg(rules, recv_on):
         ww=int(rl.get('whip_n', 20)) if rl.get('c_whip_rest') else 0, wk=int(rl.get('whip_k', 2)),
         wc=int(rl.get('whip_cold_n', 20)) if rl.get('c_whip_cold') else 0, wck=int(rl.get('whip_cold_k', 7)),
         srw=int(rl.get('short_zone_n', 30)) if rl.get('c_short_zone') else 0, srl=int(rl.get('short_zone_k', 5)),
-        srmode={0: 'rest', 1: 'best', 2: 'r'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
+        srmode={0: 'rest', 1: 'best', 2: 'r', 3: 'auto'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
+        aw=int(rl.get('short_zone_auto_n', 20) or 20), am=int(rl.get('short_zone_auto_m', 2) or 0),
         bls=int(rl.get('short_zone_lose', 2) or 0),
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
@@ -61,7 +63,7 @@ def describe(cfg):
     p.append(f"엇박자 {cfg['ww']}/{cfg.get('wk')}" if cfg.get('ww') else '엇박자 끔')
     p.append(f"강화쉼 {cfg['wc']}중{cfg.get('wck')}" if cfg.get('wc') else '강화쉼 끔')
     if cfg.get('srw'):
-        p.append(f"짧은줄 {cfg['srw']}/{cfg.get('srl')} " + {'rest': '쉼', 'best': '1등채굴기', 'r': '역방향', 'n': '정방향'}.get(cfg.get('srmode'), cfg.get('srmode')))
+        p.append(f"짧은줄 {cfg['srw']}/{cfg.get('srl')} " + {'rest': '쉼', 'best': '1등채굴기', 'r': '역방향', 'n': '정방향', 'auto': '자동(성적 좋은 쪽)'}.get(cfg.get('srmode'), cfg.get('srmode')))
         if cfg.get('srmode') == 'best' and cfg.get('bls'):
             p.append(f"1등 {cfg['bls']}연패면 쉼")
     else:
@@ -203,6 +205,7 @@ def picks(PR, cfg):
     trw = cfg.get('tr') or []
     out = []
     since = None; age = 0; run = 0; armed = True; rest = False; restn = 0; wins = 0; sp = None; sp_ll = False
+    zh = []   # 자동 모드: 구간 블록마다 (역방향 맞음, 1등 맞음)
     for i, (r, recv) in enumerate(zip(PR, S)):
         if r.get('since') != since:
             since = r.get('since'); age = 0
@@ -212,8 +215,17 @@ def picks(PR, cfg):
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
         srmode = cfg.get('srmode') or 'rest'
-        if p and cfg.get('srw') and srmode in ('rest', 'best') and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
-            p = None if srmode == 'rest' else best_rig_pick(PR, i, lose=cfg.get('bls', 0))
+        if p and cfg.get('srw') and srmode in ('rest', 'best', 'auto') and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
+            if srmode == 'auto':
+                # [2026-12-29] 자동: 최근 aw개 구간 블록에서 역방향이 1등보다 am 이상 더 맞췄으면 역방향, 아니면 1등
+                rp = r.get('recv') if r.get('recv') in ('RED', 'BLACK') else None
+                bp = best_rig_pick(PR, i, lose=cfg.get('bls', 0))
+                aw, am = int(cfg.get('aw') or 20), int(cfg.get('am') or 0)
+                hr_ = sum(1 for x, y in zh[-aw:] if x); hb_ = sum(1 for x, y in zh[-aw:] if y)
+                zh.append((rp == r['actual'] if rp else False, bp == r['actual'] if bp else False))
+                p = rp if (hr_ - hb_) >= am else bp
+            else:
+                p = None if srmode == 'rest' else best_rig_pick(PR, i, lose=cfg.get('bls', 0))
         last = acts[max(0, i - 4):i]
         if p and cfg.get('pong') and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
             p = None
