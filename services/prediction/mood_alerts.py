@@ -33,6 +33,34 @@ _lock = threading.Lock()
 QUIET = (0, 7)   # [사용자 요청 2026-12-22] 한국 시간 0시~7시에는 이 알림(멈춤·교체·보고 등)을 안 보냄
 
 
+_REPORT_FILE = None
+
+
+def _report_file():
+    global _REPORT_FILE
+    if _REPORT_FILE is None:
+        import os
+        from config import DATA_DIR
+        _REPORT_FILE = os.path.join(DATA_DIR, 'mood_report_at.txt')
+    return _REPORT_FILE
+
+
+def _load_report_at():
+    try:
+        with open(_report_file(), encoding='utf-8') as f:
+            return float(f.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0.0
+
+
+def _save_report_at(ts):
+    try:
+        with open(_report_file(), 'w', encoding='utf-8') as f:
+            f.write(str(ts))
+    except OSError:
+        pass
+
+
 def _send(token, chat, text):
     from datetime import datetime, timedelta, timezone
     if QUIET[0] <= datetime.now(timezone(timedelta(hours=9))).hour < QUIET[1]:
@@ -258,7 +286,7 @@ def _recv_auto(rl):
     return any(rl.on(k) for k in ('r_arrow', 'r_shape', 'r_lose_recv', 'r_flip'))
 
 
-_money = {'bad': 0, 'sent': 0.0, 'at': 0.0, 'busy': False}
+_money = {'bad': 0, 'sent': 0.0, 'at': 0.0, 'busy': False, 'alerted': False}
 
 
 def money_gap(desk, rows):
@@ -305,11 +333,17 @@ def _money_do(desk, token, chat, now):
     if g is None:
         return
     gap, rec, real = g
-    _money['bad'] = _money['bad'] + 1 if abs(gap) >= 10000 else 0
-    if _money['bad'] >= 3 and now - _money['sent'] > 1800:
+    # [사용자 요청 2026-12-28] 안 맞는 동안 계속 보내지 말고, 문제가 새로 생겼을 때 딱 한 번만 아주 짧게.
+    # 다시 맞아지면(차이 1만원 미만) 풀어서, 다음에 또 어긋나면 그때 한 번 더.
+    if abs(gap) < 10000:
+        _money['bad'] = 0
+        _money['alerted'] = False
+        return
+    _money['bad'] += 1
+    if _money['bad'] >= 3 and not _money['alerted']:
+        _money['alerted'] = True
         _money['sent'] = now
-        _send(token, chat, f"⚠️ 채굴 기록과 실제 보유가 안 맞아요\n기록 합 {rec:+,}원 · 실제 보유 변화 {real:+,}원 (차이 {gap:+,}원)\n"
-                           "봇이 건 배팅이 게임에 안 들어갔거나, 보유 읽기가 멈췄을 수 있어요. 게임 화면을 확인해 주세요.")
+        _send(token, chat, f"⚠️ 채굴 기록과 보유가 안 맞음 (차이 {gap:+,}원) · 게임 화면 확인")
 
 
 def check(ox, desk):
@@ -441,9 +475,12 @@ def check(ox, desk):
                 rmsgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _recv_summary(ox, md))
             else:
                 msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
+        if _st['report_at'] == 0:
+            _st['report_at'] = _load_report_at() or (now - REPORT_EVERY + 300)   # [2026-12-28] 재시작해도 정기 보고 시계가 안 돌아가게(처음이면 5분 뒤)
         if now - _st['report_at'] >= REPORT_EVERY:
-            first = _st['report_at'] == 0
+            first = False
             _st['report_at'] = now
+            _save_report_at(now)
             if not first:
                 if recv_on:
                     rmsgs.append('📊 리시버 정기 보고\n' + _recv_summary(ox, md))
