@@ -16,8 +16,14 @@ def auto_reset():
     _auto['hist'] = []
 
 
-def _auto_resolve(acts):
-    """지난 구간 블록의 결과가 나왔으면 가상 성적에 적는다."""
+def _auto_resolve(acts, njok=0):
+    """지난 구간 블록의 결과가 나왔으면 가상 성적에 적는다. 그 블록이 조커였으면(acts 안 늘고 조커 수 늘면) 버린다."""
+    pend = _auto.get('pending')
+    if pend and len(pend) == 4 and pend[3] != njok:   # 그 사이 조커가 끼었으면 어느 블록 결과인지 알 수 없으니 버림
+        _auto['pending'] = None
+        return
+    if pend and len(pend) == 4:
+        _auto['pending'] = pend[:3]
     pend = _auto.get('pending')
     if not pend:
         return
@@ -88,7 +94,7 @@ def check(ox, cur, n, k, mode, lose=0, auto_n=20, auto_m=2):
     """구간이면 {'mode','max','pick','why', ...} (pick 은 None 이면 쉼), 아니면 None.
     lose: [2026-12-28 사용자] 1등 채굴기가 최근 lose번 연속 실패 중이면 안 따라감(쉼). 0=끔."""
     acts = ox.get('acts') or ''
-    _auto_resolve(acts)
+    _auto_resolve(acts, len(ox.get('jokers') or ()))
     on, mx = zone(acts, n, k)
     if not on:
         return None
@@ -98,7 +104,7 @@ def check(ox, cur, n, k, mode, lose=0, auto_n=20, auto_m=2):
         rb = check(ox, cur, n, k, MODE_BEST, lose)
         rr = check(ox, cur, n, k, MODE_RECV, lose)
         rp, bp = rr.get('pick'), rb.get('pick')
-        _auto['pending'] = (len(acts), rp, bp)
+        _auto['pending'] = (len(acts), rp, bp, len(ox.get('jokers') or ()))
         hr, hb, cnt = auto_score(auto_n)
         use_r = (hr - hb) >= int(auto_m)
         out = dict(rr if use_r else rb)

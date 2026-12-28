@@ -557,8 +557,14 @@ def _fix_ox(ox, nxt):
                 from services.prediction import short_zone as _szn
                 _sz = _szn.check(ox, cur, _rules.num('short_zone_n'), _rules.num('short_zone_k'), _rules.num('short_zone_mode'), _rules.num('short_zone_lose'), _rules.num('short_zone_auto_n'), _rules.num('short_zone_auto_m'))
                 if _sz:
-                    cur['daily_mix'] = _sz['pick']
                     ox['short_zone'] = _sz
+                    # [2026-12-29 검토] 종합 픽이 이미 비어 있으면(동점·2:1·흔들림·쉬는 구간 등) 구간 픽으로 되살리지 않는다 — 재현 계산기와 같은 규칙.
+                    #   전엔 비어 있어도 구간 픽을 넣어서 재현보다 더 자주 걸었다(1등 모드 재현: 12-27 다운 0 → 서버 방식이면 다운 1).
+                    if cur.get('daily_mix') or int(_rules.num('short_zone_mode') or 0) == _szn.MODE_REST:
+                        cur['daily_mix'] = _sz['pick']
+                    else:
+                        _sz['why'] = _sz['why'] + ' · 종합 픽 없어 쉼'
+                        _sz['pick'] = None
             # [사용자 규칙] 줄 역배팅 쉼: 줄이 이어지는데 픽이 반대 색이면 줄이 끝날 때까지 쉼 (정상·리시버 모두)
             ox['line_guard'] = None
             if _rules.on('c_line_guard'):
