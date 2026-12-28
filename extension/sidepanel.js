@@ -378,6 +378,35 @@ pickEl.addEventListener('change', () => {
     chrome.storage.local.set({ pickKey: pickEl.value });
 });
 
+// [사용자 요청 2026-12-28] 대기 표시 + 여기서 이어받기 + 컴퓨터 이름
+function paintStandby(saved) {
+    const note = document.getElementById('standby-note');
+    const text = document.getElementById('standby-text');
+    const name = document.getElementById('computer-name');
+    if (name) name.textContent = saved.computerName || '-';
+    if (!note) return;
+    note.hidden = !saved.standby;
+    if (text) text.textContent = `${saved.activeName || '다른 컴퓨터'}에서 채굴 중 — 여기서는 걸지 않아요`;
+    runEl.disabled = !!saved.standby;
+}
+document.getElementById('takeover').addEventListener('click', () => {
+    if (!confirm('이 컴퓨터가 이어받을까요? 다른 컴퓨터는 자동으로 대기가 되고, 부스트 단계·이번 판은 그대로 이어집니다.')) return;
+    chrome.runtime.sendMessage({ type: 'takeover' }).catch(() => {});
+});
+document.getElementById('computer-rename').addEventListener('click', () => {
+    chrome.storage.local.get({ computerName: '' }, (saved) => {
+        const name = prompt('이 컴퓨터 이름 (예: 사무실, 집)', saved.computerName || '');
+        if (name === null) return;
+        chrome.runtime.sendMessage({ type: 'computer-name', name }).catch(() => {});
+    });
+});
+chrome.storage.local.get({ standby: false, activeName: '', computerName: '' }, paintStandby);
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes.standby || changes.activeName || changes.computerName)) {
+        chrome.storage.local.get({ standby: false, activeName: '', computerName: '' }, paintStandby);
+    }
+});
+
 runEl.addEventListener('click', () => {
     chrome.storage.local.get({ running: false, paused: false, books: [], sessionStartedAt: 0, sessionPausedAt: 0 }, (saved) => {
         const started = Math.floor(Number(saved.sessionStartedAt) || 0);

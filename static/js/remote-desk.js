@@ -222,7 +222,8 @@ function paint(state) {
     desk = state;
     const live = document.getElementById('desk-live');
     const ago = state.computerAt ? Date.now() / 1000 - state.computerAt : 999;
-    const computer = ago < 20 ? '게임 컴퓨터 연결됨' : '게임 컴퓨터가 꺼져 있음';
+    const who = state.activeName ? `${state.activeName} ` : '';   // [2026-12-28] 활성 컴퓨터 이름
+    const computer = ago < 20 ? `${who}게임 컴퓨터 연결됨` : `${who}게임 컴퓨터가 꺼져 있음`;
     const winOn = !!(state.running && state.stopAfterWin);
     const doing = winOn ? '맞으면 멈춤 진행 중' : state.running ? '돌아가는 중' : state.paused ? '잠시 멈춤' : '멈춰 있음';
     live.textContent = `${computer} · ${doing} · ${state.betState || 'READY'} · 수익 ${won(state.sessionProfit)}`;

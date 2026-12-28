@@ -45,6 +45,9 @@
             <button id="stake-reset" type="button">금액 초기화</button>
         </div>
         <p id="win-stop-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
+        <!-- [사용자 요청 2026-12-28] 한 번에 한 컴퓨터만 채굴: 다른 컴퓨터가 활성이면 여기는 대기 -->
+        <p id="standby-note" class="note" hidden><span id="standby-text">다른 컴퓨터에서 채굴 중</span> <button type="button" id="takeover">여기서 이어받기</button></p>
+        <p id="computer-line" class="note">이 컴퓨터: <span id="computer-name">-</span> <button type="button" id="computer-rename">이름</button></p>
         <p id="bet-state"></p>
         <p id="roll-line"></p>
         <p class="group">금액</p>

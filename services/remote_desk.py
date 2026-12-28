@@ -20,6 +20,7 @@ _ACTIONS = {
     'resume': {'running': True, 'paused': False},
     'pause': {'running': False, 'paused': True},
     'reset': {'running': False, 'paused': False},
+    'takeover': {},   # [2026-12-28] 다른 컴퓨터가 이어받음 (상태는 그대로, 활성 컴퓨터만 바뀜)
     'martinReset': {},
 }
 
@@ -72,6 +73,10 @@ def _blank():
         'telegramEmergency': True,
         'telegramSet': False,
         'memos': [],
+        # [사용자 요청 2026-12-28] 한 번에 한 컴퓨터만 채굴: 활성 컴퓨터(아이디·이름·마지막 보고 시각)
+        'activeComputer': '',
+        'activeName': '',
+        'activeAt': 0,
     }
 
 
@@ -378,6 +383,13 @@ def command(data):
             sent = _whole(data.get('deskActionId'), 0, 10 ** 15)
             if sent is not None and sent >= int(_state.get('actionId') or 0):
                 _state['stopAfterWin'] = bool(data.get('stopAfterWin'))
+        tk = data.get('takeover')
+        if isinstance(tk, dict) and str(tk.get('id') or '').strip():
+            # [사용자 요청 2026-12-28] "여기서 이어받기": 이 컴퓨터를 활성으로. 진행 상태(부스트 단계·이번 판)는 서버 값 그대로 넘겨준다.
+            _state['activeComputer'] = str(tk.get('id'))[:40]
+            _state['activeName'] = str(tk.get('name') or '')[:30]
+            _state['activeAt'] = time.time()
+            data = dict(data, action='takeover')
         action = data.get('action') if data.get('action') in _ACTIONS else ''
         live = bool(_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0))
         frozen = isinstance(_state.get('sessionStart'), int)
@@ -528,11 +540,27 @@ def _last_reset_ms():
     return cut
 
 
+ACTIVE_STALE = 600   # 활성 컴퓨터가 이만큼(초) 소식이 없으면 다른 컴퓨터가 자동으로 이어받을 수 있음
+
+
 def report(data):
-    """게임이 켜진 컴퓨터가 지금 상태를 알린다."""
+    """게임이 켜진 컴퓨터가 지금 상태를 알린다.
+    [사용자 요청 2026-12-28] 활성 컴퓨터의 보고만 받는다. 다른 컴퓨터(대기)는 소식만 남기고 상태는 안 덮는다."""
     data = data if isinstance(data, dict) else {}
     with _lock:
         _load()
+        cid = str(data.get('computer') or '')[:40]
+        if cid:
+            now = time.time()
+            active = _state.get('activeComputer') or ''
+            if not active or active == cid or now - float(_state.get('activeAt') or 0) > ACTIVE_STALE:
+                if active != cid:
+                    print(f"[desk] 활성 컴퓨터 → {data.get('computerName') or cid} ({'처음' if not active else '이전 컴퓨터 소식 없음'})")
+                _state['activeComputer'] = cid
+                _state['activeName'] = str(data.get('computerName') or '')[:30]
+                _state['activeAt'] = now
+            else:
+                return dict(_state)   # 대기 컴퓨터: 상태 안 덮음
         if 'betState' in data:
             _state['betState'] = str(data.get('betState') or '')[:80]
         for key in ('sessionProfit', 'sessionWagered', 'martinStep'):

@@ -987,6 +987,18 @@ chrome.storage.local.get({ betBuild: '' }, (saved) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg) return;
+    if (msg.type === 'takeover') {   // [사용자 요청 2026-12-28] 여기서 이어받기
+        ensureComputer().then(() => {
+            emitRaw('desk_set', { takeover: { id: computerId, name: computerName }, deskActionId });
+            sendResponse({ ok: true });
+        });
+        return true;
+    }
+    if (msg.type === 'computer-name') {
+        computerName = String(msg.name || '').trim().slice(0, 30) || computerName;
+        chrome.storage.local.set({ computerName }, () => { pushReport(); sendResponse({ ok: true }); });
+        return true;
+    }
     if (msg.type === 'bet-act') {
         if (!sender.tab || typeof sender.frameId !== 'number') {
             sendResponse({ ok: false, reason: '프레임 없음' });
@@ -1265,7 +1277,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     // [사용자 요청 2026-12-28] 서버가 설정의 유일한 저장소: 여기서 바뀐 칸만 올린다(전체를 올리면 다른 컴퓨터 설정을 덮어씀).
     const changedDesk = deskKeys.filter((key) => changes[key]);
-    if (!applyingDesk && changedDesk.length) pushDesk(changedDesk);
+    if (!applyingDesk && !standbyMode && changedDesk.length) pushDesk(changedDesk);
     if (changes.tableMoney) rememberStart(changes.tableMoney.newValue);
     if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
     if (changes.siteHosts) applySiteScripts().then(() => injectOpenTabs()).catch(() => {});
@@ -1304,6 +1316,8 @@ function rememberStart(value) {
 let deskActionId = 0;
 let applyingDesk = false;
 let uploadedBooks = false;
+let takeoverChecked = false;
+let standbyMode = false;   // 다른 컴퓨터가 활성이면 true — 그동안은 이 컴퓨터 설정을 서버에 안 올린다
 
 function emitRaw(event, payload) {
     if (!ws || ws.readyState !== 1) return;
@@ -1311,7 +1325,7 @@ function emitRaw(event, payload) {
 }
 
 function pushDesk(onlyKeys) {
-    if (applyingDesk) return;
+    if (applyingDesk || standbyMode) return;
     const only = Array.isArray(onlyKeys) && onlyKeys.length ? new Set(onlyKeys) : null;
     chrome.storage.local.get({
         pickKey: 'daily_mix',
@@ -1453,6 +1467,8 @@ function pushReport() {
         const texts = betTexts(saved);
         const money = Math.floor(Number(saved.tableMoney));
         emitRaw('desk_report', {
+            computer: computerId,
+            computerName,
             betState: saved.betState || '',
             sessionProfit: Math.floor(Number(saved.sessionProfit) || 0),
             sessionWagered: Math.floor(Number(saved.sessionWagered) || 0),
@@ -1480,8 +1496,86 @@ function cleanMemos(list) {
     }));
 }
 
+// [사용자 요청 2026-12-28] 이 컴퓨터의 이름표. 한 번 만들면 유지된다(서버가 '활성 컴퓨터'를 가리는 데 씀).
+let computerId = '';
+let computerName = '';
+function ensureComputer() {
+    return chrome.storage.local.get({ computerId: '', computerName: '' }).then((saved) => {
+        computerId = String(saved.computerId || '');
+        computerName = String(saved.computerName || '');
+        if (!computerId) {
+            computerId = 'pc-' + Math.random().toString(36).slice(2, 10);
+            computerName = computerName || ('컴퓨터 ' + computerId.slice(3, 7));
+            return chrome.storage.local.set({ computerId, computerName }).then(() => computerId);
+        }
+        if (!computerName) {
+            computerName = '컴퓨터 ' + computerId.slice(3, 7);
+            return chrome.storage.local.set({ computerName }).then(() => computerId);
+        }
+        return computerId;
+    });
+}
+ensureComputer();
+
+// 서버가 가진 진행 상태(돌아가는 중·부스트 단계·이번 판 시작/수익)를 이 컴퓨터가 이어받는다.
+function adoptProgress(data, why) {
+    const n = (v, d) => (Number.isFinite(Number(v)) ? Math.floor(Number(v)) : d);
+    const startRaw = data.sessionStart;
+    return chrome.storage.local.set({
+        running: !!data.running,
+        paused: !!data.paused,
+        martinStep: Math.max(0, n(data.martinStep, 0)),
+        sessionProfit: n(data.sessionProfit, 0),
+        sessionWagered: n(data.sessionWagered, 0),
+        sessionStartedAt: Math.max(0, n(data.sessionStartedAt, 0)),
+        sessionPausedAt: Math.max(0, n(data.sessionPausedAt, 0)),
+        sessionStart: startRaw === null || startRaw === undefined ? null : Math.max(0, n(startRaw, 0)),
+        stopAfterWin: !!data.stopAfterWin,
+        bettingNow: false,
+        betLock: 0,
+        lastBet: null,
+        betState: why || '이어받음',
+    });
+}
+
+function applyDeskSettings(data) {
+    applyingDesk = true;
+    const patch = {};
+    if (data.pickKey) patch.pickKey = String(data.pickKey);
+    if (data.betMode === 'fixed' || data.betMode === 'martin') patch.betMode = data.betMode;
+    ['betAmount', 'stopWin', 'stopLose', 'bookStart', 'streakStopN', 'stopTimerMin'].forEach((key) => {
+        if (data[key] !== undefined && data[key] !== null && Number.isFinite(Number(data[key]))) patch[key] = Math.floor(Number(data[key]));
+    });
+    if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn;
+    if (data.stopTimerOn !== undefined) patch.stopTimerOn = !!data.stopTimerOn;
+    if (data.martinCustom !== undefined) patch.martinCustom = !!data.martinCustom;
+    if (data.martinBookId !== undefined) patch.martinBookId = String(data.martinBookId || '').slice(0, 40);
+    if (Array.isArray(data.martinPlan)) patch.martinPlan = cleanPlan(data.martinPlan);
+    if (data.martinBooksSet && Array.isArray(data.martinBooks)) patch.martinBooks = cleanBooks(data.martinBooks);
+    if (data.sessionsSet && Array.isArray(data.sessions)) patch.books = cleanSessions(data.sessions);
+    if (data.telegramSet) {
+        patch.telegramToken = String(data.telegramToken || '').trim().slice(0, 120);
+        patch.telegramChat = String(data.telegramChat || '').trim().slice(0, 32);
+        patch.telegramGoal = data.telegramGoal !== false;
+        patch.telegramMiss = data.telegramMiss !== false;
+        patch.telegramEmergency = data.telegramEmergency !== false;
+    }
+    patch.running = false;   // 대기 중엔 걸지 않는다
+    patch.bettingNow = false;
+    chrome.storage.local.set(patch, () => { applyingDesk = false; });
+}
+
 function applyDesk(data) {
     if (!data) return;
+    // [사용자 요청 2026-12-28] 활성 컴퓨터가 따로 있으면 이 컴퓨터는 '대기': 신호는 보되 걸지 않고, 시작/멈춤 명령도 안 받는다.
+    const active = String(data.activeComputer || '');
+    const standby = !!(active && computerId && active !== computerId);
+    standbyMode = standby;
+    chrome.storage.local.set({ standby, activeName: String(data.activeName || ''), activeComputer: active });
+    if (standby && data.action !== 'takeover') {
+        applyDeskSettings(data);   // 설정(금액표·텔레그램·멈춤 조건)은 받아 두고, 명령은 무시
+        return;
+    }
     const actionId = Math.floor(Number(data.actionId) || 0);
     chrome.storage.local.get({ deskActionId: 0 }, (saved) => {
         const seen = Math.max(deskActionId, Math.floor(Number(saved.deskActionId) || 0));
@@ -1532,6 +1626,15 @@ function applyDesk(data) {
                     });
                 } else if (fresh && data.action === 'martinReset') {
                     await chrome.storage.local.set({ martinStep: 0, betState: '마틴을 처음으로' });
+                } else if (fresh && data.action === 'takeover') {
+                    if (active === computerId) await adoptProgress(data, '이어받음');
+                    else await chrome.storage.local.set({ running: false, paused: !!data.paused, bettingNow: false, betState: `${data.activeName || '다른 컴퓨터'}에서 이어받음` });
+                } else if (!fresh && active === computerId && !takeoverChecked) {
+                    // 같은 컴퓨터에서 크롬을 다시 켠 경우: 서버가 더 새 판을 알고 있으면 그걸 따른다
+                    takeoverChecked = true;
+                    const loc = await chrome.storage.local.get({ sessionStartedAt: 0, running: false, paused: false });
+                    const srv = Math.floor(Number(data.sessionStartedAt) || 0);
+                    if (srv && srv > Math.floor(Number(loc.sessionStartedAt) || 0) && !loc.running) await adoptProgress(data, '서버 상태 이어받음');
                 }
             } finally {
                 applyingDesk = false;

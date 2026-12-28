@@ -246,6 +246,7 @@ function addedProfit(amount, rateText) {
 
 const SAVED_KEYS = {
     running: false,
+    standby: false,   // [2026-12-28] 다른 컴퓨터가 활성이면 걸지 않음
     betMode: 'fixed',
     betAmount: 10000,
     stopWin: 0,
@@ -535,7 +536,7 @@ async function tick(source) {
         paint(saved);
         noteRound(saved);
         rememberMoney();
-        if (!saved.running) {
+        if (!saved.running || saved.standby) {
             miss.gameID = 0; // 멈춘 동안의 픽은 못 건 게 아니므로 기록하지 않는다
             if (!stopCleared) {
                 stopCleared = true;

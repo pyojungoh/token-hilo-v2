@@ -220,3 +220,42 @@ class RemoteDeskTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ActiveComputerTest(unittest.TestCase):
+    """[사용자 요청 2026-12-28] 한 번에 한 컴퓨터만 채굴 · 이어받기."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        desk.DESK_FILE = os.path.join(self._tmp.name, 'desk.json')
+        desk.force_reload()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+        desk.force_reload()   # 다음 테스트에 부스트 단계·running 이 남지 않게
+
+    def test_first_reporter_becomes_active_and_others_are_ignored(self):
+        a = desk.report({'computer': 'pc-a', 'computerName': '사무실', 'martinStep': 3})
+        self.assertEqual(a['activeComputer'], 'pc-a')
+        self.assertEqual(a['martinStep'], 3)
+        b = desk.report({'computer': 'pc-b', 'computerName': '집', 'martinStep': 0})
+        self.assertEqual(b['activeComputer'], 'pc-a')
+        self.assertEqual(b['martinStep'], 3)   # 대기 컴퓨터는 상태를 못 덮는다
+
+    def test_takeover_switches_active_and_keeps_progress(self):
+        desk.command({'action': 'begin'})
+        desk.report({'computer': 'pc-a', 'computerName': '사무실', 'martinStep': 4, 'sessionProfit': -50000})
+        out = desk.command({'takeover': {'id': 'pc-b', 'name': '집'}})
+        self.assertEqual(out['activeComputer'], 'pc-b')
+        self.assertEqual(out['action'], 'takeover')
+        self.assertEqual(out['martinStep'], 4)
+        self.assertTrue(out['running'])
+        later = desk.report({'computer': 'pc-a', 'martinStep': 0})
+        self.assertEqual(later['martinStep'], 4)   # 이전 컴퓨터는 이제 대기
+
+    def test_stale_active_is_replaced(self):
+        desk.report({'computer': 'pc-a', 'martinStep': 2})
+        with desk._lock:
+            desk._state['activeAt'] = 0
+        out = desk.report({'computer': 'pc-b', 'computerName': '집', 'martinStep': 1})
+        self.assertEqual(out['activeComputer'], 'pc-b')
