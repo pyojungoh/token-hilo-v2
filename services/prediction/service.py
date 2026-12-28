@@ -530,6 +530,14 @@ def _fix_ox(ox, nxt):
             ox['chop_rest'] = {'on': bool(ss.get('chop_rest')), 'active': bool(_chop)}
             if ss.get('chop_rest') and _chop:
                 cur['daily_mix'] = None
+            # [사용자 요청 2026-12-28] 짧은 줄 구간: 엇갈림 구간이면 종합 대신 쉼 / 1등 채굴기만 / 역방향만 (항상 켜 두고 감지되면 자동)
+            ox['short_zone'] = None
+            if _rules.on('c_short_zone'):
+                from services.prediction import short_zone as _szn
+                _sz = _szn.check(ox, cur, _rules.num('short_zone_n'), _rules.num('short_zone_k'), _rules.num('short_zone_mode'))
+                if _sz:
+                    cur['daily_mix'] = _sz['pick']
+                    ox['short_zone'] = _sz
             # [사용자 규칙] 줄 역배팅 쉼: 줄이 이어지는데 픽이 반대 색이면 줄이 끝날 때까지 쉼 (정상·리시버 모두)
             ox['line_guard'] = None
             if _rules.on('c_line_guard'):
@@ -643,12 +651,16 @@ def _fix_ox(ox, nxt):
             elif ox.get('line_guard'):
                 _lgd = ox['line_guard']
                 why = f"줄 역배팅 쉼 · {_lgd['color']} {_lgd['n']}줄 끝날 때까지"
+            elif ox.get('short_zone') and not cur.get('daily_mix'):
+                why = ox['short_zone']['why']
             elif ox.get('daily_pong_wait'):
                 why = f"퐁당 분석기 · 퐁당({_rules0.num('c_pong_k')}장 번갈아) 아니라 쉼"
             else:
                 why = sentry.describe(rate, bool(rs.get('on')))
                 if not why and not cur.get('daily_mix') and not (ss.get('chop_rest') and _chop):
                     why = '쉼 · 5개 동점' if rs.get('on') else '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)'
+                if ox.get('short_zone') and cur.get('daily_mix'):
+                    why = ox['short_zone']['why'] + (f' · {why}' if why else '')
             # 쉬는 구간(정상·리시버 둘 다 길게 지는 구간)이면 맨 앞에 경고
             try:
                 from services.prediction.mood_alerts import chop_state
