@@ -25,3 +25,16 @@ def test_best_rig_follow_and_tie():
     assert sz.check(ox, cur, 30, 5, 2)['pick'] == 'BLACK'  # 역방향만
     ox3 = dict(ox, acts=ox['acts'][:-5] + 'RRRRR')
     assert sz.check(ox3, cur, 30, 5, 1) is None           # 긴 줄 있으면 구간 아님
+
+
+def test_best_rig_losing_streak_skip():
+    # [2026-12-28 사용자] 1등이 최근 2연패 중이면 안 따라감
+    ox = _ox([['O'] * 10, ['O'] * 14 + ['X'] * 4 + ['-', 'X'], ['X'] * 20, [], []])
+    cur = {'daily2': 'BLACK', 'daily_mix': 'RED'}
+    r = sz.check(ox, cur, 30, 5, 1, lose=2)
+    assert r['pick'] is None and '2연패 중' in r['why']
+    assert sz.check(ox, cur, 30, 5, 1, lose=0)['pick'] == 'BLACK'      # 끔
+    assert sz.check(ox, cur, 30, 5, 1, lose=6)['pick'] == 'BLACK'      # 6연패까진 아님
+    ox2 = _ox([['O'] * 10, ['O'] * 14 + ['X'] * 5 + ['O'], ['X'] * 20, [], []])
+    assert sz.check(ox2, cur, 30, 5, 1, lose=2)['pick'] == 'BLACK'     # 직전 성공이면 따라감
+    assert sz.losing(['X', 'X'], 2) and not sz.losing(['X', 'O'], 1) and not sz.losing([], 2)

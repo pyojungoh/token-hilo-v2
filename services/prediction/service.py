@@ -534,7 +534,7 @@ def _fix_ox(ox, nxt):
             ox['short_zone'] = None
             if _rules.on('c_short_zone'):
                 from services.prediction import short_zone as _szn
-                _sz = _szn.check(ox, cur, _rules.num('short_zone_n'), _rules.num('short_zone_k'), _rules.num('short_zone_mode'))
+                _sz = _szn.check(ox, cur, _rules.num('short_zone_n'), _rules.num('short_zone_k'), _rules.num('short_zone_mode'), _rules.num('short_zone_lose'))
                 if _sz:
                     cur['daily_mix'] = _sz['pick']
                     ox['short_zone'] = _sz

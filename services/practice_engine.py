@@ -13,6 +13,7 @@ PRESETS = {
     'arrow12': {'label': '화살표 12', 'desc': '화살표 기준 8 → 12 (덜 자주 뒤집힘)', 'cfg': {'arrow': 0.12}},
     'arrow6': {'label': '화살표 6', 'desc': '화살표 기준 8 → 6 (더 자주 뒤집힘)', 'cfg': {'arrow': 0.06}},
     'sz_rest': {'label': '짧은 줄 구간 쉼', 'desc': '짧은 줄 구간에선 1등 채굴기 대신 아예 쉼', 'cfg': {'srmode': 'rest'}},
+    'sz_nolose': {'label': '1등 연패 무시', 'desc': '짧은 줄 구간 1등 채굴기를 연패 중이어도 그대로 따라감 (연패 쉼 끔)', 'cfg': {'bls': 0}},
     'sz_recv': {'label': '짧은 줄 구간 역방향만', 'desc': '짧은 줄 구간에선 역방향 신호만', 'cfg': {'srmode': 'r'}},
     'sz_off': {'label': '짧은 줄 구간 끔', 'desc': '짧은 줄 구간 옵션 없이 (옛 설정)', 'cfg': {'srw': 0}},
     'recv_only': {'label': '역방향 고정', 'desc': '화살표 없이 항상 역방향', 'cfg': {'side': 'r'}},
@@ -39,6 +40,7 @@ def base_cfg(rules, recv_on):
         wc=int(rl.get('whip_cold_n', 20)) if rl.get('c_whip_cold') else 0, wck=int(rl.get('whip_cold_k', 7)),
         srw=int(rl.get('short_zone_n', 30)) if rl.get('c_short_zone') else 0, srl=int(rl.get('short_zone_k', 5)),
         srmode={0: 'rest', 1: 'best', 2: 'r'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
+        bls=int(rl.get('short_zone_lose', 2) or 0),
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
@@ -60,6 +62,8 @@ def describe(cfg):
     p.append(f"강화쉼 {cfg['wc']}중{cfg.get('wck')}" if cfg.get('wc') else '강화쉼 끔')
     if cfg.get('srw'):
         p.append(f"짧은줄 {cfg['srw']}/{cfg.get('srl')} " + {'rest': '쉼', 'best': '1등채굴기', 'r': '역방향', 'n': '정방향'}.get(cfg.get('srmode'), cfg.get('srmode')))
+        if cfg.get('srmode') == 'best' and cfg.get('bls'):
+            p.append(f"1등 {cfg['bls']}연패면 쉼")
     else:
         p.append('짧은줄 끔')
     if cfg.get('tr'):
@@ -67,7 +71,24 @@ def describe(cfg):
     return ' · '.join(p)
 
 
-def best_rig_pick(PR, i, n=20):
+def rig_losing(PR, i, kx, n):
+    """그 채굴기 최근 픽(조커·픽없음 제외) n개가 전부 실패면 True."""
+    if not n:
+        return False
+    c = 0
+    for q in reversed(PR[max(0, i - 60):i]):
+        pk = q.get(kx)
+        if pk not in ('RED', 'BLACK') or q.get('actual') not in ('RED', 'BLACK'):
+            continue
+        if pk == q.get('actual'):
+            return False
+        c += 1
+        if c >= n:
+            return True
+    return False
+
+
+def best_rig_pick(PR, i, n=20, lose=0):
     best, bh, tie = None, -1, False
     for kx in ('daily1', 'daily2', 'daily3', 'daily4', 'daily5'):
         h = sum(1 for q in PR[max(0, i - n):i] if q.get(kx) in ('RED', 'BLACK') and q.get(kx) == q.get('actual'))
@@ -76,6 +97,8 @@ def best_rig_pick(PR, i, n=20):
         elif h == bh:
             tie = True
     if not best or tie:
+        return None
+    if lose and rig_losing(PR, i, best, int(lose)):
         return None
     pk = PR[i].get(best)
     return pk if pk in ('RED', 'BLACK') else None
@@ -190,7 +213,7 @@ def picks(PR, cfg):
         p = p if p in ('RED', 'BLACK') else None
         srmode = cfg.get('srmode') or 'rest'
         if p and cfg.get('srw') and srmode in ('rest', 'best') and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
-            p = None if srmode == 'rest' else best_rig_pick(PR, i)
+            p = None if srmode == 'rest' else best_rig_pick(PR, i, lose=cfg.get('bls', 0))
         last = acts[max(0, i - 4):i]
         if p and cfg.get('pong') and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
             p = None

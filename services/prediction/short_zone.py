@@ -20,6 +20,22 @@ def zone(acts, n, k):
     return mx < int(k), mx
 
 
+def losing(cells, n):
+    """그 채굴기 최근 기록(O/X만, 조커·픽없음 제외)이 n번 연속 X 면 True."""
+    n = int(n or 0)
+    if n <= 0:
+        return False
+    c = 0
+    for x in reversed(cells or []):
+        if x == 'O':
+            return False
+        if x == 'X':
+            c += 1
+            if c >= n:
+                return True
+    return False
+
+
 def best_rig(ox, cur):
     """최근 20번 성적 1등 채굴기 (동점이면 None). → (키, 성공 수, 그 채굴기 지금 픽)"""
     hist = ox.get('history') or {}
@@ -38,8 +54,9 @@ def best_rig(ox, cur):
     return best, bh, (pick if pick in ('RED', 'BLACK') else None)
 
 
-def check(ox, cur, n, k, mode):
-    """구간이면 {'mode','max','pick','why', ...} (pick 은 None 이면 쉼), 아니면 None."""
+def check(ox, cur, n, k, mode, lose=0):
+    """구간이면 {'mode','max','pick','why', ...} (pick 은 None 이면 쉼), 아니면 None.
+    lose: [2026-12-28 사용자] 1등 채굴기가 최근 lose번 연속 실패 중이면 안 따라감(쉼). 0=끔."""
     on, mx = zone(ox.get('acts') or '', n, k)
     if not on:
         return None
@@ -53,6 +70,8 @@ def check(ox, cur, n, k, mode):
         name = f"{int(key[-1])}번({hits}/{RECENT})"
         if not pick:
             return {'mode': mode, 'max': mx, 'pick': None, 'rig': key, 'why': f'{base} · 1등 채굴기 {name} 픽 없어 쉼'}
+        if losing(((ox.get('history') or {}).get(key) or {}).get('cells'), lose):
+            return {'mode': mode, 'max': mx, 'pick': None, 'rig': key, 'why': f'{base} · 1등 채굴기 {name} {int(lose)}연패 중이라 안 따라감'}
         return {'mode': mode, 'max': mx, 'pick': pick, 'rig': key, 'why': f'{base} · 1등 채굴기 {name}만 따라감'}
     if mode == MODE_RECV:
         pick = cur.get('daily_mix_recv')
