@@ -50,7 +50,7 @@ def _new(name, start=100.0, plan='home', note=''):
     return {
         'name': str(name)[:20], 'start': float(start), 'plan': _plan(plan), 'plan_name': plan if isinstance(plan, str) else 'custom',
         'note': str(note or '')[:80], 'created': time.time(),
-        'on': True, 'balance': float(start), 'step': 0, 'lose_run': 0, 'max_lose': 0,
+        'on': True, 'balance': float(start), 'pl': 0.0, 'step': 0, 'lose_run': 0, 'max_lose': 0,
         'bets': 0, 'wins': 0, 'downs': 0, 'l4': 0, 'l6': 0,
         'day': _today(), 'day_pl': 0.0, 'day_bets': 0, 'day_wins': 0, 'day_downs': 0, 'day_max_lose': 0,
         'days': {},        # 'YYYY-MM-DD' -> {pl, bets, wins, downs, max_lose, end}
@@ -107,11 +107,13 @@ def _apply(d, gid, pick, actual, when):
         d['step'] = 0
     amount = plan[d['step']]
     if amount > d['balance'] + 1e-9:
-        # 봇이면 '클릭 전송 안 됨' 으로 멈추는 자리. 연습은 다운 1회로 세고 0단계부터 이어간다.
-        d['downs'] += 1; d['day_downs'] += 1
-        row = {'desk': d['name'], 'gid': gid, 't': when, 'kind': 'down', 'why': '잔고 부족', 'step': d['step'],
-               'need': amount, 'balance': round(d['balance'], 2)}
-        d['step'] = 0; d['lose_run'] = 0
+        # 봇이면 '클릭 전송 안 됨' 으로 멈추는 자리. 연습은 다운 1회로 세고 시작 금액으로 다시 충전해 0단계부터 이어간다.
+        # [2026-12-28 수정] 전엔 잔고만 0단계로 돌려서, 잔고가 금액표보다 작아지면 매 판 다운으로 세는 버그가 있었음.
+        d['downs'] += 1; d['day_downs'] += 1; d['refills'] = int(d.get('refills') or 0) + 1
+        lost = d['balance']; d['day_pl'] -= lost; d['pl'] = float(d.get('pl') or 0) - lost
+        row = {'desk': d['name'], 'gid': gid, 't': when, 'kind': 'down', 'why': '잔고 부족 → 충전', 'step': d['step'],
+               'need': amount, 'balance': round(d['start'], 2), 'lost': round(lost, 2)}
+        d['balance'] = float(d['start']); d['step'] = 0; d['lose_run'] = 0
         return row
     win = (pick == actual)
     d['bets'] += 1; d['day_bets'] += 1
@@ -127,13 +129,14 @@ def _apply(d, gid, pick, actual, when):
         if d['lose_run'] == 4: d['l4'] += 1
         if d['lose_run'] == 6: d['l6'] += 1
         d['step'] += 1
-    d['day_pl'] += delta
+    d['day_pl'] += delta; d['pl'] = float(d.get('pl') or 0) + delta
     row = {'desk': d['name'], 'gid': gid, 't': when, 'kind': 'bet', 'pick': pick, 'actual': actual, 'amount': amount,
            'win': win, 'delta': round(delta, 4), 'step': d['step'], 'balance': round(d['balance'], 2), 'lose_run': d['lose_run']}
     if d['step'] >= len(plan):
-        # 금액표 끝까지 실패 = 다운 (봇은 '정한 금액이 없어 멈춤')
-        d['downs'] += 1; d['day_downs'] += 1
-        row['down'] = True
+        # 금액표 끝까지 실패 = 다운 (봇은 '정한 금액이 없어 멈춤') → 시작 금액으로 충전하고 0단계부터
+        d['downs'] += 1; d['day_downs'] += 1; d['refills'] = int(d.get('refills') or 0) + 1
+        row['down'] = True; row['refill'] = True
+        d['balance'] = float(d['start']); row['balance'] = round(d['balance'], 2)
         d['step'] = 0; d['lose_run'] = 0
     return row
 
@@ -176,7 +179,8 @@ def summary():
             rows = d.get('rows') or []
             out.append({
                 'name': d['name'], 'on': bool(d.get('on', True)), 'note': d.get('note', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
-                'start': d['start'], 'balance': round(d['balance'], 2), 'total_pl': round(d['balance'] - d['start'], 2),
+                'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
+                'total_pl': round(float(d.get('pl') or 0), 2),
                 'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,
                 'lose_run': d['lose_run'], 'max_lose': d['max_lose'], 'bets': d['bets'], 'wins': d['wins'],
                 'rate': round(d['wins'] * 100.0 / d['bets'], 1) if d['bets'] else None,

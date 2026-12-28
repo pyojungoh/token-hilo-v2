@@ -484,3 +484,10 @@ def daily_pool():
     """분석용(읽기 전용): 마지막 채굴기 고르기 때 후보 상위 60개 (최고 연패·4연패+%·고른 것)."""
     from services.prediction import daily_combo
     return _no_store(dict(daily_combo.LAST_POOL))
+
+
+@bp.get('/api/timing')
+def timing():
+    """분석용(읽기 전용): 블록마다 예측 단계별 걸린 시간 (마지막 + 1초 넘은 것 30개)."""
+    from services.prediction import service as _ps
+    return _no_store(dict(_ps.TIMING))

@@ -48,10 +48,15 @@ def test_full_plan_fail_counts_down_and_restarts():
         _round(g, 'RED', 'BLACK')
     s = {x['name']: x for x in practice.summary()}['넉넉']
     assert s['downs'] == 1 and s['step'] == 0 and s['max_lose'] == 9
-    assert abs(s['balance'] - (1000 - 113.25)) < 0.01
-    # 기본 데스크(100C)는 8단계까지 75.5C 잃고 9단계 37.75C 가 잔고(24.5C)보다 커서 '잔고 부족' 다운
+    assert abs(s['balance'] - 1000) < 0.01 and s['refills'] == 1 and abs(s['total_pl'] + 113.25) < 0.01
+    # 기본 데스크(100C)는 8단계까지 75.5C 잃고 9단계 37.75C 가 잔고(24.5C)보다 커서 '잔고 부족' 다운 → 100C 충전
     d = {x['name']: x for x in practice.summary()}['연습']
-    assert d['downs'] == 1 and abs(d['balance'] - 24.5) < 0.01 and d['max_lose'] == 8
+    assert d['downs'] == 1 and abs(d['balance'] - 100) < 0.01 and d['max_lose'] == 8 and d['refills'] == 1
+    assert abs(d['total_pl'] - (-100)) < 0.01
+    # 충전 뒤 같은 블록은 다시 안 세고, 다음 블록부터 0.5C 로 이어감 (매 판 다운으로 세던 버그 방지)
+    _round(10, 'RED', 'BLACK')
+    d = {x['name']: x for x in practice.summary()}['연습']
+    assert d['downs'] == 1 and abs(d['balance'] - 99.5) < 0.01
 
 
 def test_balance_short_counts_down():

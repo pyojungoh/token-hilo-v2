@@ -985,15 +985,41 @@ def refresh_pick():
     _emit()
 
 
+TIMING = {'last': {}, 'slow': []}   # [2026-12-28] 블록마다 단계별 걸린 시간 (/api/timing) — "예측이 늦게 뜬다" 원인 찾기용
+
+
+def _tick(marks, name, t0):
+    now = time.perf_counter()
+    marks[name] = round(now - t0, 3)
+    return now
+
+
 def _run(state):
     cards = state.cards_ascending()
+    marks = {'gid': cards[-1]['gameID'] if cards else None, 'at': time.time()}
+    t0 = time.perf_counter(); t_start = t0
     try:
         tracker.sync(cards, fill_limit=20)   # [2026-12-25] 실시간 픽이 옛 회차 재계산에 막히지 않게
+        t0 = _tick(marks, 'sync', t0)
         research.refresh_live(cards)
+        t0 = _tick(marks, 'research_live', t0)
     except Exception as e:
         print(f'[prediction] 예측 처리 오류: {e}')
         return
     _emit()
+    t0 = _tick(marks, 'emit', t0)
+    try:
+        _run_rest(state, cards)
+    finally:
+        _tick(marks, 'rest', t0)
+        marks['total'] = round(time.perf_counter() - t_start, 3)
+        TIMING['last'] = marks
+        if marks['total'] >= 1.0:
+            TIMING['slow'] = (TIMING['slow'] + [marks])[-30:]
+            print(f"[prediction] 느린 블록 {marks}")
+
+
+def _run_rest(state, cards):
     busy = bool(research.status().get('busy'))
     if streak_gate.tick(busy=busy):
         # 연구가 멈춘 채로 문이 남아 있으면 바로 참여로 돌리고 픽을 다시 계산한다.
