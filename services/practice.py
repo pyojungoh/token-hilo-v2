@@ -401,7 +401,7 @@ def set_live(name):
         if name:
             d = desks.get(name)
             if not d or not engine.PRESETS.get(d.get('preset') or 'server', {}).get('hilo'):
-                return {'ok': False, 'error': '하이로우 데스크가 아님'}
+                return {'ok': False, 'error': 'HL 데스크가 아님'}
         if name != _live.get('desk'):
             import time as _t
             _live['since'] = int(_t.time()); _live['stopped'] = ''   # 연결 바뀌면 시간·집계 새로
@@ -458,7 +458,7 @@ def _check_goal():
         _live['stopped'] = why
         try:
             from services import bet_log
-            bet_log.add_event(f'하이로우 실전 멈춤 · {why}', 0)
+            bet_log.add_event(f'HL 실전 멈춤 · {why}', 0)
         except Exception:
             pass
     except Exception as e:
@@ -730,12 +730,27 @@ def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
         desks = _load()
+        # [사용자 요청 2026-12-29] '하이로우'라는 말은 빼기 → 데스크 이름도 HL로 (실전 연결 이름도 같이)
+        for n in [n for n in list(desks) if n.startswith('하이로우')]:
+            nn = 'HL' + n[len('하이로우'):]
+            if nn in desks:
+                desks.pop(n); continue
+            d = desks.pop(n); d['name'] = nn; desks[nn] = d
+            if _live.get('desk') == n:
+                _live['desk'] = nn
+            _save()
+        if _live.get('desk') and not _live.get('since'):
+            # [2026-12-29 사용자 "시간은 왜 저렇게"] 연결 시각 기록이 이번 배포부터라 0분으로 보이던 것 → 첫 실제 건 시각(없으면 지금)부터 센다
+            import time as _t
+            ats = [int(r.get('at') or 0) for r in (_live.get('rows') or []) if r.get('at')]
+            _live['since'] = int(min(ats) / 1000) if ats else int(_t.time())
+            _save()
         gone = [n for n, x in desks.items() if n in ('하이로우정액', '하이로우2번회수', '하이로우3번회수') or x.get('preset') in ('hilo_flat', 'hilo_split2', 'hilo_split3')]
         for n in gone:   # [2026-12-29 사용자] 정액·나눠회수 데스크는 없앰
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', '하이로우마틴'), ('hilo_r15', '하이로우1.5만'), ('hilo_perrate', '하이로우배당별'), ('hilo_r15cap4', '하이로우1.5만4단계'), ('hilo_no12cap4', '하이로우1.2제외4단계'), ('hilo_cap4', '하이로우4단계한도'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_cap4', 'HL4단계한도'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()

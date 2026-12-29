@@ -158,12 +158,12 @@ function saveState(extra) {
     const current = (lastPanels && lastPanels.current) || {};
     const labels = (lastPanels && lastPanels.labels) || {};
     const color = current[pickKey];
-    // [사용자 요청 2026-12-29] 하이로우 실전 연결: 서버에 연결된 하이로우 데스크가 있으면 색 신호 대신 그 데스크의 HI/LO 신호·금액을 그대로 쓴다
+    // [사용자 요청 2026-12-29] HL 실전 연결: 서버에 연결된 HL 데스크가 있으면 색 신호 대신 그 데스크의 HI/LO 신호·금액을 그대로 쓴다
     const hl = (lastPanels && lastPanels.hilo_live) || null;
     const hiloOn = !!(hl && hl.desk);
     const hiloPick = hiloOn ? {
         key: 'hilo',
-        label: `하이로우 ${hl.desk}`,
+        label: `HL ${hl.desk}`,
         color: hl.on !== false && (hl.pick === 'HI' || hl.pick === 'LO') && Math.floor(Number(hl.amount_won) || 0) >= 5000 ? hl.pick : null,
         gameID: Math.floor(Number(hl.gid) || 0) || lastGameID,
         at: Date.now(),

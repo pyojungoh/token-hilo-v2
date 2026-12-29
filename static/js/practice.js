@@ -128,12 +128,12 @@ window.practiceHtml = function practiceHtml(d) {
     const opts = (d.presets || []).map((p) => `<option value="${p.key}">${p.label} — ${p.desc}</option>`).join('');
     const allOn = desks.some((x) => x.on);
     const bulk = `<div class="pr-bulk"><button type="button" id="pr-reset-all">전체 리셋 (100C부터)</button><button type="button" id="pr-run-all" data-on="${allOn ? '0' : '1'}">${allOn ? '전체 멈춤' : '전체 재개'}</button></div>`;
-    // [사용자 요청 2026-12-29] 하이로우 실전 연결: 하이로우 데스크 하나를 골라 봇이 그 데스크의 신호·금액 그대로 걸게 함
+    // [사용자 요청 2026-12-29] HL 실전 연결: HL 데스크 하나를 골라 봇이 그 데스크의 신호·금액 그대로 걸게 함
     const live = d.live || {};
     const hiloDesks = desks.filter((x) => String(x.preset || '').startsWith('hilo'));
-    const liveBox = hiloDesks.length ? `<div class="pr-live ${live.desk ? 'on' : ''}"><b>하이로우 실전 연결</b>
+    const liveBox = hiloDesks.length ? `<div class="pr-live ${live.desk ? 'on' : ''}"><b>HL 실전 연결</b>
         <select id="pr-live-desk"><option value="">연결 안 함 (봇은 색만)</option>${hiloDesks.map((x) => `<option value="${esc(x.name)}" ${live.desk === x.name ? 'selected' : ''}>${esc(x.name)} — ${esc(x.preset_label || '')}</option>`).join('')}</select><button type="button" id="pr-live-apply">연결</button>
-        <div class="pr-live-note">${live.desk ? `연결 중: <b>${esc(live.desk)}</b> · 봇을 켜면 이 데스크가 거는 판에 같은 금액(C×1만원)으로 HI/LO를 겁니다. 색 신호는 안 겁니다. 오늘 실제 ${live.today?.bets || 0}건 ${(live.today?.pl || 0) >= 0 ? '+' : ''}${live.today?.pl || 0}C` : '연결하면 봇이 색 대신 그 데스크의 하이로우 신호를 따라갑니다. 봇 멈춘 상태에서 바꾸세요.'}</div>
+        <div class="pr-live-note">${live.desk ? `연결 중: <b>${esc(live.desk)}</b> · 봇을 켜면 이 데스크가 거는 판에 같은 금액(C×1만원)으로 HI/LO를 겁니다. 색 신호는 안 겁니다. 오늘 실제 ${live.today?.bets || 0}건 ${(live.today?.pl || 0) >= 0 ? '+' : ''}${live.today?.pl || 0}C` : '연결하면 봇이 색 대신 그 데스크의 HL 신호를 따라갑니다. 봇 멈춘 상태에서 바꾸세요.'}</div>
         ${live.desk ? liveCard(live) : ''}
         ${false && live.desk && live.signal ? `<div class="pr-live-now">지금 신호 #${String(live.signal.gid || '').slice(-3)} · 직전 ${esc(live.signal.prev || '?')} → ${live.signal.pick ? `<b>${live.signal.pick} ${live.signal.rate}배 · ${live.signal.amount}C(${(live.signal.amount_won || 0).toLocaleString()}원)</b>` : `쉼 (${esc(live.signal.why || '')})`}${live.signal.seq_loss ? ` · 회수 대기 ${live.signal.seq_loss}C` : ''}</div>` : ''}
         ${live.desk && (live.rows || []).length ? `<div class="pr-live-rows">${[...live.rows].reverse().slice(0, 8).map((r) => `<span class="${r.result ? (Number(r.delta) > 0 ? 'po' : 'px') : ''}">#${String(r.gid).slice(-3)} ${r.pick} ${Math.round(r.amount / 100) / 100}C${r.result ? ` → ${r.result} ${Number(r.delta) > 0 ? '성공 +' : '실패 '}${Math.round(Number(r.delta) / 100) / 100}C` : (r.sent === false ? ' 못 걸음' : ' 걸림 · 결과 대기')}</span>`).join('')}</div>` : ''}
