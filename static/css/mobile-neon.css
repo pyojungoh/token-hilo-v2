@@ -927,3 +927,5 @@ body.m-page .pr-seq { color: #9aa0c8; padding: 2px 0; border-top: 1px dashed #23
 body.m-page .pr-seq.now { color: #ffd166; }
 body.m-page .pr-seq.dn { color: #ff6b81; }
 body.m-page .pr-seq small { color: #6f7598; }
+body.m-page .pr-rec i[data-tip] { cursor: pointer; }
+.pr-tip { position: fixed; z-index: 9999; max-width: 260px; padding: 7px 9px; border-radius: 7px; background: #141729; color: #e8ecff; border: 1px solid #3a3f63; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); font-size: 12px; line-height: 1.45; white-space: pre-line; pointer-events: none; }

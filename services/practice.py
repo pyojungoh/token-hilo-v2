@@ -270,6 +270,10 @@ def on_round(snap):
                     amt = base if loss <= 0 else round((loss + base) / (hr - 1) + 1e-9, 2)
                 row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=amt)
                 if row:
+                    # [2026-12-29 사용자] OX 칸 팝업용: 직전 카드·정배/역배 배당·건 금액
+                    pn = prev.get('number'); fav = hilo_fav(prev)
+                    row.update(prev=(prev.get('label') or '') + (prev.get('suit') or ''), fav=fav,
+                               rate_hi=HILO_RATE['HI'].get(pn), rate_lo=HILO_RATE['LO'].get(pn), hilo=True)
                     if pz.get('martin'):
                         # [2026-12-29 사용자] 연패마다 얼마씩 들어갔는지 시퀀스 단위로 남긴다 (최근 40개)
                         cs = d.get('cur_seq') or {'amts': [], 'rates': [], 'cards': [], 't0': when}
@@ -341,7 +345,9 @@ def summary():
                 'days': d.get('days') or {},
                 'recent': [{'gid': r.get('gid'), 'kind': r.get('kind'), 'pick': r.get('pick'), 'actual': r.get('actual'),
                             'win': r.get('win'), 'amount': r.get('amount'), 'delta': r.get('delta'), 'balance': r.get('balance'),
-                            'step': r.get('step'), 'down': r.get('down') or r.get('kind') == 'down'} for r in rows[-30:]],
+                            'step': r.get('step'), 'down': r.get('down') or r.get('kind') == 'down', 't': r.get('t'),
+                            'rate': r.get('rate'), 'prev': r.get('prev'), 'fav': r.get('fav'), 'rate_hi': r.get('rate_hi'), 'rate_lo': r.get('rate_lo'),
+                            'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need')} for r in rows[-30:]],
                 'last_gid': d.get('last_gid') or 0, 'created': d.get('created'),
             })
         return out

@@ -1,4 +1,41 @@
 // [사용자 요청 2026-12-28] 연습 모드 화면 그리기 — /m 연습 탭과 /practice 페이지가 같이 쓴다
+// [사용자 요청 2026-12-29] OX 칸에 마우스를 올리거나(PC) 터치하면(모바일) 그 판의 카드·배당·금액 팝업
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const hm = (t) => { if (!t) return ''; const d = new Date(t * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const colorKo = (v) => v === 'RED' ? 'RUBY' : v === 'BLACK' ? 'ONYX' : (v ?? '-');
+function tipOf(r) {
+    const L = [`#${r.gid}${r.t ? ' · ' + hm(r.t) : ''}`];
+    if (r.kind === 'down') { L.push(`다운 · 잔고 ${r.lost ?? '-'}C 잃음 (필요 ${r.need ?? '-'}C)`); return L.join('\n'); }
+    if (r.hilo) {
+        const favTxt = r.fav ? `정배 ${r.fav} ${r.fav === 'HI' ? r.rate_hi : r.rate_lo}배 · 역배 ${r.fav === 'HI' ? 'LO' : 'HI'} ${r.fav === 'HI' ? r.rate_lo : r.rate_hi}배` : `HI ${r.rate_hi ?? '-'}배 · LO ${r.rate_lo ?? '-'}배`;
+        L.push(`직전 ${r.prev ?? '-'} → 나온 카드 ${r.actual ?? '-'}`);
+        L.push(favTxt);
+        L.push(`신호 ${r.pick} (${r.rate ?? '-'}배) · 건 금액 ${r.amount}C`);
+    } else {
+        L.push(`신호 ${colorKo(r.pick)} → 결과 ${colorKo(r.actual)}`);
+        L.push(`${r.step != null ? (r.win ? '성공 → 0단계' : r.step + '단계로') : ''} · 건 금액 ${r.amount}C`);
+    }
+    L.push(`${r.win ? '성공' : '실패'} ${r.delta >= 0 ? '+' : ''}${r.delta}C · 잔고 ${r.balance}C${r.down ? ' · 다운(충전)' : ''}`);
+    return L.join('\n');
+}
+(function installTip() {
+    if (window.__prTip) return;
+    const tip = document.createElement('div'); tip.className = 'pr-tip'; tip.hidden = true; document.body.appendChild(tip); window.__prTip = tip;
+    let cur = null;
+    const show = (el) => {
+        cur = el; tip.textContent = el.dataset.tip; tip.hidden = false;
+        const r = el.getBoundingClientRect(); const w = tip.offsetWidth, h = tip.offsetHeight;
+        let x = r.left + r.width / 2 - w / 2; x = Math.max(6, Math.min(x, window.innerWidth - w - 6));
+        let y = r.top - h - 8; if (y < 6) y = r.bottom + 8;
+        tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    };
+    const hide = () => { cur = null; tip.hidden = true; };
+    document.addEventListener('mouseover', (ev) => { const el = ev.target.closest?.('.pr-rec i[data-tip]'); if (el) show(el); });
+    document.addEventListener('mouseout', (ev) => { if (ev.target.closest?.('.pr-rec i[data-tip]') && !window.matchMedia('(hover: none)').matches) hide(); });
+    document.addEventListener('click', (ev) => { const el = ev.target.closest?.('.pr-rec i[data-tip]'); if (el) { if (cur === el && !tip.hidden) hide(); else show(el); ev.stopPropagation(); } else if (!ev.target.closest?.('.pr-tip')) hide(); }, true);
+    document.addEventListener('scroll', hide, true);
+})();
+
 window.practiceHtml = function practiceHtml(d) {
     const c = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(1)}C`;
     const desks = d.desks || [];
@@ -8,10 +45,10 @@ window.practiceHtml = function practiceHtml(d) {
         <table class="pr-rank"><thead><tr><th>#</th><th>데스크 (설정)</th><th>오늘</th><th>다운</th><th>최장</th></tr></thead><tbody>
         ${rank.map((x, i) => `<tr class="${x.preset === 'server' ? 'srv' : ''}"><td>${i + 1}</td><td><b>${x.name}</b><br><small>${x.preset_label || ''}</small></td><td class="${(x.today?.pl || 0) >= 0 ? 'up' : 'dn'}">${c(x.today?.pl || 0)}</td><td>${x.today?.downs || 0}</td><td>${x.today?.max_lose || 0}</td></tr>`).join('')}
         </tbody></table>
-        <div class="pr-legend">최근 30판 표시: <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(100C 충전) · 쉰 판은 안 그림</div>`;
+        <div class="pr-legend">최근 30판 표시: <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(100C 충전) · 쉰 판은 안 그림 · 칸을 누르면 카드·배당·금액</div>`;
     const cards = desks.map((x) => {
         const t = x.today || {};
-        const rec = (x.recent || []).slice(-30).map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
+        const rec = (x.recent || []).slice(-30).map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tipOf(r))}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
         return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
             <div class="pr-head"><b>${x.name}</b> <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
