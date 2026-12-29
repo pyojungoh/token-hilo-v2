@@ -267,7 +267,16 @@ def on_round(snap):
                 if pz.get('martin'):
                     # [2026-12-29 사용자] 회수형 마틴: (지금까지 잃은 돈 + 시작 금액) ÷ (배당−1) → 한 번 이기면 손실 전부 회수 + 시작 금액 이익
                     base = float(pz['martin']); loss = float(d.get('seq_loss') or 0)
-                    amt = base if loss <= 0 else round((loss + base) / (hr - 1) + 1e-9, 2)
+                    sp = int(pz.get('split') or 1)   # [2026-12-29 사용자] 나눠 회수: 잃은 돈의 1/sp 만 이번에 되찾음
+                    if pz.get('cap') and int(d.get('seq_n') or 0) >= int(pz['cap']):
+                        # [2026-12-29 사용자] 단계 한도: 포기하고 0.5C부터 (잃은 돈은 작은 다운으로 셈)
+                        cs = d.get('cur_seq')
+                        if cs:
+                            cs.update(ok=False, down=True, pl=-round(loss, 2), t1=when, giveup=True)
+                            d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
+                        d['downs'] += 1; d['day_downs'] += 1
+                        loss = 0.0; d['seq_loss'] = 0.0; d['seq_n'] = 0
+                    amt = base if loss <= 0 else round((loss / sp + base) / (hr - 1) + 1e-9, 2)
                 row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=amt)
                 if row:
                     # [2026-12-29 사용자] OX 칸 팝업용: 직전 카드·정배/역배 배당·건 금액
@@ -281,14 +290,23 @@ def on_round(snap):
                             cs['amts'].append(round(amt, 2)); cs['rates'].append(hr); cs['cards'].append(f"{hp} {row.get('actual', '')}")
                             cs.update(ok=False, down=True, pl=-round(row.get('lost') or 0, 2), t1=when)
                             d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
-                            d['seq_loss'] = 0.0
+                            d['seq_loss'] = 0.0; d['seq_n'] = 0
                         else:
                             cs['amts'].append(round(amt, 2)); cs['rates'].append(hr); cs['cards'].append(f"{hp} {(cur.get('label') or '') + (cur.get('suit') or '')}{'✓' if hw else '✗'}")
-                            d['seq_loss'] = 0.0 if hw else float(d.get('seq_loss') or 0) + amt
+                            prev_loss = float(d.get('seq_loss') or 0)
+                            if hw:
+                                # 나눠 회수면 이번에 되찾은 만큼만 줄고, 남은 게 있으면 시퀀스가 이어짐
+                                d['seq_loss'] = 0.0 if prev_loss <= 0 else max(0.0, round(prev_loss - (amt * (hr - 1) - base), 4))
+                                if d['seq_loss'] < 0.05: d['seq_loss'] = 0.0
+                            else:
+                                d['seq_loss'] = prev_loss + amt
+                            d['seq_n'] = 0 if d['seq_loss'] <= 0 else int(d.get('seq_n') or 0) + (0 if hw else 1)
                             d['max_amt'] = max(float(d.get('max_amt') or 0), amt); d['day_max_amt'] = max(float(d.get('day_max_amt') or 0), amt)
                             row['seq_loss'] = round(d['seq_loss'], 2)
-                            if hw:
-                                cs.update(ok=True, pl=round(amt * (hr - 1) - sum(cs['amts'][:-1]), 2), t1=when)
+                            if d['seq_loss'] <= 0:
+                                won = sum(a * (r - 1) for a, r, c in zip(cs['amts'], cs['rates'], cs['cards']) if c.endswith('✓'))
+                                lost_ = sum(a for a, c in zip(cs['amts'], cs['cards']) if c.endswith('✗'))
+                                cs.update(ok=True, pl=round(won - lost_, 2), t1=when)
                                 d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
                             else:
                                 d['cur_seq'] = cs
@@ -460,7 +478,10 @@ def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_flat', '하이로우정액'), ('hilo_boost', '하이로우마틴'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
+        if '하이로우정액' in desks:   # [2026-12-29 사용자] 정액 데스크는 없앰
+            desks.pop('하이로우정액'); _save()
+        desks = _load()
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', '하이로우마틴'), ('hilo_split2', '하이로우2번회수'), ('hilo_split3', '하이로우3번회수'), ('hilo_cap4', '하이로우4단계한도'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()
