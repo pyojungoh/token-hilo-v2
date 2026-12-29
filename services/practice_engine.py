@@ -14,6 +14,7 @@ PRESETS = {
     'arrow6': {'label': '화살표 6', 'desc': '화살표 기준 8 → 6 (더 자주 뒤집힘)', 'cfg': {'arrow': 0.06}},
     'sz_rest': {'label': '짧은 줄 구간 쉼', 'desc': '짧은 줄 구간에선 1등 채굴기 대신 아예 쉼', 'cfg': {'srmode': 'rest'}},
     'sz_auto': {'label': '짧은 줄 구간 자동', 'desc': '짧은 줄 구간에서 역방향·1등 채굴기 최근 성적이 좋은 쪽을 자동으로 따라감', 'cfg': {'srmode': 'auto'}},
+    'color_mom': {'label': '색 몰림 50/6', 'desc': '[사용자 가설 2026-12-29] 채굴기 무시 · 최근 50장에 한 색이 31장 이상(12장 차) 몰리면 그 색만, 아니면 쉼 (부스트 쉼·시간 쉼은 같이)', 'cfg': {'cm_w': 50, 'cm_t': 6}},
     'sz_nolose': {'label': '1등 연패 무시', 'desc': '짧은 줄 구간 1등 채굴기를 연패 중이어도 그대로 따라감 (연패 쉼 끔)', 'cfg': {'bls': 0}},
     'sz_recv': {'label': '짧은 줄 구간 역방향만', 'desc': '짧은 줄 구간에선 역방향 신호만', 'cfg': {'srmode': 'r'}},
     'sz_off': {'label': '짧은 줄 구간 끔', 'desc': '짧은 줄 구간 옵션 없이 (옛 설정)', 'cfg': {'srw': 0}},
@@ -51,6 +52,8 @@ def describe(cfg):
     if not cfg:
         return '서버 신호 그대로'
     p = []
+    if cfg.get('cm_w'):
+        p.append(f"색 몰림 {cfg['cm_w']}장/{cfg.get('cm_t')} (채굴기 안 씀)")
     if cfg.get('side') in ('n', 'r'):
         p.append('정방향 고정' if cfg['side'] == 'n' else '역방향 고정')
     elif cfg.get('side') in ('score', 'mix'):
@@ -214,6 +217,11 @@ def picks(PR, cfg):
         mode = r.get('mode')
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
+        if cfg.get('cm_w'):
+            # [사용자 가설 2026-12-29] 색 몰림: 최근 cm_w장 중 한 색이 반 + cm_t 장 이상이면 그 색, 아니면 쉼 (채굴기 신호는 안 씀)
+            w = [a for a in acts[max(0, i - int(cfg['cm_w'])):i] if a in ('RED', 'BLACK')]
+            rr = sum(1 for a in w if a == 'RED'); bb = len(w) - rr; need = 2 * int(cfg.get('cm_t') or 1) - (int(cfg['cm_w']) % 2)
+            p = 'RED' if (len(w) >= int(cfg['cm_w']) and rr - bb >= need) else ('BLACK' if (len(w) >= int(cfg['cm_w']) and bb - rr >= need) else None)
         srmode = cfg.get('srmode') or 'rest'
         if p and cfg.get('srw') and srmode in ('rest', 'best', 'auto') and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
             if srmode == 'auto':
