@@ -288,7 +288,8 @@ def on_round(snap):
                             d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
                         d['downs'] += 1; d['day_downs'] += 1
                         loss = 0.0; d['seq_loss'] = 0.0; d['seq_n'] = 0
-                    amt = base if loss <= 0 else round((loss / sp + base) / (hr - 1) + 1e-9, 2)
+                    # [2026-12-29 사용자] 'even': 연패 땐 본전만 되찾음 (잃은 돈 ÷ (배당−1)) — 이익 0.5C 를 안 더해 금액이 절반
+                    amt = base if loss <= 0 else round((loss / sp + (0 if pz.get('even') else base)) / (hr - 1) + 1e-9, 2)
                 row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=amt)
                 if row:
                     # [2026-12-29 사용자] OX 칸 팝업용: 직전 카드·정배/역배 배당·건 금액
@@ -370,7 +371,7 @@ def _hilo_amount(d, pz, hr):
     if pz.get('cap') and n >= int(pz['cap']):
         loss = 0.0
     sp = int(pz.get('split') or 1)
-    return base if loss <= 0 else round((loss / sp + base) / (hr - 1) + 1e-9, 2)
+    return base if loss <= 0 else round((loss / sp + (0 if pz.get('even') else base)) / (hr - 1) + 1e-9, 2)
 
 
 def set_live(name):

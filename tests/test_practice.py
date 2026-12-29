@@ -190,3 +190,18 @@ def test_live_signal_matches_on_round(tmp_path):
     P.live_log({'gameID': 105, 'result': '9♠', 'delta': 30000, 'at': 1798500000000})
     ls = P.live_summary(); assert ls['desk'] == 'r15' and ls['rows'][-1]['delta'] == 30000 and ls['rows'][-1]['amount'] == 60000
     assert P.set_live('')['live'] is None and P.live_signal(106)['desk'] is None
+
+
+def test_hilo_even_recovery(tmp_path):
+    # [2026-12-29 사용자] 본전만 회수: 1.5 에서 지면 다음은 0.5/0.5 = 1.0 (지금 방식이면 2.0)
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 5, 'label': '5'}, 101: {'number': 2, 'label': '2'}, 102: {'number': 11, 'label': 'J'}, 103: {'number': 1, 'label': 'A'}, 104: {'number': 5, 'label': '5'}, 105: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('e', 100, 'office', preset='hilo_no12cap4')
+    for g in range(101, 106):
+        P.on_round({'gid': g, 'pick': None, 'actual': 'RED', 't': 1.0})
+    rows = P._load()['e']['rows']
+    assert [(r['pick'], r['amount'], r['win']) for r in rows] == [('HI', 0.5, False), ('LO', 1.0, False), ('HI', 3.0, True)]
+    assert abs(P._load()['e']['balance'] - 100.0) < 0.01   # 본전: −0.5 −1.0 +1.5 = 0
