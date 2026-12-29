@@ -271,12 +271,23 @@ def on_round(snap):
                 row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=amt)
                 if row:
                     if pz.get('martin'):
+                        # [2026-12-29 사용자] 연패마다 얼마씩 들어갔는지 시퀀스 단위로 남긴다 (최근 40개)
+                        cs = d.get('cur_seq') or {'amts': [], 'rates': [], 'cards': [], 't0': when}
                         if row.get('kind') == 'down':
+                            cs['amts'].append(round(amt, 2)); cs['rates'].append(hr); cs['cards'].append(f"{hp} {row.get('actual', '')}")
+                            cs.update(ok=False, down=True, pl=-round(row.get('lost') or 0, 2), t1=when)
+                            d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
                             d['seq_loss'] = 0.0
                         else:
+                            cs['amts'].append(round(amt, 2)); cs['rates'].append(hr); cs['cards'].append(f"{hp} {(cur.get('label') or '') + (cur.get('suit') or '')}{'✓' if hw else '✗'}")
                             d['seq_loss'] = 0.0 if hw else float(d.get('seq_loss') or 0) + amt
                             d['max_amt'] = max(float(d.get('max_amt') or 0), amt); d['day_max_amt'] = max(float(d.get('day_max_amt') or 0), amt)
                             row['seq_loss'] = round(d['seq_loss'], 2)
+                            if hw:
+                                cs.update(ok=True, pl=round(amt * (hr - 1) - sum(cs['amts'][:-1]), 2), t1=when)
+                                d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
+                            else:
+                                d['cur_seq'] = cs
                     d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
                     _append_row(row)
                 continue
@@ -326,6 +337,7 @@ def summary():
                 'today': {'date': d['day'], 'pl': round(d['day_pl'], 2), 'bets': d['day_bets'], 'wins': d['day_wins'],
                           'downs': d['day_downs'], 'max_lose': d['day_max_lose'], 'max_amt': round(float(d.get('day_max_amt') or 0), 2)},
                 'max_amt': round(float(d.get('max_amt') or 0), 2), 'seq_loss': round(float(d.get('seq_loss') or 0), 2),
+                'seqs': (d.get('seqs') or [])[-15:], 'cur_seq': d.get('cur_seq'),
                 'days': d.get('days') or {},
                 'recent': [{'gid': r.get('gid'), 'kind': r.get('kind'), 'pick': r.get('pick'), 'actual': r.get('actual'),
                             'win': r.get('win'), 'amount': r.get('amount'), 'delta': r.get('delta'), 'balance': r.get('balance'),
