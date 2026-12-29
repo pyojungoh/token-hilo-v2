@@ -170,18 +170,24 @@ def test_live_signal_matches_on_round(tmp_path):
     assert P.set_live('r15') == {'ok': True, 'live': 'r15'}
     sig = P.live_signal(101)
     assert (sig['pick'], sig['rate'], sig['amount'], sig['amount_won']) == ('HI', 1.5, 0.5, 5000)
+    # [2026-12-29 "46,000원" 수정 뒤] 실전 금액은 '실제로 건 판'의 연패로 센다 → 봇이 건 기록(live_log)을 같이 넣어야 회수 금액이 올라감
     P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 5→HI, 2 나옴 ✗ 0.5
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
     sig = P.live_signal(102)                                               # 직전 2 → 정배 없음
     assert sig['pick'] is None and '정배' in sig['why']
     P.on_round({'gid': 102, 'pick': None, 'actual': 'RED', 't': 1.0})
     sig = P.live_signal(103)                                               # 직전 J → LO 1.5 · (0.5+0.5)/0.5 = 2.0
     assert (sig['pick'], sig['amount'], sig['amount_won']) == ('LO', 2.0, 20000)
     P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})   # K 나옴 ✗
+    P.live_log({'gameID': 103, 'pick': 'LO', 'amount': 20000, 'rate': 1.5, 'delta': -20000, 'result': 'K', 'at': 1798600001000})
     sig = P.live_signal(104)                                               # 직전 K → LO 1.2 → 1.5만이라 안 함
     assert sig['pick'] is None and '1.2' in sig['why']
     P.on_round({'gid': 104, 'pick': None, 'actual': 'RED', 't': 1.0})
     sig = P.live_signal(105)                                               # 직전 5 → HI 1.5 · (2.5+0.5)/0.5 = 6.0
     assert (sig['pick'], sig['amount'], sig['amount_won']) == ('HI', 6.0, 60000)
+    # 봇이 안 걸었던(꺼져 있던) 동안의 데스크 손실은 실전 금액에 안 들어감
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 60000, 'rate': 1.5, 'delta': 30000, 'result': '9', 'at': 1798600002000})
+    assert P.live_signal(105)['seq_loss'] == 0
     P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
     rows = P._load()['r15']['rows']
     assert [(r['pick'], r['amount']) for r in rows] == [('HI', 0.5), ('LO', 2.0), ('HI', 6.0)]
@@ -297,6 +303,7 @@ def test_hilo_recover_only_15(tmp_path):
     P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
     P.create('r', 100, 'office', preset='hilo_r15rec5'); P.set_live('r')
     P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 4→HI 1.33, 2 ✗ 0.5
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.33, 'delta': -5000, 'result': '2', 'at': 1798600000000})
     sig = P.live_signal(103); assert sig['pick'] is None and '회수 중' in sig['why']   # 직전 Q(1.33) → 건너뜀
     P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})
     sig = P.live_signal(105); assert (sig['pick'], sig['rate'], sig['amount']) == ('HI', 1.5, 1.0)   # 직전 5(1.5) → 0.5/0.5 = 1.0

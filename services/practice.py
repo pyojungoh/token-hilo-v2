@@ -373,7 +373,7 @@ def on_round(snap):
             changed = True
         if changed:
             # [2026-12-29 사용자] HL '회수 끝나면 정지': 연결 데스크의 회수 대기가 0이 되면 HL 정지
-            if _live.get('stop_after_win') and _live.get('desk') in desks and float(desks[_live['desk']].get('seq_loss') or 0) <= 0:
+            if _live.get('stop_after_win') and _live.get('desk') in desks and _real_seq()[0] <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False
             _save()
 
@@ -437,14 +437,34 @@ def set_live_cap(n):
     return {'ok': True, 'cap': _live.get('cap')}
 
 
-def _hilo_amount(d, pz, hr):
-    """[2026-12-29 사용자] 이 데스크가 배당 hr 에 다음 판 걸 금액(C). 상태를 바꾸지 않는다 — on_round 와 같은 식."""
+def _real_seq(rate=None):
+    """[2026-12-29 버그 "지맘대로 46,000원"] 실전은 '실제로 건' 판만으로 회수 금액을 센다.
+    연습 데스크는 HL 이 꺼져 있던 동안에도 가상으로 지고 있어서, 켜는 순간 그 잃은 돈까지 되찾으려 큰 금액을 걸었음.
+    → 마지막 실제 성공(또는 포기) 이후 실제로 진 돈의 합과 횟수. rate 가 있으면 그 배당 것만(배당별 마틴)."""
+    loss = 0.0; n = 0
+    rows = [r for r in (_live.get('rows') or []) if r.get('sent') is not False and r.get('desk') == _live.get('desk')]
+    for r in reversed(rows):
+        if r.get('delta') is None:
+            continue   # 결과 대기 중인 판은 아직 안 셈
+        if rate is not None and r.get('rate') not in (None, rate):
+            continue
+        if float(r['delta']) > 0 or r.get('giveup'):
+            break
+        loss += float(r.get('amount') or 0) / 10000.0; n += 1
+    return round(loss, 4), n
+
+
+def _hilo_amount(d, pz, hr, real=False):
+    """[2026-12-29 사용자] 이 데스크가 배당 hr 에 다음 판 걸 금액(C). 상태를 바꾸지 않는다 — on_round 와 같은 식.
+    real=True 면 데스크의 가상 손실이 아니라 실제 건 기록(_real_seq)으로 센다 (실전 신호용)."""
     if pz.get('flat'):
         return float(pz['flat'])
     if not pz.get('martin'):
         return None
     base = float(pz['martin'])
-    if pz.get('per_rate'):
+    if real:
+        loss, n = _real_seq(hr if pz.get('per_rate') else None)
+    elif pz.get('per_rate'):
         st = (d.get('by_rate') or {}).get(str(hr)) or {}
         loss, n = float(st.get('seq_loss') or 0), int(st.get('seq_n') or 0)
     else:
@@ -529,8 +549,7 @@ def _after_live_change():
     """회수가 안 걸려 있으면 '회수 끝나면 정지'는 바로 정지로. 봇이 다음 신호를 새로 받게 가벼운 판 갱신."""
     with _lock:
         if _live.get('stop_after_win') and _live.get('desk'):
-            d = _load().get(_live['desk']) or {}
-            if float(d.get('seq_loss') or 0) <= 0:
+            if _real_seq()[0] <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False; _save()
     try:
         from services.prediction import service as _ps
@@ -643,14 +662,17 @@ def live_signal(next_gid):
         lc = _low_count(next_gid)
         if lc is not None and lc <= int(pz['low_skip']):
             out['why'] = f'앞 15장에 낮은 카드 {lc}장뿐 → 쉼'; return out
-    if pz.get('rec_only') and float(d.get('seq_loss') or 0) > 0 and hr not in pz['rec_only']:
-        out['why'] = f'회수 중엔 {"/".join(str(x) for x in pz["rec_only"])}만 · 배당 {hr} 건너뜀 (회수 대기 {round(float(d.get("seq_loss") or 0), 2)}C)'; return out
-    amt = _hilo_amount(d, pz, hr)
+    rloss, rn = _real_seq()
+    if pz.get('rec_only') and rloss > 0 and hr not in pz['rec_only']:
+        out['why'] = f'회수 중엔 {"/".join(str(x) for x in pz["rec_only"])}만 · 배당 {hr} 건너뜀 (회수 대기 {round(rloss, 2)}C)'; return out
+    amt = _hilo_amount(d, pz, hr, real=True)
     if amt is None:
         out['why'] = '금액 없음'; return out
+    if pz.get('cap') and rn >= int(pz['cap']):
+        out['giveup'] = True   # 실제 연패가 한도에 닿음 → 이번 판은 0.5C 부터 (기록에 포기 표시)
     won = int(round(amt * 10)) * 1000   # 원 단위: 게임 금액칸에 맞춰 1,000원 단위로 반올림 (2.17C → 22,000원)
     out.update(pick=hp, rate=hr, amount=round(amt, 2), amount_won=won,
-               seq_loss=round(float(d.get('seq_loss') or 0), 2), balance=round(float(d.get('balance') or 0), 2))
+               seq_loss=round(rloss, 2), seq_n=rn, desk_seq_loss=round(float(d.get('seq_loss') or 0), 2), balance=round(float(d.get('balance') or 0), 2))
     return out
 
 
@@ -667,6 +689,14 @@ def live_log(row):
         clean = {'gid': gid, 'pick': row.get('pick') or row.get('color'), 'amount': int(row.get('amount') or 0),
                  'result': row.get('result') or '', 'delta': row.get('delta'), 'at': int(row.get('at') or 0),
                  'desk': _live.get('desk'), 'sent': row.get('sent') is not False}
+        # 이 판이 '한도 뒤 새 출발(0.5C)'이면 그 앞 연패는 포기로 끊김 — 다음 금액 계산이 그 앞으로 못 올라가게 표시
+        try:
+            pz = _pz_for(_load().get(_live.get('desk')) or {})
+            _l, _n = _real_seq()
+            if pz.get('cap') and _n >= int(pz['cap']) and int(row.get('amount') or 0) <= int(float(pz.get('martin') or 0.5) * 10000):
+                clean['giveup'] = True
+        except Exception:
+            pass
         for i, old in enumerate(rows):
             if old.get('gid') == gid:
                 rows[i] = {**old, **{k: v for k, v in clean.items() if v not in (None, '', 0) or k == 'delta' and v is not None}}
@@ -880,6 +910,7 @@ def _reset_for_test():
     global _desks
     with _lock:
         _desks = None
+        _live.clear(); _live.update({'desk': None, 'rows': []})   # 실전 연결 상태도 테스트마다 초기화
 
 
 def line():
