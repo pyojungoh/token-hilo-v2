@@ -172,16 +172,19 @@ def events(n=50):
     return list(reversed(rows[-max(1, min(int(n or 50), 500)):]))
 
 
-def rounds(since=0, limit=5000):
-    """회차 그림 (since 회차 이후, 오래된 것 먼저, 최대 limit 줄)."""
+def rounds(since=0, limit=5000, until=0):
+    """회차 그림 (since 회차 이후 · until 회차 이전, 오래된 것 먼저, 최대 limit 줄).
+    [2026-12-29] until: 학습용으로 20000줄보다 오래된 기록도 끊어서 받을 수 있게 (파일은 무제한으로 쌓임)."""
     out = []
+    until = int(until or 0)
     try:
         with open(ROUNDS_FILE, encoding='utf-8') as f:
             for x in f:
                 if not x.strip():
                     continue
                 r = json.loads(x)
-                if r.get('gid', 0) > since:
+                g = r.get('gid', 0)
+                if g > since and (not until or g < until):
                     out.append(r)
     except OSError:
         pass

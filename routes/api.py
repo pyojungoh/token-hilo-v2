@@ -204,7 +204,7 @@ def pattern_rounds_get():
         since = int(request.args.get('since') or 0)
     except ValueError:
         since = 0
-    return _no_store({'ok': True, 'rows': pattern_log.rounds(since, request.args.get('limit') or 5000)})
+    return _no_store({'ok': True, 'rows': pattern_log.rounds(since, request.args.get('limit') or 5000, request.args.get('until') or 0)})
 
 
 @bp.get('/api/top-board')
