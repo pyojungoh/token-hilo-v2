@@ -43,26 +43,36 @@ function liveTip(r) {
     const L = [`#${r.gid}${r.at ? ' · ' + hm(r.at / 1000) : ''}`];
     L.push(`직전 ${r.prev ?? '-'} → 나온 카드 ${r.actual || (r.result ? r.result : '아직')}`);
     if (r.rate_hi || r.rate_lo) L.push(r.fav ? `정배 ${r.fav} ${r.fav === 'HI' ? r.rate_hi : r.rate_lo}배 · 역배 ${r.fav === 'HI' ? 'LO' : 'HI'} ${r.fav === 'HI' ? r.rate_lo : r.rate_hi}배` : `HI ${r.rate_hi}배 · LO ${r.rate_lo}배`);
-    L.push(`걸음 ${r.pick} (${r.rate ?? '-'}배) · ${wonF(r.amount)}${r.desk_amount != null && Math.round(r.desk_amount * 10000) !== Number(r.amount) ? ` (연습 ${r.desk_amount}C)` : ''}`);
+    L.push(`걸음 ${r.pick} (${r.rate ?? '-'}배) · ${(Math.round(Number(r.amount) / 100) / 100)}C${r.desk_amount != null && Math.round(r.desk_amount * 10000) !== Number(r.amount) ? ` (연습 ${r.desk_amount}C)` : ''}`);
     if (r.sent === false) L.push('못 걸음');
     else if (r.delta == null) L.push('결과 대기');
-    else L.push(`${r.win ? '성공' : '실패'} ${cWon(r.delta)}`);
+    else L.push(`${r.win ? '성공' : '실패'} ${(Number(r.delta) >= 0 ? '+' : '')}${Math.round(Number(r.delta) / 100) / 100}C`);
     return L.join('\n');
 }
 function liveCard(live) {
+    // [사용자 요청 2026-12-29] 가독성: 신호는 아이콘(▲HI/▼LO/⏸), 금액은 C, 보유·세션·오늘·전체는 타일 4칸(겹치지 않게), 모바일 줄바꿈 없음
     const t = live.today || {}, a = live.total || {}, m = live.money || {}, s = live.signal || {};
+    const C = (won) => `${(Math.round((Number(won) || 0) / 100) / 100).toLocaleString()}C`;
+    const Cs = (won) => `${(Number(won) || 0) >= 0 ? '+' : '−'}${C(Math.abs(Number(won) || 0))}`;
     const rows = (live.rows || []).slice(-30).reverse();
     const ox = rows.map((r) => `<i class="${r.sent === false ? 'pm' : r.delta == null ? 'pw' : (r.win ? 'po' : 'px')}" data-tip="${esc(liveTip(r))}">${r.sent === false ? '–' : r.delta == null ? '·' : (r.win ? 'O' : 'X')}</i>`).join('');
-    const sig = s.pick ? `<b class="sig">${s.pick}</b> 직전 ${esc(s.prev || '')} · ${s.rate}배 · <b>${wonF(s.amount_won)}</b>${s.seq_loss ? ` · 회수 대기 ${s.seq_loss}C` : ''}` : `쉼 <small>· 직전 ${esc(s.prev || '?')} · ${esc(s.why || '')}</small>`;
-    const bot = m.running ? '봇 켜짐' : (m.paused ? '봇 일시정지' : '봇 멈춤');
+    const bot = m.running ? '켜짐' : (m.paused ? '일시정지' : '멈춤');
+    const sigIcon = s.pick === 'HI' ? '<span class="lv-ico hi">▲<small>HI</small></span>' : s.pick === 'LO' ? '<span class="lv-ico lo">▼<small>LO</small></span>' : '<span class="lv-ico rest">⏸<small>쉼</small></span>';
+    const chips = s.pick
+        ? `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip">배당 <b>${s.rate}</b></span><span class="lv-chip gold">걸 금액 <b>${C(s.amount_won)}</b></span>${s.seq_loss ? `<span class="lv-chip">회수 대기 <b>${s.seq_loss}C</b></span>` : ''}`
+        : `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip dim">${esc(s.why || '')}</span>`;
     return `<div class="pr-desk pr-real">
-        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running ? 'on' : ''}">${bot}${m.computer ? ' · ' + esc(m.computer) : ''}</span></div>
-        <div class="pr-row"><span>보유</span><span class="big">${m.tableMoney != null ? wonF(m.tableMoney) : '-'}</span><span>세션 ${m.sessionProfit != null ? cWon(m.sessionProfit) : '-'}</span></div>
-        <div class="pr-row"><span>오늘</span><span class="${(t.pl || 0) >= 0 ? 'up' : 'dn'} big">${cWon(t.pl)}</span><span>성공 ${t.wins || 0}/${t.done || 0}${t.rate != null ? ` (${t.rate}%)` : ''} · 건 ${t.bets || 0} · 최장 연속 실패 ${t.max_lose || 0} · 최대 ${wonF(t.max_amt)}</span></div>
-        <div class="pr-row"><span>전체</span><span class="${(a.pl || 0) >= 0 ? 'up' : 'dn'}">${cWon(a.pl)}</span><span>${a.wins || 0}/${a.done || 0} · 건 금액 합 ${wonF(a.wagered)} · 지금 연속 실패 ${a.lose_run || 0}</span></div>
-        <div class="pr-row pr-sig"><span>지금 신호</span><span colspan="2">#${String(s.gid || '').slice(-3)} ${sig}</span></div>
+        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running ? 'on' : ''}">봇 ${bot}${m.computer ? ' · ' + esc(m.computer) : ''}</span></div>
+        <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>
+        <div class="lv-tiles">
+            <div class="lv-tile"><small>보유</small><b>${m.tableMoney != null ? C(m.tableMoney) : '-'}</b></div>
+            <div class="lv-tile"><small>세션</small><b class="${(m.sessionProfit || 0) >= 0 ? 'up' : 'dn'}">${m.sessionProfit != null ? Cs(m.sessionProfit) : '-'}</b></div>
+            <div class="lv-tile"><small>오늘</small><b class="${(t.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(t.pl)}</b><em>${t.wins || 0}/${t.done || 0}${t.rate != null ? ` · ${t.rate}%` : ''}</em></div>
+            <div class="lv-tile"><small>전체</small><b class="${(a.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(a.pl)}</b><em>${a.wins || 0}/${a.done || 0}</em></div>
+        </div>
+        <div class="lv-meta"><span>최장 연속 실패 <b>${t.max_lose || 0}</b></span><span>지금 연속 실패 <b>${a.lose_run || 0}</b></span><span>오늘 최대 <b>${C(t.max_amt)}</b></span><span>건 <b>${t.bets || 0}</b></span></div>
         <div class="pr-rec">${ox || '<small>아직 건 판 없음</small>'}</div>
-        <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 결과 대기 · <i class="pm">–</i> 못 걸음 · 칸을 누르면 카드·배당·금액</div>
+        <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 대기 · <i class="pm">–</i> 못 걸음 · 칸을 누르면 상세</div>
     </div>`;
 }
 

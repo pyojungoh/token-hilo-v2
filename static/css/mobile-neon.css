@@ -950,3 +950,25 @@ body.m-page .pr-real .sig { color: #ffd166; font-size: 15px; padding: 0 4px; }
 body.m-page .pr-rec i.pw { background: #2a2e48; color: #9aa0c8; }
 body.m-page .pr-rec i.pm { background: #3a2a2a; color: #ff9f9f; }
 body.m-page .pr-live select { max-width: 60%; }
+/* [2026-12-29 사용자] 실전 카드 가독성: 아이콘 신호·C 단위·타일 */
+body.m-page .lv-sig { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+body.m-page .lv-ico { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; line-height: 1; font-weight: 800; }
+body.m-page .lv-ico small { font-size: 11px; font-weight: 700; margin-top: 2px; letter-spacing: 1px; }
+body.m-page .lv-ico.hi { background: #163d2a; color: #5ef2a0; border: 1px solid #2f7a52; }
+body.m-page .lv-ico.lo { background: #3d1622; color: #ff5c7a; border: 1px solid #8a2f45; }
+body.m-page .lv-ico.rest { background: #22253a; color: #9aa0c8; border: 1px solid #3a3f63; }
+body.m-page .lv-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+body.m-page .lv-gid { width: 100%; font-size: 11px; color: #6f7598; }
+body.m-page .lv-chip { white-space: nowrap; font-size: 12px; color: #9aa0c8; background: #1b1e33; border: 1px solid #2a2e48; border-radius: 999px; padding: 3px 9px; }
+body.m-page .lv-chip b { color: #e8ecff; margin-left: 2px; }
+body.m-page .lv-chip.gold { border-color: #ffd166; }
+body.m-page .lv-chip.gold b { color: #ffd166; }
+body.m-page .lv-chip.dim { color: #7f85ad; }
+body.m-page .lv-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+@media (max-width: 480px) { body.m-page .lv-tiles { grid-template-columns: repeat(2, 1fr); } }
+body.m-page .lv-tile { background: #0f1120; border: 1px solid #2a2e48; border-radius: 8px; padding: 7px 8px; display: flex; flex-direction: column; min-width: 0; }
+body.m-page .lv-tile small { font-size: 11px; color: #6f7598; }
+body.m-page .lv-tile b { font-size: 17px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e8ecff; }
+body.m-page .lv-tile em { font-style: normal; font-size: 11px; color: #9aa0c8; }
+body.m-page .lv-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #9aa0c8; margin-bottom: 6px; }
+body.m-page .lv-meta b { color: #e8ecff; }
