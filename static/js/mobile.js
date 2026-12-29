@@ -94,11 +94,16 @@ function renderTopPicks(state, stale) {
     const hl = state.prediction?.ox_panels?.hilo_live || {};
     document.body.classList.toggle('hl-live', !!hl.desk && !hl.both);   // 동시 모드면 색 신호도 거니까 흐리게 안 함
     document.body.classList.toggle('hl-both', !!hl.desk && !!hl.both);
-    let band = document.getElementById('m-hl-band');
-    if (hl.desk) {
-        if (!band) { band = document.createElement('div'); band.id = 'm-hl-band'; band.className = 'm-hl-band'; const host = document.getElementById('m-top-picks'); (host?.parentNode || document.body).insertBefore(band, host || null); }
-        band.innerHTML = `<b>${hl.both ? '동시 모드 · 색 + HL' : 'HL 실전 중'} · ${hl.desk}</b><span>${hl.both ? '색 신호는 평소대로 걸고, HL도 같은 판에 같이 걸어요' : '색 신호는 계산만 하고 걸지 않아요'} · 지금 ${hl.pick ? `<i class="${hl.pick === 'HI' ? 'hi' : 'lo'}">${hl.pick === 'HI' ? '▲HI' : '▼LO'}</i> ${hl.prev || ''} ${hl.rate || ''}배 ${hl.amount != null ? hl.amount + 'C' : ''}` : `⏸ ${hl.why || '쉼'}`}</span>`;
-    } else if (band) band.remove();
+    // [사용자 요청 2026-12-29] 띠는 없애고, HL 실전이 돌고 있으면 상단 '연습' 아이콘이 깜빡임 (신호가 있으면 더 빠르게) · 자세한 건 연습 페이지에서
+    const old = document.getElementById('m-hl-band'); if (old) old.remove();
+    const icon = document.querySelector('.m-practice-link');
+    if (icon) {
+        const on = !!hl.desk && hl.on !== false && !hl.paused;
+        icon.classList.toggle('hl-on', on);
+        icon.classList.toggle('hl-sig', on && !!hl.pick);
+        icon.classList.toggle('hl-both', on && !!hl.both);
+        icon.title = on ? `HL 실전 중 · ${hl.desk}${hl.both ? ' · 동시 모드' : ''}${hl.pick ? ` · 지금 ${hl.pick} ${hl.prev || ''} ${hl.rate || ''}배 ${hl.amount != null ? hl.amount + 'C' : ''}` : ''}` : '연습 페이지';
+    }
     const el = document.getElementById('m-top-picks');
     if (!el) return;
     const ox = state.prediction?.ox_panels || {};
