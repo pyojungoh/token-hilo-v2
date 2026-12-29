@@ -79,6 +79,7 @@ def pick_lite():
         'server_time': _t.time(), 'latest_round': latest, 'next_round': (latest + 1) if latest else None,
         'next_gid': (p.get('next') or {}).get('gameID'), 'current': ox.get('current'),
         'pick_why': p.get('pick_why'), 'short_zone': (ox.get('short_zone') or {}).get('why') if ox.get('short_zone') else None,
+        'hilo_live': ox.get('hilo_live'),
     })
 
 
@@ -481,7 +482,27 @@ def health():
 @bp.get('/api/practice')
 def practice_list():
     practice.ensure_defaults()
-    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS, 'presets': practice.presets()})
+    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS, 'presets': practice.presets(), 'live': practice.live_summary()})
+
+
+@bp.post('/api/practice/live')
+def practice_live():
+    """[2026-12-29 사용자] 실전 봇에 연결할 하이로우 데스크 고르기 ({name: '하이로우1.5만4단계'} · 빈 값이면 끊기)."""
+    body = request.get_json(silent=True) or {}
+    out = practice.set_live(body.get('name'))
+    if out.get('ok'):
+        try:
+            prediction_service.refresh_lite()
+        except Exception:
+            pass
+    return _no_store(out)
+
+
+@bp.post('/api/hilo-bet')
+def hilo_bet_log():
+    """봇이 하이로우에 실제로 건 기록 (색 채굴 기록과 섞이지 않게 따로)."""
+    row = practice.live_log(request.get_json(silent=True) or {})
+    return _no_store({'ok': bool(row), 'row': row})
 
 
 @bp.post('/api/practice')

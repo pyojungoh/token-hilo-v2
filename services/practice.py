@@ -98,6 +98,9 @@ def _new(name, start=100.0, plan='home', note='', preset='server'):
     }
 
 
+_live = {'desk': None, 'rows': []}   # [2026-12-29 사용자] 실전 연결: 봇이 따라갈 하이로우 데스크 + 실제 건 기록
+
+
 def _load():
     global _desks
     if _desks is not None:
@@ -106,6 +109,8 @@ def _load():
         with open(STATE_FILE, encoding='utf-8') as f:
             data = json.load(f)
         _desks = {d['name']: d for d in data.get('desks', []) if d.get('name')}
+        _live['desk'] = data.get('live') or None   # [2026-12-29 사용자] 실전 봇에 연결한 하이로우 데스크 이름
+        _live['rows'] = list(data.get('live_rows') or [])[-300:]
     except (OSError, ValueError, KeyError, TypeError):
         _desks = {}
     if not _desks:
@@ -117,7 +122,7 @@ def _load():
 def _save():
     tmp = STATE_FILE + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'desks': list(_desks.values())}, f, ensure_ascii=False)
+        json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:]}, f, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -348,6 +353,126 @@ def on_round(snap):
             changed = True
         if changed:
             _save()
+
+
+def _hilo_amount(d, pz, hr):
+    """[2026-12-29 사용자] 이 데스크가 배당 hr 에 다음 판 걸 금액(C). 상태를 바꾸지 않는다 — on_round 와 같은 식."""
+    if pz.get('flat'):
+        return float(pz['flat'])
+    if not pz.get('martin'):
+        return None
+    base = float(pz['martin'])
+    if pz.get('per_rate'):
+        st = (d.get('by_rate') or {}).get(str(hr)) or {}
+        loss, n = float(st.get('seq_loss') or 0), int(st.get('seq_n') or 0)
+    else:
+        loss, n = float(d.get('seq_loss') or 0), int(d.get('seq_n') or 0)
+    if pz.get('cap') and n >= int(pz['cap']):
+        loss = 0.0
+    sp = int(pz.get('split') or 1)
+    return base if loss <= 0 else round((loss / sp + base) / (hr - 1) + 1e-9, 2)
+
+
+def set_live(name):
+    """실전 연결 데스크 바꾸기 (None/'' = 연결 끊기). 하이로우 데스크만 된다."""
+    with _lock:
+        desks = _load()
+        name = (name or '').strip() or None
+        if name:
+            d = desks.get(name)
+            if not d or not engine.PRESETS.get(d.get('preset') or 'server', {}).get('hilo'):
+                return {'ok': False, 'error': '하이로우 데스크가 아님'}
+        _live['desk'] = name
+        _save()
+        return {'ok': True, 'live': name}
+
+
+def live_signal(next_gid):
+    """[2026-12-29 사용자] 봇이 따라갈 신호: 연결된 데스크가 다음 블록 next_gid 에 뭘 얼마나 걸지 (읽기만).
+    없으면 {'desk': None}. 신호가 없는 판(정배 아님·배당 제외·성공뒤 조건 미달)은 pick None."""
+    name = _live.get('desk')
+    if not name:
+        return {'desk': None}
+    with _lock:
+        d = _load().get(name)
+    if not d:
+        return {'desk': None}
+    pz = engine.PRESETS.get(d.get('preset') or 'server', {})
+    out = {'desk': name, 'gid': next_gid, 'pick': None, 'why': '', 'on': bool(d.get('on', True)),
+           'last': None}
+    rows = d.get('rows') or []
+    if rows:
+        r = rows[-1]
+        out['last'] = {'gid': r.get('gid'), 'pick': r.get('pick'), 'actual': r.get('actual'), 'win': r.get('win'),
+                       'delta': r.get('delta'), 'amount': r.get('amount'), 'rate': r.get('rate'), 'kind': r.get('kind')}
+    if not next_gid:
+        out['why'] = '다음 블록 번호 없음'; return out
+    try:
+        from services.game_state import state as _gs
+        prev = _gs.card(next_gid - 1)
+    except Exception:
+        prev = None
+    if not prev:
+        out['why'] = '직전 카드 아직 없음'; return out
+    out['prev'] = (prev.get('label') or '') + (prev.get('suit') or '')
+    hp = hilo_pick(prev)
+    if hp and pz.get('after_win'):
+        pp = _gs.card(next_gid - 2); fav = hilo_fav(pp)
+        if not (fav and hilo_result(fav, pp, prev)[0]):
+            hp = None; out['why'] = '직전 판이 정배 성공이 아님'
+    if not hp:
+        out['why'] = out['why'] or '정배 없는 카드(6~9·2·A)'; return out
+    hr = HILO_RATE[hp][prev['number']]
+    if pz.get('only') and hr not in pz['only']:
+        out['why'] = f'배당 {hr} 은 안 함'; return out
+    amt = _hilo_amount(d, pz, hr)
+    if amt is None:
+        out['why'] = '금액 없음'; return out
+    won = int(round(amt * 10)) * 1000   # 원 단위: 게임 금액칸에 맞춰 1,000원 단위로 반올림 (2.17C → 22,000원)
+    out.update(pick=hp, rate=hr, amount=round(amt, 2), amount_won=won,
+               seq_loss=round(float(d.get('seq_loss') or 0), 2), balance=round(float(d.get('balance') or 0), 2))
+    return out
+
+
+def live_log(row):
+    """실제 봇이 하이로우에 건 기록 한 줄 (gid·pick·amount_won·result·delta_won). 최근 300개."""
+    try:
+        gid = int(row.get('gameID') or 0)
+    except (TypeError, ValueError):
+        return None
+    if gid <= 0:
+        return None
+    with _lock:
+        rows = _live.setdefault('rows', [])
+        clean = {'gid': gid, 'pick': row.get('pick') or row.get('color'), 'amount': int(row.get('amount') or 0),
+                 'result': row.get('result') or '', 'delta': row.get('delta'), 'at': int(row.get('at') or 0),
+                 'desk': _live.get('desk'), 'sent': row.get('sent') is not False}
+        for i, old in enumerate(rows):
+            if old.get('gid') == gid:
+                rows[i] = {**old, **{k: v for k, v in clean.items() if v not in (None, '', 0) or k == 'delta' and v is not None}}
+                break
+        else:
+            rows.append(clean)
+        _live['rows'] = rows[-300:]
+        _save()
+        return clean
+
+
+def live_summary():
+    rows = (_live.get('rows') or [])
+    today = _today()
+    return {'desk': _live.get('desk'), 'rows': rows[-40:],
+            'today': {'bets': sum(1 for r in rows if r.get('sent') and _day_of(r.get('at')) == today),
+                      'pl': round(sum(float(r.get('delta') or 0) for r in rows if _day_of(r.get('at')) == today) / 10000, 2)}}
+
+
+def _day_of(at):
+    try:
+        import datetime as _dt
+        t = float(at or 0); t = t / 1000 if t > 1e11 else t
+        return _dt.datetime.fromtimestamp(t, _KST).strftime('%Y-%m-%d')
+    except Exception:
+        return ''
 
 
 def summary():

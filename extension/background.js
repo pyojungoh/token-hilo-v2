@@ -158,11 +158,29 @@ function saveState(extra) {
     const current = (lastPanels && lastPanels.current) || {};
     const labels = (lastPanels && lastPanels.labels) || {};
     const color = current[pickKey];
+    // [사용자 요청 2026-12-29] 하이로우 실전 연결: 서버에 연결된 하이로우 데스크가 있으면 색 신호 대신 그 데스크의 HI/LO 신호·금액을 그대로 쓴다
+    const hl = (lastPanels && lastPanels.hilo_live) || null;
+    const hiloOn = !!(hl && hl.desk);
+    const hiloPick = hiloOn ? {
+        key: 'hilo',
+        label: `하이로우 ${hl.desk}`,
+        color: hl.on !== false && (hl.pick === 'HI' || hl.pick === 'LO') && Math.floor(Number(hl.amount_won) || 0) >= 5000 ? hl.pick : null,
+        gameID: Math.floor(Number(hl.gid) || 0) || lastGameID,
+        at: Date.now(),
+        hilo: true,
+        desk: hl.desk,
+        amount: Math.floor(Number(hl.amount_won) || 0),
+        rate: Number(hl.rate) || 0,
+        prev: hl.prev || '',
+        why: hl.why || '',
+    } : null;
     chrome.storage.local.set({
         origin,
         pickKey,
         labels,
-        lastPick: {
+        hiloLive: hiloOn,
+        hiloLast: hiloOn && hl.last ? hl.last : null,
+        lastPick: hiloPick || {
             key: pickKey,
             label: labels[pickKey] || '',
             color: color === 'RED' || color === 'BLACK' ? color : null,
@@ -778,7 +796,8 @@ async function betAct(kind, amount, color, gameID) {
     function alreadyOnTable() {
         const cash = game && game.betting_cash;
         if (!cash) return false;
-        return Number(cash.red) > 0 || Number(cash.black) > 0;
+        if (Number(cash.red) > 0 || Number(cash.black) > 0) return true;
+        return Object.keys(cash).some((k) => Number(cash[k]) > 0);   // [2026-12-29] HI/LO 등 다른 칸에 걸린 돈도 '이미 걸림'
     }
     function roundReady() {
         const want = Math.floor(Number(gameID) || 0);
@@ -792,11 +811,12 @@ async function betAct(kind, amount, color, gameID) {
         return want > 0 && Math.floor(Number(window.__hiloClickedRound) || 0) === want;
     }
     function readRate() {
+        if (color === 'HI' || color === 'LO') return '';   // [2026-12-29] 하이로우 배당은 서버(직전 카드별 표)가 알려줌
         const rateEl = document.querySelector(color === 'RED' ? '#rate_red' : '#rate_black');
         return rateEl ? String(rateEl.value || '').trim() : '';
     }
     function colorButton() {
-        const word = color === 'RED' ? 'RED' : 'BLACK';
+        const word = color === 'HI' || color === 'LO' ? color : (color === 'RED' ? 'RED' : 'BLACK');   // [2026-12-29] HI/LO 버튼도 같은 .btn_tit_1 글자로 찾음
         return [...document.querySelectorAll('button')].find((button) => {
             const title = button.querySelector('.btn_tit_1');
             return title && title.textContent.trim() === word;
@@ -1075,6 +1095,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const gameID = Math.floor(Number(row.gameID));
         const amount = Math.floor(Number(row.amount));
         const color = row.color === 'RED' || row.color === 'BLACK' ? row.color : '';
+        if (row.hilo) {
+            // [사용자 요청 2026-12-29] 하이로우 실전 기록은 색 채굴 기록과 섞지 않고 /api/hilo-bet 으로
+            if (!id || !gameID || !amount) return;
+            const hrow = { ...row, color: row.color, result: row.result || '', delta: row.delta === null || row.delta === undefined ? null : Math.floor(Number(row.delta)) };
+            chrome.storage.local.get({ betLog: [] }, (saved) => {
+                const list = Array.isArray(saved.betLog) ? saved.betLog : [];
+                const at = list.findIndex((item) => item && item.id === id);
+                if (at >= 0) { if (!(list[at].result && !hrow.result)) list[at] = hrow; } else list.push(hrow);
+                chrome.storage.local.set({ betLog: list.slice(-400) });
+            });
+            try {
+                fetch(`${origin.replace(/\/+$/, '')}/api/hilo-bet`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ gameID, pick: row.color, amount, result: hrow.result, delta: hrow.delta, at: hrow.at, sent: row.sent !== false }) }).catch(() => {});
+            } catch (e) { /* 다음 기록에서 다시 */ }
+            return;
+        }
         if (row.kind === 'event') {
             const text = String(row.text || '').trim().slice(0, 120);
             if (!id || !text) return;

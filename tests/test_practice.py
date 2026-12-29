@@ -154,3 +154,39 @@ def test_hilo_rate_filter_and_per_rate(tmp_path):
     amts = [(x['rate'], x['amount']) for x in pr['rows']]
     assert amts == [(1.5, 0.5), (1.2, 0.5), (1.5, 2.0), (1.5, 6.0)]
     assert pr['by_rate']['1.2']['seq_loss'] == 0.5 and pr['by_rate']['1.5']['seq_loss'] == 0
+
+
+def test_live_signal_matches_on_round(tmp_path):
+    # [2026-12-29 사용자] 실전 연결: live_signal 이 말한 금액·신호 그대로 다음 판에 데스크가 건다
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 5, 'label': '5', 'suit': '♦'}, 101: {'number': 2, 'label': '2', 'suit': '♠'}, 102: {'number': 11, 'label': 'J', 'suit': '♣'},
+             103: {'number': 13, 'label': 'K', 'suit': '♦'}, 104: {'number': 5, 'label': '5', 'suit': '♥'}, 105: {'number': 9, 'label': '9', 'suit': '♠'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r15', 100, 'office', preset='hilo_r15cap4')
+    assert P.live_signal(101)['desk'] is None
+    assert P.set_live('연습')['ok'] is False          # 색 데스크는 안 됨
+    assert P.set_live('r15') == {'ok': True, 'live': 'r15'}
+    sig = P.live_signal(101)
+    assert (sig['pick'], sig['rate'], sig['amount'], sig['amount_won']) == ('HI', 1.5, 0.5, 5000)
+    P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 5→HI, 2 나옴 ✗ 0.5
+    sig = P.live_signal(102)                                               # 직전 2 → 정배 없음
+    assert sig['pick'] is None and '정배' in sig['why']
+    P.on_round({'gid': 102, 'pick': None, 'actual': 'RED', 't': 1.0})
+    sig = P.live_signal(103)                                               # 직전 J → LO 1.5 · (0.5+0.5)/0.5 = 2.0
+    assert (sig['pick'], sig['amount'], sig['amount_won']) == ('LO', 2.0, 20000)
+    P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})   # K 나옴 ✗
+    sig = P.live_signal(104)                                               # 직전 K → LO 1.2 → 1.5만이라 안 함
+    assert sig['pick'] is None and '1.2' in sig['why']
+    P.on_round({'gid': 104, 'pick': None, 'actual': 'RED', 't': 1.0})
+    sig = P.live_signal(105)                                               # 직전 5 → HI 1.5 · (2.5+0.5)/0.5 = 6.0
+    assert (sig['pick'], sig['amount'], sig['amount_won']) == ('HI', 6.0, 60000)
+    P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
+    rows = P._load()['r15']['rows']
+    assert [(r['pick'], r['amount']) for r in rows] == [('HI', 0.5), ('LO', 2.0), ('HI', 6.0)]
+    assert sig['last']['gid'] == 103
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 60000, 'at': 1798500000000})
+    P.live_log({'gameID': 105, 'result': '9♠', 'delta': 30000, 'at': 1798500000000})
+    ls = P.live_summary(); assert ls['desk'] == 'r15' and ls['rows'][-1]['delta'] == 30000 and ls['rows'][-1]['amount'] == 60000
+    assert P.set_live('')['live'] is None and P.live_signal(106)['desk'] is None

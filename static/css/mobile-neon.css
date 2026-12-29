@@ -929,3 +929,11 @@ body.m-page .pr-seq.dn { color: #ff6b81; }
 body.m-page .pr-seq small { color: #6f7598; }
 body.m-page .pr-rec i[data-tip] { cursor: pointer; }
 .pr-tip { position: fixed; z-index: 9999; max-width: 260px; padding: 7px 9px; border-radius: 7px; background: #141729; color: #e8ecff; border: 1px solid #3a3f63; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); font-size: 12px; line-height: 1.45; white-space: pre-line; pointer-events: none; }
+body.m-page .pr-live { margin: 8px 0; padding: 8px 10px; border: 1px solid #3a3f63; border-radius: 8px; font-size: 13px; }
+body.m-page .pr-live.on { border-color: #ffd166; }
+body.m-page .pr-live b { color: #ffd166; }
+body.m-page .pr-live select { margin: 6px 6px 6px 0; max-width: 70%; }
+body.m-page .pr-live-note { color: #9aa0c8; font-size: 12px; }
+body.m-page .pr-live-rows { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+body.m-page .pr-live-rows .po { color: #4ade80; }
+body.m-page .pr-live-rows .px { color: #ff6b81; }

@@ -40,8 +40,11 @@ function show(saved) {
     } else if (color === 'BLACK') {
         colorEl.textContent = '검정';
         colorEl.className = 'color black';
+    } else if (color === 'HI' || color === 'LO') {
+        colorEl.textContent = `${color} ${pick.prev || ''} ${pick.rate || ''}배 ${pick.amount ? Math.floor(pick.amount / 10000 * 10) / 10 + 'C' : ''}`;   // [2026-12-29] 하이로우 실전
+        colorEl.className = 'color none';
     } else {
-        colorEl.textContent = '쉼';
+        colorEl.textContent = pick.hilo ? `하이로우 쉼 · ${pick.why || ''}` : '쉼';
         colorEl.className = 'color none';
     }
     const round = pick.gameID ? `${pick.gameID}회차` : '회차 없음';

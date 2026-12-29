@@ -152,7 +152,7 @@ function betPair(saved) {
     const step = Math.floor(Number(saved.martinStep) || 0);
     const money = (n) => (n === null ? '확인' : won(n));
     if (open) {
-        const now = `${won(open.amount)} ${open.color === 'RED' ? '빨강' : '검정'}`;
+        const now = `${won(open.amount)} ${open.color === 'RED' ? '빨강' : open.color === 'BLACK' ? '검정' : open.color}`;
         const next = saved.betMode !== 'martin'
             ? money(nextAmount(saved, 0))
             : `이기면 ${money(nextAmount(saved, 0))} · 지면 ${money(nextAmount(saved, step + 1))}`;
@@ -183,7 +183,7 @@ function fillOptions(labels, selected) {
 
 function showPick(saved) {
     const pick = saved.lastPick || {};
-    const color = pick.color === 'RED' ? 'red' : pick.color === 'BLACK' ? 'black' : 'rest';
+    const color = pick.color === 'RED' ? 'red' : pick.color === 'BLACK' ? 'black' : 'rest';   // HI/LO 는 색 버튼엔 안 켜짐(아래 글자로 표시)
     document.querySelectorAll('#colors button').forEach((button) => {
         const on = button.getAttribute('data-color') === color;
         button.classList.toggle('on', on);

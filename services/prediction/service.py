@@ -271,6 +271,12 @@ def _lite(p):
             seq.sort(key=lambda t: t[0])
             lox[k] = [c for _g, c in seq[-50:]]
             lox['cell_gids'][k] = [g for g, _c in seq[-50:]]   # 칸마다 회차 번호 (뒤 3자리 표시용)
+    try:
+        # [2026-12-29 사용자] 하이로우 실전 연결: 봇이 따라갈 데스크 신호 (연결 없으면 {'desk': None})
+        from services import practice as _pr
+        lox['hilo_live'] = _pr.live_signal((p.get('next') or {}).get('gameID'))
+    except Exception as e:
+        lox['hilo_live'] = {'desk': None, 'why': f'오류 {e}'}
     return {'ox_panels': lox, 'next': p.get('next'), 'final': p.get('final'),
             'server_time': p.get('server_time')}
 

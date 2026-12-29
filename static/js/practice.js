@@ -66,5 +66,13 @@ window.practiceHtml = function practiceHtml(d) {
     const opts = (d.presets || []).map((p) => `<option value="${p.key}">${p.label} — ${p.desc}</option>`).join('');
     const allOn = desks.some((x) => x.on);
     const bulk = `<div class="pr-bulk"><button type="button" id="pr-reset-all">전체 리셋 (100C부터)</button><button type="button" id="pr-run-all" data-on="${allOn ? '0' : '1'}">${allOn ? '전체 멈춤' : '전체 재개'}</button></div>`;
-    return bulk + table + cards + `<div class="pr-new"><select id="pr-preset">${opts}</select><button type="button" id="pr-add">이 설정으로 데스크 추가</button><small>이름은 자동(설정 이름) · 100C · 집 금액표. 서버 옵션이 바뀌면 각 데스크는 "그 한 가지만 다른" 설정으로 계속 따라갑니다.</small></div>`;
+    // [사용자 요청 2026-12-29] 하이로우 실전 연결: 하이로우 데스크 하나를 골라 봇이 그 데스크의 신호·금액 그대로 걸게 함
+    const live = d.live || {};
+    const hiloDesks = desks.filter((x) => String(x.preset || '').startsWith('hilo'));
+    const liveBox = hiloDesks.length ? `<div class="pr-live ${live.desk ? 'on' : ''}"><b>하이로우 실전 연결</b>
+        <select id="pr-live-desk"><option value="">연결 안 함 (봇은 색만)</option>${hiloDesks.map((x) => `<option value="${esc(x.name)}" ${live.desk === x.name ? 'selected' : ''}>${esc(x.name)} — ${esc(x.preset_label || '')}</option>`).join('')}</select><button type="button" id="pr-live-apply">연결</button>
+        <div class="pr-live-note">${live.desk ? `연결 중: <b>${esc(live.desk)}</b> · 봇을 켜면 이 데스크가 거는 판에 같은 금액(C×1만원)으로 HI/LO를 겁니다. 색 신호는 안 겁니다. 오늘 실제 ${live.today?.bets || 0}건 ${(live.today?.pl || 0) >= 0 ? '+' : ''}${live.today?.pl || 0}C` : '연결하면 봇이 색 대신 그 데스크의 하이로우 신호를 따라갑니다. 봇 멈춘 상태에서 바꾸세요.'}</div>
+        ${live.desk && (live.rows || []).length ? `<div class="pr-live-rows">${[...live.rows].reverse().slice(0, 8).map((r) => `<span class="${r.result ? (Number(r.delta) > 0 ? 'po' : 'px') : ''}">#${String(r.gid).slice(-3)} ${r.pick} ${Math.round(r.amount / 100) / 100}C${r.result ? ` → ${r.result} ${Number(r.delta) > 0 ? '+' : ''}${Math.round(Number(r.delta) / 100) / 100}C` : ' (대기)'}</span>`).join('')}</div>` : ''}
+    </div>` : '';
+    return liveBox + bulk + table + cards + `<div class="pr-new"><select id="pr-preset">${opts}</select><button type="button" id="pr-add">이 설정으로 데스크 추가</button><small>이름은 자동(설정 이름) · 100C · 집 금액표. 서버 옵션이 바뀌면 각 데스크는 "그 한 가지만 다른" 설정으로 계속 따라갑니다.</small></div>`;
 };
