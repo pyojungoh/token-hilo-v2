@@ -926,7 +926,14 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     else if (b.id === 'pr-reset-all') { if (!confirm('연습 데스크 전부를 100C·0단계부터 다시 할까요? (오늘 기록도 지워져요)')) return; await post('/api/practice/reset-all'); }
     else if (b.id === 'pr-run-all') { await post('/api/practice/run-all', { on: b.dataset.on === '1' }); }
     else if (b.id === 'pr-live-apply') { await post('/api/practice/live', { name: document.getElementById('pr-live-desk')?.value || '' }); }
-    else if (b.dataset.deskAct) { await post('/api/desk/action', { action: b.dataset.deskAct, stopAfterWin: b.dataset.on === '1' }); }
+    else if (b.dataset.deskAct) {
+        // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동, 서버 응답 뒤 상태 글자
+        b.classList.add('busy'); const was = b.textContent; b.textContent = b.dataset.deskAct === 'winStop' ? (b.dataset.on === '1' ? '켜는 중…' : '끄는 중…') : '전달 중…';
+        try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* 진동 없는 기기 */ }
+        const r = await post('/api/desk/action', { action: b.dataset.deskAct, stopAfterWin: b.dataset.on === '1' }); const j = await r.json().catch(() => ({}));
+        if (!j.ok) { b.classList.remove('busy'); b.textContent = was; alert('봇에 전달 못 했어요'); return; }
+        window.__lvFlash = { act: b.dataset.deskAct, on: b.dataset.on === '1', at: Date.now() };
+    }
     else if (b.id === 'pr-add') {
         const sel = document.getElementById('pr-preset');
         const preset = sel ? sel.value : 'server';
