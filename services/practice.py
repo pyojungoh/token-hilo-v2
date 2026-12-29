@@ -579,7 +579,17 @@ def live_summary():
     with _lock:
         for r in _live.get('rows') or []:
             if r.get('delta') is None and r.get('sent') is not False:
-                dr = drows.get(int(r.get('gid') or 0))
+                gid = int(r.get('gid') or 0); dr = drows.get(gid)
+                if not (dr and dr.get('win') is not None and dr.get('rate')):
+                    # 데스크도 그 판을 놓쳤으면(서버 재시작) 카드 자체로 판정
+                    try:
+                        from services.game_state import state as _gs
+                        pv, cu = _gs.card(gid - 1), _gs.card(gid)
+                        if pv and cu and r.get('pick') in ('HI', 'LO'):
+                            w, rt = hilo_result(r['pick'], pv, cu)
+                            dr = {'win': w, 'rate': rt, 'actual': (cu.get('label') or '') + (cu.get('suit') or '')}
+                    except Exception:
+                        dr = None
                 if dr and dr.get('win') is not None and dr.get('rate'):
                     amt = int(r.get('amount') or 0)
                     r['delta'] = int(round(amt * (float(dr['rate']) - 1))) if dr['win'] else -amt
