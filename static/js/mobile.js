@@ -967,7 +967,7 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
 });
 function practiceWatch(on) {
     clearInterval(practiceTimer); practiceTimer = null;
-    if (on) { loadPractice(); practiceTimer = setInterval(loadPractice, 30000); }
+    if (on) { loadPractice(); practiceTimer = setInterval(loadPractice, 8000);   // [2026-12-29 사용자] 실전 카드 갱신 8초 }
 }
 // 메뉴의 '로그 보기' 버튼으로 오면 배팅 로그를 연다
 document.querySelectorAll('.log-open').forEach((b) => b.addEventListener('click', () => setLogTab('bets')));
