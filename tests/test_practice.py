@@ -310,3 +310,20 @@ def test_hilo_recover_only_15(tmp_path):
     P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
     rows = P._load()['r']['rows']; assert [(x['rate'], x['amount'], x['win']) for x in rows] == [(1.33, 0.5, False), (1.5, 1.0, True)]
     t = P.live_summary()['cap_table']; assert t[5]['rate'] == 1.5 and t[5]['amts'] == [0.5, 1.0, 3.0, 9.0, 27.0]
+
+
+def test_live_signal_carries_since_and_winstop(tmp_path):
+    """[2026-12-29] 확장이 HL 수익을 0부터 다시 세고(since) 버튼 상태(stop_after_win)를 보여주도록 신호에 실린다."""
+    from services import practice as P
+    from services.game_state import state
+    state.card = lambda g: {'number': 5, 'label': '5'}
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r', 100, 'office', preset='hilo_no12cap4'); P.set_live('r')
+    sig = P.live_signal(101)
+    assert sig['since'] > 0 and sig['stop_after_win'] is False
+    P.live_ctl('winStop_on')   # 회수 중이 아니면 바로 정지
+    sig = P.live_signal(101); assert sig['active'] is False and sig['stop_after_win'] is False
+    P.live_ctl('resume'); P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
+    P.live_ctl('winStop_on')   # 실제 연패 중 → 회수 끝나면 정지 유지
+    assert P.live_signal(102)['stop_after_win'] is True

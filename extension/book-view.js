@@ -203,9 +203,18 @@ function addBack(list, go) {
 }
 
 function logLine(row) {
-    const color = row.color === 'RED' ? '🔴' : row.color === 'BLACK' ? '⚫' : '⬜';
     const amount = won(row.amount);
     const when = row.when || '';
+    if (row.hilo) {
+        // [2026-12-29] HL 기록은 색과 구분해 표시 (▲HI/▼LO · 배당 · 결과 카드)
+        const hl = `HL ${row.color === 'HI' ? '▲HI' : '▼LO'}${row.rate ? ' ' + row.rate + '배' : ''}`;
+        if (row.sent === false) return `${when} ❌ ${hl} ${amount} 안 들어감`;
+        if (!row.result) return `${when} ✅ ${hl} ${amount} 걸림`;
+        if (row.result === '?') return `${when} ❔ ${hl} ${amount} 결과 못 찾음`;
+        const d = Math.floor(Number(row.delta) || 0);
+        return `${when} ✅ ${hl} ${amount} → ${row.result} ${d > 0 ? '+' : ''}${d.toLocaleString('ko-KR')}원`;
+    }
+    const color = row.color === 'RED' ? '🔴' : row.color === 'BLACK' ? '⚫' : '⬜';
     if (row.sent === false) return `${when} ❌ ${color} ${amount} 안 들어감`;
     if (!row.result) return `${when} ✅ ${color} ${amount} 걸림`;
     const result = row.result === 'RED' ? '🔴' : row.result === 'BLACK' ? '⚫' : '🃏';

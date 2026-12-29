@@ -501,6 +501,7 @@ def set_live(name, both=None):
             import time as _t
             _live['since'] = int(_t.time()); _live['stopped'] = ''   # 연결 바뀌면 시간·집계 새로
             _live['paused'] = False; _live['stop_after_win'] = False
+            _hl_money_reset()
         _live['desk'] = name
         _save()
         return {'ok': True, 'live': name}
@@ -564,7 +565,16 @@ def live_reset():
     with _lock:
         _live['rows'] = []; _live['since'] = int(_t.time()); _live['stopped'] = ''
         _save()
+    _hl_money_reset()
     return {'ok': True}
+
+
+def _hl_money_reset():
+    try:
+        from services import remote_desk as _rd
+        _rd.hl_reset()
+    except Exception:
+        pass
 
 
 def live_goal(target=None, limit=None):
@@ -629,7 +639,8 @@ def live_signal(next_gid):
     pz = _pz_for(d)
     # [2026-12-29 사용자] 색과 HL은 완전히 분리: 모바일 START = 색, 실전 카드 = HL. 둘 다 켜면 한 판에 둘 다.
     out = {'desk': name, 'gid': next_gid, 'pick': None, 'why': '', 'on': bool(d.get('on', True)),
-           'last': None, 'both': True, 'active': bool(d.get('on', True)) and not bool(_live.get('paused'))}
+           'last': None, 'both': True, 'active': bool(d.get('on', True)) and not bool(_live.get('paused')),
+           'since': int(_live.get('since') or 0), 'stop_after_win': bool(_live.get('stop_after_win'))}
     rows = d.get('rows') or []
     if rows:
         r = rows[-1]
@@ -768,7 +779,7 @@ def live_summary():
     try:
         from services import remote_desk as _rd
         st = _rd.public() or {}
-        money = {k: st.get(k) for k in ('tableMoney', 'sessionProfit', 'running', 'paused', 'betState', 'computer', 'stopAfterWin') if k in st}
+        money = {k: st.get(k) for k in ('tableMoney', 'sessionProfit', 'hlProfit', 'running', 'paused', 'betState', 'computer', 'stopAfterWin') if k in st}
     except Exception:
         pass
     all_rows = [{**r, 'day': _day_of(r.get('at'))} for r in rows]

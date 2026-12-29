@@ -160,11 +160,18 @@ function noteBet(gameID) {
     if (Number(gameID) === miss.gameID) miss.bet = true;
 }
 
+// [2026-12-29 사용자] 보유금은 색·HL 이 같이 쓴다 → 색의 '실제 수익'(보유 − 시작 보유)에서 색 판 시작 뒤 HL 이 벌거나 잃은 돈은 뺀다.
+function hlSinceStart(saved) {
+    const hp = Math.floor(Number(saved && saved.hlProfit) || 0);
+    const at = Math.floor(Number(saved && saved.hlProfitAtStart) || 0);
+    return hp - at;
+}
+
 function heldProfit(saved, money) {
     const start = Math.floor(Number(saved && saved.sessionStart));
     const now = Math.floor(Number(money));
     if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(now) || now < 0) return null;
-    return now - start;
+    return now - start - hlSinceStart(saved);
 }
 
 async function readHeldProfit(saved) {
@@ -251,6 +258,8 @@ const SAVED_KEYS = {
     hiloPick: null,    // 동시 모드의 HL 신호 (색 신호는 lastPick)
     hiloBetLock: 0,    // 동시 모드 HL 배팅 잠금 (회차)
     hiloLastBet: null, // 동시 모드 HL 마지막 배팅
+    hlProfit: 0,       // [2026-12-29] HL 만의 수익(원) — 색 sessionProfit 과 섞지 않음
+    hlProfitAtStart: 0, // 색 판 시작 때의 hlProfit (보유금 기준 색 수익에서 HL 몫을 빼는 데 씀)
     running: false,
     standby: false,   // [2026-12-28] 다른 컴퓨터가 활성이면 걸지 않음
     betMode: 'fixed',
@@ -300,8 +309,10 @@ async function settleHilo(saved, bet, key = 'lastBet') {
     const win = !!last.win;
     const deltaC = Number(last.delta);
     const delta = win ? Math.round(bet.amount * ((Number(bet.srvRate) || Number(last.rate) || 1) - 1)) : -bet.amount;
-    const freshP = await storageGet({ sessionProfit: 0 });   // 동시 모드: 색 정산이 방금 바꾼 수익 위에 더함
-    let profit = Math.floor(Number(freshP.sessionProfit) || 0) + delta;
+    // [2026-12-29 사용자] 색·HL 수익 완전 분리: HL(hiloLastBet) 정산은 hlProfit 에만 더하고 색 sessionProfit 은 안 건드림
+    const freshP = await storageGet({ sessionProfit: 0, hlProfit: 0 });
+    const hlOnly = key !== 'lastBet';
+    let profit = Math.floor(Number(hlOnly ? freshP.hlProfit : freshP.sessionProfit) || 0) + delta;
     let running = saved.running;
     let betState = win ? `${bet.color} 성공 +${delta}원` : `${bet.color} 실패 ${delta}원`;
     if (win && saved.stopAfterWin && key === 'lastBet') { running = false; betState = '맞춰서 멈춤'; }   // 동시 모드에선 '성공 뒤 정지'는 색 쪽이 정함
@@ -311,7 +322,7 @@ async function settleHilo(saved, bet, key = 'lastBet') {
     if (key === 'lastBet' && stopWin > 0 && real !== null && real >= stopWin) { running = false; betState = '목표를 채워서 멈춤'; tell('goal', '목표 금액을 채워서 멈췄습니다.'); }
     else if (key === 'lastBet' && stopLose > 0 && profit <= -stopLose) { running = false; betState = '목표에 못 미쳐서 멈춤'; tell('miss', '목표에 못 미쳐서 멈췄습니다.'); }
     // HL(hiloLastBet)의 목표·한도는 실전 카드(서버)가 맡음
-    const next = { ...saved, sessionProfit: profit, running, betState, [key]: { ...bet, settled: true } };
+    const next = { ...saved, ...(hlOnly ? { hlProfit: profit } : { sessionProfit: profit }), running, betState, [key]: { ...bet, settled: true } };
     if (key === 'lastBet') {
         await storageSet({
             sessionProfit: profit, running, paused: !running, betState, lastBet: next.lastBet, bettingNow: false,
@@ -319,10 +330,10 @@ async function settleHilo(saved, bet, key = 'lastBet') {
             stopAfterWin: running ? !!saved.stopAfterWin : false,
         });
     } else {
-        await storageSet({ sessionProfit: profit, hiloLastBet: next.hiloLastBet, hlState: betState });   // HL 정산: 봇(색) 켜짐/꺼짐은 안 건드림
+        await storageSet({ hlProfit: profit, hiloLastBet: next.hiloLastBet, hlState: betState });   // HL 정산: hlProfit 만 · 봇(색) 켜짐/꺼짐·sessionProfit 은 안 건드림
     }
     if (!running && key === 'lastBet') await callPage('clear', 0, '');
-    logBet({ gameID: bet.gameID, color: bet.color, amount: bet.amount, result: String(last.actual || (win ? '성공' : '실패')), delta, profit, step: 0, hilo: true, deskDelta: Number.isFinite(deltaC) ? deltaC : null });
+    logBet({ gameID: bet.gameID, color: bet.color, amount: bet.amount, result: String(last.actual || (win ? '성공' : '실패')), delta, profit, step: 0, hilo: true, deskDelta: Number.isFinite(deltaC) ? deltaC : null, rate: bet.srvRate || last.rate || '' });
     return next;
 }
 
@@ -547,7 +558,7 @@ async function placeHilo(saved) {
         hlState: `${amount}원 ${pick.color} (${pick.prev || ''} ${pick.rate || ''}배)`,
         sessionWagered: Math.floor(Number(saved.sessionWagered) || 0) + amount,
     });
-    logBet({ gameID: pick.gameID, color: pick.color, amount, result: '', delta: null, profit: Math.floor(Number(saved.sessionProfit) || 0), step: 0, hilo: true });
+    logBet({ gameID: pick.gameID, color: pick.color, amount, result: '', delta: null, profit: Math.floor(Number(saved.hlProfit) || 0), step: 0, hilo: true, rate: pick.rate || '' });
 }
 
 let moneyAt = 0;

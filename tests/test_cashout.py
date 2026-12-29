@@ -92,3 +92,18 @@ def test_reset_clears_elapsed(monkeypatch):
     new = int(time.time() * 1000) + 5
     rd.report({'sessionStartedAt': new, 'running': True})
     assert st['sessionStartedAt'] == new
+
+
+def test_hl_share_excluded_from_color_book(monkeypatch):
+    """[2026-12-29 사용자] 보유금은 색·HL 공용 → 색 판 손익(보유 − 시작)에서 HL 이 번/잃은 돈은 뺀다. HL 리셋해도 색 손익은 안 흔들림."""
+    monkeypatch.setattr(rd, '_save', lambda: None)
+    monkeypatch.setattr(rd, '_load', lambda: None)
+    st = rd._blank()
+    monkeypatch.setattr(rd, '_state', st)
+    st.update(sessionStartedAt=1, sessionStart=1000000, tableMoney=1000000, sessions=[], hlProfit=20000, hlAtStart=20000)
+    rd.report({'hlProfit': 50000, 'tableMoney': 1030000})   # HL 이 +3만 → 보유 103만, 색은 0
+    rd.hl_reset()                                            # 실전 카드 '금액 리셋': HL 0부터, 기준점은 차이 유지
+    assert st['hlProfit'] == 0 and st['hlAtStart'] == -30000   # 차이 +3만 유지
+    rd.report({'hlProfit': -40000, 'tableMoney': 990000, 'sessionProfit': 0})   # HL 이 −4만 더 → 보유 99만
+    rd._finish_book(True)
+    assert st['sessions'][-1]['profit'] == 0   # 99만 − 100만 − (−4만 − (−1만)) = 0 → 색은 그대로 0

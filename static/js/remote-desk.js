@@ -275,7 +275,8 @@ function paint(state) {
             // [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더함
             const cash = Math.max(0, Math.floor(Number(state.sessionCashout) || 0));
             const dep = Math.max(0, Math.floor(Number(state.sessionDeposit) || 0));   // 판 도중 입금은 번 게 아님
-            const profit = moneyN - startN + cash - dep;
+            const hl = Math.floor(Number(state.hlProfit) || 0) - Math.floor(Number(state.hlAtStart) || 0);   // [2026-12-29] HL 이 같은 보유금으로 움직인 돈은 색 손익에서 뺌
+            const profit = moneyN - startN + cash - dep - hl;
             const sign = profit > 0 ? '+' : '';
             book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
         }

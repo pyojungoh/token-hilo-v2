@@ -347,7 +347,8 @@ function deskProfit() {
         && Number.isFinite(Number(start)) && Number.isFinite(Number(money))) {
         const cash = Math.max(0, Math.floor(Number(desk.sessionCashout) || 0));
         const dep = Math.max(0, Math.floor(Number(desk.sessionDeposit) || 0));
-        return Math.floor(Number(money)) - Math.floor(Number(start)) + cash - dep;
+        const hl = Math.floor(Number(desk.hlProfit) || 0) - Math.floor(Number(desk.hlAtStart) || 0);   // [2026-12-29] HL 몫 제외
+        return Math.floor(Number(money)) - Math.floor(Number(start)) + cash - dep - hl;
     }
     return Number(desk.sessionProfit) || 0;
 }

@@ -184,18 +184,26 @@ function saveState(extra) {
         gameID: lastGameID,
         at: Date.now(),
     };
-    chrome.storage.local.set({
-        origin,
-        pickKey,
-        labels,
-        hiloLive: hlActive,   // HL 스위치(실전 카드) — 봇 START 와 무관
-        hiloBoth: both,
-        hiloPick: both ? hiloPick : null,
-        hiloLast: hiloOn && hl.last ? hl.last : null,
-        lastPick: colorPick,
-        oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
-        ...extra,
-        ...(knownResults.length ? { knownResults } : {}),
+    const hlSince = hiloOn ? Math.floor(Number(hl.since) || 0) : 0;
+    chrome.storage.local.get({ hlSince: 0, hlProfit: 0, hlProfitAtStart: 0 }, (cur) => {
+        // [2026-12-29] 실전 카드에서 '금액 리셋'(since 바뀜)하면 확장의 HL 수익도 0부터. 색 쪽 계산(hlProfitAtStart)은 차이를 유지해 안 흔들림
+        const resetHl = hlSince && hlSince !== Math.floor(Number(cur.hlSince) || 0);
+        chrome.storage.local.set({
+            origin,
+            pickKey,
+            labels,
+            hiloLive: hlActive,   // HL 스위치(실전 카드) — 봇 START 와 무관
+            hiloBoth: both,
+            hiloPick: both ? hiloPick : null,
+            hiloLast: hiloOn && hl.last ? hl.last : null,
+            hiloWinStop: !!(hiloOn && hl.stop_after_win),   // HL 회수 끝나면 정지 (서버 상태)
+            hiloDesk: hiloOn ? String(hl.desk || '') : '',
+            ...(resetHl ? { hlSince, hlProfit: 0, hlProfitAtStart: Math.floor(Number(cur.hlProfitAtStart) || 0) - Math.floor(Number(cur.hlProfit) || 0) } : {}),
+            lastPick: colorPick,
+            oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
+            ...extra,
+            ...(knownResults.length ? { knownResults } : {}),
+        });
     });
 }
 
@@ -398,6 +406,11 @@ function readBalance(saved) {
     return null;
 }
 
+// [2026-12-29 사용자] 보유금은 색·HL 공용 → 색 손익(보유 − 시작)에서 색 판 시작 뒤 HL 이 움직인 돈은 뺀다
+function hlSinceStart(saved) {
+    return Math.floor(Number(saved && saved.hlProfit) || 0) - Math.floor(Number(saved && saved.hlProfitAtStart) || 0);
+}
+
 function stampOpen(row, saved, now) {
     const started = readBalance({ tableMoney: saved.sessionStart });
     const money = readBalance(saved);
@@ -407,7 +420,7 @@ function stampOpen(row, saved, now) {
     if (started !== null) row.start = started;
     if (started !== null && money !== null) {
         row.end = money;
-        row.profit = money - started;
+        row.profit = money - started - hlSinceStart(saved);
     }
     const profit = Math.floor(Number(row.profit) || 0);
     if (!Math.floor(Number(row.hit50) || 0) && profit >= 50000) row.hit50 = elapsed || 1;
@@ -442,6 +455,8 @@ async function beginSession() {
         sessionStartedAt: 0,
         sessionPausedAt: 0,
         sessionStart: null,
+        hlProfit: 0,
+        hlProfitAtStart: 0,
     });
     const balance = readBalance(saved);
     const frozen = readBalance({ tableMoney: saved.sessionStart });
@@ -456,7 +471,7 @@ async function beginSession() {
             open.end = balance;
             open.profit = 0;
         }
-        await chrome.storage.local.set({ sessionStart: balance, books });
+        await chrome.storage.local.set({ sessionStart: balance, books, hlProfitAtStart: Math.floor(Number(saved.hlProfit) || 0) });
         return true;
     }
     const books = closeBooks(saved.books, saved, Date.now());
@@ -485,6 +500,7 @@ async function beginSession() {
         sessionStartedAt: Date.now(),
         sessionPausedAt: 0,
         sessionStart: start,
+        hlProfitAtStart: frozen !== null ? Math.floor(Number(saved.hlProfitAtStart) || 0) : Math.floor(Number(saved.hlProfit) || 0),
         stopAfterWin: false,
         books,
     });
@@ -535,7 +551,7 @@ function closeWithBalance(books, saved, now) {
     stampOpen(row, saved, now);
     row.start = started;
     row.end = money;
-    row.profit = money - started;
+    row.profit = money - started - hlSinceStart(saved);
     row.open = false;
     return list.filter((item, i) => item && (i === last || !item.open));
 }
@@ -549,6 +565,8 @@ async function resetSession(saveBook) {
         sessionPausedAt: 0,
         sessionStart: null,
         tableMoney: null,
+        hlProfit: 0,
+        hlProfitAtStart: 0,
     });
     const books = saveBook === false
         ? (Array.isArray(saved.books) ? saved.books : []).filter((row) => row && !row.open)
@@ -1340,13 +1358,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
         origin = changes.origin.newValue;
         connect();
     }
-    if (changes.sessionProfit || changes.sessionWagered) syncBook();
+    if (changes.sessionProfit || changes.sessionWagered || changes.hlProfit) syncBook();   // HL 이 움직여도 색 장부(보유 기준)를 다시 맞춤
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     // [사용자 요청 2026-12-28] 서버가 설정의 유일한 저장소: 여기서 바뀐 칸만 올린다(전체를 올리면 다른 컴퓨터 설정을 덮어씀).
     const changedDesk = deskKeys.filter((key) => changes[key]);
     if (!applyingDesk && !standbyMode && changedDesk.length) pushDesk(changedDesk);
     if (changes.tableMoney) rememberStart(changes.tableMoney.newValue);
-    if (changes.betState || changes.sessionProfit || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
+    if (changes.betState || changes.sessionProfit || changes.hlProfit || changes.hlState || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
     if (changes.siteHosts) applySiteScripts().then(() => injectOpenTabs()).catch(() => {});
     if ((changes.running && changes.running.newValue === false) || (changes.paused && changes.paused.newValue === true)) {
         pullSiteMemos().catch(() => {});
@@ -1364,6 +1382,7 @@ function rememberStart(value) {
         sessionProfit: 0,
         bettingNow: false,
         books: [],
+        hlProfit: 0,
     }, (saved) => {
         if (!(saved.running || saved.paused)) return;
         if (readBalance({ tableMoney: saved.sessionStart }) !== null) return;
@@ -1376,7 +1395,7 @@ function rememberStart(value) {
             open.end = money;
             open.profit = 0;
         }
-        chrome.storage.local.set({ sessionStart: money, books });
+        chrome.storage.local.set({ sessionStart: money, books, hlProfitAtStart: Math.floor(Number(saved.hlProfit) || 0) });
     });
 }
 
@@ -1531,6 +1550,7 @@ function pushReport() {
         memos: [],
         probeMemo: null,
         running: false,
+        hlProfit: 0,
     }, (saved) => {
         const pick = saved.lastPick || {};
         const texts = betTexts(saved);
@@ -1541,6 +1561,7 @@ function pushReport() {
             running: !!saved.running && !standbyMode,
             betState: saved.betState || '',
             sessionProfit: Math.floor(Number(saved.sessionProfit) || 0),
+            hlProfit: Math.floor(Number(saved.hlProfit) || 0),   // [2026-12-29] HL 만의 수익 (실전 카드 'HL 세션')
             sessionWagered: Math.floor(Number(saved.sessionWagered) || 0),
             martinStep: Math.floor(Number(saved.martinStep) || 0),
             bettingNow: !!saved.bettingNow,
@@ -1645,7 +1666,7 @@ function adoptProgress(data, why) {
         betLock: 0,
         lastBet: null,
         betState: why || '이어받음',
-    });
+    }).then(() => chrome.storage.local.get({ hlProfit: 0 }, (s) => chrome.storage.local.set({ hlProfitAtStart: Math.floor(Number(s.hlProfit) || 0) })));
 }
 
 function applyDeskSettings(data) {
@@ -1778,6 +1799,8 @@ function syncBook() {
         sessionPausedAt: 0,
         sessionStart: null,
         tableMoney: null,
+        hlProfit: 0,
+        hlProfitAtStart: 0,
     }, (saved) => {
         const books = Array.isArray(saved.books) ? saved.books : [];
         const open = [...books].reverse().find((row) => row && row.open);

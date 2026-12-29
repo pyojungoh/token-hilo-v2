@@ -17,6 +17,11 @@ const FALLBACK = [
 const DEFAULTS = {
     hiloLive: false,   // [2026-12-29] HL 스위치 표시
     hlState: '',
+    hiloBoth: false,   // HL 데스크 연결됨 (신호 받는 중)
+    hiloPick: null,    // HL 신호 {color HI/LO, rate, amount, prev, why, desk}
+    hiloDesk: '',
+    hiloWinStop: false,
+    hlProfit: 0,       // HL 만의 수익 (색 sessionProfit 과 분리)
     pickKey: 'daily_mix',
     labels: {},
     lastPick: null,
@@ -183,6 +188,50 @@ function fillOptions(labels, selected) {
     pickEl.value = current;
 }
 
+// [2026-12-29 사용자] HL 카드: 색과 완전 분리 — 신호·OX·HL 수익·버튼
+function showHL(saved) {
+    const card = document.getElementById('hl-card');
+    if (!card) return;
+    const linked = !!saved.hiloBoth;
+    const on = !!saved.hiloLive;
+    card.classList.toggle('linked', linked);
+    card.classList.toggle('on', on);
+    const pill = document.getElementById('hl-live');
+    pill.textContent = !linked ? '연결 안 됨' : on ? (saved.hiloWinStop ? '회수 끝나면 정지' : '켜짐') : '정지';
+    pill.classList.toggle('on', on);
+    pill.classList.toggle('blink', on);
+    document.getElementById('hl-desk').textContent = saved.hiloDesk ? saved.hiloDesk : '';
+    const p = saved.hiloPick || {};
+    const sig = document.getElementById('hl-sig');
+    const C = (w) => `${Math.round((Number(w) || 0) / 100) / 100}C`;
+    if (linked && (p.color === 'HI' || p.color === 'LO')) {
+        sig.innerHTML = `<span class="hl-ico ${p.color === 'HI' ? 'hi' : 'lo'}">${p.color === 'HI' ? '▲' : '▼'}<small>${p.color}</small></span><span class="hl-sig-text">직전 <b>${esc(String(p.prev || '?'))}</b> · 배당 <b>${p.rate || '-'}</b> · <b class="gold">${C(p.amount)}</b> (${won(p.amount || 0)})</span>`;
+    } else {
+        sig.innerHTML = `<span class="hl-ico rest">⏸<small>쉼</small></span><span class="hl-sig-text dim">${esc(String(linked ? (p.why || '신호 없음') : '실전 카드에서 연결하면 신호가 와요'))}</span>`;
+    }
+    const ox = document.getElementById('hl-ox');
+    ox.textContent = '';
+    (Array.isArray(saved.betLog) ? saved.betLog : []).filter((r) => r && r.hilo).slice(-24).reverse().forEach((r) => {
+        const cell = document.createElement('span');
+        const win = r.delta !== null && r.delta !== undefined ? Number(r.delta) > 0 : null;
+        cell.className = r.result === '?' ? 'ox b' : win === null ? 'ox w' : win ? 'ox o' : 'ox x';
+        cell.textContent = r.result === '?' ? '?' : win === null ? '·' : win ? 'O' : 'X';
+        cell.title = `#${String(r.gameID || '').slice(-3)} ${r.color} ${r.rate ? r.rate + '배 ' : ''}${won(r.amount || 0)}${r.result ? ' → ' + r.result : ''}${win === null ? '' : ' ' + (Number(r.delta) >= 0 ? '+' : '') + won(Number(r.delta))}`;
+        ox.appendChild(cell);
+    });
+    const hp = Math.floor(Number(saved.hlProfit) || 0);
+    const hpEl = document.getElementById('hl-profit');
+    hpEl.textContent = `${hp >= 0 ? '+' : ''}${won(hp)}`;
+    hpEl.className = hp > 0 ? 'up' : hp < 0 ? 'dn' : '';
+    document.getElementById('hl-state').textContent = saved.hlState || '-';
+    const hlBtn = document.getElementById('hl-run');   // [사용자 2026-12-29] 확장에서도 HL 만 따로 켜고 끄기 (서버 실전 카드 스위치와 같은 것)
+    if (hlBtn && !hlBtn.disabled) { hlBtn.textContent = on ? '⏹ HL 정지' : '▶ HL 켜기'; hlBtn.classList.toggle('on', on); hlBtn.hidden = !linked; }
+    const ws = document.getElementById('hl-win-stop');
+    if (ws && !ws.disabled) { ws.hidden = !linked || !on; ws.classList.toggle('on', !!saved.hiloWinStop); ws.textContent = saved.hiloWinStop ? '✓ 회수 끝나면 정지' : '회수 끝나면 정지'; }
+    const note = document.getElementById('hl-note');
+    if (note) note.hidden = linked;
+}
+
 function showPick(saved) {
     const pick = saved.lastPick || {};
     const color = pick.color === 'RED' ? 'red' : pick.color === 'BLACK' ? 'black' : 'rest';   // HI/LO 는 색 버튼엔 안 켜짐(아래 글자로 표시)
@@ -193,9 +242,8 @@ function showPick(saved) {
     const live = document.getElementById('live');
     const winOn = !!(saved.running && saved.stopAfterWin);
     const word = winOn ? '맞으면 멈춤 진행 중' : saved.running ? '배팅중' : saved.paused ? '일시정지' : '대기중';
-    live.textContent = saved.hiloLive ? `${word} · HL 켜짐${saved.hlState ? ' (' + saved.hlState + ')' : ''}` : word;   // [2026-12-29] HL 은 별도 스위치
-    const hlBtn = document.getElementById('hl-run');   // [사용자 2026-12-29] 확장에서도 HL 만 따로 켜고 끄기 (서버 실전 카드 스위치와 같은 것)
-    if (hlBtn) { hlBtn.textContent = saved.hiloLive ? 'HL 정지' : 'HL 켜기'; hlBtn.classList.toggle('on', !!saved.hiloLive); }
+    live.textContent = word;   // [2026-12-29] HL 은 아래 HL 카드가 따로 보여줌
+    showHL(saved);
     live.classList.toggle('on', !!saved.running);
     live.classList.toggle('blink', !!saved.running);
     const round = pick.gameID ? `${pick.gameID}회차` : '회차 없음';
@@ -272,7 +320,9 @@ function showSettings(saved) {
     const moneyEl = document.getElementById('table-money');
     moneyEl.textContent = saved.tableMoney === null || saved.tableMoney === undefined ? '읽는 중' : won(saved.tableMoney);
     const profit = Math.floor(Number(saved.sessionProfit) || 0);
-    document.getElementById('bet-state').textContent = `${saved.betState || '대기'} · 수익 ${won(profit)}`;
+    document.getElementById('bet-state').textContent = saved.betState || '대기';
+    const cp = document.getElementById('color-profit');
+    if (cp) { cp.textContent = `${profit >= 0 ? '+' : ''}${won(profit)}`; cp.className = profit > 0 ? 'up' : profit < 0 ? 'dn' : ''; }
     if (document.activeElement !== amountEl) amountEl.value = saved.betAmount || 10000;
     if (document.activeElement !== stopWinEl) stopWinEl.value = saved.stopWin || 0;
     if (document.activeElement !== stopLoseEl) stopLoseEl.value = saved.stopLose || 0;
@@ -554,13 +604,23 @@ if (siteHostEl) {
 document.getElementById('hl-run')?.addEventListener('click', async () => {
     // [사용자 2026-12-29] HL 스위치: 색 '시작/정지'와 별개. 서버(/api/practice/live/ctl)에 pause/resume → 신호가 바뀌어 봇이 따라감
     const b = document.getElementById('hl-run'); const saved = await chrome.storage.local.get({ hiloLive: false, origin: 'https://web-production-e9925121.up.railway.app' });
-    const action = saved.hiloLive ? 'pause' : 'resume'; b.disabled = true; b.textContent = '전달 중…';
+    const action = saved.hiloLive ? 'pause' : 'resume';
+    await hlCtl(b, action, (j) => (j.paused ? '⏹ 정지됨 ✓' : '▶ 켜짐 ✓'));
+});
+document.getElementById('hl-win-stop')?.addEventListener('click', async () => {
+    const b = document.getElementById('hl-win-stop'); const saved = await chrome.storage.local.get({ hiloWinStop: false });
+    await hlCtl(b, saved.hiloWinStop ? 'winStop_off' : 'winStop_on', (j) => (j.stop_after_win ? '✓ 켜짐' : '꺼짐 ✓'));
+});
+async function hlCtl(b, action, done) {
+    // HL 전용 (/api/practice/live/ctl) — 색 봇(시작/정지)과는 무관
+    const saved = await chrome.storage.local.get({ origin: 'https://web-production-e9925121.up.railway.app' });
+    const was = b.textContent; b.disabled = true; b.classList.add('busy'); b.textContent = '전달 중…';
     try {
         const r = await fetch(`${String(saved.origin).replace(/\/+$/, '')}/api/practice/live/ctl`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
-        const j = await r.json(); b.textContent = j.ok ? (j.paused ? 'HL 정지' : 'HL 켜짐 ✓') : '실패';
+        const j = await r.json(); b.textContent = j.ok ? done(j) : '실패';
     } catch (e) { b.textContent = '서버 연결 실패'; }
-    setTimeout(() => { b.disabled = false; chrome.storage.local.get(DEFAULTS, paint); }, 1500);
-});
+    setTimeout(() => { b.disabled = false; b.classList.remove('busy'); b.textContent = was; chrome.storage.local.get(DEFAULTS, paint); }, 1500);
+}
 chrome.storage.local.get(DEFAULTS, paint);
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') chrome.storage.local.get(DEFAULTS, paint);

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="utf-8">
-    <title>하이로우 메뉴</title>
+    <title>Serch 메뉴</title>
     <link rel="stylesheet" href="sidepanel.css">
 </head>
 <body>
@@ -16,35 +16,52 @@
 
     <section data-pane="setup">
         <p id="status">연결 중…</p>
-        <div class="colors" id="colors">
-            <button type="button" data-color="rest">쉼</button>
-            <button type="button" data-color="red">빨강</button>
-            <button type="button" data-color="black">검정</button>
+        <!-- [2026-12-29 사용자] 색(RUBY/ONYX)과 HL 을 카드로 완전 분리: 각자 OX·수익·버튼. 보유 금액만 공용 -->
+        <div class="card card-color">
+            <div class="card-head"><b>색 채굴</b><span id="live" class="pill">대기중</span></div>
+            <div class="colors" id="colors">
+                <button type="button" data-color="rest">쉼</button>
+                <button type="button" data-color="red">빨강</button>
+                <button type="button" data-color="black">검정</button>
+            </div>
+            <p id="meta"></p>
+            <div id="ox"></div>
+            <div class="tiles">
+                <div class="tile"><small>걸린 시간</small><b id="elapsed">시작 전</b></div>
+                <div class="tile"><small>색 수익</small><b id="color-profit">0원</b></div>
+                <div class="tile"><small>현재 배팅</small><b id="now-amount">없음</b></div>
+                <div class="tile"><small>다음 배팅</small><b id="next-amount">-</b></div>
+            </div>
+            <p id="bet-state"></p>
+            <div class="run-row">
+                <button id="run" type="button">시작</button>
+                <button id="win-stop" type="button" hidden>맞으면 멈춤</button>
+                <button id="reset" type="button">초기화</button>
+                <button id="stake-reset" type="button">금액 초기화</button>
+            </div>
         </div>
-        <p id="live">대기중</p>
-        <p id="meta"></p>
-        <div id="ox"></div>
-        <p class="next-label">걸린 시간</p>
-        <p id="elapsed">시작 전</p>
-        <p class="next-label">보유 금액</p>
+        <div class="card card-hl" id="hl-card">
+            <div class="card-head"><b>HL</b><span id="hl-desk" class="dim"></span><span id="hl-live" class="pill">꺼짐</span></div>
+            <div class="hl-sig" id="hl-sig"><span class="hl-ico rest">⏸</span><span class="hl-sig-text">신호 없음</span></div>
+            <div id="hl-ox"></div>
+            <div class="tiles">
+                <div class="tile"><small>HL 수익</small><b id="hl-profit">0원</b></div>
+                <div class="tile"><small>마지막</small><b id="hl-state">-</b></div>
+            </div>
+            <div class="run-row">
+                <button id="hl-run" type="button" class="hl-btn" title="HL 스위치 — 실전 카드와 같은 것">HL 켜기</button>
+                <button id="hl-win-stop" type="button" class="hl-btn2">회수 끝나면 정지</button>
+            </div>
+            <p id="hl-note" class="note">연습 페이지 실전 카드에서 HL 데스크를 연결하면 여기서 켜고 끌 수 있어요.</p>
+        </div>
+        <p class="next-label">보유 금액 <span class="dim">(색·HL 공용)</span></p>
         <p id="table-money">읽는 중</p>
-        <p class="next-label">현재 배팅</p>
-        <p id="now-amount">없음</p>
-        <p class="next-label">다음 배팅</p>
-        <p id="next-amount">-</p>
         <label>어떤 칸을 받을지
             <select id="pick"></select>
         </label>
         <label>충전금액
             <input id="book-start" type="number" min="0" step="1000">
         </label>
-        <div class="run-row">
-            <button id="run" type="button">시작</button>
-            <button id="hl-run" type="button" class="hl-btn" title="HL(하이·로우) 스위치 — 실전 카드와 같은 것">HL 켜기</button>
-            <button id="win-stop" type="button" hidden>맞으면 멈춤</button>
-            <button id="reset" type="button">초기화</button>
-            <button id="stake-reset" type="button">금액 초기화</button>
-        </div>
         <p id="win-stop-note" hidden>맞으면 멈춤이 진행 중입니다. 한 번 맞으면 멈춥니다.</p>
         <!-- [사용자 요청 2026-12-28] 한 번에 한 컴퓨터만 채굴: 다른 컴퓨터가 활성이면 여기는 대기 -->
         <p id="standby-note" class="note" hidden><span id="standby-text">다른 컴퓨터에서 채굴 중</span> <button type="button" id="takeover">여기서 이어받기</button></p>

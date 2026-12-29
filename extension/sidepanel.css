@@ -19,7 +19,7 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 #win-stop.on { background: #f5c542; color: #1c212b; }
 #win-stop[hidden] { display: none; }
 #reset { background: #333; color: #eee; }
-#bet-state, #book-earn, #win-stop-note { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
+#book-earn, #win-stop-note { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
 #win-stop-note { font-weight: 700; }
 #win-stop-note[hidden] { display: none; }
 .group { margin: 16px 0 0; font-size: 12px; color: #9aa; }
@@ -43,11 +43,9 @@ select, input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8
 #watch-today { margin: 0 0 8px; font-weight: 700; }
 .day button { margin: 4px 6px 0 0; padding: 6px 8px; border: 1px solid #444; border-radius: 8px; background: #222; color: #eee; cursor: pointer; }
 .day button.on { border-color: #ffd54f; color: #ffd54f; }
-#live { margin: 8px 0 0; font-weight: 700; }
-#live.on { color: #ffd54f; }
+
 .next-label { margin: 12px 0 0; color: #9aa; font-size: 12px; }
-#elapsed, #table-money, #now-amount { margin: 0; font-size: 20px; font-weight: 700; }
-#next-amount { margin: 0; font-size: 28px; font-weight: 700; }
+#table-money { margin: 0; font-size: 20px; font-weight: 700; }
 #live-log .memo { font-size: 13px; }
 #martin-books { margin-top: 6px; }
 #martin-new, #martin-save, #martin-close { width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 10px; font: 700 14px/1 sans-serif; cursor: pointer; }
@@ -88,5 +86,50 @@ iframe { width: 100%; height: 70vh; border: 0; background: #000; border-radius: 
 .site-host span { flex: 1; }
 .site-host button { padding: 6px 8px; border: 1px solid #444; border-radius: 8px; background: #333; color: #eee; cursor: pointer; }
 /* [2026-12-29] HL 스위치 버튼 — 색 시작/정지와 별개 */
+
+
+/* [2026-12-29 사용자] 색 / HL 카드 분리 — 각자 OX·수익·버튼, 보유 금액만 공용 */
+.card { margin-top: 10px; padding: 10px 10px 12px; border: 1px solid #2a3140; border-radius: 12px; background: #1a1f2a; }
+.card-color { border-color: #3a3f55; }
+.card-hl { border-color: #4a3e14; background: #1c1b16; }
+.card-hl.on { border-color: #ffd166; box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.25) inset; }
+.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card-head b { font-size: 14px; }
+.card-head .dim { flex: 1; color: #9aa; font-size: 12px; }
+.card-color .card-head b::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: linear-gradient(90deg, #ff5252 50%, #f5f5f5 50%); vertical-align: -1px; }
+.card-hl .card-head b { color: #ffd166; }
+.pill { margin-left: auto; padding: 3px 9px; border-radius: 999px; background: #2b3140; color: #aab; font-size: 12px; font-weight: 700; }
+.pill.on { background: #ffd54f; color: #141820; }
+.card-hl .pill.on { background: #ffd166; }
+.pill.blink { animation: hilo-blink 0.9s steps(2) infinite; }
+#meta { margin: 6px 0 0; }
+#bet-state { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: #ffd54f; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.tile { padding: 6px 8px; border-radius: 8px; background: #141820; }
+.tile small { display: block; color: #889; font-size: 11px; }
+.tile b { display: block; font-size: 17px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile b.up, #hl-profit.up, #color-profit.up { color: #7dcea0; }
+.tile b.dn, #hl-profit.dn, #color-profit.dn { color: #ff8a80; }
+#next-amount { font-size: 14px; white-space: normal; line-height: 1.3; }
+.tile b#now-amount { font-size: 15px; }
+.card .run-row { margin-top: 10px; flex-wrap: wrap; }
+.card .run-row button, .card #run, .card #reset, .card #win-stop, .card #stake-reset { flex: 1 1 44%; padding: 11px 6px; font-size: 14px; }
+#hl-run, #hl-win-stop { flex: 1; padding: 12px; border: 0; border-radius: 10px; font: 700 15px/1.2 sans-serif; cursor: pointer; }
 #hl-run.hl-btn { border: 1px solid #ffd166; color: #ffd166; background: transparent; }
-#hl-run.hl-btn.on { background: #ffd166; color: #1a1a1a; font-weight: 700; }
+#hl-run.hl-btn.on { background: #c62828; border-color: #c62828; color: #fff; }
+#hl-win-stop { background: #5c4308; color: #ffe082; }
+#hl-win-stop.on { background: #f5c542; color: #1c212b; animation: hilo-blink 1.2s steps(2) infinite; }
+#hl-run[hidden], #hl-win-stop[hidden] { display: none; }
+.run-row button.busy { opacity: 0.6; }
+.hl-sig { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.hl-ico { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 40px; border-radius: 10px; font-size: 20px; line-height: 1; font-weight: 800; background: #2b2a22; color: #889; }
+.hl-ico small { font-size: 10px; font-weight: 700; margin-top: 1px; }
+.hl-ico.hi { background: #163a22; color: #7dcea0; }
+.hl-ico.lo { background: #3a1a1a; color: #ff8a80; }
+.hl-sig-text { font-size: 13px; color: #ddd; }
+.hl-sig-text.dim { color: #889; }
+.hl-sig-text .gold { color: #ffd166; }
+#hl-ox { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; min-height: 18px; }
+.ox.w { background: #2b3140; color: #aab; }
+#hl-note { margin: 8px 0 0; }
+#hl-note[hidden] { display: none; }
