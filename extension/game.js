@@ -64,7 +64,7 @@ function logBet(row) {
             at,
             date,
             when,
-            id: `b-${row.gameID}`,
+            id: `${row.hilo ? 'h' : 'b'}-${row.gameID}`,   // [2026-12-29 동시 모드] 같은 판의 색 기록과 HL 기록이 안 겹치게
             sent: row.sent !== false,
         },
     }).catch(() => {});

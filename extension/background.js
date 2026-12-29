@@ -804,7 +804,7 @@ async function betAct(kind, amount, color, gameID) {
         // [2026-12-29 동시 모드] 같은 종류(색끼리 / HI·LO끼리)만 '이미 걸림'으로 본다 — 색을 걸어 둔 상태에서 HL 도 걸 수 있게
         const keys = Object.keys(cash);
         if (!isHL) return Number(cash.red) > 0 || Number(cash.black) > 0;
-        const mine = keys.filter((k) => /^(hi|high|lo|low)$/i.test(k) || /hi$|lo$|high|low/i.test(k) && !/red|black|joker/i.test(k));
+        const mine = keys.filter((k) => (/^(hi|high|lo|low)$/i.test(k) || (/(hi|lo|high|low)$/i.test(k) && !/red|black|joker/i.test(k))));
         return mine.some((k) => Number(cash[k]) > 0);
     }
     function roundReady() {
@@ -925,6 +925,20 @@ async function betAct(kind, amount, color, gameID) {
         if (!button) {
             reset.click();
             return { ok: false, reason: '버튼 없음', clicked: false, ...snap() };
+        }
+        // [2026-12-29 동시 모드] 같은 판에 다른 종류(색↔HL)를 방금 눌러 페이지가 서버 응답을 기다리는 중이면 최대 2.5초 기다렸다가 누른다
+        // (처리중 표시를 억지로 풀고 겹쳐 누르면 페이지가 두 번째 배팅을 흘릴 수 있음)
+        {
+            const want = Math.floor(Number(gameID) || 0);
+            const otherKey = isHL ? '__hiloClickedRound' : '__hlClickedRound';
+            if (game.betting_pending && want > 0 && Math.floor(Number(window[otherKey]) || 0) === want) {
+                const now = Date.now();
+                if (!window.__hiloWaitPend || window.__hiloWaitPend.gid !== want) window.__hiloWaitPend = { gid: want, at: now };
+                if (now - window.__hiloWaitPend.at < 2500) {
+                    reset.click();
+                    return { ok: false, reason: '처리중', clicked: false, ...snap() };
+                }
+            }
         }
         if (game.betting_pending && remain() > 800 && !alreadyOnTable() && !clickedThisRound()) {
             game.betting_pending = false;
