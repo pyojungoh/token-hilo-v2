@@ -619,7 +619,7 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', '하이로우마틴'), ('hilo_r15', '하이로우1.5만'), ('hilo_perrate', '하이로우배당별'), ('hilo_r15cap4', '하이로우1.5만4단계'), ('hilo_cap4', '하이로우4단계한도'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', '하이로우마틴'), ('hilo_r15', '하이로우1.5만'), ('hilo_perrate', '하이로우배당별'), ('hilo_r15cap4', '하이로우1.5만4단계'), ('hilo_no12cap4', '하이로우1.2제외4단계'), ('hilo_cap4', '하이로우4단계한도'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()
