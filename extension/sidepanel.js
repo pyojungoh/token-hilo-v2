@@ -15,6 +15,8 @@ const FALLBACK = [
 ];
 
 const DEFAULTS = {
+    hiloLive: false,   // [2026-12-29] HL 스위치 표시
+    hlState: '',
     pickKey: 'daily_mix',
     labels: {},
     lastPick: null,
@@ -191,7 +193,7 @@ function showPick(saved) {
     const live = document.getElementById('live');
     const winOn = !!(saved.running && saved.stopAfterWin);
     const word = winOn ? '맞으면 멈춤 진행 중' : saved.running ? '배팅중' : saved.paused ? '일시정지' : '대기중';
-    live.textContent = word;
+    live.textContent = saved.hiloLive ? `${word} · HL 켜짐${saved.hlState ? ' (' + saved.hlState + ')' : ''}` : word;   // [2026-12-29] HL 은 별도 스위치
     live.classList.toggle('on', !!saved.running);
     live.classList.toggle('blink', !!saved.running);
     const round = pick.gameID ? `${pick.gameID}회차` : '회차 없음';
