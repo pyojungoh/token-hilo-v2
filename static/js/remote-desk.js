@@ -149,7 +149,8 @@ function statusHtml(kind) {
 function paintNowCard(state) {
     const card = document.getElementById('desk-now-card');
     if (!card) return;
-    const nb = state && state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
+    let nb = state && state.nowBet && state.nowBet !== '없음' ? String(state.nowBet) : '';
+    if (nb && (state.color === 'HI' || state.color === 'LO')) nb = nb.replace(/(빨강|검정)\s*$/, `하이로우 ${state.color}`);   // 옛 확장 글자 보정
     // 결과 표시가 떠 있는 동안: 같은 회차 배팅(아직 컴퓨터가 정리 전)이면 결과를 먼저 보여 준다
     const flashing = flash && Date.now() < flash.until;
     if (nb && !(flashing && (!state.gameID || Number(state.gameID) === Number(flash.gid)))) {
@@ -228,8 +229,10 @@ function paint(state) {
     const doing = winOn ? '맞으면 멈춤 진행 중' : state.running ? '돌아가는 중' : state.paused ? '잠시 멈춤' : '멈춰 있음';
     live.textContent = `${computer} · ${doing} · ${state.betState || 'READY'} · 수익 ${won(state.sessionProfit)}`;
     const color = document.getElementById('desk-color');
-    color.textContent = state.color === 'RED' ? 'RED' : state.color === 'BLACK' ? 'BLACK' : 'REST';
-    color.className = state.color === 'RED' ? 'desk-color red' : state.color === 'BLACK' ? 'desk-color black' : 'desk-color';
+    // [2026-12-29 사용자] 하이로우 실전 연결 중엔 봇 신호가 HI/LO — 색 칸에 그대로 보여 줌
+    const hiloSig = state.color === 'HI' || state.color === 'LO';
+    color.textContent = state.color === 'RED' ? 'RED' : state.color === 'BLACK' ? 'BLACK' : hiloSig ? `하이로우 ${state.color}` : 'REST';
+    color.className = state.color === 'RED' ? 'desk-color red' : state.color === 'BLACK' ? 'desk-color black' : hiloSig ? 'desk-color hilo' : 'desk-color';
     const bet = document.getElementById('desk-bet');
     if (bet) {
         // 상태 아이콘화: ▶ 배팅중(초록) · ⏸ 일시정지(빨강) · ⏹ 대기중(회색)

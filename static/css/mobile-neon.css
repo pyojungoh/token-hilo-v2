@@ -992,3 +992,4 @@ body.m-page .lv-mini { padding: 6px 10px; border-radius: 7px; border: 1px solid 
 body.m-page .lv-mini.warn { border-color: #8a2f45; color: #ffb3c1; margin-left: auto; }
 body.m-page .lv-bar { display: block; height: 4px; border-radius: 2px; background: #2a2e48; margin-top: 4px; overflow: hidden; }
 body.m-page .lv-bar i { display: block; height: 100%; background: #ffd166; }
+body.m-page .desk-color.hilo { color: #ffd166; text-shadow: 0 0 8px rgba(255, 209, 102, 0.45); }
