@@ -21,7 +21,8 @@ const DEFAULTS = {
     hiloPick: null,    // HL 신호 {color HI/LO, rate, amount, prev, why, desk}
     hiloDesk: '',
     hiloWinStop: false,
-    hlProfit: 0,       // HL 만의 수익 (색 sessionProfit 과 분리)
+    hlProfit: 0,       // HL 만의 수익 (색 sessionProfit 과 분리) — 확장 집계
+    hlPl: null,        // 연결 후 HL 수익 — 서버 기록 (있으면 이걸 보여줌)
     pickKey: 'daily_mix',
     labels: {},
     lastPick: null,
@@ -219,7 +220,7 @@ function showHL(saved) {
         cell.title = `#${String(r.gameID || '').slice(-3)} ${r.color} ${r.rate ? r.rate + '배 ' : ''}${won(r.amount || 0)}${r.result ? ' → ' + r.result : ''}${win === null ? '' : ' ' + (Number(r.delta) >= 0 ? '+' : '') + won(Number(r.delta))}`;
         ox.appendChild(cell);
     });
-    const hp = Math.floor(Number(saved.hlProfit) || 0);
+    const hp = Math.floor(Number(saved.hlPl != null ? saved.hlPl : saved.hlProfit) || 0);
     const hpEl = document.getElementById('hl-profit');
     hpEl.textContent = `${hp >= 0 ? '+' : ''}${won(hp)}`;
     hpEl.className = hp > 0 ? 'up' : hp < 0 ? 'dn' : '';

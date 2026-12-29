@@ -160,11 +160,9 @@ function noteBet(gameID) {
     if (Number(gameID) === miss.gameID) miss.bet = true;
 }
 
-// [2026-12-29 사용자] 보유금은 색·HL 이 같이 쓴다 → 색의 '실제 수익'(보유 − 시작 보유)에서 색 판 시작 뒤 HL 이 벌거나 잃은 돈은 뺀다.
+// [2026-12-29 사용자] 보유금은 색·HL 이 같이 쓴다 → 색의 '실제 수익'(보유 − 시작 보유)에서 색 판 시작 뒤 HL 이 벌거나 잃은 돈(서버 HL 기록 hlShare)은 뺀다.
 function hlSinceStart(saved) {
-    const hp = Math.floor(Number(saved && saved.hlProfit) || 0);
-    const at = Math.floor(Number(saved && saved.hlProfitAtStart) || 0);
-    return hp - at;
+    return Math.floor(Number(saved && saved.hlShare) || 0);
 }
 
 function heldProfit(saved, money) {
@@ -258,8 +256,8 @@ const SAVED_KEYS = {
     hiloPick: null,    // 동시 모드의 HL 신호 (색 신호는 lastPick)
     hiloBetLock: 0,    // 동시 모드 HL 배팅 잠금 (회차)
     hiloLastBet: null, // 동시 모드 HL 마지막 배팅
-    hlProfit: 0,       // [2026-12-29] HL 만의 수익(원) — 색 sessionProfit 과 섞지 않음
-    hlProfitAtStart: 0, // 색 판 시작 때의 hlProfit (보유금 기준 색 수익에서 HL 몫을 빼는 데 씀)
+    hlProfit: 0,       // [2026-12-29] HL 만의 수익(원) — 색 sessionProfit 과 섞지 않음 (표시용 집계)
+    hlShare: 0,        // 색 판 시작 뒤 HL 이 움직인 돈(원) — 서버 HL 기록 기준 (색 목표·장부에서 뺌)
     running: false,
     standby: false,   // [2026-12-28] 다른 컴퓨터가 활성이면 걸지 않음
     betMode: 'fixed',

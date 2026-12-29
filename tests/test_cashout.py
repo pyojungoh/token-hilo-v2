@@ -95,16 +95,14 @@ def test_reset_clears_elapsed(monkeypatch):
 
 
 def test_hl_share_excluded_from_color_book(monkeypatch):
-    """[2026-12-29 사용자] 보유금은 색·HL 공용 → 색 판 손익(보유 − 시작)에서 HL 이 번/잃은 돈은 뺀다. HL 리셋해도 색 손익은 안 흔들림."""
+    """[2026-12-29 사용자] 보유금은 색·HL 공용 → 색 판 손익(보유 − 시작)에서 색 판 시작 뒤 HL 이 번/잃은 돈(서버 HL 기록)은 뺀다."""
     monkeypatch.setattr(rd, '_save', lambda: None)
     monkeypatch.setattr(rd, '_load', lambda: None)
     st = rd._blank()
     monkeypatch.setattr(rd, '_state', st)
-    st.update(sessionStartedAt=1, sessionStart=1000000, tableMoney=1000000, sessions=[], hlProfit=20000, hlAtStart=20000, hlSince=100)
-    rd.report({'hlProfit': 50000, 'hlSince': 100, 'tableMoney': 1030000})   # HL 이 +3만 → 보유 103만, 색은 0
-    # 실전 카드 '금액 리셋' → 봇이 새 since 로 0부터 다시 셈: 기준점은 차이(+3만) 유지
-    rd.report({'hlProfit': 0, 'hlSince': 200, 'tableMoney': 1030000})
-    assert st['hlProfit'] == 0 and st['hlAtStart'] == -30000 and st['hlSince'] == 200
-    rd.report({'hlProfit': -40000, 'hlSince': 200, 'tableMoney': 990000, 'sessionProfit': 0})   # HL 이 −4만 더 → 보유 99만
+    st.update(sessionStartedAt=1000, sessionStart=1000000, tableMoney=1000000, sessions=[])
+    monkeypatch.setattr(rd, '_hl_share_now', lambda: 30000)   # HL 이 색 판 시작 뒤 +3만
+    rd.report({'tableMoney': 1030000, 'sessionProfit': 0})
     rd._finish_book(True)
-    assert st['sessions'][-1]['profit'] == 0   # 99만 − 100만 − (−4만 − (−1만)) = 0 → 색은 그대로 0
+    assert st['sessions'][-1]['profit'] == 0   # 103만 − 100만 − HL 3만 = 색 0
+    assert rd.public()['hlShare'] == 30000

@@ -357,3 +357,19 @@ def test_real_seq_pending_resolved_and_giveup_counts(tmp_path):
     P.live_log({'gameID': 107, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': 5000, 'result': '9', 'at': 1798600003000})
     P.on_round({'gid': 107, 'pick': None, 'actual': 'RED', 't': 1.0})
     assert P._real_seq() == (0.0, 0)
+
+
+def test_hl_pl_since_resolves_pending(tmp_path):
+    """hl_pl_since: 시각 이후 실제 HL 손익 합 — 미정산 판은 데스크 결과로."""
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 5, 'label': '5'}, 101: {'number': 2, 'label': '2'}, 102: {'number': 5, 'label': '5'}, 103: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r', 100, 'office', preset='hilo_no12cap4'); P.set_live('r')
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1000})
+    P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})
+    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'at': 2000})   # 결과 아직
+    P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})                      # 9 → 성공 +5000
+    assert P.hl_pl_since(1) == 0 and P.hl_pl_since(1500) == 5000 and P.hl_pl_since(0) == 0
+    sig = P.live_signal(104); assert sig['pl_since'] == 0 or isinstance(sig['pl_since'], int)

@@ -185,8 +185,8 @@ function saveState(extra) {
         at: Date.now(),
     };
     const hlSince = hiloOn ? Math.floor(Number(hl.since) || 0) : 0;
-    chrome.storage.local.get({ hlSince: 0, hlProfit: 0, hlProfitAtStart: 0 }, (cur) => {
-        // [2026-12-29] 실전 카드에서 '금액 리셋'(since 바뀜)하면 확장의 HL 수익도 0부터. 색 쪽 계산(hlProfitAtStart)은 차이를 유지해 안 흔들림
+    chrome.storage.local.get({ hlSince: 0 }, (cur) => {
+        // [2026-12-29] 실전 카드에서 '금액 리셋'(since 바뀜)하면 확장의 HL 수익 집계도 0부터
         const resetHl = hlSince && hlSince !== Math.floor(Number(cur.hlSince) || 0);
         chrome.storage.local.set({
             origin,
@@ -198,7 +198,9 @@ function saveState(extra) {
             hiloLast: hiloOn && hl.last ? hl.last : null,
             hiloWinStop: !!(hiloOn && hl.stop_after_win),   // HL 회수 끝나면 정지 (서버 상태)
             hiloDesk: hiloOn ? String(hl.desk || '') : '',
-            ...(resetHl ? { hlSince, hlProfit: 0, hlProfitAtStart: Math.floor(Number(cur.hlProfitAtStart) || 0) - Math.floor(Number(cur.hlProfit) || 0) } : {}),
+            hlShare: hiloOn ? Math.floor(Number(hl.pl_color) || 0) : 0,   // 색 판 시작 뒤 HL 이 움직인 돈 (서버 기록) → 색 목표·장부에서 뺌
+            hlPl: hiloOn && hl.pl_since != null ? Math.floor(Number(hl.pl_since) || 0) : null,   // 연결 후 HL 수익 (서버 기록)
+            ...(resetHl ? { hlSince, hlProfit: 0 } : {}),
             lastPick: colorPick,
             oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
             ...extra,
@@ -408,7 +410,7 @@ function readBalance(saved) {
 
 // [2026-12-29 사용자] 보유금은 색·HL 공용 → 색 손익(보유 − 시작)에서 색 판 시작 뒤 HL 이 움직인 돈은 뺀다
 function hlSinceStart(saved) {
-    return Math.floor(Number(saved && saved.hlProfit) || 0) - Math.floor(Number(saved && saved.hlProfitAtStart) || 0);
+    return Math.floor(Number(saved && saved.hlShare) || 0);   // 서버가 HL 기록으로 센 값 (hilo_live.pl_color)
 }
 
 function stampOpen(row, saved, now) {
@@ -455,8 +457,7 @@ async function beginSession() {
         sessionStartedAt: 0,
         sessionPausedAt: 0,
         sessionStart: null,
-        hlProfit: 0,
-        hlProfitAtStart: 0,
+        hlShare: 0,
     });
     const balance = readBalance(saved);
     const frozen = readBalance({ tableMoney: saved.sessionStart });
@@ -471,7 +472,7 @@ async function beginSession() {
             open.end = balance;
             open.profit = 0;
         }
-        await chrome.storage.local.set({ sessionStart: balance, books, hlProfitAtStart: Math.floor(Number(saved.hlProfit) || 0) });
+        await chrome.storage.local.set({ sessionStart: balance, books });
         return true;
     }
     const books = closeBooks(saved.books, saved, Date.now());
@@ -500,7 +501,6 @@ async function beginSession() {
         sessionStartedAt: Date.now(),
         sessionPausedAt: 0,
         sessionStart: start,
-        hlProfitAtStart: frozen !== null ? Math.floor(Number(saved.hlProfitAtStart) || 0) : Math.floor(Number(saved.hlProfit) || 0),
         stopAfterWin: false,
         books,
     });
@@ -565,8 +565,7 @@ async function resetSession(saveBook) {
         sessionPausedAt: 0,
         sessionStart: null,
         tableMoney: null,
-        hlProfit: 0,
-        hlProfitAtStart: 0,
+        hlShare: 0,
     });
     const books = saveBook === false
         ? (Array.isArray(saved.books) ? saved.books : []).filter((row) => row && !row.open)
@@ -1358,7 +1357,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         origin = changes.origin.newValue;
         connect();
     }
-    if (changes.sessionProfit || changes.sessionWagered || changes.hlProfit) syncBook();   // HL 이 움직여도 색 장부(보유 기준)를 다시 맞춤
+    if (changes.sessionProfit || changes.sessionWagered || changes.hlShare) syncBook();   // HL 이 움직여도 색 장부(보유 기준)를 다시 맞춤
     const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     // [사용자 요청 2026-12-28] 서버가 설정의 유일한 저장소: 여기서 바뀐 칸만 올린다(전체를 올리면 다른 컴퓨터 설정을 덮어씀).
     const changedDesk = deskKeys.filter((key) => changes[key]);
@@ -1395,7 +1394,7 @@ function rememberStart(value) {
             open.end = money;
             open.profit = 0;
         }
-        chrome.storage.local.set({ sessionStart: money, books, hlProfitAtStart: Math.floor(Number(saved.hlProfit) || 0) });
+        chrome.storage.local.set({ sessionStart: money, books });
     });
 }
 
@@ -1668,7 +1667,7 @@ function adoptProgress(data, why) {
         betLock: 0,
         lastBet: null,
         betState: why || '이어받음',
-    }).then(() => chrome.storage.local.get({ hlProfit: 0 }, (s) => chrome.storage.local.set({ hlProfitAtStart: Math.floor(Number(s.hlProfit) || 0) })));
+    });
 }
 
 function applyDeskSettings(data) {
@@ -1801,8 +1800,7 @@ function syncBook() {
         sessionPausedAt: 0,
         sessionStart: null,
         tableMoney: null,
-        hlProfit: 0,
-        hlProfitAtStart: 0,
+        hlShare: 0,
     }, (saved) => {
         const books = Array.isArray(saved.books) ? saved.books : [];
         const open = [...books].reverse().find((row) => row && row.open);

@@ -84,7 +84,7 @@ function liveCard(live) {
         <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>
         <div class="lv-tiles">
             <div class="lv-tile"><small>보유</small><b>${m.tableMoney != null ? C(m.tableMoney) : '-'}</b></div>
-            <div class="lv-tile"><small>HL 세션</small><b class="${(m.hlProfit || 0) >= 0 ? 'up' : 'dn'}">${m.hlProfit != null ? Cs(m.hlProfit) : '-'}</b><em>색 ${m.sessionProfit != null ? Cs(m.sessionProfit) : '-'}</em></div>
+            <div class="lv-tile"><small>색 세션</small><b class="${(m.sessionProfit || 0) >= 0 ? 'up' : 'dn'}">${m.sessionProfit != null ? Cs(m.sessionProfit) : '-'}</b><em>색 봇 수익 (HL 제외)</em></div>
             <div class="lv-tile"><small>오늘</small><b class="${(t.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(t.pl)}</b><em>${t.wins || 0}/${t.done || 0}${t.rate != null ? ` · ${t.rate}%` : ''}</em></div>
             <div class="lv-tile"><small>연결 후${live.target ? ` · 목표 ${live.target}C` : ''}</small><b class="${(a.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(a.pl)}</b><em>${a.wins || 0}/${a.done || 0}${live.target ? ` · ${Math.min(100, Math.max(0, Math.round((a.pl || 0) / (live.target * 10000) * 100)))}%` : ''}</em>${live.target ? `<i class="lv-bar"><i style="width:${Math.min(100, Math.max(0, (a.pl || 0) / (live.target * 10000) * 100))}%"></i></i>` : ''}</div>
         </div>

@@ -43,8 +43,6 @@ def _blank():
         'betState': '',
         'sessionProfit': 0,
         'hlProfit': 0,         # [2026-12-29] HL 만의 세션 수익 (색 sessionProfit 과 분리)
-        'hlAtStart': 0,        # 색 판을 시작할 때의 hlProfit — 보유 기준 색 손익에서 HL 몫(hlProfit − hlAtStart)을 뺀다
-        'hlSince': 0,          # 봇이 HL 수익을 어느 연결(since)부터 세고 있는지 — 바뀌면 봇이 0부터 다시 센 것이라 기준점도 같이 옮김
         'sessionWagered': 0,
         'martinStep': 0,
         'bettingNow': False,
@@ -113,10 +111,27 @@ def force_reload():
         _load()
 
 
-def public():
+def raw_state():
+    """상태 사본 (HL 몫 계산 없이) — practice 가 되부를 때 씀."""
     with _lock:
         _load()
         return dict(_state)
+
+
+def _hl_share_now():
+    try:
+        from services import practice as _pr
+        return int(_pr.hl_pl_since(int(_state.get('sessionStartedAt') or 0)) or 0) if (_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0)) else 0
+    except Exception:
+        return 0
+
+
+def public():
+    with _lock:
+        _load()
+        out = dict(_state)
+    out['hlShare'] = _hl_share_now()   # [2026-12-29] 색 판 시작 뒤 HL 이 움직인 돈 — 화면·장부가 색 손익에서 뺀다
+    return out
 
 
 
@@ -286,7 +301,7 @@ def _finish_book(save_book):
     # [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더한다
     cashout = max(0, int(_state.get('sessionCashout') or 0))
     deposit = max(0, int(_state.get('sessionDeposit') or 0))   # 판 도중 입금한 돈은 번 게 아니므로 뺀다
-    profit = end - start_n + cashout - deposit - (int(_state.get('hlProfit') or 0) - int(_state.get('hlAtStart') or 0))   # [2026-12-29] HL 이 같은 보유금으로 번/잃은 돈은 색 손익에서 뺀다
+    profit = end - start_n + cashout - deposit - _hl_share_now()   # [2026-12-29] HL 이 같은 보유금으로 번/잃은 돈(서버 HL 기록)은 색 손익에서 뺀다
     paused = int(_state.get('sessionPausedAt') or 0)
     end_at = paused if paused > started else int(time.time() * 1000)
     # 하루 기준 = 판을 시작한 날 (한국 시간, 자정)
@@ -419,7 +434,6 @@ def command(data):
         if action == 'begin':
             money = _state.get('tableMoney')
             _state['sessionStart'] = money if isinstance(money, int) and money >= 0 else None
-            _state['hlAtStart'] = int(_state.get('hlProfit') or 0)   # [2026-12-29] 색 판 시작 → HL 몫 기준점
             _state['sessionStartedAt'] = int(time.time() * 1000)
             _state['sessionPausedAt'] = 0
             _state['sessionCashout'] = 0
@@ -579,13 +593,6 @@ def report(data):
                 return dict(_state)   # 대기 컴퓨터: 상태 안 덮음
         if 'betState' in data:
             _state['betState'] = str(data.get('betState') or '')[:80]
-        if 'hlSince' in data:
-            # [2026-12-29] 봇이 HL 수익을 0부터 다시 세기 시작(실전 카드 금액 리셋·재연결) → 색 손익 기준점을 그만큼 옮겨 색 손익은 그대로
-            hs = _whole(data.get('hlSince'), 0, 10 ** 12)
-            if hs is not None and hs != int(_state.get('hlSince') or 0):
-                _state['hlAtStart'] = int(_state.get('hlAtStart') or 0) - int(_state.get('hlProfit') or 0)
-                _state['hlProfit'] = 0
-                _state['hlSince'] = hs
         for key in ('sessionProfit', 'sessionWagered', 'martinStep', 'hlProfit'):   # hlProfit: HL 만의 수익 (색과 분리, 2026-12-29)
             if key in data:
                 n = _whole(data.get(key), -1000000000, 1000000000)
@@ -638,7 +645,6 @@ def report(data):
                     and not _state.get('bettingNow')
                 ):
                     _state['sessionStart'] = n
-                    _state['hlAtStart'] = int(_state.get('hlProfit') or 0)
         if isinstance(data.get('memos'), list):
             _state['memos'] = _memos(data.get('memos'))
             try:   # [사용자 요청] 쪽지는 보관함에 계속 쌓아 둠 (상태엔 최근 5개만)

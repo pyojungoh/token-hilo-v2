@@ -468,6 +468,47 @@ def _real_seq(rate=None):
     return round(loss, 4), n
 
 
+def _hl_share():
+    """색 판(봇 세션)이 시작한 뒤 HL 이 움직인 돈(원)."""
+    try:
+        from services import remote_desk as _rd
+        st = _rd.raw_state()
+        if not (st.get('running') or st.get('paused') or int(st.get('sessionStartedAt') or 0)):
+            return 0
+        return hl_pl_since(int(st.get('sessionStartedAt') or 0))
+    except Exception:
+        return 0
+
+
+def hl_pl_since(ts_ms):
+    """[2026-12-29] ts_ms(밀리초) 이후 실제로 건 HL 판의 손익 합(원). 미정산 판은 데스크/카드로 판정.
+    색 손익(보유 − 시작)에서 HL 몫을 뺄 때 쓴다 — 확장의 자체 집계 대신 서버 기록이 기준."""
+    try:
+        ts = int(ts_ms or 0)
+    except (TypeError, ValueError):
+        ts = 0
+    if ts <= 0:
+        return 0
+    with _lock:
+        rows = [dict(r) for r in (_live.get('rows') or []) if r.get('sent') is not False and int(r.get('at') or 0) >= ts]
+        drows = {}
+        try:
+            for dr in (_load().get(_live.get('desk')) or {}).get('rows') or []:
+                drows[int(dr.get('gid') or 0)] = dr
+        except Exception:
+            pass
+    total = 0
+    for r in rows:
+        delta = r.get('delta')
+        if delta is None:
+            w, rt = _resolve_row(r, drows)
+            if w is None:
+                continue
+            delta = int(round(int(r.get('amount') or 0) * (rt - 1))) if w else -int(r.get('amount') or 0)
+        total += int(delta)
+    return total
+
+
 def _resolve_row(r, drows):
     """실제 건 판의 (이겼나, 배당) — 데스크 기록 → 카드 순. 모르면 (None, None)."""
     gid = int(r.get('gid') or 0); dr = drows.get(gid)
@@ -660,7 +701,8 @@ def live_signal(next_gid):
     # [2026-12-29 사용자] 색과 HL은 완전히 분리: 모바일 START = 색, 실전 카드 = HL. 둘 다 켜면 한 판에 둘 다.
     out = {'desk': name, 'gid': next_gid, 'pick': None, 'why': '', 'on': bool(d.get('on', True)),
            'last': None, 'both': True, 'active': bool(d.get('on', True)) and not bool(_live.get('paused')),
-           'since': int(_live.get('since') or 0), 'stop_after_win': bool(_live.get('stop_after_win'))}
+           'since': int(_live.get('since') or 0), 'stop_after_win': bool(_live.get('stop_after_win')),
+           'pl_since': hl_pl_since(int(_live.get('since') or 0) * 1000), 'pl_color': _hl_share()}
     rows = d.get('rows') or []
     if rows:
         r = rows[-1]

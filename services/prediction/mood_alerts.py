@@ -298,7 +298,7 @@ def money_gap(desk, rows):
         start, money = d.get('sessionStart'), d.get('tableMoney')
         if not started or start is None or money is None:
             return None
-        real = int(money) - int(start) + int(d.get('sessionCashout') or 0) - int(d.get('sessionDeposit') or 0) - (int(d.get('hlProfit') or 0) - int(d.get('hlAtStart') or 0))   # HL 몫 제외
+        real = int(money) - int(start) + int(d.get('sessionCashout') or 0) - int(d.get('sessionDeposit') or 0) - int(d.get('hlShare') or 0)   # HL 몫 제외
     except (TypeError, ValueError):
         return None
     mine = [r for r in rows or [] if r.get('color') in ('RED', 'BLACK') and int(r.get('at') or 0) >= started]
