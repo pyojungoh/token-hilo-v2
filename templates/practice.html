@@ -70,7 +70,7 @@
         try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* 진동 없음 */ }
         const r = await post('/api/practice/live/ctl', { action: act }); const j = await r.json().catch(() => ({}));
         if (!j.ok) { b.classList.remove('busy'); b.textContent = was; window.lvToast && lvToast('전달 실패', 'err'); return; }
-        const msg = { pause: 'HL 바로 정지 ✓ (색은 그대로)', resume: 'HL 재개 ✓', winStop_on: j.paused ? 'HL 회수 없음 → 바로 정지 ✓' : 'HL 회수 끝나면 정지 ✓ (대기 중)', winStop_off: 'HL 회수 끝나면 정지 해제 ✓' }[act];
+        const msg = { pause: j.bot ? '정지 ✓ (봇도 멈춤)' : 'HL 바로 정지 ✓ (색은 그대로)', resume: j.bot ? '재개 ✓ (봇도 켬)' : 'HL 재개 ✓', winStop_on: j.paused ? '회수 없음 → 바로 정지 ✓' : '회수 끝나면 정지 ✓ (대기 중)', winStop_off: '회수 끝나면 정지 해제 ✓' }[act];
         window.lvToast && lvToast(msg, 'ok');
     }
     else if (b.dataset.deskAct) {

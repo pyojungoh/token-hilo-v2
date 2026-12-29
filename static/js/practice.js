@@ -105,7 +105,7 @@ function liveCard(live) {
             ${live.paused ? `<button type="button" class="lv-btn go" data-hl-act="resume">▶ HL 재개</button>`
                           : `<button type="button" class="lv-btn stop" data-hl-act="pause">⏹ HL 바로 정지</button><button type="button" class="lv-btn ${live.stop_after_win ? 'on blink' : ''}" data-hl-act="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}">${live.stop_after_win ? '✓ HL 회수 끝나면 정지' : 'HL 회수 끝나면 정지'}</button>`}
         </div>
-        <div class="lv-hint">이 버튼은 <b>HL만</b> 멈추고 켭니다 · 색(봇 전체)은 모바일 봇 칸·확장에서${m.running ? '' : ' — 지금 봇 자체가 꺼져 있어 HL도 안 걸려요'}</div>
+        <div class="lv-hint">${live.both ? '동시 모드: 이 버튼은 <b>HL만</b> 멈추고 켭니다 · 색(봇 전체)은 모바일 봇 칸·확장에서' : 'HL만 모드: 이 버튼이 <b>봇도 같이</b> 멈추고 켭니다 · 모바일 STOP ON WIN = HL 회수 끝나면 정지'}${m.running ? '' : ' · 지금 봇 꺼짐'}</div>
     </div>`;
 }
 

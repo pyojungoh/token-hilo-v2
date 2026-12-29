@@ -375,6 +375,8 @@ def on_round(snap):
             # [2026-12-29 사용자] HL '회수 끝나면 정지': 연결 데스크의 회수 대기가 0이 되면 HL 정지
             if _live.get('stop_after_win') and _live.get('desk') in desks and float(desks[_live['desk']].get('seq_loss') or 0) <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False
+                if not _live.get('both'):
+                    _bot('pause')   # HL만 모드: 회수 끝났으니 봇도 멈춤
             _save()
 
 
@@ -486,9 +488,22 @@ def set_live(name, both=None):
         return {'ok': True, 'live': name}
 
 
+def _bot(action):
+    """봇 전체 명령(모바일 봇 칸과 같은 경로). HL만 모드(동시 아님)에선 HL 정지 = 봇 정지라서 같이 보낸다."""
+    try:
+        from services import remote_desk
+        from core.realtime import socketio
+        out = remote_desk.command({'action': action})
+        socketio.emit('desk', out)
+    except Exception as e:
+        print(f'[practice] 봇 명령 {action} 실패: {e}')
+
+
 def live_ctl(action):
-    """[2026-12-29 사용자] 실전 카드 버튼은 HL만: pause(HL 바로 정지) · resume · winStop_on/off(회수 끝나면 정지)."""
+    """[2026-12-29 사용자] 실전 카드 버튼: pause(HL 바로 정지) · resume · winStop_on/off(회수 끝나면 정지).
+    동시 모드가 아니면(봇이 HL만 걸면) HL 정지/재개가 곧 봇 정지/재개 — 안 그러면 봇이 '배팅중'인 채 아무것도 안 걸어 혼란."""
     with _lock:
+        both = bool(_live.get('both'))
         if action == 'pause':
             _live['paused'] = True; _live['stop_after_win'] = False
         elif action == 'resume':
@@ -500,8 +515,18 @@ def live_ctl(action):
         else:
             return {'ok': False, 'error': 'action'}
         _save()
+    if not both and action in ('pause', 'resume'):
+        _bot(action)
     _after_live_change()
-    return {'ok': True, 'paused': bool(_live['paused']), 'stop_after_win': bool(_live['stop_after_win'])}
+    return {'ok': True, 'paused': bool(_live['paused']), 'stop_after_win': bool(_live['stop_after_win']), 'bot': (None if both else action)}
+
+
+def mirror_winstop(on):
+    """모바일 봇 칸 'STOP ON WIN'을 눌렀는데 HL만 모드면 그건 HL '회수 끝나면 정지'를 뜻함 → 같이 맞춘다."""
+    if _live.get('desk') and not _live.get('both'):
+        with _lock:
+            _live['stop_after_win'] = bool(on); _save()
+        _after_live_change()
 
 
 def _after_live_change():
@@ -511,6 +536,8 @@ def _after_live_change():
             d = _load().get(_live['desk']) or {}
             if float(d.get('seq_loss') or 0) <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False; _save()
+                if not _live.get('both'):
+                    _bot('pause')
     try:
         from services.prediction import service as _ps
         _ps.refresh_lite()
@@ -562,6 +589,8 @@ def _check_goal():
         _live['paused'] = True; _live['stop_after_win'] = False   # HL만 정지 (색은 모바일 봇 칸에서 따로)
         _live['stopped'] = why
         _save()
+        if not _live.get('both'):
+            _bot('pause')
         try:
             from services.prediction import service as _ps
             _ps.refresh_lite()
@@ -716,7 +745,7 @@ def live_summary():
     try:
         from services import remote_desk as _rd
         st = _rd.public() or {}
-        money = {k: st.get(k) for k in ('tableMoney', 'sessionProfit', 'running', 'paused', 'betState', 'computer') if k in st}
+        money = {k: st.get(k) for k in ('tableMoney', 'sessionProfit', 'running', 'paused', 'betState', 'computer', 'stopAfterWin') if k in st}
     except Exception:
         pass
     all_rows = [{**r, 'day': _day_of(r.get('at'))} for r in rows]

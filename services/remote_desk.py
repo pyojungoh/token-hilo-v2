@@ -382,6 +382,11 @@ def command(data):
                     _state['paused'] = bool(data.get('paused'))
         if data.get('action') == 'winStop':
             _state['stopAfterWin'] = bool(data.get('stopAfterWin'))
+            try:
+                from services import practice as _pr   # [2026-12-29 사용자] HL만 모드면 'STOP ON WIN' = HL 회수 끝나면 정지
+                _pr.mirror_winstop(bool(data.get('stopAfterWin')))
+            except Exception:
+                pass
         elif 'stopAfterWin' in data and 'deskActionId' in data:
             sent = _whole(data.get('deskActionId'), 0, 10 ** 15)
             if sent is not None and sent >= int(_state.get('actionId') or 0):
