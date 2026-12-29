@@ -926,6 +926,8 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     else if (b.id === 'pr-reset-all') { if (!confirm('연습 데스크 전부를 100C·0단계부터 다시 할까요? (오늘 기록도 지워져요)')) return; await post('/api/practice/reset-all'); }
     else if (b.id === 'pr-run-all') { await post('/api/practice/run-all', { on: b.dataset.on === '1' }); }
     else if (b.id === 'pr-live-apply') { await post('/api/practice/live', { name: document.getElementById('pr-live-desk')?.value || '' }); }
+    else if (b.id === 'lv-goal-save') { await post('/api/practice/live/goal', { target: document.getElementById('lv-target')?.value || 0, limit: document.getElementById('lv-limit')?.value || 0 }); }
+    else if (b.id === 'lv-reset') { if (!confirm('실전 금액·기록을 0부터 다시 셀까요? (봇 보유금은 그대로)')) return; await post('/api/practice/live/reset'); }
     else if (b.dataset.deskAct) {
         // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동, 서버 응답 뒤 상태 글자
         b.classList.add('busy'); const was = b.textContent; b.textContent = b.dataset.deskAct === 'winStop' ? (b.dataset.on === '1' ? '켜는 중…' : '끄는 중…') : '전달 중…';

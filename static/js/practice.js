@@ -49,6 +49,15 @@ function liveTip(r) {
     else L.push(`${r.win ? '성공' : '실패'} ${(Number(r.delta) >= 0 ? '+' : '')}${Math.round(Number(r.delta) / 100) / 100}C`);
     return L.join('\n');
 }
+function elapsed(since) {
+    const s = Math.max(0, Math.floor(Date.now() / 1000 - (Number(since) || 0)));
+    if (!since) return '0분';
+    const h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60);
+    return h ? `${h}시간 ${mi}분` : `${mi}분`;
+}
+if (!window.__lvClock) {
+    window.__lvClock = setInterval(() => document.querySelectorAll('.lv-clock').forEach((el) => { el.textContent = `⏱ ${elapsed(el.dataset.since)}`; }), 30000);
+}
 function liveCard(live) {
     // [사용자 요청 2026-12-29] 가독성: 신호는 아이콘(▲HI/▼LO/⏸), 금액은 C, 보유·세션·오늘·전체는 타일 4칸(겹치지 않게), 모바일 줄바꿈 없음
     const t = live.today || {}, a = live.total || {}, m = live.money || {}, s = live.signal || {};
@@ -62,19 +71,26 @@ function liveCard(live) {
         ? `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip">배당 <b>${s.rate}</b></span><span class="lv-chip gold">걸 금액 <b>${C(s.amount_won)}</b></span>${s.seq_loss ? `<span class="lv-chip">회수 대기 <b>${s.seq_loss}C</b></span>` : ''}`
         : `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip dim">${esc(s.why || '')}</span>`;
     return `<div class="pr-desk pr-real">
-        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running ? 'on' : ''}">봇 ${bot}${m.computer ? ' · ' + esc(m.computer) : ''}</span></div>
+        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running ? 'on' : ''}">봇 ${bot}${m.computer ? ' · ' + esc(m.computer) : ''}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
+        ${live.stopped ? `<div class="lv-note on">⏹ ${esc(live.stopped)} — 봇을 멈췄어요. 다시 하려면 리셋하거나 목표를 바꾸고 ▶ 재개</div>` : ''}
         <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>
         <div class="lv-tiles">
             <div class="lv-tile"><small>보유</small><b>${m.tableMoney != null ? C(m.tableMoney) : '-'}</b></div>
             <div class="lv-tile"><small>세션</small><b class="${(m.sessionProfit || 0) >= 0 ? 'up' : 'dn'}">${m.sessionProfit != null ? Cs(m.sessionProfit) : '-'}</b></div>
             <div class="lv-tile"><small>오늘</small><b class="${(t.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(t.pl)}</b><em>${t.wins || 0}/${t.done || 0}${t.rate != null ? ` · ${t.rate}%` : ''}</em></div>
-            <div class="lv-tile"><small>전체</small><b class="${(a.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(a.pl)}</b><em>${a.wins || 0}/${a.done || 0}</em></div>
+            <div class="lv-tile"><small>연결 후${live.target ? ` · 목표 ${live.target}C` : ''}</small><b class="${(a.pl || 0) >= 0 ? 'up' : 'dn'}">${Cs(a.pl)}</b><em>${a.wins || 0}/${a.done || 0}${live.target ? ` · ${Math.min(100, Math.max(0, Math.round((a.pl || 0) / (live.target * 10000) * 100)))}%` : ''}</em>${live.target ? `<i class="lv-bar"><i style="width:${Math.min(100, Math.max(0, (a.pl || 0) / (live.target * 10000) * 100))}%"></i></i>` : ''}</div>
         </div>
         <div class="lv-meta"><span>최장 연속 실패 <b>${t.max_lose || 0}</b></span><span>지금 연속 실패 <b>${a.lose_run || 0}</b></span><span>오늘 최대 <b>${C(t.max_amt)}</b></span><span>건 <b>${t.bets || 0}</b></span></div>
         <div class="pr-rec">${ox || '<small>아직 건 판 없음</small>'}</div>
         <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 대기 · <i class="pm">–</i> 못 걸음 · 칸을 누르면 상세</div>
         ${m.running && m.stopAfterWin ? '<div class="lv-note on">✓ 마틴 끝나면 정지 켜짐 — 이번 회수가 끝나는(성공) 판까지만 걸고 멈춰요</div>' : ''}
         ${window.__lvFlash && Date.now() - window.__lvFlash.at < 6000 ? `<div class="lv-note flash">${({ pause: '⏸ 지금 멈춤 전달됨', resume: '▶ 재개 전달됨', begin: '▶ 시작 전달됨', winStop: window.__lvFlash.on ? '✓ 마틴 끝나면 정지 켬' : '마틴 끝나면 정지 끔' })[window.__lvFlash.act]}</div>` : ''}
+        <div class="lv-goal">
+            <label>목표 <input type="number" step="0.5" min="0" id="lv-target" value="${live.target || ''}" placeholder="C"></label>
+            <label>한도 <input type="number" step="0.5" min="0" id="lv-limit" value="${live.limit || ''}" placeholder="C"></label>
+            <button type="button" class="lv-mini" id="lv-goal-save">저장</button>
+            <button type="button" class="lv-mini warn" id="lv-reset">금액 리셋</button>
+        </div>
         <div class="lv-btns">
             ${m.running ? `<button type="button" class="lv-btn stop" data-desk-act="pause">⏸ 지금 멈춤</button><button type="button" class="lv-btn ${m.stopAfterWin ? 'on' : ''}" data-desk-act="winStop" data-on="${m.stopAfterWin ? '0' : '1'}">${m.stopAfterWin ? '✓ 마틴 끝나면 정지 (켜짐)' : '마틴 끝나면 정지'}</button>`
                       : `<button type="button" class="lv-btn go" data-desk-act="${m.paused ? 'resume' : 'begin'}">▶ ${m.paused ? '재개' : '시작'}</button>`}

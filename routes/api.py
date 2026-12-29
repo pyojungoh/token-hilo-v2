@@ -524,6 +524,17 @@ def desk_action():
     return _no_store({'ok': True, 'running': out.get('running'), 'paused': out.get('paused'), 'stopAfterWin': out.get('stopAfterWin')})
 
 
+@bp.post('/api/practice/live/reset')
+def practice_live_reset():
+    return _no_store(practice.live_reset())
+
+
+@bp.post('/api/practice/live/goal')
+def practice_live_goal():
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.live_goal(body.get('target'), body.get('limit')))
+
+
 @bp.post('/api/hilo-bet')
 def hilo_bet_log():
     """봇이 하이로우에 실제로 건 기록 (색 채굴 기록과 섞이지 않게 따로)."""

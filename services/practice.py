@@ -111,6 +111,10 @@ def _load():
         _desks = {d['name']: d for d in data.get('desks', []) if d.get('name')}
         _live['desk'] = data.get('live') or None   # [2026-12-29 사용자] 실전 봇에 연결한 하이로우 데스크 이름
         _live['rows'] = list(data.get('live_rows') or [])[-300:]
+        _live['since'] = data.get('live_since') or 0          # 연결/리셋 시각(초) — 경과 시간·수익 집계 기준
+        _live['target'] = data.get('live_target') or 0        # 목표 수익(C) — 넘으면 봇 멈춤
+        _live['limit'] = data.get('live_limit') or 0          # 손실 한도(C) — 넘으면 봇 멈춤
+        _live['stopped'] = data.get('live_stopped') or ''
     except (OSError, ValueError, KeyError, TypeError):
         _desks = {}
     if not _desks:
@@ -122,7 +126,9 @@ def _load():
 def _save():
     tmp = STATE_FILE + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:]}, f, ensure_ascii=False)
+        json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:],
+                   'live_since': _live.get('since') or 0, 'live_target': _live.get('target') or 0, 'live_limit': _live.get('limit') or 0,
+                   'live_stopped': _live.get('stopped') or ''}, f, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -383,9 +389,67 @@ def set_live(name):
             d = desks.get(name)
             if not d or not engine.PRESETS.get(d.get('preset') or 'server', {}).get('hilo'):
                 return {'ok': False, 'error': '하이로우 데스크가 아님'}
+        if name != _live.get('desk'):
+            import time as _t
+            _live['since'] = int(_t.time()); _live['stopped'] = ''   # 연결 바뀌면 시간·집계 새로
         _live['desk'] = name
         _save()
         return {'ok': True, 'live': name}
+
+
+def live_reset():
+    """[2026-12-29 사용자] 실전 금액 리셋: 기록 비우고 경과 시간 0부터."""
+    import time as _t
+    with _lock:
+        _live['rows'] = []; _live['since'] = int(_t.time()); _live['stopped'] = ''
+        _save()
+    return {'ok': True}
+
+
+def live_goal(target=None, limit=None):
+    """목표 수익·손실 한도 (C). 0 이면 없음."""
+    with _lock:
+        for k, v in (('target', target), ('limit', limit)):
+            if v is None:
+                continue
+            try:
+                _live[k] = max(0.0, round(float(v), 2))
+            except (TypeError, ValueError):
+                pass
+        _live['stopped'] = ''
+        _save()
+        return {'ok': True, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0}
+
+
+def _pl_since():
+    since = int(_live.get('since') or 0) * 1000
+    return sum(float(r.get('delta') or 0) for r in (_live.get('rows') or []) if r.get('delta') is not None and int(r.get('at') or 0) >= since)
+
+
+def _check_goal():
+    """결과가 들어올 때마다: 목표 수익에 닿거나 손실 한도를 넘으면 봇을 멈춘다 (pause)."""
+    tgt = float(_live.get('target') or 0) * 10000; lim = float(_live.get('limit') or 0) * 10000
+    pl = _pl_since()
+    why = ''
+    if tgt > 0 and pl >= tgt:
+        why = f'목표 {_live["target"]}C 달성 (+{pl / 10000:.2f}C)'
+    elif lim > 0 and pl <= -lim:
+        why = f'손실 한도 {_live["limit"]}C 넘음 ({pl / 10000:.2f}C)'
+    if not why or _live.get('stopped'):
+        return
+    try:
+        from services import remote_desk
+        from core.realtime import socketio
+        out = remote_desk.command({'action': 'pause'})
+        socketio.emit('desk', out)
+        _live['stopped'] = why
+        try:
+            from services import bet_log
+            bet_log.add_event(f'하이로우 실전 멈춤 · {why}', 0)
+        except Exception:
+            pass
+    except Exception as e:
+        print(f'[practice] 실전 목표 멈춤 실패: {e}')
 
 
 def live_signal(next_gid):
@@ -456,6 +520,8 @@ def live_log(row):
             rows.append(clean)
         _live['rows'] = rows[-300:]
         _save()
+        if clean.get('delta') is not None:
+            _check_goal()
         return clean
 
 
@@ -497,9 +563,10 @@ def live_summary():
     except Exception:
         pass
     all_rows = [{**r, 'day': _day_of(r.get('at'))} for r in rows]
+    since = int(_live.get('since') or 0)
     return {'desk': name, 'rows': out_rows[-40:], 'today': stats([r for r in all_rows if r['day'] == today]),
-            'total': stats(all_rows), 'money': money,
-            'seq_loss': None}
+            'total': stats([r for r in all_rows if int(r.get('at') or 0) >= since * 1000]), 'money': money,
+            'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or ''}
 
 
 def _day_of(at):

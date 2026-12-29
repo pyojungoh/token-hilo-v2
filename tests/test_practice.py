@@ -205,3 +205,25 @@ def test_hilo_even_recovery(tmp_path):
     rows = P._load()['e']['rows']
     assert [(r['pick'], r['amount'], r['win']) for r in rows] == [('HI', 0.5, False), ('LO', 1.0, False), ('HI', 3.0, True)]
     assert abs(P._load()['e']['balance'] - 100.0) < 0.01   # 본전: −0.5 −1.0 +1.5 = 0
+
+
+def test_live_goal_stops_bot(tmp_path, monkeypatch):
+    # [2026-12-29 사용자] 목표 수익에 닿으면 봇 멈춤(pause) · 리셋하면 경과·집계 0부터
+    from services import practice as P
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r', 100, 'office', preset='hilo_r15cap4'); P.set_live('r')
+    calls = []
+    import services.remote_desk as RD
+    monkeypatch.setattr(RD, 'command', lambda d: calls.append(d) or {'running': False, 'paused': True})
+    import core.realtime as RT
+    monkeypatch.setattr(RT.socketio, 'emit', lambda *a, **k: None)
+    assert P.live_goal(target=1, limit=0)['target'] == 1.0
+    P.live_log({'gameID': 1, 'pick': 'HI', 'amount': 5000, 'at': 1798600000000})
+    P.live_log({'gameID': 1, 'result': '9', 'delta': 2500, 'at': 1798600000000})
+    assert calls == []                              # 아직 0.25C
+    P.live_log({'gameID': 2, 'pick': 'HI', 'amount': 20000, 'delta': 10000, 'result': '9', 'at': 1798600001000})
+    assert calls == [{'action': 'pause'}] and '목표' in P.live_summary()['stopped']
+    P.live_log({'gameID': 3, 'pick': 'HI', 'amount': 5000, 'delta': 2500, 'result': '9', 'at': 1798600002000})
+    assert len(calls) == 1                          # 한 번만 멈춤
+    P.live_reset()
+    s = P.live_summary(); assert s['total']['bets'] == 0 and s['stopped'] == '' and s['since'] > 0
