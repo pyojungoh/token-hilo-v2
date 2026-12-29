@@ -50,6 +50,8 @@ def save(memos):
                 continue
             row = {'title': str(m.get('title') or '쪽지')[:40], 'body': str(m.get('body') or '')[:400],
                    'at': str(m.get('at') or '')[:40]}
+            if m.get('kind'):
+                row['kind'] = str(m.get('kind'))[:20]
             k = _key(row)
             if k in _seen or not (row['body'] or row['title']):
                 continue

@@ -1144,6 +1144,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
         return;
     }
+    if (msg.type === 'probe_hilo') {
+        saveProbeMemo(msg.found);
+        return;
+    }
     if (msg.type === 'memo-guard' && sender.tab) {
         chrome.scripting.executeScript({
             target: { tabId: sender.tab.id },
@@ -1462,6 +1466,7 @@ function pushReport() {
         sessionStartedAt: 0,
         sessionPausedAt: 0,
         memos: [],
+        probeMemo: null,
         running: false,
     }, (saved) => {
         const pick = saved.lastPick || {};
@@ -1484,18 +1489,58 @@ function pushReport() {
             sessionStartedAt: Math.floor(Number(saved.sessionStartedAt) || 0),
             sessionPausedAt: Math.floor(Number(saved.sessionPausedAt) || 0),
             tableMoney: Number.isSafeInteger(money) && money >= 0 && saved.tableMoney !== null ? money : null,
-            memos: cleanMemos(saved.memos),
+            memos: probeMemos(saved),
         });
     });
 }
 
 function cleanMemos(list) {
     if (!Array.isArray(list)) return [];
-    return list.slice(0, 5).map((item) => ({
-        title: String((item && item.title) || '쪽지').slice(0, 40),
-        body: String((item && item.body) || '').slice(0, 400),
-        at: String((item && item.at) || '').slice(0, 40),
-    }));
+    return list.slice(0, 5).map((item) => {
+        const row = {
+            title: String((item && item.title) || '쪽지').slice(0, 40),
+            body: String((item && item.body) || '').slice(0, 400),
+            at: String((item && item.at) || '').slice(0, 40),
+        };
+        if (item && item.kind) row.kind = String(item.kind).slice(0, 20);
+        return row;
+    });
+}
+
+function probeMemos(saved) {
+    const memos = cleanMemos(saved && saved.memos);
+    const probe = saved && saved.probeMemo;
+    if (!probe || !probe.body) return memos;
+    return cleanMemos([probe]).concat(memos).slice(0, 5);
+}
+
+function probeText(found) {
+    const data = found && typeof found === 'object' ? found : {};
+    const buttons = Array.isArray(data.buttons) ? data.buttons.join(',') : '';
+    const rates = Array.isArray(data.rates)
+        ? data.rates.map((row) => `${row && row.id || ''}=${row && row.value || ''}`).join(',')
+        : '';
+    const cards = Array.isArray(data.cards)
+        ? data.cards.map((row) => `${row && row.cls || ''}/${row && row.text || ''}/${row && row.src || ''}`).join(' | ')
+        : '';
+    const game = Array.isArray(data.game)
+        ? data.game.map((row) => (row && row.value !== undefined ? `${row.key}=${row.value}` : (row && row.key) || '')).join(',')
+        : '';
+    return `버튼 ${buttons || '없음'} · 배당 ${rates || '없음'} · 카드 ${cards || '없음'} · 게임 ${data.gameSeen ? (game || '칸없음') : '안보임'}`.slice(0, 400);
+}
+
+function saveProbeMemo(found) {
+    const body = probeText(found);
+    if (!body) return;
+    chrome.storage.local.get({ probeSig: '' }, (saved) => {
+        if (saved.probeSig === body) return;
+        const at = new Date();
+        const stamp = `${at.getMonth() + 1}월 ${at.getDate()}일 ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+        chrome.storage.local.set({
+            probeSig: body,
+            probeMemo: { title: 'probe', body, at: stamp, kind: 'probe' },
+        }, () => pushReport());
+    });
 }
 
 // [사용자 요청 2026-12-28] 이 컴퓨터의 이름표. 한 번 만들면 유지된다(서버가 '활성 컴퓨터'를 가리는 데 씀).

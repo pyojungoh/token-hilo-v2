@@ -516,6 +516,99 @@ function noteRound(saved) {
     refreshMoneySoon();
 }
 
+/* 읽기 전용 조사. 배팅 버튼·금액 입력은 누르거나 바꾸지 않는다. */
+let probeRound = '';
+
+function pageRoundId() {
+    const node = document.querySelector('.roulette_game_id');
+    const text = (node && node.textContent) || '';
+    const match = text.match(/(\d{6,})/);
+    return match ? match[1] : '';
+}
+
+function hiLoGameFields(game) {
+    if (!game || (typeof game !== 'object' && typeof game !== 'function')) return [];
+    const out = [];
+    Object.keys(game).forEach((key) => {
+        if (!/hi|lo|high|low/i.test(key)) return;
+        let value;
+        try { value = game[key]; } catch (e) { return; }
+        if (typeof value === 'number' || typeof value === 'string') out.push({ key, value });
+        else out.push({ key });
+    });
+    return out;
+}
+
+function readPageGameFields() {
+    const direct = hiLoGameFields(window.game);
+    if (direct.length || window.game) return { seen: !!window.game, fields: direct };
+    const mark = 'hilo-probe-game';
+    let holder = document.getElementById(mark);
+    if (!holder) {
+        holder = document.createElement('script');
+        holder.id = mark;
+        holder.textContent = '(function(){try{var g=window.game;var out=[];if(g&&typeof g==="object"){Object.keys(g).forEach(function(k){if(!/hi|lo|high|low/i.test(k))return;var v;try{v=g[k];}catch(e){return;}if(typeof v==="number"||typeof v==="string")out.push({key:k,value:v});else out.push({key:k});});}document.documentElement.setAttribute("data-hilo-probe-game",JSON.stringify({seen:!!g,fields:out}));}catch(e){document.documentElement.setAttribute("data-hilo-probe-game",JSON.stringify({seen:false,fields:[]}));}})();';
+        (document.documentElement || document.head).appendChild(holder);
+    }
+    try {
+        const raw = document.documentElement.getAttribute('data-hilo-probe-game');
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && Array.isArray(parsed.fields)) return { seen: !!parsed.seen, fields: parsed.fields };
+    } catch (e) { /* 페이지가 막으면 빈 목록 */ }
+    return { seen: false, fields: [] };
+}
+
+function cardHints() {
+    const rows = [];
+    document.querySelectorAll('[round]').forEach((el) => {
+        const img = el.querySelector('img');
+        const text = String(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        const cls = String(el.className || '').slice(0, 80);
+        const src = img ? String(img.getAttribute('src') || '').split('/').pop().slice(0, 40) : '';
+        const alt = img ? String(img.getAttribute('alt') || '').slice(0, 20) : '';
+        if (!text && !cls && !src && !alt) return;
+        rows.push({
+            round: String(el.getAttribute('round') || '').slice(-8),
+            cls,
+            text,
+            src,
+            alt,
+        });
+    });
+    return rows.slice(-4);
+}
+
+function probeHiLo() {
+    if (!isHilo()) return;
+    const buttons = [...document.querySelectorAll('button')].map((button) => {
+        const title = button.querySelector('.btn_tit_1');
+        return title ? String(title.textContent || '').trim() : '';
+    }).filter(Boolean);
+    const rates = [...document.querySelectorAll('[id^="rate_"]')].map((el) => ({
+        id: el.id,
+        value: 'value' in el ? String(el.value || '').trim() : String(el.textContent || '').trim().slice(0, 20),
+    }));
+    const game = readPageGameFields();
+    const found = {
+        round: pageRoundId(),
+        buttons,
+        rates,
+        cards: cardHints(),
+        gameSeen: game.seen,
+        game: game.fields,
+    };
+    console.log('[probeHiLo]', found);
+    chrome.runtime.sendMessage({ type: 'probe_hilo', found }).catch(() => {});
+}
+
+function watchProbeRound() {
+    if (!isHilo()) return;
+    const id = pageRoundId();
+    if (!id || id === probeRound) return;
+    probeRound = id;
+    probeHiLo();
+}
+
 async function stopForTime() {
     await holdClock({ betState: '시간이 되어 멈춤', bettingNow: false });
     await callPage('clear', 0, '');
@@ -587,5 +680,7 @@ if (!globalThis.__hiloGameLoop) {
     });
     setInterval(() => tick('시계'), 400);
     tick('시계');
+    setTimeout(() => probeHiLo(), 5000);
+    setInterval(watchProbeRound, 1000);
 }
 })();

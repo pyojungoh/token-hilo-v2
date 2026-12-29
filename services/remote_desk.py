@@ -222,11 +222,14 @@ def _memos(value):
     for item in value[:5]:
         if not isinstance(item, dict):
             continue
-        out.append({
+        row = {
             'title': str(item.get('title') or '쪽지')[:40],
             'body': str(item.get('body') or '')[:400],
             'at': str(item.get('at') or '')[:40],
-        })
+        }
+        if item.get('kind'):
+            row['kind'] = str(item.get('kind'))[:20]
+        out.append(row)
     return out
 
 
