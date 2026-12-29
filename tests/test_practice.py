@@ -243,3 +243,23 @@ def test_hilo_even_win_clears_loss(tmp_path):
     assert [(r['pick'], r['amount'], r['win']) for r in d['rows']] == [('LO', 0.5, False), ('HI', 1.52, True), ('HI', 0.5, True)]
     assert d['seq_loss'] == 0 and d['cur_seq'] is None
     assert P.clear_seq('e')['ok']
+
+
+def test_hilo_low_skip(tmp_path):
+    # [2026-12-29 사용자] 앞 15장에 낮은 카드(2~5)가 3장 이하면 쉼
+    from services import practice as P
+    from services.game_state import state
+    cards = {g: {'number': 8, 'label': '8'} for g in range(80, 100)}   # 앞 15장 전부 중간 카드 → 낮은 카드 0
+    cards[100] = {'number': 5, 'label': '5'}; cards[101] = {'number': 9, 'label': '9'}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('lo', 100, 'office', preset='hilo_no12cap4_low'); P.create('base', 100, 'office', preset='hilo_no12cap4')
+    P.set_live('lo')
+    sig = P.live_signal(101); assert sig['pick'] is None and '낮은 카드 0장' in sig['why']
+    P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})
+    assert P._load()['lo']['rows'] == [] and len(P._load()['base']['rows']) == 1
+    for g in range(85, 90): cards[g] = {'number': 3, 'label': '3'}                 # 낮은 카드 5장 → 걸음
+    cards[102] = {'number': 4, 'label': '4'}; cards[103] = {'number': 9, 'label': '9'}
+    assert P.live_signal(103)['pick'] == 'HI'
+    P.on_round({'gid': 102, 'pick': None, 'actual': 'RED', 't': 1.0}); P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})
+    assert len(P._load()['lo']['rows']) == 1
