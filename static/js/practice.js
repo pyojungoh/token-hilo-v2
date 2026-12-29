@@ -18,6 +18,7 @@ window.practiceHtml = function practiceHtml(d) {
             <div class="pr-set"><b>${x.preset_label || '지금 설정 그대로'}</b> — ${x.preset_desc || ''}</div>
             <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>성공 ${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 연속 실패 ${t.max_lose || 0}</span></div>
             <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C 걸 차례 · 연속 실패 ${x.lose_run}</span></div>
+            ${x.max_amt ? `<div class="pr-row"><span>깊이</span><span>오늘 최대 ${x.today?.max_amt ?? 0}C</span><span>전체 최대 ${x.max_amt}C · 회수 대기 ${x.seq_loss}C</span></div>` : ''}
             <div class="pr-row"><span>누적</span><span>${c(x.total_pl)}</span><span>${x.wins}/${x.bets} · 다운 ${x.downs}번(충전 ${x.refills || 0}) · 최장 ${x.max_lose}</span></div>
             <div class="pr-rec">${rec || '<small>아직 기록 없음</small>'}</div>
             ${days}

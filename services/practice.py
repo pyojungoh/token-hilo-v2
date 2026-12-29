@@ -138,10 +138,20 @@ def _roll_day(d, today):
     for k in sorted(d['days'])[:-30]:
         d['days'].pop(k, None)
     d['day'], d['day_pl'], d['day_bets'], d['day_wins'], d['day_downs'], d['day_max_lose'] = today, 0.0, 0, 0, 0, 0
+    d['day_max_amt'] = 0.0
 
 
-HILO_RATE = {'HI': {3: 1.2, 4: 1.33, 5: 1.5}, 'LO': {11: 1.5, 12: 1.33, 13: 1.2}}   # 직전 카드 → 총 환급 배수 (결과 데이터로 확인)
+HILO_RATE = {'HI': {2: 1.05, 3: 1.2, 4: 1.33, 5: 1.5, 6: 1.65, 7: 1.9, 8: 2.0, 9: 2.3, 11: 3.5, 12: 6, 13: 10},
+             'LO': {3: 10, 4: 6, 5: 3.5, 6: 2.3, 7: 2.0, 8: 1.9, 9: 1.65, 11: 1.5, 12: 1.33, 13: 1.2, 1: 1.05}}   # 직전 카드 → 총 환급 배수 (결과 데이터로 확인)
 _RANK = {2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 11: 9, 12: 10, 13: 11, 1: 12}   # 10 없음 · A 가 가장 높음
+
+
+def hilo_fav(prev):
+    """직전 카드의 유리한 쪽(정배): 2~7 → HI, 9~A → LO, 8·조커 → None."""
+    if not prev or prev.get('joker'):
+        return None
+    r = _RANK.get(prev.get('number'))
+    return None if r is None or r == 7 else ('HI' if r <= 6 else 'LO')
 
 
 def hilo_pick(prev):
@@ -237,18 +247,36 @@ def on_round(snap):
             preset = d.get('preset') or 'server'
             if engine.PRESETS.get(preset, {}).get('hilo'):
                 # [2026-12-29] 하이로우 데스크: 직전 카드로 HI/LO, 카드 숫자는 게임 상태에서 읽음
+                pz = engine.PRESETS[preset]
                 try:
                     from services.game_state import state as _gs
                     prev, cur = _gs.card(gid - 1), _gs.card(gid)
                     hp = hilo_pick(prev) if cur else None
+                    if hp and pz.get('after_win'):
+                        # 직전 판(prev 카드가 결과였던 판)이 정배 성공이었을 때만
+                        pp = _gs.card(gid - 2)
+                        fav = hilo_fav(pp)
+                        hp = hp if (fav and hilo_result(fav, pp, prev)[0]) else None
                 except Exception as e:
                     print(f'[practice] {d["name"]} 하이로우 오류: {e}'); hp = None
                 d['last_gid'] = gid; changed = True
                 if not hp:
                     continue
                 hw, hr = hilo_result(hp, prev, cur)
-                row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=engine.PRESETS[preset].get('flat'))
+                amt = pz.get('flat')
+                if pz.get('martin'):
+                    # [2026-12-29 사용자] 회수형 마틴: (지금까지 잃은 돈 + 시작 금액) ÷ (배당−1) → 한 번 이기면 손실 전부 회수 + 시작 금액 이익
+                    base = float(pz['martin']); loss = float(d.get('seq_loss') or 0)
+                    amt = base if loss <= 0 else round((loss + base) / (hr - 1) + 1e-9, 2)
+                row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=amt)
                 if row:
+                    if pz.get('martin'):
+                        if row.get('kind') == 'down':
+                            d['seq_loss'] = 0.0
+                        else:
+                            d['seq_loss'] = 0.0 if hw else float(d.get('seq_loss') or 0) + amt
+                            d['max_amt'] = max(float(d.get('max_amt') or 0), amt); d['day_max_amt'] = max(float(d.get('day_max_amt') or 0), amt)
+                            row['seq_loss'] = round(d['seq_loss'], 2)
                     d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
                     _append_row(row)
                 continue
@@ -296,7 +324,8 @@ def summary():
                 'rate': round(d['wins'] * 100.0 / d['bets'], 1) if d['bets'] else None,
                 'downs': d['downs'], 'l4': d['l4'], 'l6': d['l6'],
                 'today': {'date': d['day'], 'pl': round(d['day_pl'], 2), 'bets': d['day_bets'], 'wins': d['day_wins'],
-                          'downs': d['day_downs'], 'max_lose': d['day_max_lose']},
+                          'downs': d['day_downs'], 'max_lose': d['day_max_lose'], 'max_amt': round(float(d.get('day_max_amt') or 0), 2)},
+                'max_amt': round(float(d.get('max_amt') or 0), 2), 'seq_loss': round(float(d.get('seq_loss') or 0), 2),
                 'days': d.get('days') or {},
                 'recent': [{'gid': r.get('gid'), 'kind': r.get('kind'), 'pick': r.get('pick'), 'actual': r.get('actual'),
                             'win': r.get('win'), 'amount': r.get('amount'), 'delta': r.get('delta'), 'balance': r.get('balance'),
@@ -413,7 +442,7 @@ def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_flat', '하이로우정액'), ('hilo_boost', '하이로우부스트'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_flat', '하이로우정액'), ('hilo_boost', '하이로우마틴'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()
