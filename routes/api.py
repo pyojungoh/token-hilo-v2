@@ -482,7 +482,15 @@ def health():
 @bp.get('/api/practice')
 def practice_list():
     practice.ensure_defaults()
-    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS, 'presets': practice.presets(), 'live': practice.live_summary()})
+    live = practice.live_summary()
+    if live.get('desk'):
+        # [2026-12-29 사용자] 노란 박스에 '지금 신호'도: 다음 블록에 뭘 얼마나 걸지 / 왜 쉬는지
+        try:
+            p = prediction_service.cached(True) or {}
+            live['signal'] = practice.live_signal((p.get('next') or {}).get('gameID'))
+        except Exception as e:
+            live['signal'] = {'desk': live['desk'], 'why': f'오류 {e}'}
+    return _no_store({'desks': practice.summary(), 'plans': practice.PLANS, 'presets': practice.presets(), 'live': live})
 
 
 @bp.post('/api/practice/live')

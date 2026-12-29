@@ -937,3 +937,5 @@ body.m-page .pr-live-note { color: #9aa0c8; font-size: 12px; }
 body.m-page .pr-live-rows { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
 body.m-page .pr-live-rows .po { color: #4ade80; }
 body.m-page .pr-live-rows .px { color: #ff6b81; }
+body.m-page .pr-live-now { margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: #1b1e33; color: #e8ecff; font-size: 13px; }
+body.m-page .pr-live-now b { color: #ffd166; }
