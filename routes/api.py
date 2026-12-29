@@ -524,6 +524,11 @@ def desk_action():
     return _no_store({'ok': True, 'running': out.get('running'), 'paused': out.get('paused'), 'stopAfterWin': out.get('stopAfterWin')})
 
 
+@bp.post('/api/practice/<name>/clear-seq')
+def practice_clear_seq(name):
+    return _no_store(practice.clear_seq(name))
+
+
 @bp.post('/api/practice/live/reset')
 def practice_live_reset():
     return _no_store(practice.live_reset())

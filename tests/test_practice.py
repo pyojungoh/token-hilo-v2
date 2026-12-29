@@ -227,3 +227,19 @@ def test_live_goal_stops_bot(tmp_path, monkeypatch):
     assert len(calls) == 1                          # 한 번만 멈춤
     P.live_reset()
     s = P.live_summary(); assert s['total']['bets'] == 0 and s['stopped'] == '' and s['since'] > 0
+
+
+def test_hilo_even_win_clears_loss(tmp_path):
+    # [2026-12-29 버그] 본전만 회수에서 이긴 뒤 회수 대기가 0.5C 남아 1.5C 를 계속 걸던 문제
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 11, 'label': 'J'}, 101: {'number': 1, 'label': 'A'}, 102: {'number': 4, 'label': '4'}, 103: {'number': 9, 'label': '9'}, 104: {'number': 5, 'label': '5'}, 105: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('e', 100, 'office', preset='hilo_no12cap4')
+    for g in range(101, 106):
+        P.on_round({'gid': g, 'pick': None, 'actual': 'RED', 't': 1.0})
+    d = P._load()['e']
+    assert [(r['pick'], r['amount'], r['win']) for r in d['rows']] == [('LO', 0.5, False), ('HI', 1.52, True), ('HI', 0.5, True)]
+    assert d['seq_loss'] == 0 and d['cur_seq'] is None
+    assert P.clear_seq('e')['ok']

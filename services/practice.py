@@ -315,7 +315,9 @@ def on_round(snap):
                             prev_loss = float(d.get('seq_loss') or 0)
                             if hw:
                                 # 나눠 회수면 이번에 되찾은 만큼만 줄고, 남은 게 있으면 시퀀스가 이어짐
-                                d['seq_loss'] = 0.0 if prev_loss <= 0 else max(0.0, round(prev_loss - (amt * (hr - 1) - base), 4))
+                                # [2026-12-29 버그 수정] 본전만(even) 회수는 이익분 base 가 없으니 번 돈 전부가 회수분 — 전엔 base 를 빼서 0.5C 가 영원히 남아 1.5C 를 계속 걸었음
+                                got = amt * (hr - 1) - (0 if pz.get('even') else base)
+                                d['seq_loss'] = 0.0 if prev_loss <= 0 else max(0.0, round(prev_loss - got, 4))
                                 if d['seq_loss'] < 0.05: d['seq_loss'] = 0.0
                             else:
                                 d['seq_loss'] = prev_loss + amt
@@ -378,6 +380,17 @@ def _hilo_amount(d, pz, hr):
         loss = 0.0
     sp = int(pz.get('split') or 1)
     return base if loss <= 0 else round((loss / sp + (0 if pz.get('even') else base)) / (hr - 1) + 1e-9, 2)
+
+
+def clear_seq(name):
+    """[2026-12-29] 회수 대기(잃은 돈·진행 시퀀스)를 지우고 0.5C부터 — 버그 뒤 정리용."""
+    with _lock:
+        d = _load().get(name)
+        if not d:
+            return {'ok': False}
+        d['seq_loss'] = 0.0; d['seq_n'] = 0; d['cur_seq'] = None; d['by_rate'] = {}
+        _save()
+        return {'ok': True}
 
 
 def set_live(name):

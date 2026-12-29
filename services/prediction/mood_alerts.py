@@ -326,6 +326,11 @@ def _money_run(desk, token, chat, now):
 
 def _money_do(desk, token, chat, now):
     try:
+        # [사용자 요청 2026-12-29] 하이로우 실전 연결 중엔 보내지 않음 (하이로우로 건 돈은 색 채굴 기록에 없어 늘 '다름'으로 뜸)
+        from services import practice as _pr
+        if _pr.live_signal(None).get('desk'):
+            _money['bad'] = 0; _money['alerted'] = False
+            return
         from services import bet_log
         g = money_gap(desk, bet_log.recent(300))
     except Exception:
@@ -343,7 +348,7 @@ def _money_do(desk, token, chat, now):
     if _money['bad'] >= 3 and not _money['alerted']:
         _money['alerted'] = True
         _money['sent'] = now
-        _send(token, chat, f"⚠️ 채굴 기록과 보유가 안 맞음 (차이 {gap:+,}원) · 게임 화면 확인")
+        _send(token, chat, f"⚠️ 채굴 기록과 잔고가 다름 (차이 {gap:+,}원) · 게임 화면 확인")
 
 
 def check(ox, desk):
