@@ -58,6 +58,15 @@
         const r = await post('/api/practice/live', { name, both }); const j = await r.json().catch(() => ({}));
         window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}${both ? ' · 동시 모드(색+HL)' : ' · HL만'}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
     }
+    else if (b.dataset.hlAct) {
+        // [사용자 요청 2026-12-29] 실전 카드 버튼은 HL만 (봇 전체는 모바일 봇 칸)
+        const act = b.dataset.hlAct; b.classList.add('busy'); const was = b.textContent; b.textContent = '전달 중…';
+        try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* 진동 없음 */ }
+        const r = await post('/api/practice/live/ctl', { action: act }); const j = await r.json().catch(() => ({}));
+        if (!j.ok) { b.classList.remove('busy'); b.textContent = was; window.lvToast && lvToast('전달 실패', 'err'); return; }
+        const msg = { pause: 'HL 바로 정지 ✓ (색은 그대로)', resume: 'HL 재개 ✓', winStop_on: j.paused ? 'HL 회수 없음 → 바로 정지 ✓' : 'HL 회수 끝나면 정지 ✓ (대기 중)', winStop_off: 'HL 회수 끝나면 정지 해제 ✓' }[act];
+        window.lvToast && lvToast(msg, 'ok');
+    }
     else if (b.dataset.deskAct) {
         // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동 → 서버에 전달 → 1.5초 뒤 서버 상태를 다시 읽어 실제로 됐는지 보여 줌
         const act = b.dataset.deskAct, on = b.dataset.on === '1';

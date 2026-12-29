@@ -222,11 +222,14 @@ def test_live_goal_stops_bot(tmp_path, monkeypatch):
     P.live_log({'gameID': 1, 'result': '9', 'delta': 2500, 'at': 1798600000000})
     assert calls == []                              # 아직 0.25C
     P.live_log({'gameID': 2, 'pick': 'HI', 'amount': 20000, 'delta': 10000, 'result': '9', 'at': 1798600001000})
-    assert calls == [{'action': 'pause'}] and '목표' in P.live_summary()['stopped']
-    P.live_log({'gameID': 3, 'pick': 'HI', 'amount': 5000, 'delta': 2500, 'result': '9', 'at': 1798600002000})
-    assert len(calls) == 1                          # 한 번만 멈춤
+    s = P.live_summary(); assert '목표' in s['stopped'] and s['paused'] is True and calls == []   # HL만 정지, 봇 전체는 안 건드림
+    assert P.live_signal(5)['why'].startswith('HL 정지')
     P.live_reset()
     s = P.live_summary(); assert s['total']['bets'] == 0 and s['stopped'] == '' and s['since'] > 0
+    # HL 버튼: 재개 → 회수 끝나면 정지(회수 없으면 바로 정지) → 재개
+    assert P.live_ctl('resume')['paused'] is False
+    assert P.live_ctl('winStop_on')['paused'] is True        # 회수 대기 0 → 바로 정지
+    assert P.live_ctl('resume')['paused'] is False and P.live_ctl('pause')['paused'] is True
 
 
 def test_hilo_even_win_clears_loss(tmp_path):

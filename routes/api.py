@@ -529,6 +529,13 @@ def practice_clear_seq(name):
     return _no_store(practice.clear_seq(name))
 
 
+@bp.post('/api/practice/live/ctl')
+def practice_live_ctl():
+    """[2026-12-29 사용자] 실전 카드 버튼 = HL만 (봇 전체는 /api/desk/action)."""
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.live_ctl(body.get('action')))
+
+
 @bp.post('/api/practice/live/reset')
 def practice_live_reset():
     return _no_store(practice.live_reset())

@@ -79,7 +79,7 @@ function liveCard(live) {
         ? `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip">배당 <b>${s.rate}</b></span><span class="lv-chip gold">걸 금액 <b>${C(s.amount_won)}</b></span>${s.seq_loss ? `<span class="lv-chip">회수 대기 <b>${s.seq_loss}C</b></span>` : ''}`
         : `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip dim">${esc(s.why || '')}</span>`;
     return `<div class="pr-desk pr-real">
-        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running ? 'on' : ''}">봇 ${bot}${m.computer ? ' · ' + esc(m.computer) : ''}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
+        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running && !live.paused ? 'on' : ''}">HL ${live.paused ? '정지' : (m.running ? '켜짐' : '봇 꺼짐')}${live.both ? ' · 동시' : ''}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
         ${live.stopped ? `<div class="lv-note on">⏹ ${esc(live.stopped)} — 봇을 멈췄어요. 다시 하려면 리셋하거나 목표를 바꾸고 ▶ 재개</div>` : ''}
         <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>
         <div class="lv-tiles">
@@ -98,9 +98,10 @@ function liveCard(live) {
             <button type="button" class="lv-mini warn" id="lv-reset">금액 리셋</button>
         </div>
         <div class="lv-btns">
-            ${m.running ? `<button type="button" class="lv-btn stop" data-desk-act="pause">⏹ 바로 정지</button><button type="button" class="lv-btn ${m.stopAfterWin ? 'on blink' : ''}" data-desk-act="winStop" data-on="${m.stopAfterWin ? '0' : '1'}">${m.stopAfterWin ? '✓ 성공 뒤 정지 (대기 중)' : '성공 뒤 정지'}</button>`
-                      : `<button type="button" class="lv-btn go" data-desk-act="${m.paused ? 'resume' : 'begin'}">▶ ${m.paused ? '재개' : '시작'}</button>`}
+            ${live.paused ? `<button type="button" class="lv-btn go" data-hl-act="resume">▶ HL 재개</button>`
+                          : `<button type="button" class="lv-btn stop" data-hl-act="pause">⏹ HL 바로 정지</button><button type="button" class="lv-btn ${live.stop_after_win ? 'on blink' : ''}" data-hl-act="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}">${live.stop_after_win ? '✓ HL 회수 끝나면 정지' : 'HL 회수 끝나면 정지'}</button>`}
         </div>
+        <div class="lv-hint">이 버튼은 <b>HL만</b> 멈추고 켭니다 · 색(봇 전체)은 모바일 봇 칸·확장에서${m.running ? '' : ' — 지금 봇 자체가 꺼져 있어 HL도 안 걸려요'}</div>
     </div>`;
 }
 

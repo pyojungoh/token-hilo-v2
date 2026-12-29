@@ -116,6 +116,8 @@ def _load():
         _live['limit'] = data.get('live_limit') or 0          # 손실 한도(C) — 넘으면 봇 멈춤
         _live['stopped'] = data.get('live_stopped') or ''
         _live['both'] = bool(data.get('live_both'))              # [2026-12-29 사용자] 동시 모드: 색 신호도 같이 걸기
+        _live['paused'] = bool(data.get('live_paused'))          # [2026-12-29 사용자] HL만 정지 (색·봇 전체와 분리)
+        _live['stop_after_win'] = bool(data.get('live_saw'))     # HL 회수가 끝나면(성공) 정지
     except (OSError, ValueError, KeyError, TypeError):
         _desks = {}
     if not _desks:
@@ -129,7 +131,8 @@ def _save():
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:],
                    'live_since': _live.get('since') or 0, 'live_target': _live.get('target') or 0, 'live_limit': _live.get('limit') or 0,
-                   'live_stopped': _live.get('stopped') or '', 'live_both': bool(_live.get('both'))}, f, ensure_ascii=False)
+                   'live_stopped': _live.get('stopped') or '', 'live_both': bool(_live.get('both')),
+                   'live_paused': bool(_live.get('paused')), 'live_saw': bool(_live.get('stop_after_win'))}, f, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -366,6 +369,9 @@ def on_round(snap):
                 _append_row(row)
             changed = True
         if changed:
+            # [2026-12-29 사용자] HL '회수 끝나면 정지': 연결 데스크의 회수 대기가 0이 되면 HL 정지
+            if _live.get('stop_after_win') and _live.get('desk') in desks and float(desks[_live['desk']].get('seq_loss') or 0) <= 0:
+                _live['paused'] = True; _live['stop_after_win'] = False
             _save()
 
 
@@ -429,9 +435,42 @@ def set_live(name, both=None):
         if name != _live.get('desk'):
             import time as _t
             _live['since'] = int(_t.time()); _live['stopped'] = ''   # 연결 바뀌면 시간·집계 새로
+            _live['paused'] = False; _live['stop_after_win'] = False
         _live['desk'] = name
         _save()
         return {'ok': True, 'live': name}
+
+
+def live_ctl(action):
+    """[2026-12-29 사용자] 실전 카드 버튼은 HL만: pause(HL 바로 정지) · resume · winStop_on/off(회수 끝나면 정지)."""
+    with _lock:
+        if action == 'pause':
+            _live['paused'] = True; _live['stop_after_win'] = False
+        elif action == 'resume':
+            _live['paused'] = False; _live['stop_after_win'] = False; _live['stopped'] = ''
+        elif action == 'winStop_on':
+            _live['stop_after_win'] = True
+        elif action == 'winStop_off':
+            _live['stop_after_win'] = False
+        else:
+            return {'ok': False, 'error': 'action'}
+        _save()
+    _after_live_change()
+    return {'ok': True, 'paused': bool(_live['paused']), 'stop_after_win': bool(_live['stop_after_win'])}
+
+
+def _after_live_change():
+    """회수가 안 걸려 있으면 '회수 끝나면 정지'는 바로 정지로. 봇이 다음 신호를 새로 받게 가벼운 판 갱신."""
+    with _lock:
+        if _live.get('stop_after_win') and _live.get('desk'):
+            d = _load().get(_live['desk']) or {}
+            if float(d.get('seq_loss') or 0) <= 0:
+                _live['paused'] = True; _live['stop_after_win'] = False; _save()
+    try:
+        from services.prediction import service as _ps
+        _ps.refresh_lite()
+    except Exception:
+        pass
 
 
 def live_reset():
@@ -475,11 +514,14 @@ def _check_goal():
     if not why or _live.get('stopped'):
         return
     try:
-        from services import remote_desk
-        from core.realtime import socketio
-        out = remote_desk.command({'action': 'pause'})
-        socketio.emit('desk', out)
+        _live['paused'] = True; _live['stop_after_win'] = False   # HL만 정지 (색은 모바일 봇 칸에서 따로)
         _live['stopped'] = why
+        _save()
+        try:
+            from services.prediction import service as _ps
+            _ps.refresh_lite()
+        except Exception:
+            pass
         try:
             from services import bet_log
             bet_log.add_event(f'HL 실전 멈춤 · {why}', 0)
@@ -507,6 +549,9 @@ def live_signal(next_gid):
         r = rows[-1]
         out['last'] = {'gid': r.get('gid'), 'pick': r.get('pick'), 'actual': r.get('actual'), 'win': r.get('win'),
                        'delta': r.get('delta'), 'amount': r.get('amount'), 'rate': r.get('rate'), 'kind': r.get('kind')}
+    out['paused'] = bool(_live.get('paused')); out['stop_after_win'] = bool(_live.get('stop_after_win'))
+    if _live.get('paused'):
+        out['why'] = 'HL 정지 중 (실전 카드)'; return out
     if not next_gid:
         out['why'] = '다음 블록 번호 없음'; return out
     try:
@@ -632,7 +677,7 @@ def live_summary():
     return {'desk': name, 'rows': out_rows[-40:], 'today': stats([r for r in all_rows if r['day'] == today]),
             'total': stats([r for r in all_rows if int(r.get('at') or 0) >= since * 1000]), 'money': money,
             'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or '',
-            'both': bool(_live.get('both'))}
+            'both': bool(_live.get('both')), 'paused': bool(_live.get('paused')), 'stop_after_win': bool(_live.get('stop_after_win'))}
 
 
 def _day_of(at):
