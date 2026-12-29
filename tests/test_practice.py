@@ -222,17 +222,16 @@ def test_live_goal_stops_bot(tmp_path, monkeypatch):
     P.live_log({'gameID': 1, 'result': '9', 'delta': 2500, 'at': 1798600000000})
     assert calls == []                              # 아직 0.25C
     P.live_log({'gameID': 2, 'pick': 'HI', 'amount': 20000, 'delta': 10000, 'result': '9', 'at': 1798600001000})
-    s = P.live_summary(); assert '목표' in s['stopped'] and s['paused'] is True and calls == [{'action': 'pause'}]   # HL만 모드 → 봇도 멈춤 (동시 모드면 HL만)
+    s = P.live_summary(); assert '목표' in s['stopped'] and s['paused'] is True and calls == []   # HL만 정지, 봇(색)은 안 건드림
     assert P.live_signal(5)['why'].startswith('HL 정지')
     P.live_reset()
     s = P.live_summary(); assert s['total']['bets'] == 0 and s['stopped'] == '' and s['since'] > 0
     # HL 버튼: 재개 → 회수 끝나면 정지(회수 없으면 바로 정지) → 재개
-    assert P.live_ctl('resume')['paused'] is False and calls[-1] == {'action': 'resume'}
-    assert P.live_ctl('winStop_on')['paused'] is True and calls[-1] == {'action': 'pause'}   # 회수 대기 0 → 바로 정지(봇도)
+    assert P.live_ctl('resume')['paused'] is False and calls == []
+    assert P.live_ctl('winStop_on')['paused'] is True and calls == []   # 회수 대기 0 → 바로 정지 (HL만)
     assert P.live_ctl('resume')['paused'] is False and P.live_ctl('pause')['paused'] is True
-    P.set_live('r', both=True); calls.clear()
-    assert P.live_ctl('resume')['bot'] is None and calls == []   # 동시 모드: HL만, 봇은 안 건드림
-    P.mirror_winstop(True); assert P.live_summary()['stop_after_win'] is False   # 동시 모드에선 STOP ON WIN 은 색 것
+    assert P.live_signal(9)['active'] is False and P.live_ctl('resume')['paused'] is False and P.live_signal(9)['active'] is True
+    P.mirror_winstop(True); assert P.live_summary()['stop_after_win'] is False   # STOP ON WIN 은 색 것
 
 
 def test_hilo_even_win_clears_loss(tmp_path):

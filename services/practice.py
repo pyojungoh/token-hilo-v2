@@ -375,8 +375,6 @@ def on_round(snap):
             # [2026-12-29 사용자] HL '회수 끝나면 정지': 연결 데스크의 회수 대기가 0이 되면 HL 정지
             if _live.get('stop_after_win') and _live.get('desk') in desks and float(desks[_live['desk']].get('seq_loss') or 0) <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False
-                if not _live.get('both'):
-                    _bot('pause')   # HL만 모드: 회수 끝났으니 봇도 멈춤
             _save()
 
 
@@ -503,7 +501,7 @@ def live_ctl(action):
     """[2026-12-29 사용자] 실전 카드 버튼: pause(HL 바로 정지) · resume · winStop_on/off(회수 끝나면 정지).
     동시 모드가 아니면(봇이 HL만 걸면) HL 정지/재개가 곧 봇 정지/재개 — 안 그러면 봇이 '배팅중'인 채 아무것도 안 걸어 혼란."""
     with _lock:
-        both = bool(_live.get('both'))
+        both = True   # 색·HL 분리: 이 버튼은 언제나 HL만
         if action == 'pause':
             _live['paused'] = True; _live['stop_after_win'] = False
         elif action == 'resume':
@@ -515,10 +513,8 @@ def live_ctl(action):
         else:
             return {'ok': False, 'error': 'action'}
         _save()
-    if not both and action in ('pause', 'resume'):
-        _bot(action)
     _after_live_change()
-    return {'ok': True, 'paused': bool(_live['paused']), 'stop_after_win': bool(_live['stop_after_win']), 'bot': (None if both else action)}
+    return {'ok': True, 'paused': bool(_live['paused']), 'stop_after_win': bool(_live['stop_after_win']), 'bot': None}
 
 
 def mirror_winstop(on):
@@ -536,8 +532,6 @@ def _after_live_change():
             d = _load().get(_live['desk']) or {}
             if float(d.get('seq_loss') or 0) <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False; _save()
-                if not _live.get('both'):
-                    _bot('pause')
     try:
         from services.prediction import service as _ps
         _ps.refresh_lite()
@@ -589,8 +583,6 @@ def _check_goal():
         _live['paused'] = True; _live['stop_after_win'] = False   # HL만 정지 (색은 모바일 봇 칸에서 따로)
         _live['stopped'] = why
         _save()
-        if not _live.get('both'):
-            _bot('pause')
         try:
             from services.prediction import service as _ps
             _ps.refresh_lite()
@@ -616,8 +608,9 @@ def live_signal(next_gid):
     if not d:
         return {'desk': None}
     pz = _pz_for(d)
+    # [2026-12-29 사용자] 색과 HL은 완전히 분리: 모바일 START = 색, 실전 카드 = HL. 둘 다 켜면 한 판에 둘 다.
     out = {'desk': name, 'gid': next_gid, 'pick': None, 'why': '', 'on': bool(d.get('on', True)),
-           'last': None, 'both': bool(_live.get('both'))}
+           'last': None, 'both': True, 'active': bool(d.get('on', True)) and not bool(_live.get('paused'))}
     rows = d.get('rows') or []
     if rows:
         r = rows[-1]

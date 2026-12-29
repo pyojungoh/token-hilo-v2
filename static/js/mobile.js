@@ -92,13 +92,12 @@ function renderTopPicks(state, stale) {
     renderMixMini(state, stale);
     // [사용자 요청 2026-12-29] HL 실전 연결 중엔 색 신호는 "계산만" — 걸지 않는다는 걸 화면에서 바로 알 수 있게 흐리게 + 띠 표시
     const hl = state.prediction?.ox_panels?.hilo_live || {};
-    document.body.classList.toggle('hl-live', !!hl.desk && !hl.both);   // 동시 모드면 색 신호도 거니까 흐리게 안 함
-    document.body.classList.toggle('hl-both', !!hl.desk && !!hl.both);
+    document.body.classList.remove('hl-live'); document.body.classList.remove('hl-both');   // 색은 늘 모바일 START 가 정함 → 색 신호 흐리게 안 함
     // [사용자 요청 2026-12-29] 띠는 없애고, HL 실전이 돌고 있으면 상단 '연습' 아이콘이 깜빡임 (신호가 있으면 더 빠르게) · 자세한 건 연습 페이지에서
     const old = document.getElementById('m-hl-band'); if (old) old.remove();
     const icon = document.querySelector('.m-practice-link');
     if (icon) {
-        const on = !!hl.desk && hl.on !== false && !hl.paused;
+        const on = !!hl.desk && hl.active !== false && !hl.paused;
         icon.classList.toggle('hl-on', on);
         icon.classList.toggle('hl-sig', on && !!hl.pick);
         icon.classList.toggle('hl-both', on && !!hl.both);
@@ -957,9 +956,8 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     }
     else if (b.id === 'pr-live-apply') {
         const name = document.getElementById('pr-live-desk')?.value || '';
-        const both = !!document.getElementById('pr-live-both')?.checked;
-        const r = await post('/api/practice/live', { name, both }); const j = await r.json().catch(() => ({}));
-        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}${both ? ' · 동시 모드(색+HL)' : ' · HL만'}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
+        const r = await post('/api/practice/live', { name, both: true }); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name} — HL은 이 카드, 색은 모바일 START` : '연결 끊음 ✓') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
     }
     else if (b.dataset.hlAct) {
         // [사용자 요청 2026-12-29] 실전 카드 버튼은 HL만 (봇 전체는 모바일 봇 칸)

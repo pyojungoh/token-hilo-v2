@@ -175,7 +175,8 @@ function saveState(extra) {
         why: hl.why || '',
     } : null;
     // [사용자 요청 2026-12-29] 동시 모드(hl.both): 색 신호는 lastPick 그대로(색 배팅 코드 그대로 씀), HL 신호는 hiloPick 으로 따로 → 한 판에 둘 다
-    const both = hiloOn && !!hl.both;
+    const both = hiloOn;   // [2026-12-29 사용자] 색·HL 완전 분리: 색 신호는 늘 lastPick, HL 은 hiloPick (각자 스위치)
+    const hlActive = hiloOn && hl.active !== false;
     const colorPick = {
         key: pickKey,
         label: labels[pickKey] || '',
@@ -187,11 +188,11 @@ function saveState(extra) {
         origin,
         pickKey,
         labels,
-        hiloLive: hiloOn,
+        hiloLive: hlActive,   // HL 스위치(실전 카드) — 봇 START 와 무관
         hiloBoth: both,
         hiloPick: both ? hiloPick : null,
         hiloLast: hiloOn && hl.last ? hl.last : null,
-        lastPick: (hiloOn && !both) ? hiloPick : colorPick,
+        lastPick: colorPick,
         oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
         ...extra,
         ...(knownResults.length ? { knownResults } : {}),

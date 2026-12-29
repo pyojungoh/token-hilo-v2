@@ -79,7 +79,7 @@ function liveCard(live) {
         ? `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip">배당 <b>${s.rate}</b></span><span class="lv-chip gold">걸 금액 <b>${C(s.amount_won)}</b></span>${s.seq_loss ? `<span class="lv-chip">회수 대기 <b>${s.seq_loss}C</b></span>` : ''}`
         : `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip dim">${esc(s.why || '')}</span>`;
     return `<div class="pr-desk pr-real">
-        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${m.running && !live.paused ? 'on' : ''}">HL ${live.paused ? '정지' : (m.running ? '켜짐' : '봇 꺼짐')}${live.both ? ' · 동시' : ''}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
+        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${!live.paused ? 'on' : ''}">HL ${live.paused ? '정지' : '켜짐'}</span><span class="pr-badge ${m.running ? 'on' : ''}">색 ${m.running ? '켜짐' : '꺼짐'}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
         ${live.stopped ? `<div class="lv-note on">⏹ ${esc(live.stopped)} — 봇을 멈췄어요. 다시 하려면 리셋하거나 목표를 바꾸고 ▶ 재개</div>` : ''}
         <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>
         <div class="lv-tiles">
@@ -105,7 +105,7 @@ function liveCard(live) {
             ${live.paused ? `<button type="button" class="lv-btn go" data-hl-act="resume">▶ HL 재개</button>`
                           : `<button type="button" class="lv-btn stop" data-hl-act="pause">⏹ HL 바로 정지</button><button type="button" class="lv-btn ${live.stop_after_win ? 'on blink' : ''}" data-hl-act="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}">${live.stop_after_win ? '✓ HL 회수 끝나면 정지' : 'HL 회수 끝나면 정지'}</button>`}
         </div>
-        <div class="lv-hint">${live.both ? '동시 모드: 이 버튼은 <b>HL만</b> 멈추고 켭니다 · 색(봇 전체)은 모바일 봇 칸·확장에서' : 'HL만 모드: 이 버튼이 <b>봇도 같이</b> 멈추고 켭니다 · 모바일 STOP ON WIN = HL 회수 끝나면 정지'}${m.running ? '' : ' · 지금 봇 꺼짐'}</div>
+        <div class="lv-hint">이 버튼은 <b>HL만</b> · 색은 모바일 START/STOP ON WIN · 지금 색 채굴 ${m.running ? '<b>켜짐</b>' : '꺼짐'}${m.computer ? ' · ' + esc(m.computer) : ''}</div>
     </div>`;
 }
 
@@ -143,8 +143,8 @@ window.practiceHtml = function practiceHtml(d) {
     const live = d.live || {};
     const hiloDesks = desks.filter((x) => String(x.preset || '').startsWith('hilo'));
     const liveBox = hiloDesks.length ? `<div class="pr-live ${live.desk ? 'on' : ''}"><b>HL 실전 연결</b>
-        <select id="pr-live-desk"><option value="">연결 안 함 (봇은 색만)</option>${hiloDesks.map((x) => `<option value="${esc(x.name)}" ${live.desk === x.name ? 'selected' : ''}>${esc(x.name)} — ${esc(x.preset_label || '')}</option>`).join('')}</select><label class="pr-live-both"><input type="checkbox" id="pr-live-both" ${live.both ? 'checked' : ''}> 색도 같이 (동시 모드)</label><button type="button" id="pr-live-apply">연결</button>
-        <div class="pr-live-note">${live.desk ? `연결 중: <b>${esc(live.desk)}</b>${live.both ? ' · <b>동시 모드</b>' : ''} · 봇을 켜면 이 데스크가 거는 판에 같은 금액(C×1만원)으로 HI/LO를 겁니다. ${live.both ? '색 신호도 평소처럼 같이 겁니다(한 판에 둘 다).' : '색 신호는 안 겁니다.'} 오늘 실제 ${live.today?.bets || 0}건 ${(live.today?.pl || 0) >= 0 ? '+' : ''}${live.today?.pl || 0}C` : '연결하면 봇이 색 대신 그 데스크의 HL 신호를 따라갑니다. 봇 멈춘 상태에서 바꾸세요.'}</div>
+        <select id="pr-live-desk"><option value="">연결 안 함 (봇은 색만)</option>${hiloDesks.map((x) => `<option value="${esc(x.name)}" ${live.desk === x.name ? 'selected' : ''}>${esc(x.name)} — ${esc(x.preset_label || '')}</option>`).join('')}</select><button type="button" id="pr-live-apply">연결</button>
+        <div class="pr-live-note">${live.desk ? `연결 중: <b>${esc(live.desk)}</b> · 이 데스크가 거는 판에 같은 금액(C×1만원)으로 HI/LO를 겁니다. <b>HL 켜고 끄기는 이 카드</b>, <b>색은 모바일 START</b> — 둘 다 켜면 한 판에 둘 다, 하나만 켜면 그것만. 오늘 실제 ${live.today?.bets || 0}건 ${(live.today?.pl || 0) >= 0 ? '+' : ''}${live.today?.pl || 0}C` : '연결하면 봇이 색 대신 그 데스크의 HL 신호를 따라갑니다. 봇 멈춘 상태에서 바꾸세요.'}</div>
         ${live.desk ? liveCard(live) : ''}
         ${false && live.desk && live.signal ? `<div class="pr-live-now">지금 신호 #${String(live.signal.gid || '').slice(-3)} · 직전 ${esc(live.signal.prev || '?')} → ${live.signal.pick ? `<b>${live.signal.pick} ${live.signal.rate}배 · ${live.signal.amount}C(${(live.signal.amount_won || 0).toLocaleString()}원)</b>` : `쉼 (${esc(live.signal.why || '')})`}${live.signal.seq_loss ? ` · 회수 대기 ${live.signal.seq_loss}C` : ''}</div>` : ''}
         ${live.desk && (live.rows || []).length ? `<div class="pr-live-rows">${[...live.rows].reverse().slice(0, 8).map((r) => `<span class="${r.result ? (Number(r.delta) > 0 ? 'po' : 'px') : ''}">#${String(r.gid).slice(-3)} ${r.pick} ${Math.round(r.amount / 100) / 100}C${r.result ? ` → ${r.result} ${Number(r.delta) > 0 ? '성공 +' : '실패 '}${Math.round(Number(r.delta) / 100) / 100}C` : (r.sent === false ? ' 못 걸음' : ' 걸림 · 결과 대기')}</span>`).join('')}</div>` : ''}

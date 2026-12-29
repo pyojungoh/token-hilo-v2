@@ -60,9 +60,8 @@
     }
     else if (b.id === 'pr-live-apply') {
         const name = document.getElementById('pr-live-desk')?.value || '';
-        const both = !!document.getElementById('pr-live-both')?.checked;
-        const r = await post('/api/practice/live', { name, both }); const j = await r.json().catch(() => ({}));
-        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}${both ? ' · 동시 모드(색+HL)' : ' · HL만'}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
+        const r = await post('/api/practice/live', { name, both: true }); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name} — HL은 이 카드, 색은 모바일 START` : '연결 끊음 ✓') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
     }
     else if (b.dataset.hlAct) {
         // [사용자 요청 2026-12-29] 실전 카드 버튼은 HL만 (봇 전체는 모바일 봇 칸)
