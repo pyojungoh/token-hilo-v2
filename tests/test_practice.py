@@ -121,3 +121,16 @@ def test_hilo_rules():
     for g in range(2, 12):
         P._apply(d, g, 'HI', '2', 0, win=False, rate=1.5, flat=1.0)
     assert d['step'] == 0 and d['downs'] == 0 and abs(d['balance'] - 90.5) < 1e-9   # 정액은 단계·다운 없음
+
+
+def test_reset_all_and_run_all(tmp_path, monkeypatch):
+    # [2026-12-29 사용자] 전체 리셋 · 전체 멈춤/재개
+    from services import practice as P
+    _tmp(tmp_path, monkeypatch)
+    P.create('a', 100, 'office', preset='server'); P.create('b', 100, 'office', preset='sz_rest')
+    n0 = len(P._load())
+    d = P._load()['a']; d['balance'] = 80; d['step'] = 3; d['day_pl'] = -20; P._save()
+    r = P.run_all(False); assert r['ok'] and all(not x['on'] for x in P._load().values())
+    r = P.reset_all(); assert r['ok'] and r['n'] == n0
+    a = P._load()['a']; assert a['balance'] == 100 and a['step'] == 0 and a['day_pl'] == 0 and a['on'] is False
+    P.run_all(True); assert all(x['on'] for x in P._load().values())

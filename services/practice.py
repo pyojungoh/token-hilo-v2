@@ -340,6 +340,29 @@ def reset(name, start=None, plan=None):
     return {'ok': True}
 
 
+def reset_all():
+    """[사용자 요청 2026-12-29] 모든 데스크를 시작 금액·0단계로 (오늘 기록 포함 초기화, 멈춤 상태는 유지)."""
+    with _lock:
+        desks = _load()
+        for name, d in list(desks.items()):
+            nd = _new(name, d['start'], d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan'], d.get('note', ''), d.get('preset') or 'server')
+            nd['last_gid'] = d.get('last_gid') or 0
+            nd['on'] = bool(d.get('on', True))
+            desks[name] = nd
+        _save()
+    return {'ok': True, 'n': len(desks)}
+
+
+def run_all(on):
+    """[사용자 요청 2026-12-29] 모든 데스크 한꺼번에 멈춤/재개."""
+    with _lock:
+        desks = _load()
+        for d in desks.values():
+            d['on'] = bool(on)
+        _save()
+    return {'ok': True, 'n': len(desks), 'on': bool(on)}
+
+
 def run(name, on):
     """[사용자 요청 2026-12-28] 연습 켜고 끄기. 끄면 그동안 블록은 안 셈(단계·잔고 그대로 멈춤)."""
     with _lock:

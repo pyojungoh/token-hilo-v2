@@ -923,6 +923,8 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     if (b.dataset.prRun) { await post(`/api/practice/${encodeURIComponent(b.dataset.prRun)}/run`, { on: b.dataset.on === '1' }); }
     else if (b.dataset.prReset) { if (!confirm(`'${b.dataset.prReset}' 연습을 처음(시작 금액)부터 다시 할까요?`)) return; await post(`/api/practice/${encodeURIComponent(b.dataset.prReset)}/reset`); }
     else if (b.dataset.prDel) { if (!confirm(`'${b.dataset.prDel}' 연습 데스크를 지울까요?`)) return; await fetch(`/api/practice/${encodeURIComponent(b.dataset.prDel)}`, { method: 'DELETE' }); }
+    else if (b.id === 'pr-reset-all') { if (!confirm('연습 데스크 전부를 100C·0단계부터 다시 할까요? (오늘 기록도 지워져요)')) return; await post('/api/practice/reset-all'); }
+    else if (b.id === 'pr-run-all') { await post('/api/practice/run-all', { on: b.dataset.on === '1' }); }
     else if (b.id === 'pr-add') {
         const sel = document.getElementById('pr-preset');
         const preset = sel ? sel.value : 'server';

@@ -495,6 +495,17 @@ def practice_presets():
     return _no_store({'presets': practice.presets()})
 
 
+@bp.post('/api/practice/reset-all')
+def practice_reset_all():
+    return _no_store(practice.reset_all())
+
+
+@bp.post('/api/practice/run-all')
+def practice_run_all():
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.run_all(body.get('on', True)))
+
+
 @bp.post('/api/practice/<name>/reset')
 def practice_reset(name):
     body = request.get_json(silent=True) or {}

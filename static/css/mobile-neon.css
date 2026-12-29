@@ -900,8 +900,8 @@ body.m-page .pr-rec { margin: 6px 0; line-height: 1.6; word-break: break-all; }
 body.m-page .pr-rec i { display: inline-block; width: 16px; text-align: center; font-style: normal; font-weight: 900; font-size: 12px; border-radius: 3px; margin: 1px; }
 body.m-page .pr-rec .po { background: rgba(94, 242, 160, 0.18); color: #5ef2a0; } body.m-page .pr-rec .px { background: rgba(255, 92, 122, 0.18); color: #ff5c7a; } body.m-page .pr-rec .pd { background: #ff5c7a; color: #fff; }
 body.m-page .pr-day { display: flex; justify-content: space-between; font-size: 12px; color: #9aa0c8; }
-body.m-page .pr-btns, body.m-page .pr-new { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
-body.m-page .pr-btns button, body.m-page .pr-new button { height: 30px; padding: 0 10px; border-radius: 4px; border: 1px solid #2a2e48; background: transparent; color: #c3c8e6; font-size: 12px; font-weight: 700; }
+body.m-page .pr-btns, body.m-page .pr-new, body.m-page .pr-bulk { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+body.m-page .pr-btns button, body.m-page .pr-new button, body.m-page .pr-bulk button { height: 30px; padding: 0 10px; border-radius: 4px; border: 1px solid #2a2e48; background: transparent; color: #c3c8e6; font-size: 12px; font-weight: 700; }
 body.m-page .pr-new small { color: #7f86b0; font-size: 11px; }
 body.m-page .pr-on { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 3px; border: 1px solid #2a2e48; color: #7f86b0; }
 body.m-page .pr-on.on { border-color: #5ef2a0; color: #5ef2a0; }
@@ -920,3 +920,4 @@ body.m-page .pr-desk.srv { border-color: #ffc2f2; }
 body.m-page .pr-set { font-size: 12px; color: #c3c8e6; margin: 0 0 6px; } body.m-page .pr-set b { color: #ffc2f2; }
 body.m-page .pr-new select { max-width: 100%; height: 30px; background: #07070d; color: #c3c8e6; border: 1px solid #2a2e48; border-radius: 4px; font-size: 12px; }
 body.m-page .m-practice-link { font-size: 11px; font-weight: 900; color: #ffc2f2; border: 1px solid #ffc2f2; border-radius: 4px; padding: 2px 6px; text-decoration: none; margin-right: 4px; }
+body.m-page .pr-bulk { margin: 4px 0 10px; } body.m-page .pr-bulk button { border-color: #4a5078; }

@@ -25,5 +25,7 @@ window.practiceHtml = function practiceHtml(d) {
         </div>`;
     }).join('');
     const opts = (d.presets || []).map((p) => `<option value="${p.key}">${p.label} — ${p.desc}</option>`).join('');
-    return table + cards + `<div class="pr-new"><select id="pr-preset">${opts}</select><button type="button" id="pr-add">이 설정으로 데스크 추가</button><small>이름은 자동(설정 이름) · 100C · 집 금액표. 서버 옵션이 바뀌면 각 데스크는 "그 한 가지만 다른" 설정으로 계속 따라갑니다.</small></div>`;
+    const allOn = desks.some((x) => x.on);
+    const bulk = `<div class="pr-bulk"><button type="button" id="pr-reset-all">전체 리셋 (100C부터)</button><button type="button" id="pr-run-all" data-on="${allOn ? '0' : '1'}">${allOn ? '전체 멈춤' : '전체 재개'}</button></div>`;
+    return bulk + table + cards + `<div class="pr-new"><select id="pr-preset">${opts}</select><button type="button" id="pr-add">이 설정으로 데스크 추가</button><small>이름은 자동(설정 이름) · 100C · 집 금액표. 서버 옵션이 바뀌면 각 데스크는 "그 한 가지만 다른" 설정으로 계속 따라갑니다.</small></div>`;
 };
