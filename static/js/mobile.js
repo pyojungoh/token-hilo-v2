@@ -92,11 +92,12 @@ function renderTopPicks(state, stale) {
     renderMixMini(state, stale);
     // [사용자 요청 2026-12-29] HL 실전 연결 중엔 색 신호는 "계산만" — 걸지 않는다는 걸 화면에서 바로 알 수 있게 흐리게 + 띠 표시
     const hl = state.prediction?.ox_panels?.hilo_live || {};
-    document.body.classList.toggle('hl-live', !!hl.desk);
+    document.body.classList.toggle('hl-live', !!hl.desk && !hl.both);   // 동시 모드면 색 신호도 거니까 흐리게 안 함
+    document.body.classList.toggle('hl-both', !!hl.desk && !!hl.both);
     let band = document.getElementById('m-hl-band');
     if (hl.desk) {
         if (!band) { band = document.createElement('div'); band.id = 'm-hl-band'; band.className = 'm-hl-band'; const host = document.getElementById('m-top-picks'); (host?.parentNode || document.body).insertBefore(band, host || null); }
-        band.innerHTML = `<b>HL 실전 중 · ${hl.desk}</b><span>색 신호는 계산만 하고 걸지 않아요 · 지금 ${hl.pick ? `<i class="${hl.pick === 'HI' ? 'hi' : 'lo'}">${hl.pick === 'HI' ? '▲HI' : '▼LO'}</i> ${hl.prev || ''} ${hl.rate || ''}배 ${hl.amount != null ? hl.amount + 'C' : ''}` : `⏸ ${hl.why || '쉼'}`}</span>`;
+        band.innerHTML = `<b>${hl.both ? '동시 모드 · 색 + HL' : 'HL 실전 중'} · ${hl.desk}</b><span>${hl.both ? '색 신호는 평소대로 걸고, HL도 같은 판에 같이 걸어요' : '색 신호는 계산만 하고 걸지 않아요'} · 지금 ${hl.pick ? `<i class="${hl.pick === 'HI' ? 'hi' : 'lo'}">${hl.pick === 'HI' ? '▲HI' : '▼LO'}</i> ${hl.prev || ''} ${hl.rate || ''}배 ${hl.amount != null ? hl.amount + 'C' : ''}` : `⏸ ${hl.why || '쉼'}`}</span>`;
     } else if (band) band.remove();
     const el = document.getElementById('m-top-picks');
     if (!el) return;
@@ -945,8 +946,9 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     }
     else if (b.id === 'pr-live-apply') {
         const name = document.getElementById('pr-live-desk')?.value || '';
-        const r = await post('/api/practice/live', { name }); const j = await r.json().catch(() => ({}));
-        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
+        const both = !!document.getElementById('pr-live-both')?.checked;
+        const r = await post('/api/practice/live', { name, both }); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}${both ? ' · 동시 모드(색+HL)' : ' · HL만'}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
     }
     else if (b.dataset.deskAct) {
         // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동 → 서버에 전달 → 1.5초 뒤 서버 상태를 다시 읽어 실제로 됐는지 보여 줌

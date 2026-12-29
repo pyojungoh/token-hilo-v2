@@ -54,8 +54,9 @@
     }
     else if (b.id === 'pr-live-apply') {
         const name = document.getElementById('pr-live-desk')?.value || '';
-        const r = await post('/api/practice/live', { name }); const j = await r.json().catch(() => ({}));
-        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
+        const both = !!document.getElementById('pr-live-both')?.checked;
+        const r = await post('/api/practice/live', { name, both }); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}${both ? ' · 동시 모드(색+HL)' : ' · HL만'}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
     }
     else if (b.dataset.deskAct) {
         // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동 → 서버에 전달 → 1.5초 뒤 서버 상태를 다시 읽어 실제로 됐는지 보여 줌

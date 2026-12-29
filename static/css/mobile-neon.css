@@ -1009,3 +1009,7 @@ body.m-page .m-hl-band { display: flex; flex-wrap: wrap; align-items: center; ga
 body.m-page .m-hl-band b { color: #ffd166; }
 body.m-page .m-hl-band i { font-style: normal; font-weight: 900; }
 body.m-page .m-hl-band i.hi { color: #5ef2a0; } body.m-page .m-hl-band i.lo { color: #ff5c7a; }
+body.m-page .pr-live-both { font-size: 12px; color: #c3c8e6; margin-right: 6px; white-space: nowrap; }
+body.m-page .pr-live-both input { vertical-align: middle; }
+body.m-page.hl-both .m-hl-band { border-color: #5ef2a0; }
+body.m-page.hl-both .m-hl-band b { color: #5ef2a0; }

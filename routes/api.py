@@ -497,7 +497,7 @@ def practice_list():
 def practice_live():
     """[2026-12-29 사용자] 실전 봇에 연결할 하이로우 데스크 고르기 ({name: '하이로우1.5만4단계'} · 빈 값이면 끊기)."""
     body = request.get_json(silent=True) or {}
-    out = practice.set_live(body.get('name'))
+    out = practice.set_live(body.get('name'), body.get('both'))
     if out.get('ok'):
         try:
             prediction_service.refresh_lite()

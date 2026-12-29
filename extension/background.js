@@ -174,19 +174,24 @@ function saveState(extra) {
         prev: hl.prev || '',
         why: hl.why || '',
     } : null;
+    // [사용자 요청 2026-12-29] 동시 모드(hl.both): 색 신호는 lastPick 그대로(색 배팅 코드 그대로 씀), HL 신호는 hiloPick 으로 따로 → 한 판에 둘 다
+    const both = hiloOn && !!hl.both;
+    const colorPick = {
+        key: pickKey,
+        label: labels[pickKey] || '',
+        color: color === 'RED' || color === 'BLACK' ? color : null,
+        gameID: lastGameID,
+        at: Date.now(),
+    };
     chrome.storage.local.set({
         origin,
         pickKey,
         labels,
         hiloLive: hiloOn,
+        hiloBoth: both,
+        hiloPick: both ? hiloPick : null,
         hiloLast: hiloOn && hl.last ? hl.last : null,
-        lastPick: hiloPick || {
-            key: pickKey,
-            label: labels[pickKey] || '',
-            color: color === 'RED' || color === 'BLACK' ? color : null,
-            gameID: lastGameID,
-            at: Date.now(),
-        },
+        lastPick: (hiloOn && !both) ? hiloPick : colorPick,
         oxCells: Array.isArray(lastPanels && lastPanels[pickKey]) ? lastPanels[pickKey].slice(-24) : [],
         ...extra,
         ...(knownResults.length ? { knownResults } : {}),
@@ -796,8 +801,11 @@ async function betAct(kind, amount, color, gameID) {
     function alreadyOnTable() {
         const cash = game && game.betting_cash;
         if (!cash) return false;
-        if (Number(cash.red) > 0 || Number(cash.black) > 0) return true;
-        return Object.keys(cash).some((k) => Number(cash[k]) > 0);   // [2026-12-29] HI/LO 등 다른 칸에 걸린 돈도 '이미 걸림'
+        // [2026-12-29 동시 모드] 같은 종류(색끼리 / HI·LO끼리)만 '이미 걸림'으로 본다 — 색을 걸어 둔 상태에서 HL 도 걸 수 있게
+        const keys = Object.keys(cash);
+        if (!isHL) return Number(cash.red) > 0 || Number(cash.black) > 0;
+        const mine = keys.filter((k) => /^(hi|high|lo|low)$/i.test(k) || /hi$|lo$|high|low/i.test(k) && !/red|black|joker/i.test(k));
+        return mine.some((k) => Number(cash[k]) > 0);
     }
     function roundReady() {
         const want = Math.floor(Number(gameID) || 0);
@@ -806,9 +814,11 @@ async function betAct(kind, amount, color, gameID) {
         if (seen && seen !== want) return false;
         return true;
     }
+    const isHL = color === 'HI' || color === 'LO';
+    const clickKey = isHL ? '__hlClickedRound' : '__hiloClickedRound';   // [2026-12-29] 동시 모드: 색 클릭과 HL 클릭을 따로 기억
     function clickedThisRound() {
         const want = Math.floor(Number(gameID) || 0);
-        return want > 0 && Math.floor(Number(window.__hiloClickedRound) || 0) === want;
+        return want > 0 && Math.floor(Number(window[clickKey]) || 0) === want;
     }
     function readRate() {
         if (color === 'HI' || color === 'LO') return '';   // [2026-12-29] 하이로우 배당은 서버(직전 카드별 표)가 알려줌
@@ -928,7 +938,7 @@ async function betAct(kind, amount, color, gameID) {
         }
         const rate = readRate();
         const pendingBefore = !!game.betting_pending;
-        window.__hiloClickedRound = Math.floor(Number(gameID) || 0);
+        window[clickKey] = Math.floor(Number(gameID) || 0);
         try {
             button.click();
         } catch (e) { /* 눌렀는지 여부는 처리중 표시로만 본다 */ }
@@ -939,7 +949,7 @@ async function betAct(kind, amount, color, gameID) {
         const sent = !!game.betting_pending && !pendingBefore;
         const state = snap();
         if (!sent) {
-            window.__hiloClickedRound = 0;
+            window[clickKey] = 0;
             return { ok: state.unit === 0, clicked: false, reason: '전송 안 됨', rate, ...state };
         }
         return {

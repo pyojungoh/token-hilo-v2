@@ -115,6 +115,7 @@ def _load():
         _live['target'] = data.get('live_target') or 0        # 목표 수익(C) — 넘으면 봇 멈춤
         _live['limit'] = data.get('live_limit') or 0          # 손실 한도(C) — 넘으면 봇 멈춤
         _live['stopped'] = data.get('live_stopped') or ''
+        _live['both'] = bool(data.get('live_both'))              # [2026-12-29 사용자] 동시 모드: 색 신호도 같이 걸기
     except (OSError, ValueError, KeyError, TypeError):
         _desks = {}
     if not _desks:
@@ -128,7 +129,7 @@ def _save():
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:],
                    'live_since': _live.get('since') or 0, 'live_target': _live.get('target') or 0, 'live_limit': _live.get('limit') or 0,
-                   'live_stopped': _live.get('stopped') or ''}, f, ensure_ascii=False)
+                   'live_stopped': _live.get('stopped') or '', 'live_both': bool(_live.get('both'))}, f, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -414,11 +415,13 @@ def clear_seq(name):
         return {'ok': True}
 
 
-def set_live(name):
-    """실전 연결 데스크 바꾸기 (None/'' = 연결 끊기). 하이로우 데스크만 된다."""
+def set_live(name, both=None):
+    """실전 연결 데스크 바꾸기 (None/'' = 연결 끊기). HL 데스크만 된다. both=True 면 색 신호도 같이 건다(동시 모드)."""
     with _lock:
         desks = _load()
         name = (name or '').strip() or None
+        if both is not None:
+            _live['both'] = bool(both)
         if name:
             d = desks.get(name)
             if not d or not engine.PRESETS.get(d.get('preset') or 'server', {}).get('hilo'):
@@ -498,7 +501,7 @@ def live_signal(next_gid):
         return {'desk': None}
     pz = engine.PRESETS.get(d.get('preset') or 'server', {})
     out = {'desk': name, 'gid': next_gid, 'pick': None, 'why': '', 'on': bool(d.get('on', True)),
-           'last': None}
+           'last': None, 'both': bool(_live.get('both'))}
     rows = d.get('rows') or []
     if rows:
         r = rows[-1]
@@ -628,7 +631,8 @@ def live_summary():
     since = int(_live.get('since') or 0)
     return {'desk': name, 'rows': out_rows[-40:], 'today': stats([r for r in all_rows if r['day'] == today]),
             'total': stats([r for r in all_rows if int(r.get('at') or 0) >= since * 1000]), 'money': money,
-            'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or ''}
+            'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or '',
+            'both': bool(_live.get('both'))}
 
 
 def _day_of(at):

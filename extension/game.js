@@ -245,8 +245,12 @@ function addedProfit(amount, rateText) {
 }
 
 const SAVED_KEYS = {
-    hiloLive: false,   // [2026-12-29] 하이로우 실전 연결 여부
+    hiloLive: false,   // [2026-12-29] HL 실전 연결 여부
     hiloLast: null,    // 연결된 데스크가 마지막으로 적은 판 (결과 맞추기용)
+    hiloBoth: false,   // [2026-12-29 사용자] 동시 모드: 색 + HL 한 판에 둘 다
+    hiloPick: null,    // 동시 모드의 HL 신호 (색 신호는 lastPick)
+    hiloBetLock: 0,    // 동시 모드 HL 배팅 잠금 (회차)
+    hiloLastBet: null, // 동시 모드 HL 마지막 배팅
     running: false,
     standby: false,   // [2026-12-28] 다른 컴퓨터가 활성이면 걸지 않음
     betMode: 'fixed',
@@ -281,36 +285,41 @@ function rememberedColor(saved, gameID) {
     return color === 'RED' || color === 'BLACK' || color === 'JOKER' ? color : '';
 }
 
-async function settleHilo(saved, bet) {
+async function settleHilo(saved, bet, key = 'lastBet') {
     // [사용자 요청 2026-12-29] 하이로우 실전: 결과·손익은 서버 연습 데스크의 그 판 기록(hiloLast)으로 맞춘다. 봇 단계(martinStep)는 안 건드림.
     const last = saved.hiloLast || null;
     const pick = saved.lastPick || {};
     if (!last || Number(last.gid) !== Number(bet.gameID)) {
         const moved = Number(pick.gameID) > Number(bet.gameID) + 2;
         if (!moved) return saved;   // 서버가 아직 그 판을 안 적음 → 기다림
-        const next = { ...saved, lastBet: { ...bet, settled: true, unknown: true } };
-        await storageSet({ lastBet: next.lastBet, bettingNow: false, betState: '결과 확인 못 함 (서버 기록 없음)' });
+        const next = { ...saved, [key]: { ...bet, settled: true, unknown: true } };
+        await storageSet({ [key]: next[key], ...(key === 'lastBet' ? { bettingNow: false, betState: '결과 확인 못 함 (서버 기록 없음)' } : {}) });
         logBet({ gameID: bet.gameID, color: bet.color, amount: bet.amount, result: '?', delta: null, profit: Math.floor(Number(saved.sessionProfit) || 0), step: 0, hilo: true });
         return next;
     }
     const win = !!last.win;
     const deltaC = Number(last.delta);
     const delta = win ? Math.round(bet.amount * ((Number(bet.srvRate) || Number(last.rate) || 1) - 1)) : -bet.amount;
-    let profit = Math.floor(Number(saved.sessionProfit) || 0) + delta;
+    const freshP = await storageGet({ sessionProfit: 0 });   // 동시 모드: 색 정산이 방금 바꾼 수익 위에 더함
+    let profit = Math.floor(Number(freshP.sessionProfit) || 0) + delta;
     let running = saved.running;
     let betState = win ? `${bet.color} 성공 +${delta}원` : `${bet.color} 실패 ${delta}원`;
-    if (win && saved.stopAfterWin) { running = false; betState = '맞춰서 멈춤'; }
+    if (win && saved.stopAfterWin && key === 'lastBet') { running = false; betState = '맞춰서 멈춤'; }   // 동시 모드에선 '성공 뒤 정지'는 색 쪽이 정함
     const stopLose = Math.floor(Number(saved.stopLose) || 0);
     const stopWin = Math.floor(Number(saved.stopWin) || 0);
     const real = await readHeldProfit(saved);
     if (stopWin > 0 && real !== null && real >= stopWin) { running = false; betState = '목표를 채워서 멈춤'; tell('goal', '목표 금액을 채워서 멈췄습니다.'); }
     else if (stopLose > 0 && profit <= -stopLose) { running = false; betState = '목표에 못 미쳐서 멈춤'; tell('miss', '목표에 못 미쳐서 멈췄습니다.'); }
-    const next = { ...saved, sessionProfit: profit, running, betState, lastBet: { ...bet, settled: true } };
-    await storageSet({
-        sessionProfit: profit, running, paused: !running, betState, lastBet: next.lastBet, bettingNow: false,
-        sessionPausedAt: running ? 0 : (Math.floor(Number(saved.sessionPausedAt) || 0) || (Math.floor(Number(saved.sessionStartedAt) || 0) ? Date.now() : 0)),
-        stopAfterWin: running ? !!saved.stopAfterWin : false,
-    });
+    const next = { ...saved, sessionProfit: profit, running, betState, [key]: { ...bet, settled: true } };
+    if (key === 'lastBet') {
+        await storageSet({
+            sessionProfit: profit, running, paused: !running, betState, lastBet: next.lastBet, bettingNow: false,
+            sessionPausedAt: running ? 0 : (Math.floor(Number(saved.sessionPausedAt) || 0) || (Math.floor(Number(saved.sessionStartedAt) || 0) ? Date.now() : 0)),
+            stopAfterWin: running ? !!saved.stopAfterWin : false,
+        });
+    } else {
+        await storageSet({ sessionProfit: profit, running, paused: !running, hiloLastBet: next.hiloLastBet, hlState: betState });   // 동시 모드: 색 상태 글자는 안 건드림
+    }
     if (!running) await callPage('clear', 0, '');
     logBet({ gameID: bet.gameID, color: bet.color, amount: bet.amount, result: String(last.actual || (win ? '성공' : '실패')), delta, profit, step: 0, hilo: true, deskDelta: Number.isFinite(deltaC) ? deltaC : null });
     return next;
@@ -501,6 +510,35 @@ async function place(saved) {
         await callPage('clear', 0, '');
         await holdClock({ betState: '정정이 안 되어 멈춤' });
     }
+}
+
+/* [사용자 요청 2026-12-29] 동시 모드: 색 배팅(place)과 별개로 같은 판에 HL 도 건다. 잠금·마지막 배팅은 따로(hiloBetLock·hiloLastBet). */
+async function placeHilo(saved) {
+    const pick = saved.hiloPick || {};
+    if (pick.color !== 'HI' && pick.color !== 'LO') return;
+    if (!pick.gameID) return;
+    if (Number(saved.hiloBetLock) === Number(pick.gameID) || (saved.hiloLastBet && Number(saved.hiloLastBet.gameID) === Number(pick.gameID))) return;
+    const amount = Math.floor(Number(pick.amount) || 0) >= 5000 ? Math.floor(Number(pick.amount)) : null;
+    if (amount === null || amount > RED_MAX) return;
+    const fresh = await storageGet({ running: false, hiloBetLock: 0, hiloLastBet: null });
+    if (!fresh.running) return;
+    if (Number(fresh.hiloBetLock) === Number(pick.gameID) || (fresh.hiloLastBet && Number(fresh.hiloLastBet.gameID) === Number(pick.gameID))) return;
+    const armed = await callPage('arm', amount, pick.color, pick.gameID);
+    if (!armed.ok) return;   // 시간 아님·처리중(색 클릭 직후) 등은 다음 틱에 다시
+    await storageSet({ hiloBetLock: pick.gameID });
+    const committed = await callPage('commit', amount, pick.color, pick.gameID);
+    if (!committed.clicked) {
+        await storageSet({ hiloBetLock: 0 });
+        if (committed.reason === '금액 불일치') await callPage('clear', 0, '');
+        return;
+    }
+    await storageSet({
+        hiloBetLock: pick.gameID,
+        hiloLastBet: { gameID: pick.gameID, color: pick.color, amount, rate: committed.rate || '', settled: false, hilo: true, desk: pick.desk, srvRate: pick.rate, prev: pick.prev },
+        hlState: `${amount}원 ${pick.color} (${pick.prev || ''} ${pick.rate || ''}배)`,
+        sessionWagered: Math.floor(Number(saved.sessionWagered) || 0) + amount,
+    });
+    logBet({ gameID: pick.gameID, color: pick.color, amount, result: '', delta: null, profit: Math.floor(Number(saved.sessionProfit) || 0), step: 0, hilo: true });
 }
 
 let moneyAt = 0;
@@ -698,6 +736,13 @@ async function tick(source) {
         }
         if (settled.running && !settled.waitResult && !timerDue(settled)) await place(settled);
         else if (timerDue(settled)) await stopForTime();
+        // [2026-12-29 사용자] 동시 모드: 색 처리 뒤 같은 틱에서 HL 정산·배팅 (수익은 방금 저장된 값 위에)
+        if (settled.hiloBoth && settled.running) {
+            const s2 = await storageGet(SAVED_KEYS);
+            if (s2.hiloLastBet && !s2.hiloLastBet.settled) await settleHilo(s2, s2.hiloLastBet, 'hiloLastBet');
+            const s3 = await storageGet(SAVED_KEYS);
+            if (s3.running && !timerDue(s3)) await placeHilo(s3);
+        }
     } finally {
         busy = false;
         if (tickAgain) {
