@@ -993,3 +993,6 @@ body.m-page .lv-mini.warn { border-color: #8a2f45; color: #ffb3c1; margin-left: 
 body.m-page .lv-bar { display: block; height: 4px; border-radius: 2px; background: #2a2e48; margin-top: 4px; overflow: hidden; }
 body.m-page .lv-bar i { display: block; height: 100%; background: #ffd166; }
 body.m-page .desk-color.hilo { color: #ffd166; text-shadow: 0 0 8px rgba(255, 209, 102, 0.45); }
+/* [2026-12-29 사용자] 마틴 끝나면 정지 켜짐 = 버튼 자체가 깜빡임 (따로 안내 줄 없음) · 다시 누르면 꺼짐 */
+body.m-page .lv-btn.blink { animation: lv-blink 0.9s steps(2, start) infinite; }
+@keyframes lv-blink { 0% { background: #3d3414; color: #ffd166; } 50% { background: #ffd166; color: #1a1a1a; } 100% { background: #3d3414; color: #ffd166; } }
