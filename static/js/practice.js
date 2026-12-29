@@ -45,10 +45,10 @@ window.practiceHtml = function practiceHtml(d) {
         <table class="pr-rank"><thead><tr><th>#</th><th>데스크 (설정)</th><th>오늘</th><th>다운</th><th>최장</th></tr></thead><tbody>
         ${rank.map((x, i) => `<tr class="${x.preset === 'server' ? 'srv' : ''}"><td>${i + 1}</td><td><b>${x.name}</b><br><small>${x.preset_label || ''}</small></td><td class="${(x.today?.pl || 0) >= 0 ? 'up' : 'dn'}">${c(x.today?.pl || 0)}</td><td>${x.today?.downs || 0}</td><td>${x.today?.max_lose || 0}</td></tr>`).join('')}
         </tbody></table>
-        <div class="pr-legend">최근 30판 표시: <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(100C 충전) · 쉰 판은 안 그림 · 칸을 누르면 카드·배당·금액</div>`;
+        <div class="pr-legend">최근 30판 (최신이 맨 왼쪽): <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(100C 충전) · 쉰 판은 안 그림 · 칸을 누르면 카드·배당·금액</div>`;
     const cards = desks.map((x) => {
         const t = x.today || {};
-        const rec = (x.recent || []).slice(-30).map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tipOf(r))}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
+        const rec = (x.recent || []).slice(-30).reverse().map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tipOf(r))}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
         return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
             <div class="pr-head"><b>${x.name}</b> <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
