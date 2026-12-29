@@ -266,3 +266,21 @@ def test_hilo_low_skip(tmp_path):
     assert P.live_signal(103)['pick'] == 'HI'
     P.on_round({'gid': 102, 'pick': None, 'actual': 'RED', 't': 1.0}); P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})
     assert len(P._load()['lo']['rows']) == 1
+
+
+def test_live_cap_override(tmp_path):
+    # [2026-12-29 사용자] 실전 연결에서 연패 단계 한도 고르기 + 단계별 몇 C 표
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 4, 'label': '4'}, 101: {'number': 2, 'label': '2'}, 102: {'number': 4, 'label': '4'}, 103: {'number': 2, 'label': '2'}, 104: {'number': 4, 'label': '4'}, 105: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('c', 100, 'office', preset='hilo_no12cap4'); P.set_live('c')
+    t = P.live_summary(); assert t['cap'] == 4 and t['cap_table'][4]['rate'] == 1.33 and t['cap_table'][1]['total'] == 0.5
+    assert P.set_live_cap(2)['cap'] == 2
+    P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 4→HI, 2 ✗ 0.5
+    P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})   # 4→HI, 2 ✗ 1.52 (2연패)
+    sig = P.live_signal(105)                                              # 직전 4 → 2연패 한도 → 포기하고 0.5C
+    assert sig['pick'] == 'HI' and sig['amount'] == 0.5
+    P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
+    d = P._load()['c']; assert d['rows'][-1]['amount'] == 0.5 and d['downs'] == 1

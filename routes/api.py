@@ -536,6 +536,12 @@ def practice_live_ctl():
     return _no_store(practice.live_ctl(body.get('action')))
 
 
+@bp.post('/api/practice/live/cap')
+def practice_live_cap():
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.set_live_cap(body.get('cap')))
+
+
 @bp.post('/api/practice/live/reset')
 def practice_live_reset():
     return _no_store(practice.live_reset())

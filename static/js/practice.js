@@ -91,6 +91,10 @@ function liveCard(live) {
         <div class="lv-meta"><span>최장 연속 실패 <b>${t.max_lose || 0}</b></span><span>지금 연속 실패 <b>${a.lose_run || 0}</b></span><span>오늘 최대 <b>${C(t.max_amt)}</b></span><span>건 <b>${t.bets || 0}</b></span></div>
         <div class="pr-rec">${ox || '<small>아직 건 판 없음</small>'}</div>
         <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 대기 · <i class="pm">–</i> 못 걸음 · 칸을 누르면 상세</div>
+        <div class="lv-cap">
+            <label>연패 한도 <select id="lv-cap">${Object.keys(live.cap_table || {}).map((n) => { const c = live.cap_table[n]; return `<option value="${n}" ${Number(live.cap) === Number(n) ? 'selected' : ''}>${n}단계 — 최대 ${c.amts[c.amts.length - 1]}C · 합 ${c.total}C</option>`; }).join('')}</select></label>
+            <small>${live.cap ? `${live.cap}연패면 포기하고 0.5C부터 · 금액은 배당 ${(live.cap_table?.[live.cap] || {}).rate}(가장 낮은 배당) 기준 최악치` : ''}${live.cap_default && Number(live.cap) !== Number(live.cap_default) ? ` · 데스크 기본 ${live.cap_default}단계` : ''}</small>
+        </div>
         <div class="lv-goal">
             <label>목표 <input type="number" step="0.5" min="0" id="lv-target" value="${live.target || ''}" placeholder="C"></label>
             <label>한도 <input type="number" step="0.5" min="0" id="lv-limit" value="${live.limit || ''}" placeholder="C"></label>

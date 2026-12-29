@@ -34,6 +34,12 @@
             try { const r = await fetch('/api/practice', { cache: 'no-store' }); el.innerHTML = window.practiceHtml(await r.json()); }
             catch (e) { el.textContent = '연습 기록을 못 읽었어요'; }
         }
+        el.addEventListener('change', async (ev) => {
+            // [사용자 요청 2026-12-29] 실전 카드 연패 한도 드롭다운
+            const s = ev.target.closest('#lv-cap'); if (!s) return;
+            const r = await fetch('/api/practice/live/cap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cap: s.value }) }); const j = await r.json().catch(() => ({}));
+            window.lvToast && lvToast(j.ok ? `연패 한도 ${j.cap}단계 ✓` : '저장 실패', j.ok ? 'ok' : 'err'); load();
+        });
         el.addEventListener('click', async (ev) => {
             const b = ev.target.closest('button'); if (!b) return;
             const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });

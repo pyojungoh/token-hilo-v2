@@ -118,6 +118,7 @@ def _load():
         _live['both'] = bool(data.get('live_both'))              # [2026-12-29 사용자] 동시 모드: 색 신호도 같이 걸기
         _live['paused'] = bool(data.get('live_paused'))          # [2026-12-29 사용자] HL만 정지 (색·봇 전체와 분리)
         _live['stop_after_win'] = bool(data.get('live_saw'))     # HL 회수가 끝나면(성공) 정지
+        _live['cap'] = int(data.get('live_cap') or 0) or None    # [2026-12-29 사용자] 실전 연결에서 고른 연패 단계 한도 (없으면 데스크 기본)
     except (OSError, ValueError, KeyError, TypeError):
         _desks = {}
     if not _desks:
@@ -132,7 +133,7 @@ def _save():
         json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:],
                    'live_since': _live.get('since') or 0, 'live_target': _live.get('target') or 0, 'live_limit': _live.get('limit') or 0,
                    'live_stopped': _live.get('stopped') or '', 'live_both': bool(_live.get('both')),
-                   'live_paused': bool(_live.get('paused')), 'live_saw': bool(_live.get('stop_after_win'))}, f, ensure_ascii=False)
+                   'live_paused': bool(_live.get('paused')), 'live_saw': bool(_live.get('stop_after_win')), 'live_cap': _live.get('cap') or 0}, f, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -262,7 +263,7 @@ def on_round(snap):
             preset = d.get('preset') or 'server'
             if engine.PRESETS.get(preset, {}).get('hilo'):
                 # [2026-12-29] 하이로우 데스크: 직전 카드로 HI/LO, 카드 숫자는 게임 상태에서 읽음
-                pz = engine.PRESETS[preset]
+                pz = _pz_for(d)
                 try:
                     from services.game_state import state as _gs
                     prev, cur = _gs.card(gid - 1), _gs.card(gid)
@@ -390,6 +391,46 @@ def _low_count(gid, n=15):
         return cnt if seen >= n - 2 else None
     except Exception:
         return None
+
+
+def _pz_for(d):
+    """데스크 프리셋 — 실전 연결 데스크면 실전 카드에서 고른 연패 단계 한도(cap)로 덮어씀."""
+    pz = engine.PRESETS.get(d.get('preset') or 'server', {})
+    if d.get('name') == _live.get('desk') and _live.get('cap'):
+        pz = dict(pz, cap=int(_live['cap']))
+    return pz
+
+
+def cap_table(d, pz, n_max=6):
+    """[2026-12-29 사용자] 연패 단계별 '그게 몇 C인지': 이 데스크가 걸 수 있는 가장 낮은 배당으로 n연패까지 갔을 때 판별 금액과 합계."""
+    base = float(pz.get('martin') or 0.5)
+    rates = [r for r in (1.2, 1.33, 1.5) if not pz.get('only') or r in pz['only']]
+    worst = min(rates) if rates else 1.33
+    sp = int(pz.get('split') or 1); even = bool(pz.get('even'))
+    out = {}
+    for n in range(1, n_max + 1):
+        loss = 0.0; amts = []
+        for _ in range(n):
+            a = base if loss <= 0 else round((loss / sp + (0 if even else base)) / (worst - 1) + 1e-9, 2)
+            amts.append(a); loss += a
+        out[n] = {'amts': amts, 'total': round(loss, 2), 'rate': worst}
+    return out
+
+
+def set_live_cap(n):
+    with _lock:
+        try:
+            n = int(n or 0)
+        except (TypeError, ValueError):
+            n = 0
+        _live['cap'] = n if 1 <= n <= 8 else None
+        _save()
+    try:
+        from services.prediction import service as _ps
+        _ps.refresh_lite()
+    except Exception:
+        pass
+    return {'ok': True, 'cap': _live.get('cap')}
 
 
 def _hilo_amount(d, pz, hr):
@@ -541,7 +582,7 @@ def live_signal(next_gid):
         d = _load().get(name)
     if not d:
         return {'desk': None}
-    pz = engine.PRESETS.get(d.get('preset') or 'server', {})
+    pz = _pz_for(d)
     out = {'desk': name, 'gid': next_gid, 'pick': None, 'why': '', 'on': bool(d.get('on', True)),
            'last': None, 'both': bool(_live.get('both'))}
     rows = d.get('rows') or []
@@ -674,10 +715,15 @@ def live_summary():
         pass
     all_rows = [{**r, 'day': _day_of(r.get('at'))} for r in rows]
     since = int(_live.get('since') or 0)
+    with _lock:
+        dl = (_load().get(name) if name else None) or {}
+    pz_live = _pz_for(dl) if name else {}
     return {'desk': name, 'rows': out_rows[-40:], 'today': stats([r for r in all_rows if r['day'] == today]),
             'total': stats([r for r in all_rows if int(r.get('at') or 0) >= since * 1000]), 'money': money,
             'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or '',
-            'both': bool(_live.get('both')), 'paused': bool(_live.get('paused')), 'stop_after_win': bool(_live.get('stop_after_win'))}
+            'both': bool(_live.get('both')), 'paused': bool(_live.get('paused')), 'stop_after_win': bool(_live.get('stop_after_win')),
+            'cap': (int(_live['cap']) if _live.get('cap') else (int(pz_live.get('cap')) if pz_live.get('cap') else None)), 'cap_default': pz_live.get('cap'),
+            'cap_table': cap_table(dl, pz_live) if name else {}}
 
 
 def _day_of(at):
