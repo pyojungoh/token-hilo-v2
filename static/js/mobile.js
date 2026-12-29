@@ -90,6 +90,14 @@ function renderMixMini(state, stale) {
 
 function renderTopPicks(state, stale) {
     renderMixMini(state, stale);
+    // [사용자 요청 2026-12-29] HL 실전 연결 중엔 색 신호는 "계산만" — 걸지 않는다는 걸 화면에서 바로 알 수 있게 흐리게 + 띠 표시
+    const hl = state.prediction?.ox_panels?.hilo_live || {};
+    document.body.classList.toggle('hl-live', !!hl.desk);
+    let band = document.getElementById('m-hl-band');
+    if (hl.desk) {
+        if (!band) { band = document.createElement('div'); band.id = 'm-hl-band'; band.className = 'm-hl-band'; const host = document.getElementById('m-top-picks'); (host?.parentNode || document.body).insertBefore(band, host || null); }
+        band.innerHTML = `<b>HL 실전 중 · ${hl.desk}</b><span>색 신호는 계산만 하고 걸지 않아요 · 지금 ${hl.pick ? `<i class="${hl.pick === 'HI' ? 'hi' : 'lo'}">${hl.pick === 'HI' ? '▲HI' : '▼LO'}</i> ${hl.prev || ''} ${hl.rate || ''}배 ${hl.amount != null ? hl.amount + 'C' : ''}` : `⏸ ${hl.why || '쉼'}`}</span>`;
+    } else if (band) band.remove();
     const el = document.getElementById('m-top-picks');
     if (!el) return;
     const ox = state.prediction?.ox_panels || {};

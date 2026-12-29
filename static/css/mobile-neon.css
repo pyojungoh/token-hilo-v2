@@ -1002,3 +1002,10 @@ body.m-page .lv-toast.ok { background: #163d2a; border-color: #2f7a52; color: #9
 body.m-page .lv-toast.warn { background: #3d3414; border-color: #ffd166; color: #ffd166; }
 body.m-page .lv-toast.err { background: #4a1d27; border-color: #8a2f45; color: #ffb3c1; }
 body.m-page .lv-mini.busy { opacity: 0.6; }
+/* [2026-12-29 사용자] HL 실전 중: 색 신호는 흐리게(안 걺) + 상단 띠 */
+body.m-page.hl-live #m-top-picks, body.m-page.hl-live .m-mix-mini, body.m-page.hl-live #m-pick-main { opacity: 0.45; filter: grayscale(0.6); }
+body.m-page.hl-live #m-top-picks .m-tp-c, body.m-page.hl-live #desk-bet.blink { animation: none !important; }
+body.m-page .m-hl-band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; padding: 7px 10px; border-radius: 8px; border: 1px solid #ffd166; background: #1d1a10; font-size: 12px; color: #c3c8e6; }
+body.m-page .m-hl-band b { color: #ffd166; }
+body.m-page .m-hl-band i { font-style: normal; font-weight: 900; }
+body.m-page .m-hl-band i.hi { color: #5ef2a0; } body.m-page .m-hl-band i.lo { color: #ff5c7a; }
