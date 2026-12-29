@@ -131,6 +131,14 @@ class GameState:
             'round_sec': DEFAULT_ROUND_SEC,
         }
 
+    def card(self, gid):
+        """회차 번호로 카드 한 장 (없으면 None) — 하이로우 연습용."""
+        with self._lock:
+            for c in self._results:
+                if c.get('gameID') == gid:
+                    return c
+        return None
+
     def latest_round(self):
         """가장 최근 회차 번호만 (무거운 결과판은 안 만듦) — 모바일 가벼운 확인용."""
         with self._lock:

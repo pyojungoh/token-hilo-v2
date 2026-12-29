@@ -104,3 +104,20 @@ def test_profile_desk_computes_own_pick(monkeypatch):
     assert d['역고정']['wins'] >= 1 and d['역고정']['bets'] >= 1
     assert d['역고정']['preset_label'] == '역방향 고정'
     assert d['연습']['wins'] == 0 and d['연습']['bets'] == 4   # 서버 그대로: 신호 난 4번만, 전부 실패
+
+
+def test_hilo_rules():
+    # [2026-12-29] 하이로우 연습: 3·4·5 → HI, J·Q·K → LO, 나머지·조커 쉼 · 동수·조커 패 · A 가 가장 높음
+    from services import practice as P
+    assert P.hilo_pick({'number': 3}) == 'HI' and P.hilo_pick({'number': 13}) == 'LO'
+    assert P.hilo_pick({'number': 7}) is None and P.hilo_pick({'number': 2}) is None and P.hilo_pick({'number': 5, 'joker': True}) is None
+    assert P.hilo_result('HI', {'number': 5}, {'number': 1}) == (True, 1.5)        # A 는 5보다 높음
+    assert P.hilo_result('HI', {'number': 5}, {'number': 5}) == (False, 1.5)       # 동수 패
+    assert P.hilo_result('LO', {'number': 12}, {'number': 11}) == (True, 1.33)
+    assert P.hilo_result('LO', {'number': 11}, {'number': 1}) == (False, 1.5)      # A 는 J 보다 높음
+    assert P.hilo_result('HI', {'number': 3}, {'number': 9, 'joker': True}) == (False, 1.2)
+    d = P._new('t', 100, 'office', preset='hilo_flat')
+    P._apply(d, 1, 'HI', '9', 0, win=True, rate=1.5, flat=1.0); assert abs(d['balance'] - 100.5) < 1e-9 and d['step'] == 0
+    for g in range(2, 12):
+        P._apply(d, g, 'HI', '2', 0, win=False, rate=1.5, flat=1.0)
+    assert d['step'] == 0 and d['downs'] == 0 and abs(d['balance'] - 90.5) < 1e-9   # 정액은 단계·다운 없음

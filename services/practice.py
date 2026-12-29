@@ -140,12 +140,36 @@ def _roll_day(d, today):
     d['day'], d['day_pl'], d['day_bets'], d['day_wins'], d['day_downs'], d['day_max_lose'] = today, 0.0, 0, 0, 0, 0
 
 
-def _apply(d, gid, pick, actual, when):
-    """한 블록 처리. 돌려주는 값: 기록 한 줄(없으면 None)."""
+HILO_RATE = {'HI': {3: 1.2, 4: 1.33, 5: 1.5}, 'LO': {11: 1.5, 12: 1.33, 13: 1.2}}   # 직전 카드 → 총 환급 배수 (결과 데이터로 확인)
+_RANK = {2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 11: 9, 12: 10, 13: 11, 1: 12}   # 10 없음 · A 가 가장 높음
+
+
+def hilo_pick(prev):
+    """직전 카드로 HI/LO/None. 3·4·5 → HI, J·Q·K → LO (기대값 0.98 구간만)."""
+    if not prev or prev.get('joker'):
+        return None
+    n = prev.get('number')
+    return 'HI' if n in (3, 4, 5) else ('LO' if n in (11, 12, 13) else None)
+
+
+def hilo_result(pick, prev, cur):
+    """(이겼나, 환급 배수). 동수·조커는 패."""
+    rate = HILO_RATE[pick][prev['number']]
+    if not cur or cur.get('joker'):
+        return False, rate
+    a, b = _RANK.get(cur.get('number')), _RANK.get(prev.get('number'))
+    if a is None or b is None or a == b:
+        return False, rate
+    return ((a > b) if pick == 'HI' else (a < b)), rate
+
+
+def _apply(d, gid, pick, actual, when, win=None, rate=None, flat=None):
+    """한 블록 처리. 돌려주는 값: 기록 한 줄(없으면 None).
+    win/rate: 하이로우처럼 색 비교가 아닌 판정과 배당을 밖에서 정할 때 · flat: 정액(부스트 없음) 금액."""
     plan = d['plan']
     if d['step'] >= len(plan):
         d['step'] = 0
-    amount = plan[d['step']]
+    amount = float(flat) if flat else plan[d['step']]
     if amount > d['balance'] + 1e-9:
         # 봇이면 '클릭 전송 안 됨' 으로 멈추는 자리. 연습은 다운 1회로 세고 시작 금액으로 다시 충전해 0단계부터 이어간다.
         # [2026-12-28 수정] 전엔 잔고만 0단계로 돌려서, 잔고가 금액표보다 작아지면 매 판 다운으로 세는 버그가 있었음.
@@ -155,10 +179,10 @@ def _apply(d, gid, pick, actual, when):
                'need': amount, 'balance': round(d['start'], 2), 'lost': round(lost, 2)}
         d['balance'] = float(d['start']); d['step'] = 0; d['lose_run'] = 0
         return row
-    win = (pick == actual)
+    win = (pick == actual) if win is None else bool(win)
     d['bets'] += 1; d['day_bets'] += 1
     if win:
-        delta = round(amount * WIN_RATE, 4)
+        delta = round(amount * ((rate - 1) if rate else WIN_RATE), 4)
         d['balance'] += delta; d['wins'] += 1; d['day_wins'] += 1
         d['step'] = 0; d['lose_run'] = 0
     else:
@@ -168,11 +192,14 @@ def _apply(d, gid, pick, actual, when):
         d['max_lose'] = max(d['max_lose'], d['lose_run']); d['day_max_lose'] = max(d['day_max_lose'], d['lose_run'])
         if d['lose_run'] == 4: d['l4'] += 1
         if d['lose_run'] == 6: d['l6'] += 1
-        d['step'] += 1
+        if not flat:
+            d['step'] += 1
     d['day_pl'] += delta; d['pl'] = float(d.get('pl') or 0) + delta
     row = {'desk': d['name'], 'gid': gid, 't': when, 'kind': 'bet', 'pick': pick, 'actual': actual, 'amount': amount,
            'win': win, 'delta': round(delta, 4), 'step': d['step'], 'balance': round(d['balance'], 2), 'lose_run': d['lose_run']}
-    if d['step'] >= len(plan):
+    if rate:
+        row['rate'] = rate
+    if d['step'] >= len(plan) and not flat:
         # 금액표 끝까지 실패 = 다운 (봇은 '정한 금액이 없어 멈춤') → 시작 금액으로 충전하고 0단계부터
         d['downs'] += 1; d['day_downs'] += 1; d['refills'] = int(d.get('refills') or 0) + 1
         row['down'] = True; row['refill'] = True
@@ -208,6 +235,23 @@ def on_round(snap):
             _roll_day(d, today)
             my_pick = pick
             preset = d.get('preset') or 'server'
+            if engine.PRESETS.get(preset, {}).get('hilo'):
+                # [2026-12-29] 하이로우 데스크: 직전 카드로 HI/LO, 카드 숫자는 게임 상태에서 읽음
+                try:
+                    from services.game_state import state as _gs
+                    prev, cur = _gs.card(gid - 1), _gs.card(gid)
+                    hp = hilo_pick(prev) if cur else None
+                except Exception as e:
+                    print(f'[practice] {d["name"]} 하이로우 오류: {e}'); hp = None
+                d['last_gid'] = gid; changed = True
+                if not hp:
+                    continue
+                hw, hr = hilo_result(hp, prev, cur)
+                row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=engine.PRESETS[preset].get('flat'))
+                if row:
+                    d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
+                    _append_row(row)
+                continue
             if preset == 'server' and my_pick is None:
                 continue
             if preset != 'server' and engine.PRESETS.get(preset, {}).get('cfg') is not None:
@@ -346,7 +390,7 @@ def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_flat', '하이로우정액'), ('hilo_boost', '하이로우부스트'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()
