@@ -303,7 +303,7 @@ async function settleHilo(saved, bet, key = 'lastBet') {
         if (!moved) return saved;   // 서버가 아직 그 판을 안 적음 → 기다림
         const next = { ...saved, [key]: { ...bet, settled: true, unknown: true } };
         await storageSet({ [key]: next[key], ...(key === 'lastBet' ? { bettingNow: false, betState: '결과 확인 못 함 (서버 기록 없음)' } : {}) });
-        logBet({ gameID: bet.gameID, color: bet.color, amount: bet.amount, result: '?', delta: null, profit: Math.floor(Number(saved.sessionProfit) || 0), step: 0, hilo: true });
+        logBet({ gameID: bet.gameID, color: bet.color, amount: bet.amount, result: '?', delta: null, profit: Math.floor(Number(key === 'lastBet' ? saved.sessionProfit : saved.hlProfit) || 0), step: 0, hilo: true, rate: bet.srvRate || '' });
         return next;
     }
     const win = !!last.win;

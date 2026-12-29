@@ -1152,7 +1152,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             });
             try {
                 fetch(`${origin.replace(/\/+$/, '')}/api/hilo-bet`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ gameID, pick: row.color, amount, result: hrow.result, delta: hrow.delta, at: hrow.at, sent: row.sent !== false }) }).catch(() => {});
+                    body: JSON.stringify({ gameID, pick: row.color, amount, result: hrow.result, delta: hrow.delta, at: hrow.at, sent: row.sent !== false, rate: Number(row.rate) || undefined }) }).catch(() => {});
             } catch (e) { /* 다음 기록에서 다시 */ }
             return;
         }
@@ -1364,7 +1364,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     const changedDesk = deskKeys.filter((key) => changes[key]);
     if (!applyingDesk && !standbyMode && changedDesk.length) pushDesk(changedDesk);
     if (changes.tableMoney) rememberStart(changes.tableMoney.newValue);
-    if (changes.betState || changes.sessionProfit || changes.hlProfit || changes.hlState || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
+    if (changes.betState || changes.sessionProfit || changes.hlProfit || changes.hlSince || changes.hlState || changes.bettingNow || changes.lastPick || changes.martinStep || changes.lastBet || changes.tableMoney || changes.sessionStartedAt || changes.sessionPausedAt || changes.martinCustom || changes.martinPlan || changes.memos) pushReport();
     if (changes.siteHosts) applySiteScripts().then(() => injectOpenTabs()).catch(() => {});
     if ((changes.running && changes.running.newValue === false) || (changes.paused && changes.paused.newValue === true)) {
         pullSiteMemos().catch(() => {});
@@ -1551,6 +1551,7 @@ function pushReport() {
         probeMemo: null,
         running: false,
         hlProfit: 0,
+        hlSince: 0,
     }, (saved) => {
         const pick = saved.lastPick || {};
         const texts = betTexts(saved);
@@ -1562,6 +1563,7 @@ function pushReport() {
             betState: saved.betState || '',
             sessionProfit: Math.floor(Number(saved.sessionProfit) || 0),
             hlProfit: Math.floor(Number(saved.hlProfit) || 0),   // [2026-12-29] HL 만의 수익 (실전 카드 'HL 세션')
+            hlSince: Math.floor(Number(saved.hlSince) || 0),     // 어느 연결부터 센 수익인지 — 서버가 색 손익 기준점을 맞추는 데 씀
             sessionWagered: Math.floor(Number(saved.sessionWagered) || 0),
             martinStep: Math.floor(Number(saved.martinStep) || 0),
             bettingNow: !!saved.bettingNow,

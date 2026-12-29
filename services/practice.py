@@ -443,15 +443,45 @@ def _real_seq(rate=None):
     → 마지막 실제 성공(또는 포기) 이후 실제로 진 돈의 합과 횟수. rate 가 있으면 그 배당 것만(배당별 마틴)."""
     loss = 0.0; n = 0
     rows = [r for r in (_live.get('rows') or []) if r.get('sent') is not False and r.get('desk') == _live.get('desk')]
+    drows = {}
+    try:
+        for dr in (_load().get(_live.get('desk')) or {}).get('rows') or []:
+            drows[int(dr.get('gid') or 0)] = dr
+    except Exception:
+        pass
     for r in reversed(rows):
-        if r.get('delta') is None:
-            continue   # 결과 대기 중인 판은 아직 안 셈
-        if rate is not None and r.get('rate') not in (None, rate):
+        delta, r_rate = r.get('delta'), r.get('rate')
+        if delta is None:
+            # 봇이 아직 결과를 안 보냈으면 데스크의 그 판 결과(없으면 카드)로 판정 — 다음 금액이 빠진 판을 모르고 작게 나오지 않게
+            w, rt = _resolve_row(r, drows)
+            if w is None:
+                continue   # 카드도 아직 없음 → 정말 대기 중
+            delta = int(round(int(r.get('amount') or 0) * (rt - 1))) if w else -int(r.get('amount') or 0)
+            r_rate = r_rate or rt
+        if rate is not None and r_rate not in (None, rate):
             continue
-        if float(r['delta']) > 0 or r.get('giveup'):
+        if float(delta) > 0:
             break
         loss += float(r.get('amount') or 0) / 10000.0; n += 1
+        if r.get('giveup'):
+            break   # 한도 뒤 새 출발 판: 자기 손실까지만 세고 그 앞 연패는 안 봄
     return round(loss, 4), n
+
+
+def _resolve_row(r, drows):
+    """실제 건 판의 (이겼나, 배당) — 데스크 기록 → 카드 순. 모르면 (None, None)."""
+    gid = int(r.get('gid') or 0); dr = drows.get(gid)
+    if dr and dr.get('win') is not None and dr.get('rate'):
+        return bool(dr['win']), float(dr['rate'])
+    try:
+        from services.game_state import state as _gs
+        pv, cu = _gs.card(gid - 1), _gs.card(gid)
+        if pv and cu and r.get('pick') in ('HI', 'LO'):
+            w, rt = hilo_result(r['pick'], pv, cu)
+            return bool(w), float(rt)
+    except Exception:
+        pass
+    return None, None
 
 
 def _hilo_amount(d, pz, hr, real=False):
@@ -501,7 +531,6 @@ def set_live(name, both=None):
             import time as _t
             _live['since'] = int(_t.time()); _live['stopped'] = ''   # 연결 바뀌면 시간·집계 새로
             _live['paused'] = False; _live['stop_after_win'] = False
-            _hl_money_reset()
         _live['desk'] = name
         _save()
         return {'ok': True, 'live': name}
@@ -565,16 +594,7 @@ def live_reset():
     with _lock:
         _live['rows'] = []; _live['since'] = int(_t.time()); _live['stopped'] = ''
         _save()
-    _hl_money_reset()
     return {'ok': True}
-
-
-def _hl_money_reset():
-    try:
-        from services import remote_desk as _rd
-        _rd.hl_reset()
-    except Exception:
-        pass
 
 
 def live_goal(target=None, limit=None):
@@ -700,6 +720,11 @@ def live_log(row):
         clean = {'gid': gid, 'pick': row.get('pick') or row.get('color'), 'amount': int(row.get('amount') or 0),
                  'result': row.get('result') or '', 'delta': row.get('delta'), 'at': int(row.get('at') or 0),
                  'desk': _live.get('desk'), 'sent': row.get('sent') is not False}
+        try:
+            if row.get('rate'):
+                clean['rate'] = float(row.get('rate'))
+        except (TypeError, ValueError):
+            pass
         # 이 판이 '한도 뒤 새 출발(0.5C)'이면 그 앞 연패는 포기로 끊김 — 다음 금액 계산이 그 앞으로 못 올라가게 표시
         try:
             pz = _pz_for(_load().get(_live.get('desk')) or {})

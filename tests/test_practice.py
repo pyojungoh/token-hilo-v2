@@ -327,3 +327,33 @@ def test_live_signal_carries_since_and_winstop(tmp_path):
     P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
     P.live_ctl('winStop_on')   # 실제 연패 중 → 회수 끝나면 정지 유지
     assert P.live_signal(102)['stop_after_win'] is True
+
+
+def test_real_seq_pending_resolved_and_giveup_counts(tmp_path):
+    """[2026-12-29 정밀 점검] ① 봇이 결과를 아직 안 보낸 판도 데스크 결과로 세어 다음 금액이 작게 안 나옴
+    ② 한도에 닿아 0.5C 새 출발한 판이 지면 그 손실부터 새 연패로 셈 (그 앞 연패는 안 봄)."""
+    from services import practice as P
+    from services.game_state import state
+    # 5 → HI 1.5 → 2 ✗ / 5 → HI → 2 ✗ / 5 → HI → 2 ✗ / 5 → HI → 9 ✓
+    cards = {100: {'number': 5, 'label': '5'}, 101: {'number': 2, 'label': '2'}, 102: {'number': 5, 'label': '5'}, 103: {'number': 2, 'label': '2'},
+             104: {'number': 5, 'label': '5'}, 105: {'number': 2, 'label': '2'}, 106: {'number': 5, 'label': '5'}, 107: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r', 100, 'office', preset='hilo_no12cap4'); P.set_live('r'); P.set_live_cap(2)
+    assert P.live_signal(101)['amount'] == 0.5
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'at': 1798600000000})          # 걸었다 (결과 아직)
+    P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})                                       # 2 → 실패
+    sig = P.live_signal(103); assert (sig['amount'], sig['seq_n']) == (1.0, 1)                              # 미정산인데도 데스크 결과로 0.5 잃은 걸 셈 → 본전 1.0
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
+    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'at': 1798600001000})
+    P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})                                       # 또 실패 → 2연패 = 한도
+    sig = P.live_signal(105); assert sig['amount'] == 0.5 and sig.get('giveup') is True
+    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': -10000, 'result': '2', 'at': 1798600001000})
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'at': 1798600002000})            # 새 출발 0.5C (포기 표시)
+    assert [r for r in P._live['rows'] if r['gid'] == 105][0].get('giveup') is True
+    P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})                                       # 새 출발 판도 실패
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600002000})
+    sig = P.live_signal(107); assert (sig['amount'], sig['seq_n'], sig['seq_loss']) == (1.0, 1, 0.5)        # 그 앞 2연패는 안 보고 0.5 부터
+    P.live_log({'gameID': 107, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': 5000, 'result': '9', 'at': 1798600003000})
+    P.on_round({'gid': 107, 'pick': None, 'actual': 'RED', 't': 1.0})
+    assert P._real_seq() == (0.0, 0)

@@ -44,6 +44,7 @@ def _blank():
         'sessionProfit': 0,
         'hlProfit': 0,         # [2026-12-29] HL 만의 세션 수익 (색 sessionProfit 과 분리)
         'hlAtStart': 0,        # 색 판을 시작할 때의 hlProfit — 보유 기준 색 손익에서 HL 몫(hlProfit − hlAtStart)을 뺀다
+        'hlSince': 0,          # 봇이 HL 수익을 어느 연결(since)부터 세고 있는지 — 바뀌면 봇이 0부터 다시 센 것이라 기준점도 같이 옮김
         'sessionWagered': 0,
         'martinStep': 0,
         'bettingNow': False,
@@ -118,13 +119,6 @@ def public():
         return dict(_state)
 
 
-def hl_reset():
-    """[2026-12-29] HL 연결/금액 리셋 → HL 수익 0부터. 색 손익 기준점(hlAtStart)은 차이를 유지해 색 손익이 안 흔들림."""
-    with _lock:
-        _load()
-        _state['hlAtStart'] = int(_state.get('hlAtStart') or 0) - int(_state.get('hlProfit') or 0)
-        _state['hlProfit'] = 0
-        _save()
 
 
 def _whole(value, low, high):
@@ -585,6 +579,13 @@ def report(data):
                 return dict(_state)   # 대기 컴퓨터: 상태 안 덮음
         if 'betState' in data:
             _state['betState'] = str(data.get('betState') or '')[:80]
+        if 'hlSince' in data:
+            # [2026-12-29] 봇이 HL 수익을 0부터 다시 세기 시작(실전 카드 금액 리셋·재연결) → 색 손익 기준점을 그만큼 옮겨 색 손익은 그대로
+            hs = _whole(data.get('hlSince'), 0, 10 ** 12)
+            if hs is not None and hs != int(_state.get('hlSince') or 0):
+                _state['hlAtStart'] = int(_state.get('hlAtStart') or 0) - int(_state.get('hlProfit') or 0)
+                _state['hlProfit'] = 0
+                _state['hlSince'] = hs
         for key in ('sessionProfit', 'sessionWagered', 'martinStep', 'hlProfit'):   # hlProfit: HL 만의 수익 (색과 분리, 2026-12-29)
             if key in data:
                 n = _whole(data.get(key), -1000000000, 1000000000)
