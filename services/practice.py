@@ -574,6 +574,20 @@ def live_summary():
             d = _load().get(name) or {}
         for r in d.get('rows') or []:
             drows[int(r.get('gid') or 0)] = r
+    # [2026-12-29 사용자 "수익이 안 맞는구나"] 봇이 결과를 못 보낸 건(서버 재시작 등)은 데스크의 그 판 결과로 채워 넣는다 (실제 건 금액 × 배당)
+    filled = False
+    with _lock:
+        for r in _live.get('rows') or []:
+            if r.get('delta') is None and r.get('sent') is not False:
+                dr = drows.get(int(r.get('gid') or 0))
+                if dr and dr.get('win') is not None and dr.get('rate'):
+                    amt = int(r.get('amount') or 0)
+                    r['delta'] = int(round(amt * (float(dr['rate']) - 1))) if dr['win'] else -amt
+                    r['result'] = r.get('result') or dr.get('actual') or ''
+                    r['filled'] = True; filled = True
+        if filled:
+            _save()
+        rows = list(_live.get('rows') or [])
     out_rows = []
     for r in rows[-60:]:
         dr = drows.get(int(r.get('gid') or 0)) or {}
