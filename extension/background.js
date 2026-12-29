@@ -369,7 +369,7 @@ function betTexts(saved) {
     const step = Math.floor(Number(saved.martinStep) || 0);
     const money = (n) => (n === null ? '확인' : won(n));
     if (open) {
-        const nowBet = `${won(open.amount)} ${open.color === 'RED' ? '빨강' : '검정'}`;
+        const nowBet = `${won(open.amount)} ${open.color === 'RED' ? '빨강' : open.color === 'BLACK' ? '검정' : open.color}`;
         const nextBet = saved.betMode !== 'martin'
             ? money(nextAmountOf(saved, 0))
             : `이기면 ${money(nextAmountOf(saved, 0))} 지면 ${money(nextAmountOf(saved, step + 1))}`;

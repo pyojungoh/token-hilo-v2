@@ -459,11 +459,46 @@ def live_log(row):
 
 
 def live_summary():
-    rows = (_live.get('rows') or [])
+    """[2026-12-29 사용자] 실전 카드용: 실제 건 기록(연습 데스크 기록과 회차로 합쳐 직전 카드·배당·결과 카드까지) + 오늘/전체 성적 + 보유·세션 수익."""
+    rows = list(_live.get('rows') or [])
     today = _today()
-    return {'desk': _live.get('desk'), 'rows': rows[-40:],
-            'today': {'bets': sum(1 for r in rows if r.get('sent') and _day_of(r.get('at')) == today),
-                      'pl': round(sum(float(r.get('delta') or 0) for r in rows if _day_of(r.get('at')) == today) / 10000, 2)}}
+    name = _live.get('desk')
+    drows = {}
+    if name:
+        with _lock:
+            d = _load().get(name) or {}
+        for r in d.get('rows') or []:
+            drows[int(r.get('gid') or 0)] = r
+    out_rows = []
+    for r in rows[-60:]:
+        dr = drows.get(int(r.get('gid') or 0)) or {}
+        out_rows.append({**r, 'prev': dr.get('prev'), 'rate': dr.get('rate'), 'actual': dr.get('actual') or r.get('result'),
+                         'fav': dr.get('fav'), 'rate_hi': dr.get('rate_hi'), 'rate_lo': dr.get('rate_lo'), 'desk_amount': dr.get('amount'),
+                         'win': (None if r.get('delta') is None else float(r.get('delta')) > 0),
+                         'day': _day_of(r.get('at'))})
+
+    def stats(rs):
+        rs = [x for x in rs if x.get('sent') is not False]
+        done = [x for x in rs if x.get('delta') is not None]
+        wins = sum(1 for x in done if float(x['delta']) > 0)
+        run = mx = 0
+        for x in done:
+            run = 0 if float(x['delta']) > 0 else run + 1
+            mx = max(mx, run)
+        return {'bets': len(rs), 'done': len(done), 'wins': wins, 'rate': round(wins * 100.0 / len(done), 1) if done else None,
+                'pl': int(sum(float(x['delta']) for x in done)), 'max_lose': mx, 'lose_run': run,
+                'max_amt': max([int(x.get('amount') or 0) for x in rs] or [0]), 'wagered': int(sum(int(x.get('amount') or 0) for x in rs))}
+    money = {}
+    try:
+        from services import remote_desk as _rd
+        st = _rd.public() or {}
+        money = {k: st.get(k) for k in ('tableMoney', 'sessionProfit', 'running', 'paused', 'betState', 'computer') if k in st}
+    except Exception:
+        pass
+    all_rows = [{**r, 'day': _day_of(r.get('at'))} for r in rows]
+    return {'desk': name, 'rows': out_rows[-40:], 'today': stats([r for r in all_rows if r['day'] == today]),
+            'total': stats(all_rows), 'money': money,
+            'seq_loss': None}
 
 
 def _day_of(at):

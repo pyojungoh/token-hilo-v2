@@ -939,3 +939,14 @@ body.m-page .pr-live-rows .po { color: #4ade80; }
 body.m-page .pr-live-rows .px { color: #ff6b81; }
 body.m-page .pr-live-now { margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: #1b1e33; color: #e8ecff; font-size: 13px; }
 body.m-page .pr-live-now b { color: #ffd166; }
+/* [2026-12-29 사용자] 실전 연결 카드 */
+body.m-page .pr-real { border: 1px solid #ffd166; background: linear-gradient(180deg, #1d1a10, #15172a 60%); }
+body.m-page .pr-real .pr-head b { color: #ffd166; font-size: 15px; }
+body.m-page .pr-real .pr-badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: #2a2e48; color: #9aa0c8; }
+body.m-page .pr-real .pr-badge.on { background: #1f4d2e; color: #4ade80; }
+body.m-page .pr-real .big { font-size: 17px; font-weight: 700; }
+body.m-page .pr-real .pr-sig span:last-child { color: #e8ecff; }
+body.m-page .pr-real .sig { color: #ffd166; font-size: 15px; padding: 0 4px; }
+body.m-page .pr-rec i.pw { background: #2a2e48; color: #9aa0c8; }
+body.m-page .pr-rec i.pm { background: #3a2a2a; color: #ff9f9f; }
+body.m-page .pr-live select { max-width: 60%; }
