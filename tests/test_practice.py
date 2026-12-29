@@ -116,7 +116,7 @@ def test_hilo_rules():
     assert P.hilo_result('LO', {'number': 12}, {'number': 11}) == (True, 1.33)
     assert P.hilo_result('LO', {'number': 11}, {'number': 1}) == (False, 1.5)      # A 는 J 보다 높음
     assert P.hilo_result('HI', {'number': 3}, {'number': 9, 'joker': True}) == (False, 1.2)
-    d = P._new('t', 100, 'office', preset='hilo_flat')
+    d = P._new('t', 100, 'office', preset='hilo_boost')
     P._apply(d, 1, 'HI', '9', 0, win=True, rate=1.5, flat=1.0); assert abs(d['balance'] - 100.5) < 1e-9 and d['step'] == 0
     for g in range(2, 12):
         P._apply(d, g, 'HI', '2', 0, win=False, rate=1.5, flat=1.0)
@@ -133,3 +133,24 @@ def test_reset_all_and_run_all():
     r = P.reset_all(); assert r['ok'] and r['n'] == n0
     a = P._load()['a']; assert a['balance'] == 100 and a['step'] == 0 and a['day_pl'] == 0 and a['on'] is False
     P.run_all(True); assert all(x['on'] for x in P._load().values())
+
+
+def test_hilo_rate_filter_and_per_rate(tmp_path):
+    # [2026-12-29 사용자] 1.5만 · 배당별 개별 마틴
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 5}, 101: {'number': 2, 'label': '2'}, 102: {'number': 3, 'label': '3'}, 103: {'number': 2, 'label': '2'},
+             104: {'number': 11, 'label': 'J'}, 105: {'number': 1, 'label': 'A'}, 106: {'number': 5, 'label': '5'}, 107: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r15', 100, 'office', preset='hilo_r15'); P.create('pr', 100, 'office', preset='hilo_perrate')
+    for g in range(101, 108):
+        P.on_round({'gid': g, 'pick': None, 'actual': 'RED', 't': 1.0})
+    r15 = P._load()['r15']; pr = P._load()['pr']
+    # 1.5만: 5→HI(2 ✗, 0.5) · 3→HI 는 1.2라 안 함 · J→LO(A ✗) · 5→HI(9 ✓) — 1.2·1.33 판은 기록 없음
+    assert [x['rate'] for x in r15['rows']] == [1.5, 1.5, 1.5]
+    assert r15['rows'][1]['amount'] == 2.0 and r15['rows'][2]['amount'] == 6.0   # (0.5+0.5)/0.5 · (2.5+0.5)/0.5
+    # 배당별: 5→HI 1.5 ✗(0.5) · 3→HI 1.2 ✗(0.5, 따로) · J→LO 1.5 ✗ → 1.5 마틴은 2.0 · 5→HI 1.5 ✓ 6.0
+    amts = [(x['rate'], x['amount']) for x in pr['rows']]
+    assert amts == [(1.5, 0.5), (1.2, 0.5), (1.5, 2.0), (1.5, 6.0)]
+    assert pr['by_rate']['1.2']['seq_loss'] == 0.5 and pr['by_rate']['1.5']['seq_loss'] == 0

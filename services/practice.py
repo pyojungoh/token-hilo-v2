@@ -263,6 +263,13 @@ def on_round(snap):
                 if not hp:
                     continue
                 hw, hr = hilo_result(hp, prev, cur)
+                if pz.get('only') and hr not in pz['only']:
+                    continue   # [2026-12-29 사용자] 낮은 배당은 아예 안 함
+                rk = None
+                if pz.get('per_rate'):
+                    # [2026-12-29 사용자] 배당별 개별 마틴: 이 배당의 잃은 돈·단계·진행 시퀀스를 꺼내 쓰고 끝나면 돌려놓음
+                    rk = str(hr); by = d.setdefault('by_rate', {}); st = by.get(rk) or {}
+                    d['seq_loss'] = st.get('seq_loss', 0.0); d['seq_n'] = st.get('seq_n', 0); d['cur_seq'] = st.get('cur_seq')
                 amt = pz.get('flat')
                 if pz.get('martin'):
                     # [2026-12-29 사용자] 회수형 마틴: (지금까지 잃은 돈 + 시작 금액) ÷ (배당−1) → 한 번 이기면 손실 전부 회수 + 시작 금액 이익
@@ -312,6 +319,10 @@ def on_round(snap):
                                 d['cur_seq'] = cs
                     d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
                     _append_row(row)
+                if rk is not None:
+                    d['by_rate'][rk] = {'seq_loss': float(d.get('seq_loss') or 0), 'seq_n': int(d.get('seq_n') or 0), 'cur_seq': d.get('cur_seq')}
+                    d['seq_loss'] = round(sum(v.get('seq_loss', 0) for v in d['by_rate'].values()), 2)   # 카드엔 합계로
+                    d['cur_seq'] = next((v['cur_seq'] for v in d['by_rate'].values() if v.get('cur_seq')), None)
                 continue
             if preset == 'server' and my_pick is None:
                 continue
@@ -478,10 +489,12 @@ def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
         desks = _load()
-        if '하이로우정액' in desks:   # [2026-12-29 사용자] 정액 데스크는 없앰
-            desks.pop('하이로우정액'); _save()
+        gone = [n for n, x in desks.items() if n in ('하이로우정액', '하이로우2번회수', '하이로우3번회수') or x.get('preset') in ('hilo_flat', 'hilo_split2', 'hilo_split3')]
+        for n in gone:   # [2026-12-29 사용자] 정액·나눠회수 데스크는 없앰
+            desks.pop(n)
+        if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', '하이로우마틴'), ('hilo_split2', '하이로우2번회수'), ('hilo_split3', '하이로우3번회수'), ('hilo_cap4', '하이로우4단계한도'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', '하이로우마틴'), ('hilo_r15', '하이로우1.5만'), ('hilo_perrate', '하이로우배당별'), ('hilo_r15cap4', '하이로우1.5만4단계'), ('hilo_cap4', '하이로우4단계한도'), ('hilo_winm', '하이로우성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()
