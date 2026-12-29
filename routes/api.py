@@ -342,6 +342,18 @@ def daily_live_audit():
     return _no_store({'rows': daily_live.audit(request.args.get('n', 30, type=int))})
 
 
+@bp.get('/api/cards')
+def cards_dump():
+    """[2026-12-29 연구용·읽기] 메모리에 있는 카드 전체(회차 오름차순): 회차·숫자·무늬·색·조커·hash·salt. ?limit=N (기본 20000)."""
+    try:
+        n = max(1, min(20000, int(request.args.get('limit') or 20000)))
+    except ValueError:
+        n = 20000
+    rows = state.cards_ascending()[-n:]
+    keys = ('gameID', 'number', 'suit_code', 'color', 'joker', 'hash', 'salt')
+    return _no_store({'ok': True, 'rows': [{k: c.get(k) for k in keys} for c in rows]})
+
+
 @bp.get('/api/prediction-history')
 def prediction_history():
     """?before=회차(이 회차보다 이전) &limit=행 수 &live=1(실시간 예측만)."""
