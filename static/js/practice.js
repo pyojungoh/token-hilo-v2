@@ -58,6 +58,14 @@ function elapsed(since) {
 if (!window.__lvClock) {
     window.__lvClock = setInterval(() => document.querySelectorAll('.lv-clock').forEach((el) => { el.textContent = `⏱ ${elapsed(el.dataset.since)}`; }), 30000);
 }
+// [사용자 요청 2026-12-29] 버튼 누르면 뭐가 됐는지 바로 보이게: 카드 안 작은 토스트(3초) + 버튼 눌림 표시
+window.lvToast = function lvToast(text, kind) {
+    document.querySelectorAll('.lv-toast').forEach((e) => e.remove());
+    const host = document.querySelector('.pr-real') || document.getElementById('m-practice') || document.body;
+    const t = document.createElement('div'); t.className = `lv-toast ${kind || ''}`; t.textContent = text; host.appendChild(t);
+    try { navigator.vibrate && navigator.vibrate(kind === 'err' ? [40, 40, 40] : 25); } catch (e) { /* 진동 없음 */ }
+    setTimeout(() => t.remove(), 3200);
+};
 function liveCard(live) {
     // [사용자 요청 2026-12-29] 가독성: 신호는 아이콘(▲HI/▼LO/⏸), 금액은 C, 보유·세션·오늘·전체는 타일 4칸(겹치지 않게), 모바일 줄바꿈 없음
     const t = live.today || {}, a = live.total || {}, m = live.money || {}, s = live.signal || {};
@@ -90,7 +98,7 @@ function liveCard(live) {
             <button type="button" class="lv-mini warn" id="lv-reset">금액 리셋</button>
         </div>
         <div class="lv-btns">
-            ${m.running ? `<button type="button" class="lv-btn stop" data-desk-act="pause">⏸ 지금 멈춤</button><button type="button" class="lv-btn ${m.stopAfterWin ? 'on blink' : ''}" data-desk-act="winStop" data-on="${m.stopAfterWin ? '0' : '1'}">${m.stopAfterWin ? '✓ 마틴 끝나면 정지' : '마틴 끝나면 정지'}</button>`
+            ${m.running ? `<button type="button" class="lv-btn stop" data-desk-act="pause">⏹ 바로 정지</button><button type="button" class="lv-btn ${m.stopAfterWin ? 'on blink' : ''}" data-desk-act="winStop" data-on="${m.stopAfterWin ? '0' : '1'}">${m.stopAfterWin ? '✓ 성공 뒤 정지 (대기 중)' : '성공 뒤 정지'}</button>`
                       : `<button type="button" class="lv-btn go" data-desk-act="${m.paused ? 'resume' : 'begin'}">▶ ${m.paused ? '재개' : '시작'}</button>`}
         </div>
     </div>`;

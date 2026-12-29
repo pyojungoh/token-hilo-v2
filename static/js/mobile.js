@@ -925,16 +925,35 @@ document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     else if (b.dataset.prDel) { if (!confirm(`'${b.dataset.prDel}' 연습 데스크를 지울까요?`)) return; await fetch(`/api/practice/${encodeURIComponent(b.dataset.prDel)}`, { method: 'DELETE' }); }
     else if (b.id === 'pr-reset-all') { if (!confirm('연습 데스크 전부를 100C·0단계부터 다시 할까요? (오늘 기록도 지워져요)')) return; await post('/api/practice/reset-all'); }
     else if (b.id === 'pr-run-all') { await post('/api/practice/run-all', { on: b.dataset.on === '1' }); }
-    else if (b.id === 'pr-live-apply') { await post('/api/practice/live', { name: document.getElementById('pr-live-desk')?.value || '' }); }
-    else if (b.id === 'lv-goal-save') { await post('/api/practice/live/goal', { target: document.getElementById('lv-target')?.value || 0, limit: document.getElementById('lv-limit')?.value || 0 }); }
-    else if (b.id === 'lv-reset') { if (!confirm('실전 금액·기록을 0부터 다시 셀까요? (봇 보유금은 그대로)')) return; await post('/api/practice/live/reset'); }
+    else if (b.id === 'lv-goal-save') {
+        b.classList.add('busy');
+        const r = await post('/api/practice/live/goal', { target: document.getElementById('lv-target')?.value || 0, limit: document.getElementById('lv-limit')?.value || 0 }); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? `저장됨 ✓ 목표 ${j.target || '없음'}${j.target ? 'C' : ''} · 한도 ${j.limit || '없음'}${j.limit ? 'C' : ''}` : '저장 실패', j.ok ? 'ok' : 'err');
+    }
+    else if (b.id === 'lv-reset') {
+        if (!confirm('실전 금액·기록을 0부터 다시 셀까요? (봇 보유금은 그대로)')) return;
+        const r = await post('/api/practice/live/reset'); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? '리셋됨 ✓ 0부터 다시 셉니다' : '리셋 실패', j.ok ? 'ok' : 'err');
+    }
+    else if (b.id === 'pr-live-apply') {
+        const name = document.getElementById('pr-live-desk')?.value || '';
+        const r = await post('/api/practice/live', { name }); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? (name ? `연결됨 ✓ ${name}` : '연결 끊음 ✓ 봇은 색 신호로') : (j.error || '연결 실패'), j.ok ? 'ok' : 'err');
+    }
     else if (b.dataset.deskAct) {
-        // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동, 서버 응답 뒤 상태 글자
-        b.classList.add('busy'); const was = b.textContent; b.textContent = b.dataset.deskAct === 'winStop' ? (b.dataset.on === '1' ? '켜는 중…' : '끄는 중…') : '전달 중…';
+        // [사용자 요청 2026-12-29] 누르면 바로 반응: 버튼 눌림 표시 + 진동 → 서버에 전달 → 1.5초 뒤 서버 상태를 다시 읽어 실제로 됐는지 보여 줌
+        const act = b.dataset.deskAct, on = b.dataset.on === '1';
+        b.classList.add('busy'); const was = b.textContent; b.textContent = act === 'winStop' ? (on ? '켜는 중…' : '끄는 중…') : '전달 중…';
         try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* 진동 없는 기기 */ }
-        const r = await post('/api/desk/action', { action: b.dataset.deskAct, stopAfterWin: b.dataset.on === '1' }); const j = await r.json().catch(() => ({}));
-        if (!j.ok) { b.classList.remove('busy'); b.textContent = was; alert('봇에 전달 못 했어요'); return; }
-        window.__lvFlash = { act: b.dataset.deskAct, on: b.dataset.on === '1', at: Date.now() };
+        const r = await post('/api/desk/action', { action: act, stopAfterWin: on }); const j = await r.json().catch(() => ({}));
+        if (!j.ok) { b.classList.remove('busy'); b.textContent = was; window.lvToast && lvToast('봇에 전달 못 했어요', 'err'); return; }
+        await new Promise((res) => setTimeout(res, 1500));
+        try {
+            const st = await (await fetch('/api/practice', { cache: 'no-store' })).json(); const mm = (st.live && st.live.money) || {};
+            const okNow = act === 'winStop' ? !!mm.stopAfterWin === on : act === 'pause' ? !mm.running : !!mm.running;
+            const label = { pause: '바로 정지', resume: '재개', begin: '시작', winStop: on ? '성공 뒤 정지 켜짐' : '성공 뒤 정지 꺼짐' }[act];
+            window.lvToast && lvToast(okNow ? `${label} ✓ 봇이 받았어요` : `${label} 전달했는데 봇 상태가 아직 안 바뀜 — 잠시 뒤 확인`, okNow ? 'ok' : 'warn');
+        } catch (e) { /* 다음 갱신에서 보임 */ }
     }
     else if (b.id === 'pr-add') {
         const sel = document.getElementById('pr-preset');

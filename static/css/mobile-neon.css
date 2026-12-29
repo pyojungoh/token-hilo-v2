@@ -997,3 +997,8 @@ body.m-page .desk-color.hilo { color: #ffd166; text-shadow: 0 0 8px rgba(255, 20
 /* [2026-12-29 사용자] 마틴 끝나면 정지 켜짐 = 버튼 자체가 깜빡임 (따로 안내 줄 없음) · 다시 누르면 꺼짐 */
 body.m-page .lv-btn.blink { animation: lv-blink 0.9s steps(2, start) infinite; }
 @keyframes lv-blink { 0% { background: #3d3414; color: #ffd166; } 50% { background: #ffd166; color: #1a1a1a; } 100% { background: #3d3414; color: #ffd166; } }
+body.m-page .lv-toast { position: sticky; bottom: 8px; margin-top: 8px; padding: 9px 12px; border-radius: 9px; background: #1b1e33; border: 1px solid #3a3f63; color: #e8ecff; font-size: 13px; font-weight: 700; animation: lv-fade 3.2s forwards; text-align: center; }
+body.m-page .lv-toast.ok { background: #163d2a; border-color: #2f7a52; color: #9ff2c4; }
+body.m-page .lv-toast.warn { background: #3d3414; border-color: #ffd166; color: #ffd166; }
+body.m-page .lv-toast.err { background: #4a1d27; border-color: #8a2f45; color: #ffb3c1; }
+body.m-page .lv-mini.busy { opacity: 0.6; }
