@@ -1058,8 +1058,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }).then((results) => (results && results[0] && results[0].result) || { ok: false, reason: '응답 없음' });
         if (msg.kind === 'commit') {
             const gid = Math.floor(Number(msg.gameID) || 0);
-            chrome.storage.local.get({ running: false, lastBet: null }, (saved) => {
-                if (!saved.running) {
+            chrome.storage.local.get({ running: false, lastBet: null, hiloLive: false }, (saved) => {
+                // [2026-12-29 사용자] HL 은 자기 스위치(hiloLive)로 — 색(START)이 꺼져 있어도 HI/LO 는 누를 수 있어야 함
+                const isHLBet = msg.color === 'HI' || msg.color === 'LO';
+                if (isHLBet ? !saved.hiloLive : !saved.running) {
                     run('clear', 0, '').then(() => sendResponse({ ok: false, reason: '정지' }));
                     return;
                 }
