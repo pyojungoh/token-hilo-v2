@@ -87,3 +87,6 @@ iframe { width: 100%; height: 70vh; border: 0; background: #000; border-radius: 
 .site-host { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 8px; background: #222; border-radius: 8px; }
 .site-host span { flex: 1; }
 .site-host button { padding: 6px 8px; border: 1px solid #444; border-radius: 8px; background: #333; color: #eee; cursor: pointer; }
+/* [2026-12-29] HL 스위치 버튼 — 색 시작/정지와 별개 */
+#hl-run.hl-btn { border: 1px solid #ffd166; color: #ffd166; background: transparent; }
+#hl-run.hl-btn.on { background: #ffd166; color: #1a1a1a; font-weight: 700; }

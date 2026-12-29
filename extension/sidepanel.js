@@ -194,6 +194,8 @@ function showPick(saved) {
     const winOn = !!(saved.running && saved.stopAfterWin);
     const word = winOn ? '맞으면 멈춤 진행 중' : saved.running ? '배팅중' : saved.paused ? '일시정지' : '대기중';
     live.textContent = saved.hiloLive ? `${word} · HL 켜짐${saved.hlState ? ' (' + saved.hlState + ')' : ''}` : word;   // [2026-12-29] HL 은 별도 스위치
+    const hlBtn = document.getElementById('hl-run');   // [사용자 2026-12-29] 확장에서도 HL 만 따로 켜고 끄기 (서버 실전 카드 스위치와 같은 것)
+    if (hlBtn) { hlBtn.textContent = saved.hiloLive ? 'HL 정지' : 'HL 켜기'; hlBtn.classList.toggle('on', !!saved.hiloLive); }
     live.classList.toggle('on', !!saved.running);
     live.classList.toggle('blink', !!saved.running);
     const round = pick.gameID ? `${pick.gameID}회차` : '회차 없음';
@@ -549,6 +551,16 @@ if (siteHostEl) {
     });
 }
 
+document.getElementById('hl-run')?.addEventListener('click', async () => {
+    // [사용자 2026-12-29] HL 스위치: 색 '시작/정지'와 별개. 서버(/api/practice/live/ctl)에 pause/resume → 신호가 바뀌어 봇이 따라감
+    const b = document.getElementById('hl-run'); const saved = await chrome.storage.local.get({ hiloLive: false, origin: 'https://web-production-e9925121.up.railway.app' });
+    const action = saved.hiloLive ? 'pause' : 'resume'; b.disabled = true; b.textContent = '전달 중…';
+    try {
+        const r = await fetch(`${String(saved.origin).replace(/\/+$/, '')}/api/practice/live/ctl`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+        const j = await r.json(); b.textContent = j.ok ? (j.paused ? 'HL 정지' : 'HL 켜짐 ✓') : '실패';
+    } catch (e) { b.textContent = '서버 연결 실패'; }
+    setTimeout(() => { b.disabled = false; chrome.storage.local.get(DEFAULTS, paint); }, 1500);
+});
 chrome.storage.local.get(DEFAULTS, paint);
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') chrome.storage.local.get(DEFAULTS, paint);
