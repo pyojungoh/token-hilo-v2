@@ -73,6 +73,10 @@ function liveCard(live) {
         <div class="lv-meta"><span>최장 연속 실패 <b>${t.max_lose || 0}</b></span><span>지금 연속 실패 <b>${a.lose_run || 0}</b></span><span>오늘 최대 <b>${C(t.max_amt)}</b></span><span>건 <b>${t.bets || 0}</b></span></div>
         <div class="pr-rec">${ox || '<small>아직 건 판 없음</small>'}</div>
         <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 대기 · <i class="pm">–</i> 못 걸음 · 칸을 누르면 상세</div>
+        <div class="lv-btns">
+            ${m.running ? `<button type="button" class="lv-btn stop" data-desk-act="pause">⏸ 지금 멈춤</button><button type="button" class="lv-btn ${m.stopAfterWin ? 'on' : ''}" data-desk-act="winStop" data-on="${m.stopAfterWin ? '0' : '1'}">${m.stopAfterWin ? '✓ 마틴 끝나면 정지 (켜짐)' : '마틴 끝나면 정지'}</button>`
+                      : `<button type="button" class="lv-btn go" data-desk-act="${m.paused ? 'resume' : 'begin'}">▶ ${m.paused ? '재개' : '시작'}</button>`}
+        </div>
     </div>`;
 }
 

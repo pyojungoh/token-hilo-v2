@@ -506,6 +506,24 @@ def practice_live():
     return _no_store(out)
 
 
+@bp.post('/api/desk/action')
+def desk_action():
+    """[2026-12-29 사용자] 실전 카드 버튼: pause(지금 멈춤) · resume(재개) · begin(시작) · winStop(마틴 끝난 다음 정지 켬/끔).
+    소켓 desk_set 과 같은 경로(remote_desk.command)라 봇이 바로 받는다."""
+    from core.realtime import socketio
+    from services import remote_desk
+    body = request.get_json(silent=True) or {}
+    action = body.get('action')
+    if action not in ('pause', 'resume', 'begin', 'winStop'):
+        return _no_store({'ok': False, 'error': 'action'}), 400
+    payload = {'action': action}
+    if action == 'winStop':
+        payload['stopAfterWin'] = bool(body.get('stopAfterWin'))
+    out = remote_desk.command(payload)
+    socketio.emit('desk', out)
+    return _no_store({'ok': True, 'running': out.get('running'), 'paused': out.get('paused'), 'stopAfterWin': out.get('stopAfterWin')})
+
+
 @bp.post('/api/hilo-bet')
 def hilo_bet_log():
     """봇이 하이로우에 실제로 건 기록 (색 채굴 기록과 섞이지 않게 따로)."""
