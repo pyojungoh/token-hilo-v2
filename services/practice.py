@@ -285,6 +285,8 @@ def on_round(snap):
                     lc = _low_count(gid)
                     if lc is not None and lc <= int(pz['low_skip']):
                         continue   # [2026-12-29 사용자] 앞 15장에 낮은 카드가 적으면 쉼
+                if pz.get('rec_only') and float(d.get('seq_loss') or 0) > 0 and hr not in pz['rec_only']:
+                    continue   # [2026-12-29 사용자] 회수 중엔 정해진 배당(1.5)에서만 — 1.33은 건너뜀
                 rk = None
                 if pz.get('per_rate'):
                     # [2026-12-29 사용자] 배당별 개별 마틴: 이 배당의 잃은 돈·단계·진행 시퀀스를 꺼내 쓰고 끝나면 돌려놓음
@@ -405,6 +407,8 @@ def cap_table(d, pz, n_max=6):
     """[2026-12-29 사용자] 연패 단계별 '그게 몇 C인지': 이 데스크가 걸 수 있는 가장 낮은 배당으로 n연패까지 갔을 때 판별 금액과 합계."""
     base = float(pz.get('martin') or 0.5)
     rates = [r for r in (1.2, 1.33, 1.5) if not pz.get('only') or r in pz['only']]
+    if pz.get('rec_only'):
+        rates = [r for r in rates if r in pz['rec_only']]   # 회수 단계는 이 배당에서만
     worst = min(rates) if rates else 1.33
     sp = int(pz.get('split') or 1); even = bool(pz.get('even'))
     out = {}
@@ -617,6 +621,8 @@ def live_signal(next_gid):
         lc = _low_count(next_gid)
         if lc is not None and lc <= int(pz['low_skip']):
             out['why'] = f'앞 15장에 낮은 카드 {lc}장뿐 → 쉼'; return out
+    if pz.get('rec_only') and float(d.get('seq_loss') or 0) > 0 and hr not in pz['rec_only']:
+        out['why'] = f'회수 중엔 {"/".join(str(x) for x in pz["rec_only"])}만 · 배당 {hr} 건너뜀 (회수 대기 {round(float(d.get("seq_loss") or 0), 2)}C)'; return out
     amt = _hilo_amount(d, pz, hr)
     if amt is None:
         out['why'] = '금액 없음'; return out
@@ -894,7 +900,7 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_cap4', 'HL4단계한도'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _save()

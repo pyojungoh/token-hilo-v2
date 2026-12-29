@@ -284,3 +284,20 @@ def test_live_cap_override(tmp_path):
     assert sig['pick'] == 'HI' and sig['amount'] == 0.5
     P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
     d = P._load()['c']; assert d['rows'][-1]['amount'] == 0.5 and d['downs'] == 1
+
+
+def test_hilo_recover_only_15(tmp_path):
+    # [2026-12-29 사용자] 한 번 지면 1.33은 건너뛰고 1.5에서만 회수
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 4, 'label': '4'}, 101: {'number': 2, 'label': '2'}, 102: {'number': 12, 'label': 'Q'}, 103: {'number': 9, 'label': '9'}, 104: {'number': 5, 'label': '5'}, 105: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r', 100, 'office', preset='hilo_r15rec5'); P.set_live('r')
+    P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 4→HI 1.33, 2 ✗ 0.5
+    sig = P.live_signal(103); assert sig['pick'] is None and '회수 중' in sig['why']   # 직전 Q(1.33) → 건너뜀
+    P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})
+    sig = P.live_signal(105); assert (sig['pick'], sig['rate'], sig['amount']) == ('HI', 1.5, 1.0)   # 직전 5(1.5) → 0.5/0.5 = 1.0
+    P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
+    rows = P._load()['r']['rows']; assert [(x['rate'], x['amount'], x['win']) for x in rows] == [(1.33, 0.5, False), (1.5, 1.0, True)]
+    t = P.live_summary()['cap_table']; assert t[5]['rate'] == 1.5 and t[5]['amts'] == [0.5, 1.0, 3.0, 9.0, 27.0]
