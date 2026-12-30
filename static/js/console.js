@@ -358,6 +358,7 @@ let hl = null;            // /api/practice 의 live (desk·rows·signal·money·
 let hlDesks = [];         // HL 데스크 목록 (번호·이름·오늘)
 let hlBusy = false;
 try { hlView = localStorage.getItem('cn-hlview') === '1'; } catch (e) { hlView = false; }
+if (location.hash === '#hl') hlView = true;   // /console#hl 로 열면 HL 화면부터
 async function loadHl() {
     try {
         const r = await fetch('/api/practice', { cache: 'no-store' }); const j = await r.json();
@@ -417,7 +418,7 @@ function renderHl() {
     $('hl-tiles').innerHTML = `<div class="hl-tile"><small>HL TODAY</small><b class="${tp > 0 ? 'up' : tp < 0 ? 'dn' : ''}">${SC(tp)}</b></div>`
         + `<div class="hl-tile"><small>SINCE LINK</small><b class="${ap > 0 ? 'up' : ap < 0 ? 'dn' : ''}">${SC(ap)}</b></div>`
         + `<div class="hl-tile"><small>WIN / BET</small><b>${t.wins || 0} / ${t.bets || 0}</b></div>`
-        + `<div class="hl-tile"><small>MAX / LOSE</small><b>${C((Number(t.max_amt) || 0) * 10000)} · ${t.max_lose || 0}</b></div>`;
+        + `<div class="hl-tile"><small>MAX / LOSE</small><b>${C(Number(t.max_amt) || 0)} · ${t.max_lose || 0}</b></div>`;
     // 조작 (HL 전용 — 색 봇과 무관)
     if (!hlBusy && !$('hl-ctl').contains(document.activeElement)) {   // 드롭다운 고르는 중엔 안 다시 그림
         const capSel = live.cap_table ? `<select id="hl-cap" aria-label="연패 한도">${Object.keys(live.cap_table).map((k) => `<option value="${k}" ${Number(k) === Number(live.cap) ? 'selected' : ''}>한도 ${k}단계 · 최대 ${live.cap_table[k].amts.slice(-1)[0]}C</option>`).join('')}</select>` : '';
