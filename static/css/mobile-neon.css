@@ -1027,3 +1027,8 @@ body.m-page .m-hl-band { display: none; }
 
 /* [2026-12-30 사용자] 연습 데스크 고정 번호 — 이름 앞에 항상 */
 body.m-page .pr-no { display: inline-block; min-width: 20px; padding: 0 5px; margin-right: 2px; border-radius: 6px; background: #ffc2f2; color: #1a1030; font-size: 12px; font-weight: 800; text-align: center; line-height: 18px; }
+body.m-page .pr-oxbtn { display: inline-block; margin: 2px 0 0 6px; padding: 2px 8px; border: 1px solid #5a5f8a; border-radius: 6px; background: transparent; color: #c8ccff; font-size: 11px; vertical-align: middle; cursor: pointer; }
+body.m-page .pr-oxall { margin-top: 4px; padding: 6px; border: 1px dashed #3a3f62; border-radius: 8px; max-height: 320px; overflow: auto; }
+body.m-page .pr-oxall[hidden] { display: none; }
+body.m-page .pr-oxday { margin: 2px 0 6px; }
+body.m-page .pr-oxday-h { display: block; color: #7f86b0; font-size: 11px; margin-bottom: 2px; }

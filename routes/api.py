@@ -524,6 +524,18 @@ def desk_action():
     return _no_store({'ok': True, 'running': out.get('running'), 'paused': out.get('paused'), 'stopAfterWin': out.get('stopAfterWin')})
 
 
+@bp.get('/api/practice/<name>/rows')
+def practice_rows(name):
+    """[2026-12-30 사용자] 데스크 OX 전체 보기 — ?limit=N (기본 300)."""
+    try:
+        n = int(request.args.get('limit') or 300)
+    except ValueError:
+        n = 300
+    rows = practice.desk_rows(name, n)
+    keys = ('gid', 'kind', 'pick', 'actual', 'win', 'amount', 'delta', 'balance', 'step', 'down', 't', 'rate', 'prev', 'fav', 'rate_hi', 'rate_lo', 'hilo', 'lost', 'need')
+    return _no_store({'ok': True, 'name': name, 'rows': [{k: r.get(k) for k in keys} for r in rows]})
+
+
 @bp.post('/api/practice/<name>/clear-seq')
 def practice_clear_seq(name):
     return _no_store(practice.clear_seq(name))

@@ -3,6 +3,31 @@
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const hm = (t) => { if (!t) return ''; const d = new Date(t * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const colorKo = (v) => v === 'RED' ? 'RUBY' : v === 'BLACK' ? 'ONYX' : (v ?? '-');
+// [2026-12-30 사용자] 'OX 전체' 버튼: 데스크 카드의 최근 30판 대신 지난 기록 전부(최근 300판)를 날짜별로 펼친다. 8초 갱신에도 열림 상태 유지
+window.prOxOpen = window.prOxOpen || new Set();
+window.prOxCache = window.prOxCache || {};
+const dayOf = (t) => { if (!t) return ''; const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };
+function oxAllHtml(rows, tip) {
+    if (!rows || !rows.length) return '<small>기록 없음</small>';
+    const groups = []; let cur = null;
+    rows.forEach((r) => { const k = dayOf(r.t); if (!cur || cur.day !== k) { cur = { day: k, rows: [] }; groups.push(cur); } cur.rows.push(r); });
+    return groups.reverse().map((g) => {
+        const w = g.rows.filter((r) => r.kind !== 'down' && r.win).length, n = g.rows.filter((r) => r.kind !== 'down').length;
+        const cells = g.rows.slice().reverse().map((r) => `<i class="${r.down || r.kind === 'down' ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tip(r))}">${r.down || r.kind === 'down' ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
+        return `<div class="pr-oxday"><span class="pr-oxday-h">${g.day} · ${w}/${n}</span>${cells}</div>`;
+    }).join('');
+}
+window.prOxAll = async function prOxAll(name, btn) {
+    if (window.prOxOpen.has(name)) { window.prOxOpen.delete(name); btn && (btn.textContent = 'OX 전체'); const box = document.getElementById('pr-oxall-' + name); if (box) box.hidden = true; return; }
+    btn && (btn.textContent = '불러오는 중…');
+    try {
+        const r = await fetch(`/api/practice/${encodeURIComponent(name)}/rows?limit=300`, { cache: 'no-store' }); const j = await r.json();
+        window.prOxCache[name] = j.rows || [];
+    } catch (e) { btn && (btn.textContent = '실패'); return; }
+    window.prOxOpen.add(name); btn && (btn.textContent = 'OX 접기');
+    const box = document.getElementById('pr-oxall-' + name); if (box) { box.innerHTML = oxAllHtml(window.prOxCache[name], tipOf); box.hidden = false; }
+};
+
 function tipOf(r) {
     const L = [`#${r.gid}${r.t ? ' · ' + hm(r.t) : ''}`];
     if (r.kind === 'down') { L.push(`다운 · 잔고 ${r.lost ?? '-'}C 잃음 (필요 ${r.need ?? '-'}C)`); return L.join('\n'); }
@@ -71,8 +96,10 @@ function liveCard(live) {
     const t = live.today || {}, a = live.total || {}, m = live.money || {}, s = live.signal || {};
     const C = (won) => `${(Math.round((Number(won) || 0) / 100) / 100).toLocaleString()}C`;
     const Cs = (won) => `${(Number(won) || 0) >= 0 ? '+' : '−'}${C(Math.abs(Number(won) || 0))}`;
-    const rows = (live.rows || []).slice(-30).reverse();
-    const ox = rows.map((r) => `<i class="${r.sent === false ? 'pm' : r.delta == null ? 'pw' : (r.win ? 'po' : 'px')}" data-tip="${esc(liveTip(r))}">${r.sent === false ? '–' : r.delta == null ? '·' : (r.win ? 'O' : 'X')}</i>`).join('');
+    const lvAll = window.prOxOpen.has('__live');
+    const rows = (live.rows || []).slice(lvAll ? -300 : -30).reverse();
+    const ox = rows.map((r) => `<i class="${r.sent === false ? 'pm' : r.delta == null ? 'pw' : (r.win ? 'po' : 'px')}" data-tip="${esc(liveTip(r))}">${r.sent === false ? '–' : r.delta == null ? '·' : (r.win ? 'O' : 'X')}</i>`).join('')
+        + `<button type="button" class="pr-oxbtn" data-lv-ox="1">${lvAll ? 'OX 접기' : 'OX 전체'}</button>`;
     const bot = m.running ? '켜짐' : (m.paused ? '일시정지' : '멈춤');
     const sigIcon = s.pick === 'HI' ? '<span class="lv-ico hi">▲<small>HI</small></span>' : s.pick === 'LO' ? '<span class="lv-ico lo">▼<small>LO</small></span>' : '<span class="lv-ico rest">⏸<small>쉼</small></span>';
     const chips = s.pick
@@ -131,7 +158,8 @@ window.practiceHtml = function practiceHtml(d) {
             ${x.max_amt ? `<div class="pr-row"><span>깊이</span><span>오늘 최대 ${x.today?.max_amt ?? 0}C</span><span>전체 최대 ${x.max_amt}C · 회수 대기 ${x.seq_loss}C</span></div>` : ''}
             ${(x.seqs && x.seqs.length) || x.cur_seq ? `<div class="pr-seqs"><b>연패별 금액</b>${x.cur_seq ? `<div class="pr-seq now">진행 중: ${x.cur_seq.amts.join(' → ')}C <small>(${x.cur_seq.cards.join(' · ')})</small></div>` : ''}${[...x.seqs].reverse().filter((s) => s.amts.length > 1 || s.down).slice(0, 8).map((s) => `<div class="pr-seq ${s.down ? 'dn' : ''}">${s.amts.join(' → ')}C ${s.down ? (s.giveup ? '✗ 포기 ' : '✗ 다운 ') + s.pl + 'C' : '✓ ' + (s.pl >= 0 ? '+' : '') + s.pl + 'C'} <small>(${s.cards.join(' · ')})</small></div>`).join('') || '<div class="pr-seq"><small>아직 2단계 이상 간 연패 없음</small></div>'}</div>` : ''}
             <div class="pr-row"><span>누적</span><span>${c(x.total_pl)}</span><span>${x.wins}/${x.bets} · 다운 ${x.downs}번(충전 ${x.refills || 0}) · 최장 ${x.max_lose}</span></div>
-            <div class="pr-rec">${rec || '<small>아직 기록 없음</small>'}</div>
+            <div class="pr-rec">${rec || '<small>아직 기록 없음</small>'}<button type="button" class="pr-oxbtn" data-pr-ox="${esc(x.name)}">${window.prOxOpen.has(x.name) ? 'OX 접기' : 'OX 전체'}</button></div>
+            <div class="pr-rec pr-oxall" id="pr-oxall-${esc(x.name)}" ${window.prOxOpen.has(x.name) ? '' : 'hidden'}>${window.prOxOpen.has(x.name) ? oxAllHtml(window.prOxCache[x.name] || [], tipOf) : ''}</div>
             ${days}
             <div class="pr-btns"><button type="button" class="${x.on ? 'stop' : 'go'}" data-pr-run="${x.name}" data-on="${x.on ? '0' : '1'}">${x.on ? '연습 멈춤' : '연습 시작'}</button><button type="button" data-pr-reset="${x.name}">100C부터 다시</button>${desks.length > 1 ? `<button type="button" data-pr-del="${x.name}">지우기</button>` : ''}</div>
         </div>`;

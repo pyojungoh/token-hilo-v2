@@ -939,6 +939,8 @@ document.getElementById('m-practice')?.addEventListener('change', async (ev) => 
 document.getElementById('m-practice')?.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    if (b.dataset.prOx) { window.prOxAll(b.dataset.prOx, b); return; }
+    if (b.dataset.lvOx) { window.prOxOpen.has('__live') ? window.prOxOpen.delete('__live') : window.prOxOpen.add('__live'); loadPractice(); return; }
     if (b.dataset.prRun) { await post(`/api/practice/${encodeURIComponent(b.dataset.prRun)}/run`, { on: b.dataset.on === '1' }); }
     else if (b.dataset.prReset) { if (!confirm(`'${b.dataset.prReset}' 연습을 처음(시작 금액)부터 다시 할까요?`)) return; await post(`/api/practice/${encodeURIComponent(b.dataset.prReset)}/reset`); }
     else if (b.dataset.prDel) { if (!confirm(`'${b.dataset.prDel}' 연습 데스크를 지울까요?`)) return; await fetch(`/api/practice/${encodeURIComponent(b.dataset.prDel)}`, { method: 'DELETE' }); }
