@@ -352,6 +352,121 @@ function deskProfit() {
     }
     return Number(desk.sessionProfit) || 0;
 }
+// ---------- [사용자 요청 2026-12-30] HL 화면: 레일 HL 버튼으로 RB ↔ HL 전환, 내용은 섞지 않음 ----------
+let hlView = false;
+let hl = null;            // /api/practice 의 live (desk·rows·signal·money·today·total·cap…)
+let hlDesks = [];         // HL 데스크 목록 (번호·이름·오늘)
+let hlBusy = false;
+try { hlView = localStorage.getItem('cn-hlview') === '1'; } catch (e) { hlView = false; }
+async function loadHl() {
+    try {
+        const r = await fetch('/api/practice', { cache: 'no-store' }); const j = await r.json();
+        hl = j.live || null; hlDesks = (j.desks || []).filter((d) => String(d.preset || '').startsWith('hilo'));
+    } catch (e) { /* 다음 번에 */ }
+    renderHl(); renderStatus(); renderRail();
+}
+const hlOn = () => !!(hl && hl.desk && !hl.paused);
+const hlNo = () => { const d = hlDesks.find((x) => x.name === hl?.desk); return d ? d.no : ''; };
+function hlElapsed() {
+    const since = Number(hl?.since) || 0; if (!since) return '--:--:--';
+    const s = Math.max(0, Math.floor(Date.now() / 1000 - since));
+    return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+function hlRowCls(r) {
+    if (!r) return 'cn-c';
+    if (r.sent === false) return 'cn-c m';
+    let cls = 'cn-c ' + (r.delta == null ? 'w' : (Number(r.delta) > 0 ? 'o' : 'x'));
+    if (r.giveup) cls += ' g';
+    else if (Number(r.amount) > 5000 && r.delta != null) cls += ' rec';   // 0.5C 넘게 건 판 = 회수 단계
+    return cls;
+}
+function renderHl() {
+    const box = $('cn-hl'); const rb = $('cn-rb');
+    const show = hlView && !stealth;
+    box.hidden = !show; rb.hidden = show;
+    if (!show) return;
+    const live = hl || {}; const s = live.signal || {}; const m = live.money || {}; const t = live.today || {}; const a = live.total || {};
+    const rows = Array.isArray(live.rows) ? live.rows : [];
+    const byGid = new Map(rows.map((r) => [Number(r.gid), r]));
+    // 머리: 풀 이름·데스크 번호·상태·시간·한도
+    const linked = !!live.desk;
+    $('hl-pool').innerHTML = `<span>POOL B</span><b>HL${linked ? ` · ${hlNo() ? hlNo() + ' ' : ''}${esc(live.desk)}` : ''}</b>`
+        + `<span class="tag ${!linked ? 'off' : hlOn() ? 'on' : 'off'}">${!linked ? 'NOT LINKED' : hlOn() ? (live.stop_after_win ? 'ON · STOP AFTER WIN' : 'ON') : 'PAUSED'}</span>`
+        + (linked ? `<span>⏱ <span id="hl-clock">${hlElapsed()}</span></span><span>cap ${live.cap || live.cap_default || '-'}</span>` : '')
+        + (live.stopped ? `<span class="k-y">${esc(live.stopped)}</span>` : '');
+    // 최근 15장 카드 + 건 판 표시
+    const cards = (getState().results || []).slice(0, 15);
+    $('hl-cards').innerHTML = cards.map((c) => {
+        const r = byGid.get(Number(c.gameID));
+        const res = r ? (r.sent === false ? 'w' : r.delta == null ? 'w' : Number(r.delta) > 0 ? 'o' : 'x') : '';
+        const mark = r ? (r.pick === 'HI' ? '▲' : '▼') + (res === 'o' ? '✓' : res === 'x' ? '✗' : '·') : '·';
+        return `<div class="hl-cd ${c.joker ? 'jk' : c.color === 'RED' ? 'r' : ''}${r ? ' bet ' + res : ''}">${c.joker ? 'JK' : esc(String(c.label || c.number || '?')) + esc(c.suit || '')}<small>${mark}</small></div>`;
+    }).join('');
+    // 셰어맵: 실제 건 판 50개 (왼쪽 최신)
+    const recent = rows.slice(-50).reverse();
+    $('hl-ox').innerHTML = recent.map((r) => `<span class="${hlRowCls(r)}" title="#${String(r.gid).slice(-3)} ${r.pick} ${r.rate || ''} ${C(r.amount)}${r.delta != null ? ' ' + SC(r.delta) : ''}"></span>`).join('');
+    $('hl-ox-lab').textContent = `HL SHARE MAP · ${recent.length} jobs · ▢ 회수 단계 · ▢ 포기 뒤 새 출발`;
+    // 신호
+    const ico = s.pick === 'HI' ? '<div class="hl-ico">▲<small>HI</small></div>' : s.pick === 'LO' ? '<div class="hl-ico lo">▼<small>LO</small></div>' : '<div class="hl-ico rest">⏸<small>쉼</small></div>';
+    const txt = !linked ? '연습 페이지 실전 카드에서 HL 데스크를 연결하면 신호가 와요'
+        : s.pick ? `직전 <b>${esc(s.prev || '?')}</b> · 배당 <b>${s.rate}</b> · 걸 금액 <b>${C(s.amount_won)}</b> (${(Number(s.amount_won) || 0).toLocaleString()}원)<br><span class="k-d">회수 대기 ${s.seq_loss || 0}C · 실제 연패 ${s.seq_n || 0}${s.giveup ? ' · 한도 → 새 출발' : ''}</span>`
+        : `직전 <b>${esc(s.prev || '?')}</b> · <span class="k-d">${esc(s.why || (hlOn() ? '신호 없음' : 'HL 정지 중'))}</span>`;
+    $('hl-sig').innerHTML = ico + `<div class="hl-sig-t">${txt}</div>`;
+    // 타일
+    const tp = Number(t.pl) || 0, ap = Number(a.pl) || 0;
+    $('hl-tiles').innerHTML = `<div class="hl-tile"><small>HL TODAY</small><b class="${tp > 0 ? 'up' : tp < 0 ? 'dn' : ''}">${SC(tp)}</b></div>`
+        + `<div class="hl-tile"><small>SINCE LINK</small><b class="${ap > 0 ? 'up' : ap < 0 ? 'dn' : ''}">${SC(ap)}</b></div>`
+        + `<div class="hl-tile"><small>WIN / BET</small><b>${t.wins || 0} / ${t.bets || 0}</b></div>`
+        + `<div class="hl-tile"><small>MAX / LOSE</small><b>${C((Number(t.max_amt) || 0) * 10000)} · ${t.max_lose || 0}</b></div>`;
+    // 조작 (HL 전용 — 색 봇과 무관)
+    if (!hlBusy && !$('hl-ctl').contains(document.activeElement)) {   // 드롭다운 고르는 중엔 안 다시 그림
+        const capSel = live.cap_table ? `<select id="hl-cap" aria-label="연패 한도">${Object.keys(live.cap_table).map((k) => `<option value="${k}" ${Number(k) === Number(live.cap) ? 'selected' : ''}>한도 ${k}단계 · 최대 ${live.cap_table[k].amts.slice(-1)[0]}C</option>`).join('')}</select>` : '';
+        const deskSel = `<select id="hl-desk" aria-label="HL 데스크"><option value="">연결 안 함</option>${hlDesks.map((d) => `<option value="${esc(d.name)}" ${d.name === live.desk ? 'selected' : ''}>${d.no} ${esc(d.name)}</option>`).join('')}</select>`;
+        $('hl-ctl').innerHTML = (linked
+            ? `<button type="button" class="cn-pb ${hlOn() ? 'rb' : 'hon'}" data-hl="${hlOn() ? 'pause' : 'resume'}">${hlOn() ? '⏹ HL 정지' : '▶ HL 켜기'}</button>`
+              + `<button type="button" class="cn-pb ws ${live.stop_after_win ? 'on' : ''}" data-hl="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}">${live.stop_after_win ? '✓ 회수 끝나면 정지' : '회수 끝나면 정지'}</button>` + capSel
+            : '') + deskSel + `<button type="button" class="cn-pb" data-hl="link">연결</button>`;
+    }
+    // 로그: 실제 건 판 (최신 아래) + 쉰 이유는 신호 줄에서
+    const lines = rows.slice(-14).map((r) => {
+        const when = r.at ? kst(Math.floor(Number(r.at) / 1000)).slice(0, 8) : '';
+        const pk = r.pick === 'HI' ? '▲HI' : '▼LO';
+        if (r.sent === false) return `<span class="k-r">HL: ${when} #${String(r.gid).slice(-3)} ${pk} ${C(r.amount)} 안 들어감</span>`;
+        if (r.delta == null) return `<span class="k-c">HL: ${when} #${String(r.gid).slice(-3)} prev ${esc(r.prev || '?')} ${pk} ${r.rate || ''} · ${C(r.amount)}${Number(r.amount) > 5000 ? ' <span class="k-hl">(recovery)</span>' : ''} · waiting</span>`;
+        const win = Number(r.delta) > 0;
+        return `<span class="${win ? 'k-g' : 'k-r'}">HL: ${when} share ${win ? 'accepted' : 'rejected'} ${pk} ${C(r.amount)} → ${esc(r.actual || r.result || '?')} · ${SC(r.delta)}${r.giveup ? ' · <span class="k-hl">new start</span>' : ''}</span>`;
+    });
+    $('hl-log').innerHTML = lines.map((l) => `<div>${l}</div>`).join('') || '<div class="k-d">HL: no shares yet</div>';
+    const nxt = getState().next_round;
+    $('hl-cur').innerHTML = `<span class="k-hl">HL&gt;</span> job #${esc(String(nxt || s.gid || '-'))} ${!linked ? '<span class="k-d">not linked</span>' : !hlOn() ? '<span class="k-y">paused</span>' : s.pick ? `<span class="k-hl">armed</span> · ${s.pick === 'HI' ? '▲HI' : '▼LO'} ${C(s.amount_won)}` : '<span class="k-d">idle</span>'} <span class="cur">_</span>`;
+}
+$('cn-hl').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-hl]'); if (!b || hlBusy) return;
+    const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    hlBusy = true; b.classList.add('busy'); const was = b.textContent; b.textContent = '…';
+    try {
+        if (b.dataset.hl === 'link') {
+            const name = $('hl-desk')?.value || '';
+            if (name !== (hl?.desk || '') && !confirm(name ? `HL 연결을 '${name}' 로 바꿀까요? (봇이 멈춘 상태에서 바꾸세요)` : 'HL 연결을 끊을까요?')) { b.textContent = was; return; }
+            await post('/api/practice/live', { name, both: true });
+        } else await post('/api/practice/live/ctl', { action: b.dataset.hl });
+    } catch (e) { /* 아래에서 다시 읽음 */ }
+    finally { hlBusy = false; }
+    await loadHl();
+});
+$('cn-hl').addEventListener('change', async (ev) => {
+    if (ev.target.id !== 'hl-cap') return;
+    try { await fetch('/api/practice/live/cap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cap: ev.target.value }) }); } catch (e) { /* 무시 */ }
+    loadHl();
+});
+$('cn-hlbtn').addEventListener('click', () => {
+    hlView = !hlView;
+    if (stealth) { stealth = false; try { localStorage.setItem('cn-stealth', '0'); } catch (e) { /* 무시 */ } }
+    try { localStorage.setItem('cn-hlview', hlView ? '1' : '0'); } catch (e) { /* 무시 */ }
+    openKey = null;
+    renderAll(); if (hlView) loadHl();
+});
+
 function renderStatus() {
     const el = $('cn-status');
     const up = clock(desk?.sessionStartedAt, desk?.sessionPausedAt);
@@ -370,6 +485,14 @@ function renderStatus() {
         + `<div><small>TARGET</small><b class="k-y">${goal ? `${(profit / 10000).toFixed(1)}/${(goal / 10000).toFixed(0)}C` : 'OFF'}</b></div>`
         + `<div><small>LIMIT</small><b class="k-r">${lim ? `−${(lim / 10000).toFixed(0)}C` : 'OFF'}</b></div>`
         + `<div><small>STATE</small><b class="${rs.k}">${rs.t}</b></div>`;
+    if (hl && hl.desk) {   // [2026-12-30] HL 은 상태줄에서 '│' 로 갈라 따로
+        const hp = Number(hl.today?.pl) || 0; const s = hl.signal || {};
+        el.innerHTML += '<div class="sep">│</div>'
+            + `<div><small>HL</small><b class="hlg">${hlOn() ? 'ON' : 'OFF'}${hlNo() ? ` · ${hlNo()}` : ''}</b></div>`
+            + `<div><small>HL PROFIT</small><b class="${hp > 0 ? 'k-g' : hp < 0 ? 'k-r' : ''}">${SC(hp)}</b></div>`
+            + `<div><small>HL NEXT</small><b class="hlg">${s.pick ? `${s.pick === 'HI' ? '▲HI' : '▼LO'} ${C(s.amount_won)}` : '-'}</b></div>`
+            + `<div><small>HL STATE</small><b class="${hlOn() ? (s.pick ? 'k-g' : 'k-d') : 'k-y'}">${hlOn() ? (hl.stop_after_win ? 'STOP AFTER WIN' : s.pick ? 'ARMED' : 'IDLE') : 'PAUSED'}</b></div>`;
+    }
 }
 
 function renderRail() {
@@ -383,6 +506,8 @@ function renderRail() {
     document.querySelectorAll('.cn-rb[data-open]').forEach((b) => b.classList.toggle('on', b.dataset.open === openKey));
     const sb = $('cn-stealth'); sb.classList.toggle('on', stealth); sb.setAttribute('aria-pressed', stealth ? 'true' : 'false');
     document.body.classList.toggle('stealth', stealth);
+    const hb = $('cn-hlbtn'); hb.classList.toggle('on', hlView && !stealth); hb.classList.toggle('live', hlOn() && !stealth); hb.classList.toggle('blink', hlOn() && !hlView && !stealth);
+    hb.setAttribute('aria-pressed', hlView ? 'true' : 'false');
     $('cn-dot').className = `cn-dot ${connState}`;
 }
 
@@ -566,7 +691,7 @@ function renderDrawer() {
 }
 
 function renderAll() {
-    renderCards(); renderOx(); renderLog(); renderSumm(); renderSig(); renderStatus(); renderRail(); renderDrawer();
+    renderCards(); renderOx(); renderLog(); renderSumm(); renderSig(); renderStatus(); renderRail(); renderDrawer(); renderHl();
 }
 
 // ---------- 조작 ----------
@@ -680,6 +805,7 @@ subscribe((st) => {
         return;
     }
     renderCards(); renderOx(); renderSumm(); renderSig(); renderRail();
+    if (hlView) renderHl();
     if (openKey && openKey !== 'chart' && !busy) renderDrawer();
 });
 socket = connect({ lite: true, onConnectionChange: (s) => { connState = s === 'ok' ? 'ok' : 'down'; renderRail(); } });
@@ -705,6 +831,8 @@ socket.on('bet_log', (row) => {
 });
 socket.on('desk', (d) => { desk = d; renderStatus(); renderSig(); renderRail(); if (openKey === 'run' && !arm.key) renderDrawer(); });
 setInterval(refresh, 2000);
+loadHl(); setInterval(loadHl, 8000);                       // HL 상태 (상태줄에도 쓰므로 항상)
+setInterval(() => { const c = $('hl-clock'); if (c && hlView) c.textContent = hlElapsed(); }, 1000);
 setInterval(renderSig, 250);          // 초가 건너뛰거나 멈춰 보이지 않게 자주 다시 그림
 setInterval(renderStatus, 1000);
 document.addEventListener('visibilitychange', () => {

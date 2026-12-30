@@ -17,6 +17,8 @@
         <div class="cn-cmd"><span id="cn-dot" class="cn-dot" aria-hidden="true">●</span><span class="cn-cmd-t">~/miner $ ./srx-miner --pool asia.srx-pool.net:20535</span></div>
         <div class="cn-body">
             <div class="cn-main">
+                <!-- [사용자 요청 2026-12-30] 레일 HL 버튼으로 RB 화면 ↔ HL 화면 전환 (섞지 않고 하나씩) -->
+                <div id="cn-rb" class="cn-view">
                 <div class="cn-head">
                     <div class="cn-lab"><span id="cn-cards-lab">LAST 15 · RUBY / ONYX</span><span>◀ NOW</span></div>
                     <div id="cn-cards" class="cn-cards" aria-label="최근 15장 카드 (왼쪽이 최신)"></div>
@@ -26,9 +28,25 @@
                 <div class="cn-logwrap"><div id="cn-log" class="cn-log" aria-live="off"></div></div>
                 <div id="cn-summ" class="cn-summ" aria-label="흐름 요약"></div>
                 <div id="cn-sig" class="cn-sig" aria-label="다음 블록 신호·대기"></div>
+                </div>
+                <div id="cn-hl" class="cn-view cn-hlv" hidden>
+                    <div class="cn-pool" id="hl-pool"></div>
+                    <div class="cn-head">
+                        <div class="cn-lab"><span id="hl-cards-lab">LAST 15 · CARDS (▲HI ▼LO = 건 판)</span><span>◀ NOW</span></div>
+                        <div id="hl-cards" class="hl-cards" aria-label="최근 15장 카드 · 건 판 표시 (왼쪽이 최신)"></div>
+                        <div class="cn-lab"><span id="hl-ox-lab">HL SHARE MAP</span><span>◀ NOW</span></div>
+                        <div id="hl-ox" class="hl-ox" aria-label="HL 실제 건 판 성공·실패 (왼쪽이 최신)"></div>
+                    </div>
+                    <div id="hl-sig" class="hl-sig"></div>
+                    <div id="hl-tiles" class="hl-tiles"></div>
+                    <div id="hl-ctl" class="hl-ctl"></div>
+                    <div class="cn-logwrap"><div id="hl-log" class="cn-log" aria-live="off"></div></div>
+                    <div id="hl-cur" class="cn-sig"></div>
+                </div>
             </div>
             <nav class="cn-rail" aria-label="조작">
                 <button type="button" class="cn-rb" data-open="run" aria-label="채굴 시작·멈춤"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-pause"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></g><path class="i-play" d="M7 5l12 7-12 7z"/></svg></button>
+                <button type="button" id="cn-hlbtn" class="cn-rb hlb" aria-label="HL 화면 보기 / RB 화면으로" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l5 7H7z"/><path d="M12 20l-5-7h10z"/></svg><small>HL</small></button>
                 <button type="button" class="cn-rb" data-open="lane" aria-label="정방향·역방향·수동"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4"/><path d="M20 16H6l4 4"/></svg></button>
                 <button type="button" class="cn-rb" data-open="arrow" aria-label="화살표 % 조절"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.2"/></svg></button>
                 <button type="button" class="cn-rb" data-open="rig" aria-label="채굴기 상태·교체"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg></button>

@@ -2,6 +2,8 @@
 import json
 
 import pytest
+import time as _time
+NOW_MS = int(_time.time() * 1000) + 60000   # [2026-12-30] 실전 기록 시각은 '연결 시각 이후'여야 집계됨 → 항상 미래 시각으로
 
 from services import practice
 
@@ -172,21 +174,21 @@ def test_live_signal_matches_on_round(tmp_path):
     assert (sig['pick'], sig['rate'], sig['amount'], sig['amount_won']) == ('HI', 1.5, 0.5, 5000)
     # [2026-12-29 "46,000원" 수정 뒤] 실전 금액은 '실제로 건 판'의 연패로 센다 → 봇이 건 기록(live_log)을 같이 넣어야 회수 금액이 올라감
     P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 5→HI, 2 나옴 ✗ 0.5
-    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': NOW_MS})
     sig = P.live_signal(102)                                               # 직전 2 → 정배 없음
     assert sig['pick'] is None and '정배' in sig['why']
     P.on_round({'gid': 102, 'pick': None, 'actual': 'RED', 't': 1.0})
     sig = P.live_signal(103)                                               # 직전 J → LO 1.5 · (0.5+0.5)/0.5 = 2.0
     assert (sig['pick'], sig['amount'], sig['amount_won']) == ('LO', 2.0, 20000)
     P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})   # K 나옴 ✗
-    P.live_log({'gameID': 103, 'pick': 'LO', 'amount': 20000, 'rate': 1.5, 'delta': -20000, 'result': 'K', 'at': 1798600001000})
+    P.live_log({'gameID': 103, 'pick': 'LO', 'amount': 20000, 'rate': 1.5, 'delta': -20000, 'result': 'K', 'at': NOW_MS + 1000})
     sig = P.live_signal(104)                                               # 직전 K → LO 1.2 → 1.5만이라 안 함
     assert sig['pick'] is None and '1.2' in sig['why']
     P.on_round({'gid': 104, 'pick': None, 'actual': 'RED', 't': 1.0})
     sig = P.live_signal(105)                                               # 직전 5 → HI 1.5 · (2.5+0.5)/0.5 = 6.0
     assert (sig['pick'], sig['amount'], sig['amount_won']) == ('HI', 6.0, 60000)
     # 봇이 안 걸었던(꺼져 있던) 동안의 데스크 손실은 실전 금액에 안 들어감
-    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 60000, 'rate': 1.5, 'delta': 30000, 'result': '9', 'at': 1798600002000})
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 60000, 'rate': 1.5, 'delta': 30000, 'result': '9', 'at': NOW_MS + 2000})
     assert P.live_signal(105)['seq_loss'] == 0
     P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})
     rows = P._load()['r15']['rows']
@@ -224,10 +226,10 @@ def test_live_goal_stops_bot(tmp_path, monkeypatch):
     import core.realtime as RT
     monkeypatch.setattr(RT.socketio, 'emit', lambda *a, **k: None)
     assert P.live_goal(target=1, limit=0)['target'] == 1.0
-    P.live_log({'gameID': 1, 'pick': 'HI', 'amount': 5000, 'at': 1798600000000})
-    P.live_log({'gameID': 1, 'result': '9', 'delta': 2500, 'at': 1798600000000})
+    P.live_log({'gameID': 1, 'pick': 'HI', 'amount': 5000, 'at': NOW_MS})
+    P.live_log({'gameID': 1, 'result': '9', 'delta': 2500, 'at': NOW_MS})
     assert calls == []                              # 아직 0.25C
-    P.live_log({'gameID': 2, 'pick': 'HI', 'amount': 20000, 'delta': 10000, 'result': '9', 'at': 1798600001000})
+    P.live_log({'gameID': 2, 'pick': 'HI', 'amount': 20000, 'delta': 10000, 'result': '9', 'at': NOW_MS + 1000})
     s = P.live_summary(); assert '목표' in s['stopped'] and s['paused'] is True and calls == []   # HL만 정지, 봇(색)은 안 건드림
     assert P.live_signal(5)['why'].startswith('HL 정지')
     P.live_reset()
@@ -303,7 +305,7 @@ def test_hilo_recover_only_15(tmp_path):
     P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
     P.create('r', 100, 'office', preset='hilo_r15rec5'); P.set_live('r')
     P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})   # 4→HI 1.33, 2 ✗ 0.5
-    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.33, 'delta': -5000, 'result': '2', 'at': 1798600000000})
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.33, 'delta': -5000, 'result': '2', 'at': NOW_MS})
     sig = P.live_signal(103); assert sig['pick'] is None and '회수 중' in sig['why']   # 직전 Q(1.33) → 건너뜀
     P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})
     sig = P.live_signal(105); assert (sig['pick'], sig['rate'], sig['amount']) == ('HI', 1.5, 1.0)   # 직전 5(1.5) → 0.5/0.5 = 1.0
@@ -324,7 +326,7 @@ def test_live_signal_carries_since_and_winstop(tmp_path):
     P.live_ctl('winStop_on')   # 회수 중이 아니면 바로 정지
     sig = P.live_signal(101); assert sig['active'] is False and sig['stop_after_win'] is False
     P.live_ctl('resume'); P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})
-    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': NOW_MS})
     P.live_ctl('winStop_on')   # 실제 연패 중 → 회수 끝나면 정지 유지
     assert P.live_signal(102)['stop_after_win'] is True
 
@@ -341,20 +343,20 @@ def test_real_seq_pending_resolved_and_giveup_counts(tmp_path):
     P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
     P.create('r', 100, 'office', preset='hilo_no12cap4'); P.set_live('r'); P.set_live_cap(2)
     assert P.live_signal(101)['amount'] == 0.5
-    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'at': 1798600000000})          # 걸었다 (결과 아직)
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'at': NOW_MS})          # 걸었다 (결과 아직)
     P.on_round({'gid': 101, 'pick': None, 'actual': 'RED', 't': 1.0})                                       # 2 → 실패
     sig = P.live_signal(103); assert (sig['amount'], sig['seq_n']) == (1.0, 1)                              # 미정산인데도 데스크 결과로 0.5 잃은 걸 셈 → 본전 1.0
-    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600000000})
-    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'at': 1798600001000})
+    P.live_log({'gameID': 101, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': NOW_MS})
+    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'at': NOW_MS + 1000})
     P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})                                       # 또 실패 → 2연패 = 한도
     sig = P.live_signal(105); assert sig['amount'] == 0.5 and sig.get('giveup') is True
-    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': -10000, 'result': '2', 'at': 1798600001000})
-    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'at': 1798600002000})            # 새 출발 0.5C (포기 표시)
+    P.live_log({'gameID': 103, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': -10000, 'result': '2', 'at': NOW_MS + 1000})
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'at': NOW_MS + 2000})            # 새 출발 0.5C (포기 표시)
     assert [r for r in P._live['rows'] if r['gid'] == 105][0].get('giveup') is True
     P.on_round({'gid': 105, 'pick': None, 'actual': 'RED', 't': 1.0})                                       # 새 출발 판도 실패
-    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': 1798600002000})
+    P.live_log({'gameID': 105, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': NOW_MS + 2000})
     sig = P.live_signal(107); assert (sig['amount'], sig['seq_n'], sig['seq_loss']) == (1.0, 1, 0.5)        # 그 앞 2연패는 안 보고 0.5 부터
-    P.live_log({'gameID': 107, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': 5000, 'result': '9', 'at': 1798600003000})
+    P.live_log({'gameID': 107, 'pick': 'HI', 'amount': 10000, 'rate': 1.5, 'delta': 5000, 'result': '9', 'at': NOW_MS + 3000})
     P.on_round({'gid': 107, 'pick': None, 'actual': 'RED', 't': 1.0})
     assert P._real_seq() == (0.0, 0)
 
