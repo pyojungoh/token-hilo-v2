@@ -261,6 +261,17 @@ def on_round(snap):
         return
     pick = snap.get('pick')
     actual = snap.get('actual')
+    joker_round = False
+    if gid and actual not in ('RED', 'BLACK', 'JOKER'):
+        # [2026-12-30 사용자 "조커도 실패가 맞아"] 색 기록(ox)엔 조커 블록이 없어서 actual 이 비어 오는데, HL 은 조커도 실패다.
+        # → 카드가 조커면 HL 데스크만 '실패'로 처리한다 (색 데스크는 전처럼 조커 블록을 안 셈)
+        try:
+            from services.game_state import state as _gs0
+            c0 = _gs0.card(gid)
+            if c0 and c0.get('joker'):
+                actual = 'JOKER'; joker_round = True
+        except Exception:
+            pass
     if not gid or actual not in ('RED', 'BLACK', 'JOKER'):
         return
     if pick not in ('RED', 'BLACK'):
@@ -280,6 +291,8 @@ def on_round(snap):
             _roll_day(d, today)
             my_pick = pick
             preset = d.get('preset') or 'server'
+            if joker_round and not engine.PRESETS.get(preset, {}).get('hilo'):
+                continue   # 조커 블록은 색 데스크엔 없는 블록
             if engine.PRESETS.get(preset, {}).get('hilo'):
                 # [2026-12-29] 하이로우 데스크: 직전 카드로 HI/LO, 카드 숫자는 게임 상태에서 읽음
                 pz = _pz_for(d)

@@ -395,3 +395,17 @@ def test_live_book_saves_session(tmp_path):
     P.live_log({'gameID': 3, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': 2500, 'result': '9', 'at': int(P._live['since']) * 1000 + 5000})
     P.set_live('q')                                              # 재연결 → 자동 저장
     assert [x['pl'] for x in P.live_summary()['books']] == [-2500, 2500]
+
+
+def test_hilo_desk_counts_joker_as_loss(tmp_path):
+    """[2026-12-30 사용자 "조커도 실패가 맞아"] 색 기록에 안 실리는 조커 블록(actual 없음)도 HL 데스크는 실패로 센다. 색 데스크는 안 셈."""
+    from services import practice as P
+    from services.game_state import state
+    cards = {100: {'number': 5, 'label': '5'}, 101: {'number': None, 'label': 'JOKER', 'joker': True}, 102: {'number': 9, 'label': '9'}}
+    state.card = lambda g: cards.get(g)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('h', 100, 'office', preset='hilo_r15'); P.create('c', 100, 'office')
+    P.on_round({'gid': 101, 'pick': 'RED', 'actual': None, 't': 1.0})      # 조커 블록: 색 쪽 actual 없음
+    h = P._load()['h']; c = P._load()['c']
+    assert h['bets'] == 1 and h['seq_loss'] > 0 and h['rows'][-1]['win'] is False and h['rows'][-1]['actual'] == 'JOKER'
+    assert c['bets'] == 0                                                      # 색 데스크는 조커 블록 안 셈
