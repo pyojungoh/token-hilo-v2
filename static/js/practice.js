@@ -79,7 +79,7 @@ function liveCard(live) {
         ? `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip">배당 <b>${s.rate}</b></span><span class="lv-chip gold">걸 금액 <b>${C(s.amount_won)}</b></span>${s.seq_loss ? `<span class="lv-chip">회수 대기 <b>${s.seq_loss}C</b></span>` : ''}`
         : `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip dim">${esc(s.why || '')}</span>`;
     return `<div class="pr-desk pr-real">
-        <div class="pr-head"><b>실전 · ${esc(live.desk)}</b><span class="pr-badge ${!live.paused ? 'on' : ''}">HL ${live.paused ? '정지' : '켜짐'}</span><span class="pr-badge ${m.running ? 'on' : ''}">색 ${m.running ? '켜짐' : '꺼짐'}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
+        <div class="pr-head"><b>실전 · ${live.no ? `<span class="pr-no">${live.no}</span> ` : ''}${esc(live.desk)}</b><span class="pr-badge ${!live.paused ? 'on' : ''}">HL ${live.paused ? '정지' : '켜짐'}</span><span class="pr-badge ${m.running ? 'on' : ''}">색 ${m.running ? '켜짐' : '꺼짐'}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
         ${live.stopped ? `<div class="lv-note on">⏹ ${esc(live.stopped)} — 봇을 멈췄어요. 다시 하려면 리셋하거나 목표를 바꾸고 ▶ 재개</div>` : ''}
         <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>
         <div class="lv-tiles">
@@ -116,7 +116,7 @@ window.practiceHtml = function practiceHtml(d) {
     const rank = desks.slice().sort((a, b) => ((a.today?.downs || 0) - (b.today?.downs || 0)) || ((a.today?.max_lose || 0) - (b.today?.max_lose || 0)) || ((b.today?.pl || 0) - (a.today?.pl || 0)));
     const table = `<div class="pr-help">돈을 안 걸고, 각 데스크가 <b>자기 설정</b>대로 가상으로 걸어 봅니다. 모두 100C에서 시작 · 다운 나면 100C 다시 충전. 아래 순위로 <b>오늘 어느 설정이 좋은지</b> 바로 비교하세요.</div>
         <table class="pr-rank"><thead><tr><th>#</th><th>데스크 (설정)</th><th>오늘</th><th>다운</th><th>최장</th></tr></thead><tbody>
-        ${rank.map((x, i) => `<tr class="${x.preset === 'server' ? 'srv' : ''}"><td>${i + 1}</td><td><b>${x.name}</b><br><small>${x.preset_label || ''}</small></td><td class="${(x.today?.pl || 0) >= 0 ? 'up' : 'dn'}">${c(x.today?.pl || 0)}</td><td>${x.today?.downs || 0}</td><td>${x.today?.max_lose || 0}</td></tr>`).join('')}
+        ${rank.map((x, i) => `<tr class="${x.preset === 'server' ? 'srv' : ''}"><td>${i + 1}</td><td><b><span class="pr-no">${x.no || '?'}</span> ${x.name}</b><br><small>${x.preset_label || ''}</small></td><td class="${(x.today?.pl || 0) >= 0 ? 'up' : 'dn'}">${c(x.today?.pl || 0)}</td><td>${x.today?.downs || 0}</td><td>${x.today?.max_lose || 0}</td></tr>`).join('')}
         </tbody></table>
         <div class="pr-legend">최근 30판 (최신이 맨 왼쪽): <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(100C 충전) · 쉰 판은 안 그림 · 칸을 누르면 카드·배당·금액</div>`;
     const cards = desks.map((x) => {
@@ -124,7 +124,7 @@ window.practiceHtml = function practiceHtml(d) {
         const rec = (x.recent || []).slice(-30).reverse().map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tipOf(r))}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
         return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
-            <div class="pr-head"><b>${x.name}</b> <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
+            <div class="pr-head"><b><span class="pr-no">${x.no || '?'}</span> ${x.name}</b> <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
             <div class="pr-set"><b>${x.preset_label || '지금 설정 그대로'}</b> — ${x.preset_desc || ''}</div>
             <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>성공 ${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 연속 실패 ${t.max_lose || 0}</span></div>
             <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C 걸 차례 · 연속 실패 ${x.lose_run}</span></div>
@@ -143,9 +143,9 @@ window.practiceHtml = function practiceHtml(d) {
     const live = d.live || {};
     const hiloDesks = desks.filter((x) => String(x.preset || '').startsWith('hilo'));
     const liveBox = hiloDesks.length ? `<div class="pr-live ${live.desk ? 'on' : ''}"><b>HL 실전 연결</b>
-        <select id="pr-live-desk"><option value="">연결 안 함 (봇은 색만)</option>${hiloDesks.map((x) => `<option value="${esc(x.name)}" ${live.desk === x.name ? 'selected' : ''}>${esc(x.name)} — ${esc(x.preset_label || '')}</option>`).join('')}</select><button type="button" id="pr-live-apply">연결</button>
+        <select id="pr-live-desk"><option value="">연결 안 함 (봇은 색만)</option>${hiloDesks.map((x) => `<option value="${esc(x.name)}" ${live.desk === x.name ? 'selected' : ''}>${x.no || '?'}번 ${esc(x.name)} — ${esc(x.preset_label || '')}</option>`).join('')}</select><button type="button" id="pr-live-apply">연결</button>
         <div class="pr-live-note">${live.desk ? `연결 중: <b>${esc(live.desk)}</b> · 이 데스크가 거는 판에 같은 금액(C×1만원)으로 HI/LO를 겁니다. <b>HL 켜고 끄기는 이 카드</b>, <b>색은 모바일 START</b> — 둘 다 켜면 한 판에 둘 다, 하나만 켜면 그것만. 오늘 실제 ${live.today?.bets || 0}건 ${(live.today?.pl || 0) >= 0 ? '+' : ''}${live.today?.pl || 0}C` : '연결하면 봇이 색 대신 그 데스크의 HL 신호를 따라갑니다. 봇 멈춘 상태에서 바꾸세요.'}</div>
-        ${live.desk ? liveCard(live) : ''}
+        ${live.desk ? liveCard({ ...live, no: (desks.find((x) => x.name === live.desk) || {}).no }) : ''}
         ${false && live.desk && live.signal ? `<div class="pr-live-now">지금 신호 #${String(live.signal.gid || '').slice(-3)} · 직전 ${esc(live.signal.prev || '?')} → ${live.signal.pick ? `<b>${live.signal.pick} ${live.signal.rate}배 · ${live.signal.amount}C(${(live.signal.amount_won || 0).toLocaleString()}원)</b>` : `쉼 (${esc(live.signal.why || '')})`}${live.signal.seq_loss ? ` · 회수 대기 ${live.signal.seq_loss}C` : ''}</div>` : ''}
         ${live.desk && (live.rows || []).length ? `<div class="pr-live-rows">${[...live.rows].reverse().slice(0, 8).map((r) => `<span class="${r.result ? (Number(r.delta) > 0 ? 'po' : 'px') : ''}">#${String(r.gid).slice(-3)} ${r.pick} ${Math.round(r.amount / 100) / 100}C${r.result ? ` → ${r.result} ${Number(r.delta) > 0 ? '성공 +' : '실패 '}${Math.round(Number(r.delta) / 100) / 100}C` : (r.sent === false ? ' 못 걸음' : ' 걸림 · 결과 대기')}</span>`).join('')}</div>` : ''}
     </div>` : '';

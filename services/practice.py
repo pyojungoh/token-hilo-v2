@@ -879,7 +879,7 @@ def summary():
             _roll_day(d, _today())
             rows = d.get('rows') or []
             out.append({
-                'name': d['name'], 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
+                'name': d['name'], 'no': int(d.get('no') or 0), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
                 'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
                 'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
@@ -920,6 +920,7 @@ def create(name, start=100, plan='home', note='', preset='server'):
         if len(desks) >= 12:
             return {'ok': False, 'error': '연습 데스크는 12개까지'}
         desks[name] = _new(name, start, plan, note, preset)
+        _number_desks(desks)
         _save()
     return {'ok': True}
 
@@ -931,6 +932,7 @@ def reset(name, start=None, plan=None):
         if not d:
             return {'ok': False, 'error': '없는 데스크'}
         desks[name] = _new(name, float(start) if start else d['start'], plan if plan else (d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan']), d.get('note', ''), d.get('preset') or 'server')
+        desks[name]['no'] = d.get('no')   # 번호는 그대로
         desks[name]['last_gid'] = d.get('last_gid') or 0   # 지난 블록은 다시 안 셈
         desks[name]['on'] = bool(d.get('on', True))
         _save()
@@ -1007,6 +1009,16 @@ def presets():
     return [{'key': k, 'label': v['label'], 'desc': v['desc']} for k, v in engine.PRESETS.items()]
 
 
+def _number_desks(desks):
+    """[2026-12-30 사용자] 연습 데스크마다 고정 번호(1, 2, 3…) — 이름 앞에 붙여 대화·보고에서 '3번'으로 부른다.
+    한 번 받은 번호는 이름이 바뀌거나 다른 데스크가 지워져도 그대로. 새 데스크는 가장 큰 번호 + 1."""
+    used = {int(d.get('no') or 0) for d in desks.values() if d.get('no')}
+    nxt = (max(used) if used else 0) + 1
+    for d in desks.values():
+        if not d.get('no'):
+            d['no'] = nxt; nxt += 1
+
+
 def ensure_defaults():
     """[3단계] 처음엔 비교용 데스크 묶음을 자동으로 만들어 둔다 (이미 있으면 안 만듦)."""
     with _lock:
@@ -1034,4 +1046,5 @@ def ensure_defaults():
         for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_cap4', 'HL4단계한도'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
+        _number_desks(desks)
         _save()
