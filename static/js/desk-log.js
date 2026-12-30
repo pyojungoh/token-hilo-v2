@@ -27,7 +27,7 @@ function paintLog(box, rows, reload) {
 }
 
 export async function loadFullLog(reload) {
-    const res = await fetch('/api/bet-log?all=1', { cache: 'no-store' });
+    const res = await fetch('/api/bet-log?n=1000', { cache: 'no-store' });   // [2026-12-30] 전체(7MB) 대신 최근 1000줄
     const data = await res.json();
     const rows = Array.isArray(data.rows) ? data.rows : [];
     paintLog(document.getElementById('m-log-lines'), rows, reload);

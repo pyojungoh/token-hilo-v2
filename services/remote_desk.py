@@ -126,6 +126,12 @@ def _hl_share_now():
         return 0
 
 
+def _pub(out):
+    """방송용 상태: hlShare(색 판 시작 뒤 HL 이 움직인 돈)를 붙인다. remote_desk 잠금 밖에서 부를 것(practice 잠금을 씀)."""
+    out['hlShare'] = _hl_share_now()
+    return out
+
+
 def public():
     with _lock:
         _load()
@@ -458,7 +464,8 @@ def command(data):
             _state['action'] = 'winStop'
             _state['actionId'] = int(_state.get('actionId') or 0) + 1
         _save()
-        return dict(_state)
+        out = dict(_state)
+    return _pub(out)   # [2026-12-30] 명령 뒤 상태도 hlShare 를 붙여 보냄 — 안 붙이면 폰 손익이 보유−시작(HL 포함)으로 튐
 
 
 def add_cashout(amount, apply_last=False):
@@ -571,7 +578,19 @@ def _last_reset_ms():
 ACTIVE_STALE = 600   # 활성 컴퓨터가 이만큼(초) 소식이 없으면 다른 컴퓨터가 자동으로 이어받을 수 있음
 
 
+def _pub_later(out):
+    out['_pub'] = True
+    return out
+
+
 def report(data):
+    out = _report(data)
+    if isinstance(out, dict) and out.pop('_pub', False):
+        out = _pub(out)   # 잠금 밖에서 hlShare 붙임
+    return out
+
+
+def _report(data):
     """게임이 켜진 컴퓨터가 지금 상태를 알린다.
     [사용자 요청 2026-12-28] 활성 컴퓨터의 보고만 받는다. 다른 컴퓨터(대기)는 소식만 남기고 상태는 안 덮는다."""
     data = data if isinstance(data, dict) else {}
@@ -590,7 +609,8 @@ def report(data):
                 _state['activeName'] = str(data.get('computerName') or '')[:30]
                 _state['activeAt'] = now
             else:
-                return dict(_state)   # 대기 컴퓨터: 상태 안 덮음
+                out = dict(_state)   # 대기 컴퓨터: 상태 안 덮음
+                return _pub_later(out)
         if 'betState' in data:
             _state['betState'] = str(data.get('betState') or '')[:80]
         for key in ('sessionProfit', 'sessionWagered', 'martinStep', 'hlProfit'):   # hlProfit: HL 만의 수익 (색과 분리, 2026-12-29)
@@ -654,4 +674,5 @@ def report(data):
                 print(f'[memo_log] 오류: {e}')
         _state['computerAt'] = time.time()
         _save()
-        return dict(_state)
+        out = dict(_state)
+    return _pub(out)   # [2026-12-30] 봇 보고 뒤 상태(가장 자주 방송됨)에도 hlShare

@@ -185,7 +185,7 @@ function saveState(extra) {
         at: Date.now(),
     };
     const hlSince = hiloOn ? Math.floor(Number(hl.since) || 0) : 0;
-    chrome.storage.local.get({ hlSince: 0 }, (cur) => {
+    chrome.storage.local.get({ hlSince: 0, hlShare: 0 }, (cur) => {
         // [2026-12-29] 실전 카드에서 '금액 리셋'(since 바뀜)하면 확장의 HL 수익 집계도 0부터
         const resetHl = hlSince && hlSince !== Math.floor(Number(cur.hlSince) || 0);
         chrome.storage.local.set({
@@ -198,7 +198,7 @@ function saveState(extra) {
             hiloLast: hiloOn && hl.last ? hl.last : null,
             hiloWinStop: !!(hiloOn && hl.stop_after_win),   // HL 회수 끝나면 정지 (서버 상태)
             hiloDesk: hiloOn ? String(hl.desk || '') : '',
-            hlShare: hiloOn ? Math.floor(Number(hl.pl_color) || 0) : 0,   // 색 판 시작 뒤 HL 이 움직인 돈 (서버 기록) → 색 목표·장부에서 뺌
+            hlShare: hiloOn ? Math.floor(Number(hl.pl_color) || 0) : Math.floor(Number(cur.hlShare) || 0),   // 색 판 시작 뒤 HL 이 움직인 돈 (서버 기록) → 색 목표·장부에서 뺌. [2026-12-30] HL 신호가 잠깐 비어도 0으로 안 만듦(0이 되면 목표 계산이 HL 수익까지 더해 일찍 멈춤)
             hlPl: hiloOn && hl.pl_since != null ? Math.floor(Number(hl.pl_since) || 0) : null,   // 연결 후 HL 수익 (서버 기록)
             ...(resetHl ? { hlSince, hlProfit: 0 } : {}),
             lastPick: colorPick,

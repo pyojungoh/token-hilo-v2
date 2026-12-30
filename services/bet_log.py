@@ -344,7 +344,7 @@ def all_rows():
 
 
 def recent(limit=80):
-    limit = max(1, min(int(limit or 80), 400))
+    limit = max(1, min(int(limit or 80), 1500))
     rows = _cached()[-limit:]
     return _show([dict(r) for r in reversed(rows)])
 

@@ -440,12 +440,14 @@ function paintLines(box, rows) {
 
 async function loadLines() {
     try {
-        const res = await fetch('/api/bet-log?all=1', { cache: 'no-store' });
+        // [2026-12-30 사용자 "모바일 너무 느려"] 5초마다 전체 기록(7MB)을 받던 걸 최근 300줄로. 긴 목록은 기록 탭이 보일 때만
+        const res = await fetch('/api/bet-log?n=300', { cache: 'no-store' });
         const data = await res.json();
         const rows = Array.isArray(data.rows) ? data.rows : [];
         betRows = rows;
         checkBetResult();
-        await loadFullLog(loadLines);
+        const logBox = document.getElementById('m-log');
+        if (logBox && !logBox.hidden) await loadFullLog(loadLines);
     } catch (e) { /* 기록이 안 오면 다음 번에 다시 본다 */ }
 }
 

@@ -18,7 +18,11 @@ def _no_store(data):
 def bet_log_list():
     if request.args.get('all') == '1':
         return _no_store({'rows': bet_log.all_rows()})
-    return _no_store({'rows': bet_log.recent(80)})
+    try:   # [2026-12-30 사용자 "모바일 너무 느려"] 폰은 전체(7MB)가 아니라 최근 n줄만
+        n = int(request.args.get('n') or 80)
+    except ValueError:
+        n = 80
+    return _no_store({'rows': bet_log.recent(n)})
 
 
 @bp.get('/api/session-curve')
