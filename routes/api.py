@@ -559,6 +559,13 @@ def practice_live_reset():
     return _no_store(practice.live_reset())
 
 
+@bp.post('/api/practice/live/book')
+def practice_live_book():
+    """[2026-12-30 사용자] HL 수익 저장 — 지금 세션을 장부에 적고 집계 0부터."""
+    body = request.get_json(silent=True) or {}
+    return _no_store(practice.live_book(body.get('note') or ''))
+
+
 @bp.post('/api/practice/live/goal')
 def practice_live_goal():
     body = request.get_json(silent=True) or {}

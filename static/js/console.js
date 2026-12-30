@@ -357,6 +357,7 @@ let hlView = false;
 let hl = null;            // /api/practice 의 live (desk·rows·signal·money·today·total·cap…)
 let hlDesks = [];         // HL 데스크 목록 (번호·이름·오늘)
 let hlBusy = false;
+let hlBook = false;       // 장부 펼침
 try { hlView = localStorage.getItem('cn-hlview') === '1'; } catch (e) { hlView = false; }
 if (location.hash === '#hl') hlView = true;   // /console#hl 로 열면 HL 화면부터
 async function loadHl() {
@@ -421,12 +422,31 @@ function renderHl() {
         + `<div class="hl-tile"><small>MAX / LOSE</small><b>${C(Number(t.max_amt) || 0)} · ${t.max_lose || 0}</b></div>`;
     // 조작 (HL 전용 — 색 봇과 무관)
     if (!hlBusy && !$('hl-ctl').contains(document.activeElement)) {   // 드롭다운 고르는 중엔 안 다시 그림
-        const capSel = live.cap_table ? `<select id="hl-cap" aria-label="연패 한도">${Object.keys(live.cap_table).map((k) => `<option value="${k}" ${Number(k) === Number(live.cap) ? 'selected' : ''}>한도 ${k}단계 · 최대 ${live.cap_table[k].amts.slice(-1)[0]}C</option>`).join('')}</select>` : '';
-        const deskSel = `<select id="hl-desk" aria-label="HL 데스크"><option value="">연결 안 함</option>${hlDesks.map((d) => `<option value="${esc(d.name)}" ${d.name === live.desk ? 'selected' : ''}>${d.no} ${esc(d.name)}</option>`).join('')}</select>`;
+        // [사용자 2026-12-30] 글씨 대신 아이콘 버튼 (레일과 같은 모양) — 누르고 있으면 설명(title)
+        const capSel = live.cap_table ? `<select id="hl-cap" aria-label="연패 한도" title="연패 한도(단계)">${Object.keys(live.cap_table).map((k) => `<option value="${k}" ${Number(k) === Number(live.cap) ? 'selected' : ''}>⛔ ${k} · ${live.cap_table[k].amts.slice(-1)[0]}C</option>`).join('')}</select>` : '';
+        const deskSel = `<select id="hl-desk" aria-label="HL 데스크" title="HL 데스크 번호"><option value="">—</option>${hlDesks.map((d) => `<option value="${esc(d.name)}" ${d.name === live.desk ? 'selected' : ''}>${d.no} ${esc(d.name)}</option>`).join('')}</select>`;
+        const I = {
+            play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+            stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+            ws: '<svg viewBox="0 0 24 24"><rect x="5" y="7" width="10" height="10" rx="2"/><path d="M14 13l3 3 5-6"/></svg>',
+            book: '<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/></svg>',
+            link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+        };
         $('hl-ctl').innerHTML = (linked
-            ? `<button type="button" class="cn-pb ${hlOn() ? 'rb' : 'hon'}" data-hl="${hlOn() ? 'pause' : 'resume'}">${hlOn() ? '⏹ HL 정지' : '▶ HL 켜기'}</button>`
-              + `<button type="button" class="cn-pb ws ${live.stop_after_win ? 'on' : ''}" data-hl="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}">${live.stop_after_win ? '✓ 회수 끝나면 정지' : '회수 끝나면 정지'}</button>` + capSel
-            : '') + deskSel + `<button type="button" class="cn-pb" data-hl="link">연결</button>`;
+            ? `<button type="button" class="cn-ib ${hlOn() ? 'stop' : 'hon'}" data-hl="${hlOn() ? 'pause' : 'resume'}" title="${hlOn() ? 'HL 정지' : 'HL 켜기'}" aria-label="${hlOn() ? 'HL 정지' : 'HL 켜기'}">${hlOn() ? I.stop : I.play}</button>`
+              + `<button type="button" class="cn-ib ws ${live.stop_after_win ? 'on' : ''}" data-hl="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}" title="회수 끝나면 정지 ${live.stop_after_win ? '(켜짐)' : ''}" aria-label="회수 끝나면 정지">${I.ws}</button>`
+              + `<button type="button" class="cn-ib ${hlBook ? 'on' : ''}" data-hl="book" title="HL 수익 저장 (장부에 적고 0부터) · 길게/다시 누르면 장부 보기" aria-label="HL 수익 저장">${I.book}</button>` + capSel
+            : '') + deskSel + `<button type="button" class="cn-ib" data-hl="link" title="이 데스크로 연결" aria-label="연결">${I.link}</button>`;
+    }
+    // 장부 (저장한 세션들)
+    const books = Array.isArray(live.books) ? live.books.slice().reverse() : [];
+    const bk = $('hl-book'); bk.hidden = !hlBook;
+    if (hlBook) {
+        const sum = books.reduce((a, b) => a + (Number(b.pl) || 0), 0);
+        bk.innerHTML = `<div class="cn-lab"><span>HL LEDGER · ${books.length} sessions · 합계 <b class="${sum > 0 ? 'k-g' : sum < 0 ? 'k-r' : ''}">${SC(sum)}</b></span><span>현재 세션 ${SC(Number(a.pl) || 0)} · ${t.bets || 0}건</span></div>`
+            + (books.length ? books.map((b) => { const d = new Date(b.since * 1000 + 9 * 3600 * 1000); const u = new Date(b.until * 1000 + 9 * 3600 * 1000);
+                return `<div class="hl-bk"><span>${d.toISOString().slice(5, 10)} ${d.toISOString().slice(11, 16)}~${u.toISOString().slice(11, 16)}</span><span class="k-d">${esc(b.desk || '')}${b.note ? ' · ' + esc(b.note) : ''}</span><span>${b.wins}/${b.bets} · 최장 ${b.max_lose}</span><b class="${b.pl > 0 ? 'k-g' : b.pl < 0 ? 'k-r' : ''}">${SC(b.pl)}</b></div>`; }).join('')
+              : '<div class="k-d">아직 저장한 세션 없음 — 📒 버튼으로 저장</div>');
     }
     // 로그: 실제 건 판 (최신 아래) + 쉰 이유는 신호 줄에서
     const lines = rows.slice(-14).map((r) => {
@@ -444,12 +464,17 @@ function renderHl() {
 $('cn-hl').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button[data-hl]'); if (!b || hlBusy) return;
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-    hlBusy = true; b.classList.add('busy'); const was = b.textContent; b.textContent = '…';
+    hlBusy = true; b.classList.add('busy');
     try {
         if (b.dataset.hl === 'link') {
             const name = $('hl-desk')?.value || '';
-            if (name !== (hl?.desk || '') && !confirm(name ? `HL 연결을 '${name}' 로 바꿀까요? (봇이 멈춘 상태에서 바꾸세요)` : 'HL 연결을 끊을까요?')) { b.textContent = was; return; }
+            if (name !== (hl?.desk || '') && !confirm(name ? `HL 연결을 '${name}' 로 바꿀까요? (봇이 멈춘 상태에서 바꾸세요)` : 'HL 연결을 끊을까요?')) return;
             await post('/api/practice/live', { name, both: true });
+        } else if (b.dataset.hl === 'book') {
+            // 첫 누름: 장부 펼침. 펼쳐진 상태에서 누름: 지금 세션 저장(확인 뒤)
+            if (!hlBook) { hlBook = true; }
+            else if ((Number(hl?.total?.bets) || 0) > 0 && confirm(`지금 HL 세션(${SC(Number(hl?.total?.pl) || 0)} · ${hl?.total?.bets}건)을 장부에 저장하고 0부터 다시 셀까요?`)) await post('/api/practice/live/book', {});
+            else if (!(Number(hl?.total?.bets) || 0)) hlBook = false;
         } else await post('/api/practice/live/ctl', { action: b.dataset.hl });
     } catch (e) { /* 아래에서 다시 읽음 */ }
     finally { hlBusy = false; }

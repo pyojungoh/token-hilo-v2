@@ -1032,3 +1032,10 @@ body.m-page .pr-oxall { margin-top: 4px; padding: 6px; border: 1px dashed #3a3f6
 body.m-page .pr-oxall[hidden] { display: none; }
 body.m-page .pr-oxday { margin: 2px 0 6px; }
 body.m-page .pr-oxday-h { display: block; color: #7f86b0; font-size: 11px; margin-bottom: 2px; }
+
+/* [2026-12-30] HL 장부 */
+body.m-page .lv-books { margin: 6px 0; font-size: 12px; }
+body.m-page .lv-books summary { cursor: pointer; color: #c8ccff; }
+body.m-page .lv-bk { display: grid; grid-template-columns: 7.4em 1fr auto auto; gap: 6px; padding: 3px 0; border-top: 1px solid #2a2f45; align-items: baseline; }
+body.m-page .lv-bk .dim { color: #8a90b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.m-page .lv-bk b { text-align: right; min-width: 4.5em; }

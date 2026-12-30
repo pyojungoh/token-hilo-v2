@@ -375,3 +375,23 @@ def test_hl_pl_since_resolves_pending(tmp_path):
     P.on_round({'gid': 103, 'pick': None, 'actual': 'RED', 't': 1.0})                      # 9 → 성공 +5000
     assert P.hl_pl_since(1) == 0 and P.hl_pl_since(1500) == 5000 and P.hl_pl_since(0) == 0
     sig = P.live_signal(104); assert sig['pl_since'] == 0 or isinstance(sig['pl_since'], int)
+
+
+def test_live_book_saves_session(tmp_path):
+    """[2026-12-30] HL 수익 저장: 세션을 장부에 적고 집계만 0부터 · 리셋/재연결 때도 자동으로 적힘."""
+    from services import practice as P
+    from services.game_state import state
+    state.card = lambda g: {'number': 5, 'label': '5'}
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('r', 100, 'office', preset='hilo_no12cap4'); P.create('q', 100, 'office', preset='hilo_r15rec5'); P.set_live('r')
+    assert P.live_book()['saved'] is None                      # 건 판 없으면 안 적음
+    t0 = int(P._live['since']) * 1000
+    P.live_log({'gameID': 1, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': 2500, 'result': '9', 'at': t0 + 100})
+    P.live_log({'gameID': 2, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': -5000, 'result': '2', 'at': t0 + 200})
+    import time as _tm; _tm.sleep(1.1)                           # 저장 뒤 since 가 뒤로 가도록
+    out = P.live_book('테스트'); b = out['saved']
+    assert (b['pl'], b['bets'], b['wins'], b['desk'], b['note']) == (-2500, 2, 1, 'r', '테스트')
+    assert P.live_summary()['total']['bets'] == 0                # 집계는 새로
+    P.live_log({'gameID': 3, 'pick': 'HI', 'amount': 5000, 'rate': 1.5, 'delta': 2500, 'result': '9', 'at': int(P._live['since']) * 1000 + 5000})
+    P.set_live('q')                                              # 재연결 → 자동 저장
+    assert [x['pl'] for x in P.live_summary()['books']] == [-2500, 2500]

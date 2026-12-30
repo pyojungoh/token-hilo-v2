@@ -126,8 +126,10 @@ function liveCard(live) {
             <label>목표 <input type="number" step="0.5" min="0" id="lv-target" value="${live.target || ''}" placeholder="C"></label>
             <label>한도 <input type="number" step="0.5" min="0" id="lv-limit" value="${live.limit || ''}" placeholder="C"></label>
             <button type="button" class="lv-mini" id="lv-goal-save">저장</button>
+            <button type="button" class="lv-mini" id="lv-book" title="지금 세션 수익을 장부에 적고 0부터">📒 수익 저장</button>
             <button type="button" class="lv-mini warn" id="lv-reset">금액 리셋</button>
         </div>
+        ${(live.books || []).length ? `<details class="lv-books"><summary>HL 장부 ${live.books.length}건 · 합계 ${(() => { const s = live.books.reduce((a, b) => a + (Number(b.pl) || 0), 0); return `<b class="${s >= 0 ? 'up' : 'dn'}">${Cs(s)}</b>`; })()}</summary>${live.books.slice().reverse().map((b) => { const d = new Date(b.since * 1000), u = new Date(b.until * 1000); const f = (x) => `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; return `<div class="lv-bk"><span>${d.getMonth() + 1}/${d.getDate()} ${f(d)}~${f(u)}</span><span class="dim">${esc(b.desk || '')}${b.note ? ' · ' + esc(b.note) : ''}</span><span>${b.wins}/${b.bets}</span><b class="${b.pl >= 0 ? 'up' : 'dn'}">${Cs(b.pl)}</b></div>`; }).join('')}</details>` : ''}
         <div class="lv-btns">
             ${live.paused ? `<button type="button" class="lv-btn go" data-hl-act="resume">▶ HL 재개</button>`
                           : `<button type="button" class="lv-btn stop" data-hl-act="pause">⏹ HL 바로 정지</button><button type="button" class="lv-btn ${live.stop_after_win ? 'on blink' : ''}" data-hl-act="${live.stop_after_win ? 'winStop_off' : 'winStop_on'}">${live.stop_after_win ? '✓ HL 회수 끝나면 정지' : 'HL 회수 끝나면 정지'}</button>`}

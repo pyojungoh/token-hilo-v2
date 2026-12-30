@@ -55,6 +55,11 @@
         const r = await post('/api/practice/live/goal', { target: document.getElementById('lv-target')?.value || 0, limit: document.getElementById('lv-limit')?.value || 0 }); const j = await r.json().catch(() => ({}));
         window.lvToast && lvToast(j.ok ? `저장됨 ✓ 목표 ${j.target || '없음'}${j.target ? 'C' : ''} · 한도 ${j.limit || '없음'}${j.limit ? 'C' : ''}` : '저장 실패', j.ok ? 'ok' : 'err');
     }
+    else if (b.id === 'lv-book') {
+        if (!confirm('지금 HL 세션 수익을 장부에 저장하고 0부터 다시 셀까요? (기록·연결은 그대로)')) return;
+        const r = await post('/api/practice/live/book'); const j = await r.json().catch(() => ({}));
+        window.lvToast && lvToast(j.ok ? (j.saved ? `저장됨 ✓ ${(j.saved.pl / 10000).toFixed(2)}C · ${j.saved.bets}건` : '건 판이 없어 저장할 게 없어요') : '저장 실패', j.ok ? 'ok' : 'err');
+    }
     else if (b.id === 'lv-reset') {
         if (!confirm('실전 금액·기록을 0부터 다시 셀까요? (봇 보유금은 그대로)')) return;
         const r = await post('/api/practice/live/reset'); const j = await r.json().catch(() => ({}));

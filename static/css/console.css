@@ -128,3 +128,19 @@ body.stealth .cn-c.j { background: #3d4a2a; border-color: #2b3a2f; } body.stealt
 .cn-status .sep { color: var(--hl-dim); }
 .cn-status .hlg { color: var(--hl); }
 @media (max-width: 560px) { .hl-ox { grid-template-columns: repeat(15, minmax(0, 18px)); } .hl-tiles { grid-template-columns: repeat(2, 1fr); } .hl-cards .hl-cd { width: 22px; height: 28px; font-size: 9px; } }
+/* HL 조작: 아이콘 버튼 (레일과 같은 모양) + 장부 */
+.cn-ib { width: 40px; height: 40px; border: 1px solid #2a2f37; border-radius: 10px; background: #0f1114; color: #9aa3ad; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.cn-ib svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cn-ib.hon { color: #0b0c0e; background: var(--hl); border-color: var(--hl); }
+.cn-ib.hon svg { fill: currentColor; }
+.cn-ib.stop { color: var(--r); border-color: #4a2020; background: #1a1012; }
+.cn-ib.stop svg { fill: currentColor; }
+.cn-ib.ws.on { color: var(--hl); border-color: #4a4520; background: #1a1c14; animation: hlblink 1.2s steps(2) infinite; }
+.cn-ib.on { color: var(--hl); border-color: #4a4520; }
+.cn-ib.busy { opacity: .5; }
+.hl-ctl select { max-width: 40%; }
+.hl-book { margin: 0 0 8px; padding: 6px 8px; border: 1px dashed var(--hl-line); border-radius: 8px; max-height: 180px; overflow: auto; font-size: 10.5px; }
+.hl-book[hidden] { display: none; }
+.hl-book .cn-lab { margin: 0 0 4px; }
+.hl-bk { display: grid; grid-template-columns: 7.2em 1fr auto auto; gap: 8px; padding: 2px 0; border-top: 1px solid #1a1d23; align-items: baseline; }
+.hl-bk b { text-align: right; min-width: 5em; }

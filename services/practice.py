@@ -119,6 +119,7 @@ def _load():
         _live['paused'] = bool(data.get('live_paused'))          # [2026-12-29 사용자] HL만 정지 (색·봇 전체와 분리)
         _live['stop_after_win'] = bool(data.get('live_saw'))     # HL 회수가 끝나면(성공) 정지
         _live['cap'] = int(data.get('live_cap') or 0) or None    # [2026-12-29 사용자] 실전 연결에서 고른 연패 단계 한도 (없으면 데스크 기본)
+        _live['books'] = list(data.get('live_books') or [])[-200:]   # [2026-12-30 사용자] HL 수익 장부 (세션마다 한 줄)
     except (OSError, ValueError, KeyError, TypeError):
         _desks = {}
     if not _desks:
@@ -133,7 +134,8 @@ def _save():
         json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:],
                    'live_since': _live.get('since') or 0, 'live_target': _live.get('target') or 0, 'live_limit': _live.get('limit') or 0,
                    'live_stopped': _live.get('stopped') or '', 'live_both': bool(_live.get('both')),
-                   'live_paused': bool(_live.get('paused')), 'live_saw': bool(_live.get('stop_after_win')), 'live_cap': _live.get('cap') or 0}, f, ensure_ascii=False)
+                   'live_paused': bool(_live.get('paused')), 'live_saw': bool(_live.get('stop_after_win')), 'live_cap': _live.get('cap') or 0,
+                   'live_books': (_live.get('books') or [])[-200:]}, f, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -600,6 +602,7 @@ def set_live(name, both=None):
                 return {'ok': False, 'error': 'HL 데스크가 아님'}
         if name != _live.get('desk'):
             import time as _t
+            _book_now('연결 바꿈')                                   # [2026-12-30] 바꾸기 전 세션을 장부에
             _live['since'] = int(_t.time()); _live['stopped'] = ''   # 연결 바뀌면 시간·집계 새로
             _live['paused'] = False; _live['stop_after_win'] = False
         _live['desk'] = name
@@ -659,10 +662,49 @@ def _after_live_change():
         pass
 
 
-def live_reset():
-    """[2026-12-29 사용자] 실전 금액 리셋: 기록 비우고 경과 시간 0부터."""
+def _live_stats(rs):
+    rs = [x for x in rs if x.get('sent') is not False]
+    done = [x for x in rs if x.get('delta') is not None]
+    wins = sum(1 for x in done if float(x['delta']) > 0)
+    run = mx = 0
+    for x in done:
+        run = 0 if float(x['delta']) > 0 else run + 1
+        mx = max(mx, run)
+    return {'bets': len(rs), 'done': len(done), 'wins': wins, 'rate': round(wins * 100.0 / len(done), 1) if done else None,
+            'pl': int(sum(float(x['delta']) for x in done)), 'max_lose': mx, 'lose_run': run,
+            'max_amt': max([int(x.get('amount') or 0) for x in rs] or [0]), 'wagered': int(sum(int(x.get('amount') or 0) for x in rs))}
+
+
+def _book_now(note=''):
+    """[2026-12-30 사용자 'HL 수익 저장할 곳'] 지금 세션(since 이후 실제 건 판)을 장부에 한 줄로 적는다. 건 판이 없으면 안 적음. _lock 안에서 부른다."""
+    import time as _t
+    since = int(_live.get('since') or 0)
+    rows = [r for r in (_live.get('rows') or []) if int(r.get('at') or 0) >= since * 1000 and r.get('sent') is not False]
+    if not rows:
+        return None
+    st = _live_stats(rows)
+    row = {'since': since, 'until': int(_t.time()), 'desk': _live.get('desk'), 'pl': int(st.get('pl') or 0), 'bets': int(st.get('bets') or 0),
+           'wins': int(st.get('wins') or 0), 'max_lose': int(st.get('max_lose') or 0), 'max_amt': int(st.get('max_amt') or 0), 'note': str(note or '')[:40]}
+    _live.setdefault('books', []).append(row)
+    _live['books'] = _live['books'][-200:]
+    return row
+
+
+def live_book(note=''):
+    """[2026-12-30 사용자] HL 수익 저장: 지금 세션을 장부에 적고 집계만 0부터(기록·연결은 그대로)."""
     import time as _t
     with _lock:
+        row = _book_now(note)
+        _live['since'] = int(_t.time()); _live['stopped'] = ''
+        _save()
+    return {'ok': True, 'saved': row, 'books': list(_live.get('books') or [])[-30:]}
+
+
+def live_reset():
+    """[2026-12-29 사용자] 실전 금액 리셋: 기록 비우고 경과 시간 0부터. [2026-12-30] 비우기 전에 장부에 먼저 적는다."""
+    import time as _t
+    with _lock:
+        _book_now('리셋')
         _live['rows'] = []; _live['since'] = int(_t.time()); _live['stopped'] = ''
         _save()
     return {'ok': True}
@@ -861,17 +903,7 @@ def live_summary():
                          'win': (None if r.get('delta') is None else float(r.get('delta')) > 0),
                          'day': _day_of(r.get('at'))})
 
-    def stats(rs):
-        rs = [x for x in rs if x.get('sent') is not False]
-        done = [x for x in rs if x.get('delta') is not None]
-        wins = sum(1 for x in done if float(x['delta']) > 0)
-        run = mx = 0
-        for x in done:
-            run = 0 if float(x['delta']) > 0 else run + 1
-            mx = max(mx, run)
-        return {'bets': len(rs), 'done': len(done), 'wins': wins, 'rate': round(wins * 100.0 / len(done), 1) if done else None,
-                'pl': int(sum(float(x['delta']) for x in done)), 'max_lose': mx, 'lose_run': run,
-                'max_amt': max([int(x.get('amount') or 0) for x in rs] or [0]), 'wagered': int(sum(int(x.get('amount') or 0) for x in rs))}
+    stats = _live_stats
     money = {}
     try:
         from services import remote_desk as _rd
@@ -889,7 +921,8 @@ def live_summary():
             'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or '',
             'both': bool(_live.get('both')), 'paused': bool(_live.get('paused')), 'stop_after_win': bool(_live.get('stop_after_win')),
             'cap': (int(_live['cap']) if _live.get('cap') else (int(pz_live.get('cap')) if pz_live.get('cap') else None)), 'cap_default': pz_live.get('cap'),
-            'cap_table': cap_table(dl, pz_live) if name else {}}
+            'cap_table': cap_table(dl, pz_live) if name else {},
+            'books': list(_live.get('books') or [])[-30:]}
 
 
 def _day_of(at):
@@ -1020,7 +1053,7 @@ def _reset_for_test():
     global _desks
     with _lock:
         _desks = None
-        _live.clear(); _live.update({'desk': None, 'rows': []})   # 실전 연결 상태도 테스트마다 초기화
+        _live.clear(); _live.update({'desk': None, 'rows': [], 'books': []})   # 실전 연결 상태도 테스트마다 초기화
 
 
 def line():
