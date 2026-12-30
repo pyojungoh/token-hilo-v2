@@ -485,6 +485,19 @@ def _real_seq(rate=None):
     return round(loss, 4), n
 
 
+def hl_pending():
+    """실제로 걸었는데 아직 결과(카드)가 안 나온 HL 판이 있나."""
+    with _lock:
+        rows = [dict(r) for r in (_live.get('rows') or [])[-5:] if r.get('sent') is not False and r.get('delta') is None]
+        drows = {}
+        try:
+            for dr in (_load().get(_live.get('desk')) or {}).get('rows') or []:
+                drows[int(dr.get('gid') or 0)] = dr
+        except Exception:
+            pass
+    return any(_resolve_row(r, drows)[0] is None for r in rows)
+
+
 def _hl_share():
     """색 판(봇 세션)이 시작한 뒤 HL 이 움직인 돈(원)."""
     try:

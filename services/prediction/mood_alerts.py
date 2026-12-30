@@ -25,6 +25,11 @@ import requests
 COOLDOWN = 600
 DEAD_SWAP = 3   # 사망한 조합이 이만큼 되면 무조건 교체 알림
 REPORT_EVERY = 3600
+# [사용자 요청 2026-12-30 "텔레그램 싹 정리"] 서버가 보내는 건 ① 부스트 6연속 실패부터 결과 줄 ② 채굴 기록·잔고 어긋남 뿐.
+#  - 📊 정기 보고·⏰ 교체 후 1시간: Claude 매시간 흐름 보고(답안지 포함)와 겹쳐서 끔
+#  - 🛑 쉬는 구간/✅ 벗어남: 봇이 알아서 쉬는 거라 알림 끔 (화면·채굴 기록엔 그대로 남음)
+SERVER_REPORT = False
+CHOP_ALERT = False
 _st = {'last': {}, 'dead': set(), 'warned': False, 'since': None, 'since_at': 0.0,
        'hour_sent': None, 'report_at': 0.0}
 _lock = threading.Lock()
@@ -326,10 +331,10 @@ def _money_run(desk, token, chat, now):
 
 def _money_do(desk, token, chat, now):
     try:
-        # [사용자 요청 2026-12-29] 하이로우 실전 연결 중엔 보내지 않음 (하이로우로 건 돈은 색 채굴 기록에 없어 늘 '다름'으로 뜸)
+        # [2026-12-30] HL 실전 중에도 봄 — HL 이 움직인 돈은 hlShare 로 빼므로 색 기록과 맞아야 함 (#141 같은 '안 들어간 배팅'을 잡는다).
+        # 다만 HL 이 걸어 두고 아직 카드가 안 나온 판이 있으면 보유만 먼저 빠져 있어 이번 확인은 건너뜀
         from services import practice as _pr
-        if _pr.live_signal(None).get('desk'):
-            _money['bad'] = 0; _money['alerted'] = False
+        if _pr.hl_pending():
             return
         from services import bet_log
         g = money_gap(desk, bet_log.recent(300))
@@ -432,7 +437,9 @@ def check(ox, desk):
                             + ('' if n_dead else '\n사망한 조합은 없어요. 연패로 빠진 조합은 이기면 다시 들어와요'))
         # [사용자 규칙] 쉬는 구간(정상·리시버 둘 다 길게 지는 구간): 들어갈 때 한 번, 벗어날 때 한 번 (리시버 ON 이어도 보냄)
         chop, cn, cr = chop_state(ox)
-        if chop and not _st.get('chop'):
+        if not CHOP_ALERT:
+            _st['chop'] = chop; _st['chop_sent'] = False
+        elif chop and not _st.get('chop'):
             _st['chop'] = True
             # 들어갔다 나왔다 반복할 때 계속 울리지 않게: 들어감 알림은 15분에 한 번
             _st['chop_sent'] = ok('chop_in') if now - _st['last'].get('chop_in', 0) >= 900 else False
@@ -472,7 +479,7 @@ def check(ox, desk):
             v, why, _x = _verdict(ox, md)
             if v.startswith('🟢'):
                 _st['warned'] = False   # 알림은 안 보냄
-        if since and _st['hour_sent'] != since and now - _st['since_at'] >= 3600:
+        if SERVER_REPORT and since and _st['hour_sent'] != since and now - _st['since_at'] >= 3600:
             _st['hour_sent'] = since
             if auto:
                 pass   # 자동 교체 중엔 정기 보고로 충분
@@ -482,7 +489,7 @@ def check(ox, desk):
                 msgs.append('⏰ 분석기 교체 후 1시간 지남\n' + _summary(ox, md))
         if _st['report_at'] == 0:
             _st['report_at'] = _load_report_at() or (now - REPORT_EVERY + 300)   # [2026-12-28] 재시작해도 정기 보고 시계가 안 돌아가게(처음이면 5분 뒤)
-        if now - _st['report_at'] >= REPORT_EVERY:
+        if SERVER_REPORT and now - _st['report_at'] >= REPORT_EVERY:
             first = False
             _st['report_at'] = now
             _save_report_at(now)
