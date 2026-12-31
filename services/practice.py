@@ -981,6 +981,11 @@ def summary():
                             'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need')} for r in rows[-30:]],
                 'last_gid': d.get('last_gid') or 0, 'created': d.get('created'),
             })
+        # [2026-12-31 사용자 "14번 바로 밑에"] 번호순으로 — '14-1' 같은 보조 번호는 그 번호 바로 뒤
+        def _key(x):
+            n = str(x.get('no') or '0').split('-')
+            return (int(n[0]) if n[0].isdigit() else 999, int(n[1]) if len(n) > 1 and n[1].isdigit() else 0)
+        out.sort(key=_key)
         return out
 
 
@@ -1093,9 +1098,13 @@ def presets():
 def _number_desks(desks):
     """[2026-12-30 사용자] 연습 데스크마다 고정 번호(1, 2, 3…) — 이름 앞에 붙여 대화·보고에서 '3번'으로 부른다.
     한 번 받은 번호는 이름이 바뀌거나 다른 데스크가 지워져도 그대로. 새 데스크는 가장 큰 번호 + 1."""
-    used = {int(d.get('no') or 0) for d in desks.values() if d.get('no')}
+    # [2026-12-31 사용자 "20번 말고 14-1로"] 프리셋에 fixed_no 가 있으면 그 번호(예: '14-1')를 그대로 씀 — 번호 순서엔 안 셈
+    used = {int(d.get('no') or 0) for d in desks.values() if d.get('no') and str(d.get('no')).isdigit()}
     nxt = (max(used) if used else 0) + 1
     for d in desks.values():
+        fixed = engine.PRESETS.get(d.get('preset') or '', {}).get('fixed_no')
+        if fixed:
+            d['no'] = fixed; continue
         if not d.get('no'):
             d['no'] = nxt; nxt += 1
 
