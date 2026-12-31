@@ -2,7 +2,7 @@
 종합 픽 대신 ① 쉼 / ② 그 구간 최근 20번 성적 1등 채굴기 픽만 / ③ 역방향 픽만 을 쓴다. 항상 켜 두면 감지될 때 알아서 바뀐다.
 재현(스킬 replay_lab srw/srl/srmode)과 같은 규칙: 사흘 기준 다운 1→0, 최장 9→7~8."""
 
-MODE_REST, MODE_BEST, MODE_RECV, MODE_AUTO = 0, 1, 2, 3
+MODE_REST, MODE_BEST, MODE_RECV, MODE_AUTO, MODE_BEST_RECV = 0, 1, 2, 3, 4
 RECENT = 20
 
 # [사용자 요청 2026-12-29 "능동적인 자동화"] 모드 3 자동: 구간 블록마다 역방향 픽·1등 픽을 가상으로 기록해 두고
@@ -111,6 +111,19 @@ def check(ox, cur, n, k, mode, lose=0, auto_n=20, auto_m=2):
         out['auto'] = {'recv': hr, 'best': hb, 'n': cnt, 'use': 'recv' if use_r else 'best'}
         out['why'] = out['why'].replace(base, f'{base} · 자동(역방향 {hr} vs 1등 {hb} /{cnt})')
         return out
+    if mode == MODE_BEST_RECV:
+        # [2027-01-01 00:17 사용자 "1등 채굴기 색이 없을 땐 역방향이 나오게 하면?"] 모드 4: 1등 채굴기를 따라가되,
+        #   1등이 비면(동점·픽 없음·연패 중이라 안 따라감) 쉬지 않고 역방향 픽으로 건다.
+        #   재현(replay_lab2 srmode=bestr · 12-28~31): 4,124건 +341C 다운 3 → 5,567건 +508C 다운 3 (7연속+ 10→15)
+        rb = check(ox, cur, n, k, MODE_BEST, lose)
+        if rb.get('pick'):
+            out = dict(rb); out['mode'] = mode
+            return out
+        rp = cur.get('daily_mix_recv')
+        rp = rp if rp in ('RED', 'BLACK') else None
+        why = rb['why'].replace('이라 쉼', '').replace('픽 없어 쉼', '픽 없음').replace('이라 안 따라감', '')
+        return {'mode': mode, 'max': mx, 'pick': rp, 'rig': rb.get('rig'), 'fallback': 'recv',
+                'why': why + (' → 역방향으로' if rp else ' → 역방향도 픽 없어 쉼')}
     if mode == MODE_BEST:
         key, hits, pick = best_rig(ox, cur)
         label = (ox.get('daily_labels') or {}).get(key) if key else None

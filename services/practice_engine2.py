@@ -28,7 +28,7 @@ def base_cfg(rl, recv_on):
         ww=int(rl.get('whip_n', 20)) if rl.get('c_whip_rest') else 0, wk=int(rl.get('whip_k', 2)),
         wc=int(rl.get('whip_cold_n', 20)) if rl.get('c_whip_cold') else 0, wck=int(rl.get('whip_cold_k', 7)),
         srw=int(rl.get('short_zone_n', 30)) if rl.get('c_short_zone') else 0, srl=int(rl.get('short_zone_k', 5)),
-        srmode={0: 'rest', 1: 'best', 2: 'r', 3: 'auto'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
+        srmode={0: 'rest', 1: 'best', 2: 'r', 3: 'auto', 4: 'bestr'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
         aw=int(rl.get('short_zone_auto_n', 20) or 20), am=int(rl.get('short_zone_auto_m', 2) or 0),
         bls=int(rl.get('short_zone_lose', 0) or 0) if rl.get('c_short_zone') else 0,
         zw=int(rl.get('pong_zone_n', 12) or 0) if rl.get('c_pong_zone') else 0, zr=int(rl.get('pong_zone_rest', 15) or 0),
@@ -71,8 +71,8 @@ def describe(cfg):
     p.append(f"장줄 {cfg['ll']}" if cfg.get('ll') else '장줄 끔')
     p.append(f"교차 {cfg['zw']}/{cfg.get('zr')}" if cfg.get('zw') else '교차 쉼 끔')
     if cfg.get('srw'):
-        p.append('구간 ' + {'rest': '쉼', 'best': '1등', 'r': '역방향', 'n': '정방향', 'auto': '자동'}.get(cfg.get('srmode'), str(cfg.get('srmode')))
-                 + (f"(1등 {cfg['bls']}연패 대기)" if cfg.get('srmode') in ('best', 'auto') and cfg.get('bls') else ''))
+        p.append('구간 ' + {'rest': '쉼', 'best': '1등', 'r': '역방향', 'n': '정방향', 'auto': '자동', 'bestr': '1등·없으면 역방향'}.get(cfg.get('srmode'), str(cfg.get('srmode')))
+                 + (f"(1등 {cfg['bls']}연패 대기)" if cfg.get('srmode') in ('best', 'auto', 'bestr') and cfg.get('bls') else ''))
     else:
         p.append('구간 끔')
     p.append(f"엇박자 {cfg['ww']}/{cfg.get('wk')}" if cfg.get('ww') else '엇박자 끔')
@@ -255,7 +255,7 @@ def picks(PR, cfg, use_martin=True):
             p = best_rig_pick(PR, i)
         # [사용자 제안 2026-12-28] 짧은 줄 연속 구간 쉼: 최근 srw블록 안에 srl장 이상 줄이 하나도 없으면(짧은 줄만 붙어 나오면) 쉼
         # szall=1: 서버처럼 종합 픽이 비어 있어도(동점·2:1 등) 구간이면 구간 픽을 쓴다 (2026-12-29 검토에서 발견한 차이)
-        if (p or cfg.get('szall')) and cfg.get('srw') and (cfg.get('srmode') or 'rest') in ('rest', 'best', 'best2', 'auto', 'regime') and mode == 'normal' and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
+        if (p or cfg.get('szall')) and cfg.get('srw') and (cfg.get('srmode') or 'rest') in ('rest', 'best', 'best2', 'auto', 'regime', 'bestr') and mode == 'normal' and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
             if (cfg.get('srmode') or 'rest') == 'rest':
                 p = None
             else:
@@ -286,7 +286,11 @@ def picks(PR, cfg, use_martin=True):
                     zh.append((rp == r['actual'] if rp else False, bp == r['actual'] if bp else False))
                     p = rp if use_r else bp
                 # best2: 1등이 동점이거나 픽이 없으면 종합 픽 그대로 (쉬지 않음)
-                if (cfg.get('srmode') or 'rest') != 'auto':
+                if (cfg.get('srmode') or 'rest') == 'bestr':
+                    # [2027-01-01 사용자] 서버 모드 4: 1등이 비면(동점·픽 없음·연패 중) 역방향 픽으로
+                    rp = r.get('recv') if r.get('recv') in ('RED', 'BLACK') else None
+                    p = bp if bp else rp
+                elif (cfg.get('srmode') or 'rest') != 'auto':
                     p = bp if (bp or (cfg.get('srmode') or 'rest') != 'best2') else p
         last = acts[max(0, i - 4):i]
         if p and cfg['pong'] and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
