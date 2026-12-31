@@ -947,6 +947,28 @@ def live_log(row):
         return clean
 
 
+def live_mark_unsent(gid_from, gid_to, note=''):
+    """[2026-12-31 사용자] 사이트 기록과 대조해 '실제로는 안 걸린' 판들을 못 걸음으로 바로잡는다 (gid 범위, 양끝 포함).
+    못 걸음(sent False) 판은 수익·건수·다음 금액 계산에서 빠진다. 돌려줌: 바꾼 판 수."""
+    try:
+        a, b = int(gid_from), int(gid_to)
+    except (TypeError, ValueError):
+        return {'ok': False, 'error': '블록 번호가 아니에요'}
+    if a <= 0 or b < a or b - a > 2000:
+        return {'ok': False, 'error': '범위가 이상해요'}
+    n = 0
+    with _lock:
+        for r in _live.get('rows') or []:
+            g = int(r.get('gid') or 0)
+            if a <= g <= b and r.get('sent') is not False:
+                r['sent'] = False; r['delta'] = None; r['void'] = str(note or '사이트 기록에 없음')[:60]
+                r.pop('filled', None); r.pop('giveup', None)
+                n += 1
+        if n:
+            _save()
+    return {'ok': True, 'changed': n}
+
+
 def live_summary():
     """[2026-12-29 사용자] 실전 카드용: 실제 건 기록(연습 데스크 기록과 회차로 합쳐 직전 카드·배당·결과 카드까지) + 오늘/전체 성적 + 보유·세션 수익."""
     rows = list(_live.get('rows') or [])

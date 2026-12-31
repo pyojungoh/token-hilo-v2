@@ -101,3 +101,36 @@ def test_pick_last_handles_joker_rows():
     assert len(pr) == 10 and [r['jk'] for r in pr][4] == 1 and 'jk' not in rows[5]   # 조커는 다음 색 블록에 붙고 원본은 그대로
     assert engine2.pick_last(rows[:5], engine2.fixed_cfg('fx_a13')) is None            # 이번 블록이 조커면 신호 없음
     assert engine2.pick_last(rows, engine2.fixed_cfg('fx_a13')) in ('RED', 'BLACK', None)
+
+
+def test_live_mark_unsent_removes_phantom_rows_from_money():
+    """[2026-12-31 23:45] 사이트엔 없는데 '걸었다'고 적힌 HL 판을 못 걸음으로 바꾸면 수익·건수·다음 금액 계산에서 빠진다."""
+    practice.ensure_defaults()
+    name = next(n for n, d in practice._load().items() if d.get('preset') == 'hilo_cap4_jk3')
+    assert practice.set_live(name, True)['ok']
+    import time as _t
+    now = int(_t.time() * 1000) + 60000
+    for g, amt, delta in ((101, 5000, 2500), (102, 5000, -5000), (103, 20000, -20000), (104, 60000, -60000), (105, 450000, -450000)):
+        practice.live_log({'gameID': g, 'pick': 'HI', 'amount': amt, 'result': 'x', 'delta': delta, 'at': now, 'rate': 1.5})
+    loss, n = practice._real_seq()
+    assert n == 4 and abs(loss - 53.5) < 1e-6
+    out = practice.live_mark_unsent(102, 105, '사이트 기록에 없음')
+    assert out == {'ok': True, 'changed': 4}
+    assert practice._real_seq() == (0.0, 0)                       # 안 잃은 돈은 되찾으려 하지 않는다
+    st = practice._live_stats(practice._live['rows'])
+    assert st['bets'] == 1 and st['pl'] == 2500
+    assert practice.live_mark_unsent(102, 105)['changed'] == 0     # 두 번 해도 그대로
+    assert not practice.live_mark_unsent(5, 1)['ok']
+
+
+def test_unsent_row_from_bot_is_not_counted():
+    """봇이 '눌렀지만 안 들어감'(sent False)으로 보낸 판은 실전 연패·수익에 안 들어간다."""
+    practice.ensure_defaults()
+    name = next(n for n, d in practice._load().items() if d.get('preset') == 'hilo_cap4_jk3')
+    assert practice.set_live(name, True)['ok']
+    import time as _t
+    now = int(_t.time() * 1000) + 60000
+    practice.live_log({'gameID': 201, 'pick': 'LO', 'amount': 5000, 'result': '', 'delta': None, 'at': now, 'sent': False, 'rate': 1.5})
+    assert practice._live['rows'][-1]['sent'] is False
+    assert practice._real_seq() == (0.0, 0)
+    assert practice._live_stats(practice._live['rows'])['bets'] == 0

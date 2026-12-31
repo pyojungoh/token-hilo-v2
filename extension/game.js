@@ -491,6 +491,7 @@ async function place(saved) {
         return;
     }
     noteBet(pick.gameID);
+    colorClickAt = Date.now();   // [2026-12-31] HL 걸기 확인용: 색 금액이 보유금에 반영될 시간을 주려고 시각만 적어 둠 (색 걸기 동작은 그대로)
     await storageSet({
         betLock: pick.gameID,
         lastBet: {
@@ -541,6 +542,12 @@ async function placeHilo(saved) {
     const fresh = await storageGet({ hiloLive: false, hiloBetLock: 0, hiloLastBet: null });
     if (!fresh.hiloLive) return;
     if (Number(fresh.hiloBetLock) === Number(pick.gameID) || (fresh.hiloLastBet && Number(fresh.hiloLastBet.gameID) === Number(pick.gameID))) return;
+    // [2026-12-31 23:45 사용자 "만들어"] 걸린 걸 확인한 뒤에만 '걸었다'고 적는다.
+    //   전엔 버튼을 누르기만 하면 걸린 것으로 적어서, 사이트에 안 들어간 판도 실전 기록·수익·다음 금액 계산에 들어갔다(안 잃은 돈을 되찾겠다고 45C 를 누름).
+    //   → 누르기 직전 사이트 보유금을 읽어 두고, 누른 뒤 보유금이 건 금액만큼 줄었는지 본다. 안 줄었으면 '못 걸음'으로 적는다.
+    const sinceColor = Date.now() - colorClickAt;
+    if (colorClickAt && sinceColor >= 0 && sinceColor < 2000) await waitMs(2000 - sinceColor);   // 같은 판 색 금액이 보유금에 먼저 반영되게
+    const before = await callPage('moneyFresh', 0, '');
     const armed = await callPage('arm', amount, pick.color, pick.gameID);
     if (!armed.ok) return;   // 시간 아님·처리중(색 클릭 직후) 등은 다음 틱에 다시
     await storageSet({ hiloBetLock: pick.gameID });
@@ -548,6 +555,28 @@ async function placeHilo(saved) {
     if (!committed.clicked) {
         await storageSet({ hiloBetLock: 0 });
         if (committed.reason === '금액 불일치') await callPage('clear', 0, '');
+        return;
+    }
+    let placed = true;
+    let seen = '';
+    if (before && before.ok && Number.isSafeInteger(before.balance)) {
+        let checked = false;
+        placed = false;
+        for (let i = 0; i < 3 && !placed; i += 1) {
+            await waitMs(i === 0 ? 900 : 1200);
+            const after = await callPage('moneyFresh', 0, '');
+            if (after && after.ok && Number.isSafeInteger(after.balance)) {
+                checked = true;
+                seen = `보유 ${before.balance}→${after.balance}`;
+                if (before.balance - after.balance >= amount) placed = true;
+            }
+        }
+        if (!checked) placed = true;   // 보유금을 한 번도 못 읽었으면 전처럼 걸린 것으로 둔다 (확인 못 한 걸 '못 걸음'으로 지우지 않게)
+    }
+    if (!placed) {
+        // 눌렀지만 사이트 보유금이 안 줄었다 = 안 걸림. 이 판은 다시 누르지 않고(잠금 유지) '못 걸음'으로만 적는다 — 서버의 다음 금액 계산에도 안 들어감
+        await storageSet({ hiloBetLock: pick.gameID, hlState: `HL 못 걸음 · 눌렀지만 사이트에 안 들어감 (${seen})` });
+        logBet({ gameID: pick.gameID, color: pick.color, amount, result: '', sent: false, delta: null, profit: Math.floor(Number(saved.hlProfit) || 0), step: 0, hilo: true, rate: pick.rate || '' });
         return;
     }
     await storageSet({
@@ -559,6 +588,7 @@ async function placeHilo(saved) {
     logBet({ gameID: pick.gameID, color: pick.color, amount, result: '', delta: null, profit: Math.floor(Number(saved.hlProfit) || 0), step: 0, hilo: true, rate: pick.rate || '' });
 }
 
+let colorClickAt = 0;   // [2026-12-31] 색을 마지막으로 누른 시각 (HL 걸기 확인용)
 let moneyAt = 0;
 let lastMoney = null;
 let seenResult = 0;

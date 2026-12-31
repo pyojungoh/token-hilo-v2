@@ -838,6 +838,13 @@ async function betAct(kind, amount, color, gameID) {
         const want = Math.floor(Number(gameID) || 0);
         return want > 0 && Math.floor(Number(window[clickKey]) || 0) === want;
     }
+    // [2026-12-31 23:45 사용자 "4연패가 나왔는데 배팅이 되지 않았어"] HL 은 '이번 판에 우리가 눌렀을 때만' 이미 걸린 것으로 본다.
+    //   사이트 기록과 대조해 보니 HL 이 실제로 들어간 판 다음부터는 누르지도 않고 '걸렸다'고 보고하고 있었다(23:17~23:29 16건 전부 사이트에 없음).
+    //   지난 판의 HI/LO 금액이 game.betting_cash 에 남아 있으면 alreadyOnTable() 이 계속 참이 되어, 금액 입력·클릭 없이 clicked:true 로 돌아간 것으로 보인다.
+    //   색(RED/BLACK)은 전과 똑같이 본다.
+    function onTable() {
+        return isHL ? (alreadyOnTable() && clickedThisRound()) : alreadyOnTable();
+    }
     function readRate() {
         if (color === 'HI' || color === 'LO') return '';   // [2026-12-29] 하이로우 배당은 서버(직전 카드별 표)가 알려줌
         const rateEl = document.querySelector(color === 'RED' ? '#rate_red' : '#rate_black');
@@ -903,7 +910,7 @@ async function betAct(kind, amount, color, gameID) {
     const wanted = Number(text);
     if (kind === 'arm') {
         if (!roundReady() || !(remain() > 1500)) return { ok: false, reason: '시간 아님', ...snap() };
-        if (alreadyOnTable()) return { ok: true, already: true, ...snap() };
+        if (onTable()) return { ok: true, already: true, ...snap() };
         reset.click();
         if (game.betting_unit !== 0) return { ok: false, reason: '정정 실패', ...snap() };
         game.betting_unit = wanted;
@@ -918,11 +925,11 @@ async function betAct(kind, amount, color, gameID) {
         return { ok: true, ...state };
     }
     if (kind === 'commit') {
-        if (alreadyOnTable() && roundReady() && remain() > 800) {
+        if (onTable() && roundReady() && remain() > 800) {
             reset.click();
             return { ok: true, clicked: true, reason: '', rate: readRate(), ...snap() };
         }
-        if (alreadyOnTable()) {
+        if (onTable()) {
             reset.click();
             return { ok: false, reason: '시간 아님', clicked: false, ...snap() };
         }
@@ -958,7 +965,7 @@ async function betAct(kind, amount, color, gameID) {
                 }
             }
         }
-        if (game.betting_pending && remain() > 800 && !alreadyOnTable() && !clickedThisRound()) {
+        if (game.betting_pending && remain() > 800 && !onTable() && !clickedThisRound()) {
             game.betting_pending = false;
         }
         if (button.classList.contains('result_lose') && remain() > 800 && !game.betting_pending) {
