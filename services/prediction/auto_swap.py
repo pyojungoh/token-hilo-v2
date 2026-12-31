@@ -74,6 +74,15 @@ def martin_busy():
 _martin_wait = {'logged': 0.0}
 
 
+def _already_bet(nxt):
+    """[2026-12-31] 봇이 이 블록에 이미 걸었으면 교체를 다음 블록으로 미룬다 (건 뒤에 채굴기가 바뀌면 기록·신호가 실제 채굴과 어긋남)."""
+    try:
+        from services import bet_log
+        return bool(nxt and bet_log.placed(nxt))
+    except Exception:
+        return False
+
+
 def _wait_martin(kind, nxt):
     """마틴 중이면 True (교체 미룸). 기록은 5분에 한 번만."""
     from services.prediction import rules as _r
@@ -112,7 +121,7 @@ def _check(ox, nxt):
     dead = len(ox.get('daily_retired') or [])
     if dead < _r.num('flip_swap_n') or time.time() - _auto_swap['at'] < 600:
         return
-    if _wait_martin('사망 자동', nxt):
+    if _already_bet(nxt) or _wait_martin('사망 자동', nxt):
         return
     from services.prediction import daily_combo, flow_report, receiver
     from services.prediction.mood_alerts import chop_state
@@ -174,7 +183,7 @@ def _check_timed(ox, nxt, now=None):
     mins = _r.num('timed_swap_min')
     if not timed_due(last_at, now, mins) or time.time() - _auto_swap['at'] < 120:
         return None
-    if _wait_martin(f'{mins}분 자동', nxt):
+    if _already_bet(nxt) or _wait_martin(f'{mins}분 자동', nxt):
         return None
     rep = flow_report.build(ox)
     if not rep.get('blocks'):

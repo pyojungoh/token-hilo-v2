@@ -81,6 +81,20 @@ def freeze(gid, current, keys, closed=False, close_at=None):
                 del _audit[old_g]
 
 
+def pin(gid, color):
+    """[2026-12-31] 봇이 이미 건 블록: 얼려 둔 종합 신호를 실제로 건 색으로 맞춘다 (성적·기록이 실제 채굴과 같게)."""
+    global _dirty
+    if not gid or color not in ('RED', 'BLACK'):
+        return
+    with _lock:
+        row = _live.get(gid)
+        if row is None or row.get('daily_mix') == color:
+            return
+        row['daily_mix'] = color
+        _audit.setdefault(gid, {'close': None, 'changes': [], 'locked': None})['changes'].append([round(time.time(), 1), f'bet:{color}'])
+        _dirty = True
+
+
 def audit(n=30):
     """최근 n 회차: 종합 픽이 언제 어떻게 바뀌었고, 마감 예상·잠근 시각, 채점에 쓴 픽."""
     with _lock:

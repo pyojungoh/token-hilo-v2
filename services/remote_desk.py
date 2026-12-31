@@ -452,6 +452,7 @@ def command(data):
             _state['sessionStartedAt'] = 0
             _state['sessionPausedAt'] = 0
             _state['resetAt'] = int(time.time() * 1000)   # [2026-12-25] 이 시각보다 옛날 판 시작 시각은 다시 받지 않음
+            _state['martinStep'] = 0   # [2026-12-31 사용자] 초기화하면 '부스트 중'도 바로 풀린다 (자동 교체 미룸·부스트 대기가 봇 보고를 기다리지 않게)
         elif action == 'martinReset':
             _state['martinStep'] = 0
         if action:

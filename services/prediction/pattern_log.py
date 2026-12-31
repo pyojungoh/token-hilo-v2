@@ -91,6 +91,10 @@ def note(gid, ox, cur, closed=False):
     with _lock:
         if _cur['gid'] is not None and gid > _cur['gid'] and _cur['snap']:
             done = _cur['snap']
+            # [2026-12-31 경합] 지난 블록 그림을 '최근 목록'에 바로 넣는다. 전엔 파일 저장·연습 데스크 계산이 끝난 뒤에야 넣어서,
+            #   그 사이(수십~수백 ms) 다른 계산이 돌면 지난 블록이 어디에도 없어 엇박자 강화 쉼 성적이 한 블록 밀렸다
+            #   → 신호가 잠깐 나갔다가 쉼으로 바뀜 (12-31 02:41 봇은 이미 걸었는데 기록은 '강화 쉼').
+            _recent.append(done)
         if _cur['gid'] is None or gid > _cur['gid'] or (gid == _cur['gid'] and not closed):
             _cur['gid'], _cur['snap'] = gid, snap
     if done:
@@ -110,6 +114,10 @@ def _finish(snap, ox):
         snap['bet'] = bet_log.placed(g) or None
     except Exception:
         snap['bet'] = None
+    # [2026-12-31] 봇이 실제로 건 색이 그 블록의 신호다. 기록에 남은 신호와 다르면(건 뒤에 바뀜) 실제 건 색으로 맞추고 원래 값은 pick_late 에 남긴다.
+    if snap['bet'] in ('RED', 'BLACK') and snap.get('pick') != snap['bet'] and 'MANUAL' not in (snap.get('why') or ''):
+        snap['pick_late'] = snap.get('pick')
+        snap['pick'] = snap['bet']
     _append(ROUNDS_FILE, snap)
     try:
         from services import practice   # [2026-12-28] 연습 데스크: 신호·결과로 가상 잔고를 움직인다
@@ -117,7 +125,8 @@ def _finish(snap, ox):
     except Exception as e:
         print(f'[practice] 오류: {e}')
     with _lock:
-        _recent.append(snap)
+        if not any(x is snap for x in list(_recent)[-3:]):   # note() 가 이미 넣었으면 또 넣지 않음
+            _recent.append(snap)
         recent = list(_recent)
     try:
         _check_events(recent, ox)

@@ -286,6 +286,14 @@ PONG_REST_K = 4   # 리시버 ON: 직전 이 장 수가 번갈아 나오면 쉼
 
 
 _mrest = {'armed': True, 'until': 0, 'k': 0, 'wins': 0, 'shadow': {}}
+try:   # [2026-12-31] 서버를 다시 켜도 진행 중이던 부스트 대기(몇 블록까지·가상 성공 수)가 이어지게
+    from services.prediction import keep as _keep_mr
+    _k0 = _keep_mr.load('martin_rest') or {}
+    if _k0:
+        _mrest.update(armed=bool(_k0.get('armed', True)), until=int(_k0.get('until') or 0), k=int(_k0.get('k') or 0),
+                      wins=int(_k0.get('wins') or 0), shadow={int(g): c for g, c in (_k0.get('shadow') or [])})
+except Exception as _e:
+    print(f'[martin_rest] 지난 상태 읽기 실패: {_e}')
 
 
 def _mrest_actual(ox, g):
@@ -303,7 +311,17 @@ _mrest_lock = threading.Lock()
 def martin_rest_step(nxt, pick=None, ox=None, closed=False):
     """여러 요청이 동시에 와도 가상 승을 두 번 세지 않게 한 번에 하나씩."""
     with _mrest_lock:
-        return _martin_rest_inner(nxt, pick, ox, closed)
+        before = (_mrest.get('armed'), _mrest.get('until'), _mrest.get('wins'), _mrest.get('k'), tuple(sorted((_mrest.get('shadow') or {}).items())))
+        out = _martin_rest_inner(nxt, pick, ox, closed)
+        after = (_mrest.get('armed'), _mrest.get('until'), _mrest.get('wins'), _mrest.get('k'), tuple(sorted((_mrest.get('shadow') or {}).items())))
+        if after != before:
+            try:
+                from services.prediction import keep as _kp
+                _kp.save('martin_rest', {'armed': bool(after[0]), 'until': int(after[1] or 0), 'wins': int(after[2] or 0),
+                                         'k': int(after[3] or 0), 'shadow': [list(x) for x in after[4]]})
+            except Exception as e:
+                print(f'[martin_rest] 상태 저장 실패: {e}')
+        return out
 
 
 def _joker_losses_now():
@@ -375,8 +393,10 @@ def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
             _mrest['zero_since'] = _t.time()
         if _last_bet_won() or _t.time() - _mrest['zero_since'] >= 2:
             _mrest['armed'] = True
-            if _mrest['until'] and nxt >= _mrest['until']:
-                _mrest['until'] = 0
+            # [2026-12-31 사용자 "리셋하면 부스트 중도 풀려야지"] 단계가 진짜 0이면(성공·초기화·부스트 처음으로) 그 부스트는 끝난 것 →
+            #   진행 중이던 대기도 바로 푼다. 전엔 대기 중에 초기화해도 남은 블록만큼 계속 쉬었다.
+            if _mrest['until']:
+                _mrest.update(until=0, shadow={}, wins=0)
     elif _mrest['armed'] and lose_n >= k:
         _mrest.update(armed=False, until=nxt + _r.num('martin_rest_n'), k=lose_n, wins=0, shadow={})
         try:
@@ -483,8 +503,13 @@ def _fix_ox(ox, nxt):
                 ox['shake_rest'] = bool(_rf.on('r_flip_shake') and _left > 0)
             try:
                 from services.prediction import auto_swap
+                _swap_before = auto_swap._auto_swap.get('at')
                 auto_swap.check(ox, nxt)
                 auto_swap.check_timed(ox, nxt)
+                # [2026-12-31 사용자 "절대 안 되지"] 이 계산에서 채굴기를 교체했으면 이번 신호는 비운다.
+                #   새 채굴기는 '다음 계산'부터 쓰이는데, 전엔 이 계산이 옛 채굴기 신호를 그대로 내보내서 봇이 그걸 걸고,
+                #   바로 다음 계산에서 '교체 직후 쉼'·방향 전환으로 신호가 바뀌었다 (5일 3건 + 색이 뒤집힌 1건: 12-28 15:24).
+                _swapped_now = auto_swap._auto_swap.get('at') != _swap_before
                 try:
                     from services.prediction import flip_auto
                     flip_auto.check(ox, nxt)
@@ -521,6 +546,11 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
             if (ox.get('daily_warmup_left') or 0) > 0:
                 cur['daily_mix'] = None   # 연패 분석기 교체 직후 처음 10번은 쉼
+            ox['swap_now'] = bool(locals().get('_swapped_now'))
+            if ox['swap_now']:
+                cur['daily_mix'] = None
+                cur['daily_mix_recv'] = None
+                cur['daily_mix_normal'] = None
             # [사용자 규칙] 리시버 ON 중 긴 퐁당(직전 4장이 번갈아)이면 쉼
             #   (긴 퐁당에서 리시버는 주로 '끊기는 쪽'에 걸어 퐁당 길이만큼 연패가 쌓였음)
             _ac = ox.get('acts') or ''
@@ -654,6 +684,8 @@ def _fix_ox(ox, nxt):
                 _m = ox['martin_rest']
                 why = (f"마틴 {_m['k']}연패 쉼 · 가상 {_m.get('wins', 0)}/{_m['need']}승 · 최대 {_m['left']}판"
                        if _m.get('need') else f"마틴 {_m['k']}연패 쉼 · {_m['left']}판 남음 (끝나면 이어서)")
+            elif ox.get('swap_now'):
+                why = '채굴기 교체 중 · 이번 블록 신호 없음'
             elif (ox.get('daily_warmup_left') or 0) > 0:
                 why = f"교체 직후 쉼 · {ox.get('daily_warmup_left')}{ox.get('daily_warmup_unit') or '번'} 남음"
             elif ox.get('shake_rest'):
@@ -727,8 +759,14 @@ def _fix_ox(ox, nxt):
             from services import bet_log as _bl
             if nxt and _bl.placed(nxt):
                 closed = True
-                _fz = (daily_live._live.get(nxt) or {}).get('daily_mix')
-                cur['daily_mix'] = _fz if _fz in ('RED', 'BLACK') else _bl.placed(nxt)
+                # [2026-12-31 사용자 "절대 안 되지"] 봇이 이미 걸었으면 '실제로 건 색'이 이 블록의 신호다.
+                #   전엔 얼려 둔 신호(_live)를 먼저 썼는데, 봇이 누른 뒤 보고가 오기 전에 신호가 바뀌면 바뀐 색이 얼어서
+                #   화면 기록·성적이 실제 채굴과 반대로 남았다 (12-28 15:24 봇 RUBY · 서버 기록 ONYX).
+                cur['daily_mix'] = _bl.placed(nxt)
+                try:
+                    daily_live.pin(nxt, cur['daily_mix'])
+                except Exception as e:
+                    print(f'[placed] 고정 오류: {e}')
         except Exception as e:
             print(f'[placed] 오류: {e}')
         # [사용자 요청] 복사 분석기 (감시용 · 배팅엔 안 씀): 같은 길이 줄·같은 덩어리 반복을 잡아 픽과 결과를 기록

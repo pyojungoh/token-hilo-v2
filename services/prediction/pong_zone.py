@@ -4,6 +4,16 @@
 다만 확인될 때쯤 보통 3장 안에 끝나서, 쉬면 수익이 줄었음(12장 확인→15블록 쉼: +236C vs 지금 +349C, 다운은 같음) → 기본은 꺼 둠."""
 
 _st = {'until': 0}
+try:   # [2026-12-31] 서버를 다시 켜도 진행 중이던 쉼이 이어지게
+    from services.prediction import keep as _keep
+    _st['until'] = int((_keep.load('pong_zone') or {}).get('until') or 0)
+except Exception:
+    _keep = None
+
+
+def _save():
+    if _keep:
+        _keep.save('pong_zone', {'until': _st['until']})
 
 
 def short_only(acts, n):
@@ -27,6 +37,7 @@ def step(gid, acts, on, n, rest):
     if short_only(acts, n):
         if on:
             _st['until'] = gid + int(rest)
+            _save()
             return {'rest': True, 'left': int(rest), 'n': int(n)}
         return {'rest': False, 'left': 0, 'n': int(n)}
     return None
@@ -34,3 +45,4 @@ def step(gid, acts, on, n, rest):
 
 def reset():
     _st['until'] = 0
+    _save()

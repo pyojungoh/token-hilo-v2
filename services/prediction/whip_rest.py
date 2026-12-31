@@ -8,6 +8,11 @@ import threading
 _lock = threading.Lock()
 _rows = []      # [(gid, 역방향인가)] 오래된 → 최근
 KEEP = 120
+try:   # [2026-12-31] 서버를 다시 켜도 최근 방향 기록이 남게 (전엔 재시작하면 엇박자 쉼이 풀렸다)
+    from services.prediction import keep as _keep
+    _rows.extend((int(g), bool(s)) for g, s in (_keep.load('whip_rest') or [])[-KEEP:])
+except Exception:
+    _keep = None
 
 
 def record(gid, recv):
@@ -16,12 +21,17 @@ def record(gid, recv):
     if not gid:
         return
     with _lock:
+        before = _rows[-1] if _rows else None
         if _rows and _rows[-1][0] == gid:
             _rows[-1] = (gid, bool(recv))
         elif not _rows or gid > _rows[-1][0]:
             _rows.append((gid, bool(recv)))
             if len(_rows) > KEEP:
                 del _rows[:len(_rows) - KEEP]
+        changed = _rows[-1] != before
+        snap = [list(r) for r in _rows] if changed else None
+    if snap is not None and _keep:
+        _keep.save('whip_rest', snap)
 
 
 def flips(gid, n):
@@ -45,3 +55,5 @@ def check(gid, n, k):
 def reset():
     with _lock:
         _rows.clear()
+    if _keep:
+        _keep.save('whip_rest', [])
