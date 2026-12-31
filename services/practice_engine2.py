@@ -1,0 +1,381 @@
+"""[사용자 요청 2026-12-31 "연습기를 만들어서 왜 활용을 안 해?"] 연습 데스크 계산기 2 — 재현 계산기(replay_lab2)의 방향·신호 계산을 그대로 옮긴 것.
+
+옛 계산기(practice_engine)는 12-31 에 찾은 재현 오류 7가지(구간 모드 중 화살표·교체 직후 방향·엇박자 쉼 셈·교차 구간 쉼 등)가 안 고쳐져 있고
+교차 구간 쉼(c_pong_zone)을 아예 몰라서, 데스크 숫자가 재현 표와 달랐다. 여기 sides()/picks() 는 replay_lab2.py 와 한 글자도 다르지 않게 유지한다
+(tests/test_practice_engine2.py 가 서버 기록으로 두 결과가 같은지 확인하진 못하므로, 고칠 땐 두 파일을 같이 고칠 것).
+
+- base_cfg(rl, recv_on): 서버 옵션 → cfg (replay_lab2.current_settings 와 같음)
+- pick_last(rows, cfg): 최근 WINDOW 블록으로 다시 돌려 이번 블록의 신호만 돌려준다 (조커 블록은 다음 색 블록의 jk 로 붙임)
+- FIXED: 서버 설정을 따라가지 않는 '고정 설정' 묶음 — 그날 다운 0이었던 조합을 올려 앞으로 나오는 카드로 채점한다
+"""
+import datetime as _D
+
+_KST = _D.timezone(_D.timedelta(hours=9))
+WINDOW = 600
+
+
+def base_cfg(rl, recv_on):
+    rl = rl or {}
+    fixed = None if (rl.get('r_arrow') or rl.get('r_flip')) else ('r' if recv_on else 'n')
+    return dict(
+        arrow=(float(rl.get('arrow_pct', 5)) / 100) if rl.get('r_arrow') else 0, color=None, side=fixed,
+        K=int(rl.get('martin_rest_k', 4)) if rl.get('c_martin_rest') else 0, win=int(rl.get('martin_rest_win', 2)), cap=int(rl.get('martin_rest_n', 10)),
+        line=int(rl.get('line_guard_k', 4)) if rl.get('c_line_guard') else 0,
+        warm=int(rl.get('c_warmup_norm_n', 15)) if rl.get('c_warmup_norm') else 0, warml=int(rl.get('c_warmup_n', 3)) if rl.get('c_warmup') else 0,
+        chop=1, pong=1 if rl.get('r_pong_rest', True) else 0,
+        ll=int(rl.get('long_line_k', 6)) if rl.get('c_long_line') else 0, lla=int(rl.get('long_line_after', 2)), llv=True,
+        asn=1 if rl.get('n_all_same') else 0, asr=0 if rl.get('r_bet_all_same', True) else 1,
+        ww=int(rl.get('whip_n', 20)) if rl.get('c_whip_rest') else 0, wk=int(rl.get('whip_k', 2)),
+        wc=int(rl.get('whip_cold_n', 20)) if rl.get('c_whip_cold') else 0, wck=int(rl.get('whip_cold_k', 7)),
+        srw=int(rl.get('short_zone_n', 30)) if rl.get('c_short_zone') else 0, srl=int(rl.get('short_zone_k', 5)),
+        srmode={0: 'rest', 1: 'best', 2: 'r', 3: 'auto'}.get(int(rl.get('short_zone_mode', 1) or 0), 'best'),
+        aw=int(rl.get('short_zone_auto_n', 20) or 20), am=int(rl.get('short_zone_auto_m', 2) or 0),
+        bls=int(rl.get('short_zone_lose', 0) or 0) if rl.get('c_short_zone') else 0,
+        zw=int(rl.get('pong_zone_n', 12) or 0) if rl.get('c_pong_zone') else 0, zr=int(rl.get('pong_zone_rest', 15) or 0),
+        tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
+
+
+# [2026-12-31 18:31] 그날 서버에 적용한 설정 전체 — 고정 데스크의 바탕. 서버 옵션이 바뀌어도 이 값은 안 바뀐다.
+_BASE_1231 = dict(arrow=0.13, color=None, side=None, K=3, win=2, cap=6, line=3, warm=10, warml=0, chop=1, pong=0, ll=7, lla=2, llv=True,
+                  asn=0, asr=1, ww=30, wk=2, wc=20, wck=7, srw=30, srl=5, srmode='r', aw=20, am=2, bls=1, zw=8, zr=10,
+                  tr=[(480, 540), (720, 750), (1080, 1140), (1410, 1440)])
+
+# 고정 설정 묶음: 키 → (이름, 설명, 바탕에서 바꾼 값). claude/다운0-조합-기록.md 의 12-31 다운 0 조합들.
+FIXED = {
+    'fx_a13': ('고정 화살표13·3/2/6·줄3', '12-31 18:31 적용한 설정 그대로 (재현: 오늘 +75.9C · 사흘 다운 0)', {}),
+    'fx_a10': ('고정 화살표10·3/2/6·줄3', '화살표만 10% (재현: 오늘 +93.3C·최장 5 · 사흘 다운 0 · 이웃 9·11%는 어제 다운 1)', {'arrow': 0.10}),
+    'fx_a12': ('고정 화살표12·3/2/6·줄3', '화살표만 12% (재현: 사흘 다운 0)', {'arrow': 0.12}),
+    'fx_a14': ('고정 화살표14·3/2/6·줄3', '화살표만 14% (재현: 사흘 다운 0)', {'arrow': 0.14}),
+    'fx_a10_l4': ('고정 화살표10·3/2/6·줄4', '화살표 10% + 줄 역배팅 4장 (재현: 사흘 +299.4C 다운 0 · 이웃 약함)', {'arrow': 0.10, 'line': 4}),
+    'fx_a12_k2': ('고정 화살표12·2/2/8·줄4', '화살표 12% + 대기 2연패/2승/8판 + 줄 4장 (재현: 사흘 +266.3C 다운 0)', {'arrow': 0.12, 'K': 2, 'cap': 8, 'line': 4}),
+    'fx_a13_auto': ('고정 화살표13·구간자동', '적용 설정에서 짧은 줄 구간만 자동 + 1등 2연패 대기 (재현: 사흘 +276.6C 다운 0)', {'srmode': 'auto', 'bls': 2}),
+    'fx_a13_rest': ('고정 화살표13·구간쉼', '적용 설정에서 짧은 줄 구간만 쉼 (재현: 사흘 +211.5C 다운 0 · 건수 적음)', {'srmode': 'rest'}),
+}
+
+
+def fixed_cfg(key):
+    f = FIXED.get(key)
+    return dict(_BASE_1231, **f[2]) if f else None
+
+
+def describe(cfg):
+    if not cfg:
+        return ''
+    p = []
+    if cfg.get('side') in ('n', 'r'):
+        p.append('정방향 고정' if cfg['side'] == 'n' else '역방향 고정')
+    else:
+        p.append(f"화살표 {int(round((cfg.get('arrow') or 0) * 100))}%" if cfg.get('arrow') else '화살표 없음')
+    p.append(f"대기 {cfg['K']}연패/{cfg.get('win')}승/{cfg.get('cap')}판" if cfg.get('K') else '대기 끔')
+    p.append(f"줄 {cfg['line']}장" if cfg.get('line') else '줄 역배팅 끔')
+    p.append(f"장줄 {cfg['ll']}" if cfg.get('ll') else '장줄 끔')
+    p.append(f"교차 {cfg['zw']}/{cfg.get('zr')}" if cfg.get('zw') else '교차 쉼 끔')
+    if cfg.get('srw'):
+        p.append('구간 ' + {'rest': '쉼', 'best': '1등', 'r': '역방향', 'n': '정방향', 'auto': '자동'}.get(cfg.get('srmode'), str(cfg.get('srmode')))
+                 + (f"(1등 {cfg['bls']}연패 대기)" if cfg.get('srmode') in ('best', 'auto') and cfg.get('bls') else ''))
+    else:
+        p.append('구간 끔')
+    p.append(f"엇박자 {cfg['ww']}/{cfg.get('wk')}" if cfg.get('ww') else '엇박자 끔')
+    return ' · '.join(p)
+
+
+def prep(rows):
+    """블록 기록 → 색 블록만 + 앞선 조커 수(jk). replay_lab2.load 와 같음. 원본은 안 건드린다."""
+    out = []; jk = 0
+    for r in rows:
+        if r.get('actual') in ('RED', 'BLACK'):
+            q = dict(r); q['jk'] = jk; out.append(q); jk = 0
+        else:
+            jk += 1
+    return out
+
+
+def pick_last(rows, cfg):
+    """최근 기록(마지막이 이번 블록, actual 포함)으로 이번 블록의 신호를 돌려준다. 이번 블록이 색 블록이 아니면 None."""
+    if not rows or rows[-1].get('actual') not in ('RED', 'BLACK'):
+        return None
+    PR = prep(rows)[-WINDOW:]
+    if not PR or PR[-1].get('gid') != rows[-1].get('gid'):
+        return None
+    return picks(PR, cfg)[-1]
+
+
+_BLS = {'n': 0}
+def _rig_losing(PR, i, kx, n):
+    c = 0
+    for q in reversed(PR[max(0, i - 60):i]):
+        pk = q.get(kx)
+        if pk not in ('RED', 'BLACK') or q.get('actual') not in ('RED', 'BLACK'): continue
+        if pk == q.get('actual'): return False
+        c += 1
+        if c >= n: return True
+    return False
+
+def best_rig_pick(PR, i, n=20):
+    """최근 n블록 성적 1등 채굴기의 이번 픽 (동점·픽 없음이면 None)."""
+    best, bh, tie = None, -1, False
+    for kx in ('daily1', 'daily2', 'daily3', 'daily4', 'daily5'):
+        h = sum(1 for q in PR[max(0, i - n):i] if q.get(kx) in ('RED', 'BLACK') and q.get(kx) == q.get('actual'))
+        if h > bh: best, bh, tie = kx, h, False
+        elif h == bh: tie = True
+    if not best or tie: return None
+    if _BLS['n'] and _rig_losing(PR, i, best, _BLS['n']): return None
+    pk = PR[i].get(best)
+    return pk if pk in ('RED', 'BLACK') else None
+
+
+def short_zone(acts, i, srw, srl):
+    """최근 srw블록 안에 srl장 이상 줄이 없으면(짧은 줄만) True."""
+    t = [a for a in acts[max(0, i - srw):i] if a in ('RED', 'BLACK')]
+    c = mx = 0; pv = None
+    for a in t:
+        c = c + 1 if a == pv else 1; pv = a; mx = max(mx, c)
+    return len(t) >= srw * 0.8 and mx < srl
+
+
+_ARROW = []
+
+
+def sides(PR, cfg):
+    _BLS['n'] = int(cfg.get('bls') or 0)
+    """블록마다 역방향(True)/정방향(False). 실패형·교차형 채굴기는 항상 역방향."""
+    th, color, side = cfg['arrow'], cfg['color'], cfg['side']
+    on, since, out = False, None, []
+    _ARROW.clear()   # [2026-12-31] 구간 모드로 덮어쓰기 전 화살표 상태(엇박자 쉼은 서버에서 이걸로 셈)
+    last_sw = [-10 ** 9]
+    acts_all = [r.get('actual') for r in PR]
+    srmode = cfg.get('srmode') or 'rest'
+    for n, r in enumerate(PR):
+        if r.get('mode') != 'normal':
+            out.append(True); _ARROW.append(True); since = r.get('since'); continue
+        zone = bool(cfg.get('srw')) and srmode in ('n', 'r', 'arrow') and short_zone(acts_all, n, cfg['srw'], cfg.get('srl', 5))
+        # [2026-12-31 14:10 발견 · 사망 원인] 짧은 줄 구간(구간 모드 정/역방향) 동안에도 서버는 화살표를 계속 굴린다.
+        #   재현은 구간 동안 화살표를 멈춰서(continue) 구간이 끝나면 구간 전 방향으로 돌아갔음 → 13:44 서버 역방향(13:31 화살표 ON) vs 재현 정방향.
+        #   → 구간이어도 화살표 상태는 계속 갱신하고, 출력만 구간 모드로 덮어쓴다.
+        zone_force = (srmode == 'r') if (zone and srmode in ('n', 'r')) else None
+        if side in ('n', 'r'):
+            out.append(side == 'r'); _ARROW.append(side == 'r'); continue
+        # [사용자 제안 2026-12-28] 성적 기반: 최근 sn블록에서 정방향·역방향이 실제로 맞춘 수를 비교해 앞서는 쪽으로.
+        #   side=score → 이것만으로 방향 결정 · side=mix → 화살표가 정한 뒤, 성적 차이가 sm 이상이면 성적 쪽이 우선
+        if side in ('score', 'mix'):
+            sn, sm = cfg.get('sn') or 30, cfg.get('sm') or 3
+            hn = hr = 0
+            for q in PR[max(0, n - sn):n]:
+                a, nm, rc = q.get('actual'), q.get('normal'), q.get('recv')
+                if a not in ('RED', 'BLACK'): continue
+                if nm in ('RED', 'BLACK'): hn += (nm == a)
+                if rc in ('RED', 'BLACK'): hr += (rc == a)
+            diff = hr - hn
+            if side == 'score':
+                if diff >= sm: on = True
+                elif diff <= -sm: on = False
+                out.append(on); _ARROW.append(on); continue
+            score_vote = True if diff >= sm else (False if diff <= -sm else None)
+        else:
+            score_vote = None
+        cw, c1 = r.get('combo_w'), r.get('combo_100r')
+        d = None if cw is None or c1 is None else cw - c1
+        if r.get('since') != since:
+            since = r.get('since')
+            # [2026-12-31 13:50 발견] 채굴기 교체 때 서버는 교체 추천 이유로 역방향 ON/OFF 를 정하는데(예: 13:04 "최근 연패는 리시버 쪽이 짧음"→ON),
+            # 재현은 조합% 차이로만 정해서 그 뒤 방향이 통째로 어긋났음(13:44~47 서버 역방향 7연패 vs 재현 정방향). → 교체 직후 서버가 실제로 간 방향을 기록에서 읽어 시작점으로 씀
+            srv_on = None
+            for q in PR[n:n + 40]:
+                if q.get('since') != since: break
+                pk, nm, rc = q.get('pick'), q.get('normal'), q.get('recv')
+                if pk in ('RED', 'BLACK') and nm in ('RED', 'BLACK') and rc in ('RED', 'BLACK') and nm != rc:
+                    srv_on = (pk == rc); break
+            if srv_on is not None:
+                on = srv_on
+            elif th and d is not None:
+                on = d <= -th
+        if th and d is not None:
+            hold = cfg.get('hold') or 0
+            k = th * (cfg.get('bx', 1) if (cfg.get('bw') and n - last_sw[0] < cfg['bw']) else 1)
+            if zone and srmode == 'arrow':
+                k = th * cfg.get('srx', 0.5)   # 짧은 줄 구간: 화살표를 더 빨리(기준 × srx) 움직임
+            if n - last_sw[0] >= hold:
+                if not on and d <= -k:
+                    on = True; last_sw[0] = n
+                elif on and d >= k:
+                    on = False; last_sw[0] = n
+        if color and cw is not None:
+            lo, hi = color
+            if cw <= lo:
+                on = True
+            elif cw >= hi:
+                on = False
+        _ARROW.append(on if score_vote is None else score_vote)
+        out.append(zone_force if zone_force is not None else (on if score_vote is None else score_vote))
+    return out
+
+
+def picks(PR, cfg, use_martin=True):
+    acts = [r['actual'] for r in PR]
+    S = sides(PR, cfg)
+    whip = [False] * len(PR)
+    if cfg.get('ww'):
+        A = list(_ARROW) if len(_ARROW) == len(S) else S   # 서버 엇박자 쉼은 구간 모드가 아니라 화살표 방향이 바뀐 횟수를 센다
+        G = [int(r.get('gid') or 0) for r in PR]
+        fl = [G[j] for j in range(1, len(A)) if A[j] != A[j - 1]]   # 방향이 바뀐 블록 번호
+        for j in range(len(PR)):   # [2026-12-31 14:20] 서버 whip_rest.flips 는 블록 번호(gid) 창으로 센다(조커 블록 포함)
+            whip[j] = sum(1 for f in fl if G[j] - cfg['ww'] < f <= G[j]) >= cfg.get('wk', 2)
+    out = []; since = None; age = 0; run = 0; armed = True; rest = False; restn = 0; wins = 0; sp = None; sp_ll = False
+    zrest = [0]; lastb = [-9, None]; zh = []
+    # 엇박자 강화 쉼: 블록마다 '가상 신호'(화살표가 고른 쪽) 성공 여부 (정·역 신호 둘 다 있고 결과가 색인 블록만)
+    vh = []
+    cold = [False] * len(PR)
+    AR = list(_ARROW) if len(_ARROW) == len(S) else S   # [2026-12-31 14:20] 서버 whip_cold 는 구간 모드가 아니라 화살표(recv_on) 쪽 가상 신호를 센다
+    if cfg.get('wc'):
+        for j, (r, recv) in enumerate(zip(PR, S if cfg.get('wcs') else AR)):   # wcs=1 실험: 강화 쉼을 실제로 거는 쪽(구간 모드 반영)으로 셈
+            h = vh[-cfg['wc']:]
+            cold[j] = len(h) >= cfg['wc'] and sum(h) <= cfg.get('wck', 7)
+            n_, v_, a_ = r.get('normal'), r.get('recv'), r.get('actual')
+            if a_ in ('RED', 'BLACK') and n_ in ('RED', 'BLACK') and v_ in ('RED', 'BLACK'):
+                vh.append((v_ if recv else n_) == a_)
+    trw = cfg.get('tr') or []
+    for i, (r, recv) in enumerate(zip(PR, S)):
+        if r.get('since') != since:
+            since = r.get('since'); age = 0
+        else:
+            age += 1
+        mode = r.get('mode')
+        p = r.get('recv') if recv else r.get('normal')
+        p = p if p in ('RED', 'BLACK') else None
+        # [2026-12-31 14:20] 구간 모드(정/역방향)로 방향을 덮어쓴 블록: 서버는 화살표 쪽 종합 픽이 비어 있으면(동점·2:1 등) 구간 픽으로 되살리지 않고 쉼
+        if p and mode == 'normal' and len(AR) == len(S) and AR[i] != recv:
+            ap = r.get('recv') if AR[i] else r.get('normal')
+            if ap not in ('RED', 'BLACK'):
+                p = None
+        # [사용자 제안 2026-12-28] 1등 채굴기 따라가기 확장 실험: bst=always 항상 / bst=tie 종합이 비었을 때(동점·2:1) / bst=whip 엇박자·강화 쉼 대신
+        bst = cfg.get('bst')
+        if bst == 'always' and mode == 'normal':
+            p = best_rig_pick(PR, i)
+        elif bst == 'tie' and p is None and mode == 'normal' and r.get('normal') is None:
+            p = best_rig_pick(PR, i)
+        # [사용자 제안 2026-12-28] 짧은 줄 연속 구간 쉼: 최근 srw블록 안에 srl장 이상 줄이 하나도 없으면(짧은 줄만 붙어 나오면) 쉼
+        # szall=1: 서버처럼 종합 픽이 비어 있어도(동점·2:1 등) 구간이면 구간 픽을 쓴다 (2026-12-29 검토에서 발견한 차이)
+        if (p or cfg.get('szall')) and cfg.get('srw') and (cfg.get('srmode') or 'rest') in ('rest', 'best', 'best2', 'auto', 'regime') and mode == 'normal' and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
+            if (cfg.get('srmode') or 'rest') == 'rest':
+                p = None
+            else:
+                # 해당 구간에선 최근 20블록 성적이 제일 좋은 채굴기 하나만 따라감 (동점이면 쉼)
+                best, bh = None, -1; tie = False
+                for kx in ('daily1', 'daily2', 'daily3', 'daily4', 'daily5'):
+                    h = sum(1 for q in PR[max(0, i - 20):i] if q.get(kx) in ('RED', 'BLACK') and q.get(kx) == q.get('actual'))
+                    if h > bh: best, bh, tie = kx, h, False
+                    elif h == bh: tie = True
+                bp = (r.get(best) if (best and not tie) else None)
+                bp = bp if bp in ('RED', 'BLACK') else None
+                if bp and cfg.get('bls') and _rig_losing(PR, i, best, int(cfg['bls'])): bp = None   # 1등이 연패 중이면 안 따라감
+                # [2026-12-29 사용자] srmode=auto: 구간 블록마다 역방향·1등 가상 성적을 쌓아 최근 aw블록 중 더 맞춘 쪽을 따라감 (차이 am 미만이면 1등=안전)
+                # [2026-12-29] srmode=regime: 장세로 미리 고름 — 최근 rw블록에 rl장+ 줄이 rk번 이상 섞였으면 1등(안전), 아니면 역방향
+                if (cfg.get('srmode') or 'rest') == 'regime':
+                    rw, rk, rl_ = int(cfg.get('rw') or 120), int(cfg.get('rk') or 2), int(cfg.get('rl') or 5)
+                    t_ = acts[max(0, i - rw):i]; c_ = 0; pv_ = None; runs_ = 0
+                    for a_ in t_:
+                        c_ = c_ + 1 if a_ == pv_ else 1; pv_ = a_
+                        if c_ == rl_: runs_ += 1
+                    rp = r.get('recv') if r.get('recv') in ('RED', 'BLACK') else None
+                    p = bp if runs_ >= rk else rp
+                elif (cfg.get('srmode') or 'rest') == 'auto':
+                    rp = r.get('recv') if r.get('recv') in ('RED', 'BLACK') else None
+                    aw, am = int(cfg.get('aw') or 20), int(cfg.get('am') or 2)
+                    hr_ = sum(1 for (x, y) in zh[-aw:] if x); hb_ = sum(1 for (x, y) in zh[-aw:] if y)
+                    use_r = (hr_ - hb_) >= am
+                    zh.append((rp == r['actual'] if rp else False, bp == r['actual'] if bp else False))
+                    p = rp if use_r else bp
+                # best2: 1등이 동점이거나 픽이 없으면 종합 픽 그대로 (쉬지 않음)
+                if (cfg.get('srmode') or 'rest') != 'auto':
+                    p = bp if (bp or (cfg.get('srmode') or 'rest') != 'best2') else p
+        last = acts[max(0, i - 4):i]
+        if p and cfg['pong'] and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
+            p = None
+        if p and mode == 'pong' and not (len(last) >= 3 and last[-1] != last[-2] and last[-2] != last[-3]):
+            p = None
+        if p and cfg['line']:
+            n = 0
+            while n < i and acts[i - 1 - n] == acts[i - 1]:
+                n += 1
+            if n >= cfg['line'] and p != acts[i - 1]:
+                p = None
+        if p and cfg['chop'] and r.get('chop'):
+            p = None
+        if p and whip[i]:
+            p = best_rig_pick(PR, i) if bst == 'whip' else None
+        if p and cold[i]:
+            p = best_rig_pick(PR, i) if bst == 'whip' else None
+        if p and trw:
+            mn = _D.datetime.fromtimestamp(r['t'], _KST); mn = mn.hour * 60 + mn.minute
+            if any(a <= mn < b for a, b in trw):
+                p = None
+        if p and (cfg.get('asr') if recv else cfg.get('asn')):   # 채굴기 5개가 전부 같은 색이면 대기
+            v5 = [r.get(f'raw{q}') for q in range(1, 6)]
+            if all(x in ('RED', 'BLACK') for x in v5) and len(set(v5)) == 1:
+                p = None
+        zw = cfg.get('zw') or 0
+        if zw:
+            # [2026-12-31 14:15] 서버(pong_zone.step)는 블록 번호(gid)로 쉼을 센다: until = gid + rest, 쉼 = until > gid.
+            #   조커 블록도 gid 하나를 먹으니 조커가 끼면 재현(줄 번호 셈)이 한 블록 더 쉬었음 → 13:44:28 서버는 걸고 재현은 쉼. gid 로 맞춤.
+            g = int(r.get('gid') or 0)
+            if i >= zw and zrest[0] <= g:
+                t = acts[i - zw:i]; c = 1; mx = 1
+                for j in range(1, len(t)):
+                    c = c + 1 if t[j] == t[j - 1] else 1; mx = max(mx, c)
+                if mx <= 2:
+                    zrest[0] = g + cfg.get('zr', 15)
+            if p and zrest[0] > g:
+                p = None
+        # 장줄 대기 (서버 line_guard.long_line 과 같음): 같은 색 ll장+ 추세가 이어지는 동안 + 끝난 뒤 lla장
+        pv = p
+        inll = False
+        llk = cfg.get('ll') or 0
+        if llk:
+            seq = [x for x in acts[max(0, i - 80):i] if x in ('RED', 'BLACK')]
+            j = len(seq); d = 0
+            while j > 0:
+                c = seq[j - 1]; m = 0
+                while j - m > 0 and seq[j - 1 - m] == c:
+                    m += 1
+                if m >= llk:
+                    inll = d == 0 or d <= (cfg.get('lla') or 0)
+                    break
+                d += m; j -= m
+                if d > (cfg.get('lla') or 0):
+                    break
+            if inll:
+                p = None
+        if p and ((mode == 'normal' and age < cfg['warm']) or (mode == 'lose' and age < cfg['warml'])):
+            p = None
+        if p and cfg.get('s1') and lastb[0] == i - 1 and lastb[1] is False:
+            ok = True
+            if cfg.get('sl'):
+                t = acts[max(0, i - cfg.get('sw', 15)):i]; c = 1; mx = 1
+                for j in range(1, len(t)):
+                    c = c + 1 if t[j] == t[j - 1] else 1; mx = max(mx, c)
+                ok = mx >= cfg['sl']
+            if ok and cfg.get('sf') and p != acts[i - 1]:
+                ok = False
+            if ok:
+                out.append(None); continue
+        if use_martin and rest:
+            restn += 1 + int(r.get('jk') or 0)   # [2026-12-31 14:20] 서버 martin_rest 는 until = gid + n 이라 조커 블록도 1판으로 센다
+            if sp is not None and sp == acts[i - 1] and not (cfg.get('llv') and sp_ll):
+                wins += 1
+            # [사용자 제안 2026-12-28] mv=best: 부스트 대기 중 가상 승을 종합 대신 1등 채굴기 픽으로 셈
+            sp = best_rig_pick(PR, i) if cfg.get('mv') == 'best' else p
+            sp_ll = inll
+            if (cfg['win'] and wins >= cfg['win']) or restn > cfg['cap']:
+                rest = False
+            else:
+                out.append(None); continue
+        if p:
+            lastb[0] = i; lastb[1] = (p == r['actual'])
+            if p == r['actual']:
+                run = 0; armed = True
+            else:
+                run += 1
+                if use_martin and cfg['K'] and armed and run >= cfg['K']:
+                    armed = False; rest = True; restn = 0; wins = 0; sp = None
+        out.append(p)
+    return out

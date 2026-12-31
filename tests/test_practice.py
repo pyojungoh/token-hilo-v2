@@ -95,6 +95,8 @@ def test_profile_desk_computes_own_pick(monkeypatch):
     """[3단계] 프로필 데스크(역방향 고정)는 서버 신호와 상관없이 자기 설정으로 건다."""
     from services import practice_engine as engine
     monkeypatch.setattr(practice, '_server_cfg', lambda: engine.base_cfg({'r_arrow': True, 'arrow_pct': 8}, False))
+    from services import practice_engine2 as engine2   # [2026-12-31] '한 가지만 다르게' 데스크는 계산기 2로 옮김
+    monkeypatch.setattr(practice, '_server_cfg2', lambda: engine2.base_cfg({'r_arrow': True, 'arrow_pct': 8}, False))
     practice._rows_loaded = True
     practice._rows.clear()
     assert practice.create('역고정', 100, 'home', '', 'recv_only')['ok']

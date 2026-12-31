@@ -1039,3 +1039,14 @@ body.m-page .lv-books summary { cursor: pointer; color: #c8ccff; }
 body.m-page .lv-bk { display: grid; grid-template-columns: 7.4em 1fr auto auto; gap: 6px; padding: 3px 0; border-top: 1px solid #2a2f45; align-items: baseline; }
 body.m-page .lv-bk .dim { color: #8a90b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.m-page .lv-bk b { text-align: right; min-width: 4.5em; }
+
+/* [2026-12-31 사용자] 연습 화면 RB / HL 탭 · 번호 rb-1 / hl-1 · 고정 설정 데스크 */
+body.m-page .pr-tabs { display: flex; gap: 6px; margin: 0 0 8px; position: sticky; top: 0; z-index: 5; background: #0b0d1a; padding: 6px 0; }
+body.m-page .pr-tabs button { flex: 1; height: 38px; border-radius: 8px; border: 1px solid #2a2e48; background: #12152a; color: #8f96c4; font-weight: 800; font-size: 15px; letter-spacing: 1px; cursor: pointer; }
+body.m-page .pr-tabs button small { font-size: 11px; font-weight: 500; opacity: .8; }
+body.m-page .pr-tabs button.on { border-color: #ffc2f2; color: #1a1030; background: #ffc2f2; }
+body.m-page .pr-tabs button[data-pr-tab="hl"].on { border-color: #8fe3ff; background: #8fe3ff; }
+body.m-page .pr-tabs .pr-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #5ef2a0; vertical-align: middle; }
+body.m-page .pr-no.hl { background: #8fe3ff; }
+body.m-page .pr-old { color: #7f86b0; font-size: 10px; font-weight: 400; }
+body.m-page .pr-fx { display: inline-block; padding: 0 5px; border-radius: 5px; border: 1px solid #ffd76a; color: #ffd76a; font-size: 10px; line-height: 15px; font-weight: 700; vertical-align: middle; }

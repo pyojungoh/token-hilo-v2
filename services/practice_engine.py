@@ -40,6 +40,11 @@ PRESETS = {
     'no_rest': {'label': '부스트 대기 끔', 'desc': '4연패 뒤 가상 2승 대기 없이 바로 이어 걸기', 'cfg': {'K': 0}},
 }
 
+# [2026-12-31] 고정 설정 데스크(서버 옵션을 안 따라감) — 묶음은 practice_engine2.FIXED
+from services import practice_engine2 as _e2   # noqa: E402
+for _k, (_label, _desc, _diff) in _e2.FIXED.items():
+    PRESETS[_k] = {'label': _label, 'desc': _desc + ' — ' + _e2.describe(_e2.fixed_cfg(_k)), 'cfg': None, 'fixed': True}
+
 
 def base_cfg(rules, recv_on):
     """서버 옵션 → 재현 cfg (replay_lab.current_settings 와 같음)."""

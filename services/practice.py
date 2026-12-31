@@ -9,6 +9,7 @@
 """
 import json
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -16,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 from config import DATA_DIR
 from services import practice_engine as engine
+from services import practice_engine2 as engine2
 
 _KST = timezone(timedelta(hours=9))
 STATE_FILE = os.path.join(DATA_DIR, 'practice.json')
@@ -23,12 +25,13 @@ ROWS_FILE = os.path.join(DATA_DIR, 'practice_rows.jsonl')
 PLANS = {
     'home': [0.5, 1, 1.75, 3.5, 6, 10, 15, 37.75, 37.75],     # 집 표 113.25C
     'office': [0.5, 1, 2, 4, 7, 12, 20, 30, 50],              # 사무실 표 126.5C
+    'bot': [0.5, 1, 2, 4, 8, 14, 20, 40],                     # [2026-12-31] 봇의 실제 금액표 8단계 89.5C — 고정 설정 데스크는 이 표로
 }
 WIN_RATE = 0.97
 _lock = threading.Lock()
 _desks = None   # name -> desk dict
 _KEEP_ROWS = 60
-_rows = deque(maxlen=engine.WINDOW + 50)   # [3단계] 프로필 데스크 계산용 최근 블록 기록
+_rows = deque(maxlen=max(engine.WINDOW, engine2.WINDOW) + 120)   # 조커 블록도 들어가므로 넉넉히   # [3단계] 프로필 데스크 계산용 최근 블록 기록
 _rows_loaded = False
 
 
@@ -41,7 +44,7 @@ def _load_rows():
     try:
         from services.prediction.pattern_log import ROUNDS_FILE
         with open(ROUNDS_FILE, encoding='utf-8') as f:
-            tail = deque(f, maxlen=engine.WINDOW + 50)
+            tail = deque(f, maxlen=max(engine.WINDOW, engine2.WINDOW) + 120)
         for line in tail:
             try:
                 _rows.append(json.loads(line))
@@ -65,6 +68,21 @@ def _server_cfg():
         return engine.base_cfg(rl, recv_on)
     except Exception:
         return engine.base_cfg({}, False)
+
+
+def _server_cfg2():
+    """[2026-12-31] 계산기 2용 서버 설정 (교차 구간 쉼·1등 연패 대기까지) — replay_lab2.current_settings 와 같음."""
+    try:
+        from services.prediction import rules, receiver
+        rl = dict(rules.get())
+        for k in rules.NUM_SPEC:
+            try:
+                rl[k] = rules.num(k)
+            except Exception:
+                pass
+        return engine2.base_cfg(rl, bool((receiver.get() or {}).get('on')))
+    except Exception:
+        return engine2.base_cfg({}, False)
 
 
 def _today():
@@ -284,7 +302,7 @@ def on_round(snap):
             _rows.append(dict(snap))
         desks = _load()
         changed = False
-        base = None
+        base = None; base2 = None
         for d in desks.values():
             if gid <= int(d.get('last_gid') or 0) or not d.get('on', True):
                 continue   # 지난 블록이거나 멈춰 둔 데스크
@@ -390,13 +408,31 @@ def on_round(snap):
                 continue
             if preset == 'server' and my_pick is None:
                 continue
-            if preset != 'server' and engine.PRESETS.get(preset, {}).get('cfg') is not None:
+            if preset in engine2.FIXED:
+                # [2026-12-31 사용자 "연습기를 왜 활용 안 해"] 고정 설정 데스크: 서버 옵션을 따라가지 않고 정해 둔 조합 하나로만 계산
+                try:
+                    my_pick = engine2.pick_last(list(_rows), engine2.fixed_cfg(preset)) if actual != 'JOKER' else None
+                except Exception as e:
+                    print(f'[practice] {d["name"]} 고정 계산 오류: {e}')
+                    my_pick = None
+                d['last_gid'] = gid
+                changed = True
+                if my_pick not in ('RED', 'BLACK'):
+                    continue
+            elif preset != 'server' and engine.PRESETS.get(preset, {}).get('cfg') is not None:
                 # [3단계] 이 데스크 설정이었다면 이번 블록에 무엇을 걸었나 (조커 블록은 계산에서 빠져 안 검)
                 try:
-                    if base is None:
-                        base = _server_cfg()
-                    cfg = dict(base, **engine.PRESETS[preset]['cfg'])
-                    my_pick = engine.pick_last(list(_rows), cfg) if actual != 'JOKER' else None
+                    pc = engine.PRESETS[preset]['cfg']
+                    if pc.get('cm_w'):
+                        # 색 몰림은 옛 계산기에만 있음
+                        if base is None:
+                            base = _server_cfg()
+                        my_pick = engine.pick_last(list(_rows), dict(base, **pc)) if actual != 'JOKER' else None
+                    else:
+                        # [2026-12-31] '서버 설정 + 한 가지만 다르게' 데스크도 계산기 2로 (교차 구간 쉼 등 재현 오류 고친 쪽)
+                        if base2 is None:
+                            base2 = _server_cfg2()
+                        my_pick = engine2.pick_last(list(_rows), dict(base2, **pc)) if actual != 'JOKER' else None
                 except Exception as e:
                     print(f'[practice] {d["name"]} 계산 오류: {e}')
                     my_pick = None
@@ -993,7 +1029,8 @@ def summary():
             _roll_day(d, _today())
             rows = d.get('rows') or []
             out.append({
-                'name': d['name'], 'no': (d.get('no') if isinstance(d.get('no'), str) else int(d.get('no') or 0)), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
+                'name': d['name'], 'title': re.sub(r'\(14-\d\)?$', '', d['name']), 'no': str(d.get('no') or ''), 'old_no': str(d.get('old_no') or ''), 'kind': _kind(d),
+                'fixed': bool(engine.PRESETS.get(d.get('preset') or 'server', {}).get('fixed')), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
                 'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
                 'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
@@ -1014,11 +1051,8 @@ def summary():
                             'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need')} for r in rows[-30:]],
                 'last_gid': d.get('last_gid') or 0, 'created': d.get('created'),
             })
-        # [2026-12-31 사용자 "14번 바로 밑에"] 번호순으로 — '14-1' 같은 보조 번호는 그 번호 바로 뒤
-        def _key(x):
-            n = str(x.get('no') or '0').split('-')
-            return (int(n[0]) if n[0].isdigit() else 999, int(n[1]) if len(n) > 1 and n[1].isdigit() else 0)
-        out.sort(key=_key)
+        # [2026-12-31] 번호순: rb-1, rb-2 … 다음 hl-1, hl-2 …
+        out.sort(key=lambda x: (0 if x['kind'] == 'rb' else 1, _no_key(x.get('no'))[1]))
         return out
 
 
@@ -1036,8 +1070,10 @@ def create(name, start=100, plan='home', note='', preset='server'):
         desks = _load()
         if name in desks:
             return {'ok': False, 'error': '같은 이름이 있어요'}
-        if len(desks) >= 12:
-            return {'ok': False, 'error': '연습 데스크는 12개까지'}
+        if len(desks) >= 40:
+            return {'ok': False, 'error': '연습 데스크는 40개까지'}
+        if preset in engine2.FIXED and plan == 'home':
+            plan = 'bot'   # 고정 설정 데스크는 봇 금액표로
         desks[name] = _new(name, start, plan, note, preset)
         _number_desks(desks)
         _save()
@@ -1052,6 +1088,7 @@ def reset(name, start=None, plan=None):
             return {'ok': False, 'error': '없는 데스크'}
         desks[name] = _new(name, float(start) if start else d['start'], plan if plan else (d.get('plan_name') if d.get('plan_name') != 'custom' else d['plan']), d.get('note', ''), d.get('preset') or 'server')
         desks[name]['no'] = d.get('no')   # 번호는 그대로
+        if d.get('old_no'): desks[name]['old_no'] = d['old_no']
         desks[name]['last_gid'] = d.get('last_gid') or 0   # 지난 블록은 다시 안 셈
         desks[name]['on'] = bool(d.get('on', True))
         _save()
@@ -1128,18 +1165,33 @@ def presets():
     return [{'key': k, 'label': v['label'], 'desc': v['desc']} for k, v in engine.PRESETS.items()]
 
 
+def _kind(d):
+    """데스크 종류: 'hl'(HI/LO 데스크) · 'rb'(색 데스크)."""
+    return 'hl' if engine.PRESETS.get(d.get('preset') or 'server', {}).get('hilo') else 'rb'
+
+
+def _no_key(no):
+    """번호 정렬 키: 'rb-3' → ('rb', 3, 0) · 옛 번호 14 / '14-1' → ('', 14, 1)."""
+    t = str(no or '').split('-')
+    if t and t[0] in ('rb', 'hl'):
+        return (t[0], int(t[1]) if len(t) > 1 and t[1].isdigit() else 999, 0)
+    return ('', int(t[0]) if t and t[0].isdigit() else 999, int(t[1]) if len(t) > 1 and t[1].isdigit() else 0)
+
+
 def _number_desks(desks):
-    """[2026-12-30 사용자] 연습 데스크마다 고정 번호(1, 2, 3…) — 이름 앞에 붙여 대화·보고에서 '3번'으로 부른다.
-    한 번 받은 번호는 이름이 바뀌거나 다른 데스크가 지워져도 그대로. 새 데스크는 가장 큰 번호 + 1."""
-    # [2026-12-31 사용자 "20번 말고 14-1로"] 프리셋에 fixed_no 가 있으면 그 번호(예: '14-1')를 그대로 씀 — 번호 순서엔 안 셈
-    used = {int(d.get('no') or 0) for d in desks.values() if d.get('no') and str(d.get('no')).isdigit()}
-    nxt = (max(used) if used else 0) + 1
-    for d in desks.values():
-        fixed = engine.PRESETS.get(d.get('preset') or '', {}).get('fixed_no')
-        if fixed:
-            d['no'] = fixed; continue
-        if not d.get('no'):
-            d['no'] = nxt; nxt += 1
+    """[2026-12-31 사용자 "rb-1 이런 식, hl-1 이런 식으로"] 색 데스크는 rb-1, rb-2 … · HL 데스크는 hl-1, hl-2 … 로 따로 번호를 매긴다.
+    한 번 받은 번호는 이름이 바뀌거나 다른 데스크가 지워져도 그대로. 새 데스크는 그 종류의 가장 큰 번호 + 1.
+    옛 번호(1~19, 14-1 등)는 old_no 로 남겨 화면에 '옛 14-1번'으로 같이 보여 준다 — 옛 번호 순서대로 새 번호를 준다."""
+    for kind in ('rb', 'hl'):
+        mine = [d for d in desks.values() if _kind(d) == kind]
+        used = [_no_key(d.get('no'))[1] for d in mine if str(d.get('no') or '').startswith(kind + '-')]
+        nxt = (max(used) if used else 0) + 1
+        todo = [d for d in mine if not str(d.get('no') or '').startswith(kind + '-')]
+        todo.sort(key=lambda d: (_no_key(d.get('no'))[1:] if d.get('no') else (10 ** 6, 0), float(d.get('created') or 0)))
+        for d in todo:
+            if d.get('no') and not d.get('old_no'):
+                d['old_no'] = str(d['no'])
+            d['no'] = f'{kind}-{nxt}'; nxt += 1
 
 
 def ensure_defaults():
@@ -1169,5 +1221,12 @@ def ensure_defaults():
         for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
+        # [2026-12-31 사용자] 고정 설정 데스크(다운 0 조합) — 봇 금액표(8단계 89.5C)로
+        for key, (label, _desc, _diff) in engine2.FIXED.items():
+            if not any(x.get('preset') == key for x in desks.values()):
+                nm = label[:20]
+                if nm in desks:
+                    nm = key
+                desks[nm] = _new(nm, 100, 'bot', '', key)
         _number_desks(desks)
         _save()
