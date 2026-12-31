@@ -960,7 +960,7 @@ def summary():
             _roll_day(d, _today())
             rows = d.get('rows') or []
             out.append({
-                'name': d['name'], 'no': int(d.get('no') or 0), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
+                'name': d['name'], 'no': (d.get('no') if isinstance(d.get('no'), str) else int(d.get('no') or 0)), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
                 'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
                 'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
