@@ -310,6 +310,8 @@ def on_round(snap):
                         pp = _gs.card(gid - 2)
                         if pp and prev and not pp.get('joker') and not prev.get('joker') and pp.get('number') == prev.get('number'):
                             hp = None
+                    if hp and pz.get('jk_rest') and _joker_recent(gid, pz['jk_rest']):
+                        hp = None   # [2026-12-31 사용자] 조커가 나온 뒤 몇 장은 쉼 (14-2번)
                 except Exception as e:
                     print(f'[practice] {d["name"]} 하이로우 오류: {e}'); hp = None
                 d['last_gid'] = gid; changed = True
@@ -430,6 +432,19 @@ def _low_count(gid, n=15):
         return cnt if seen >= n - 2 else None
     except Exception:
         return None
+
+
+def _joker_recent(gid, n):
+    """[2026-12-31] 이번 블록(gid) 앞 n+1장 안에 조커가 있었나 — '조커 뒤 n장 쉼'(조커 바로 다음 장은 원래 신호가 없어 n+1장을 봄)."""
+    try:
+        from services.game_state import state as _gs
+        for g in range(int(gid) - 1, int(gid) - 2 - int(n), -1):
+            c = _gs.card(g)
+            if c and c.get('joker'):
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def _pz_for(d):
@@ -816,6 +831,8 @@ def live_signal(next_gid):
         pp = _gs.card(next_gid - 2); fav = hilo_fav(pp)
         if not (fav and hilo_result(fav, pp, prev)[0]):
             hp = None; out['why'] = '직전 판이 정배 성공이 아님'
+    if hp and pz.get('jk_rest') and _joker_recent(next_gid, pz['jk_rest']):
+        hp = None; out['why'] = f"조커 뒤 {int(pz['jk_rest'])}장 쉼"
     if not hp:
         out['why'] = out['why'] or '정배 없는 카드(6~9·2·A)'; return out
     hr = HILO_RATE[hp][prev['number']]
@@ -1133,7 +1150,7 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         _number_desks(desks)

@@ -115,3 +115,20 @@ def test_midnight_does_not_repick_when_auto_swap_on(monkeypatch):
         assert len(calls) == 2
     finally:
         dc._cache.clear(); dc._cache.update(old)
+
+
+def test_joker_recent_window(monkeypatch):
+    """조커 뒤 3장 쉼: 조커가 100번이면 101(원래 신호 없음)~104번까지 쉬고 105번부터 다시."""
+    from services import practice as pr
+    import services.game_state as gs
+    cards = {100: {'joker': True}}
+    monkeypatch.setattr(gs.state, 'card', lambda g: cards.get(g, {'number': 5, 'joker': False}))
+    assert [g for g in range(99, 107) if pr._joker_recent(g, 3)] == [101, 102, 103, 104]
+
+
+def test_desk_14_2_exists_and_sorts_after_14_1():
+    from services import practice_engine as eng
+    pz = eng.PRESETS['hilo_cap4_even_jk3']
+    base = eng.PRESETS['hilo_cap4_even']
+    assert pz['fixed_no'] == '14-2' and pz['jk_rest'] == 3
+    assert all(pz[k] == base[k] for k in ('martin', 'cap', 'even', 'hilo'))
