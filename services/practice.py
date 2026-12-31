@@ -328,6 +328,8 @@ def on_round(snap):
                         pp = _gs.card(gid - 2)
                         if pp and prev and not pp.get('joker') and not prev.get('joker') and pp.get('number') == prev.get('number'):
                             hp = None
+                    if hp and pz.get('rep_nums') and _rep_pair(gid, pz['rep_nums']):
+                        hp = None   # [2027-01-01 사용자 "JJ 나 55 뒤엔 1판 쉬자"] 직전 두 장이 5·5 / J·J 면 바로 다음 한 판 쉼 (14-4번)
                     if hp and pz.get('jk_rest') and _joker_recent(gid, pz['jk_rest']):
                         hp = None   # [2026-12-31 사용자] 조커가 나온 뒤 몇 장은 쉼 (14-2번)
                 except Exception as e:
@@ -469,6 +471,18 @@ def _low_count(gid, n=15):
         return cnt if seen >= n - 2 else None
     except Exception:
         return None
+
+
+def _rep_pair(gid, nums):
+    """[2027-01-01] 이번 블록(gid) 직전 두 장이 같은 숫자이고 그 숫자가 nums(예: 5, 11=J) 안에 있나 — '5·5 / J·J 뒤 1판 쉼'."""
+    try:
+        from services.game_state import state as _gs
+        a, b = _gs.card(int(gid) - 1), _gs.card(int(gid) - 2)
+        if not a or not b or a.get('joker') or b.get('joker'):
+            return False
+        return a.get('number') == b.get('number') and a.get('number') in set(int(x) for x in nums)
+    except Exception:
+        return False
 
 
 def _joker_recent(gid, n):
@@ -883,6 +897,13 @@ def live_signal(next_gid):
         pp = _gs.card(next_gid - 2); fav = hilo_fav(pp)
         if not (fav and hilo_result(fav, pp, prev)[0]):
             hp = None; out['why'] = '직전 판이 정배 성공이 아님'
+    if hp and pz.get('rep_next'):
+        # [2027-01-01 발견] 연습 데스크는 '같은 숫자 연속 뒤 한 장 쉼'을 지키는데 실전 신호에는 빠져 있었다 → 실전도 같이 쉼
+        pp = _gs.card(next_gid - 2)
+        if pp and not pp.get('joker') and not prev.get('joker') and pp.get('number') == prev.get('number'):
+            hp = None; out['why'] = '같은 숫자 연속 뒤 1판 쉼'
+    if hp and pz.get('rep_nums') and _rep_pair(next_gid, pz['rep_nums']):
+        hp = None; out['why'] = f"{prev.get('label') or prev.get('number')}·{prev.get('label') or prev.get('number')} 뒤 1판 쉼"
     if hp and pz.get('jk_rest') and _joker_recent(next_gid, pz['jk_rest']):
         hp = None; out['why'] = f"조커 뒤 {int(pz['jk_rest'])}장 쉼"
     if not hp:
@@ -1240,7 +1261,7 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         # [2026-12-31 사용자] 고정 설정 데스크(다운 0 조합) — 봇 금액표(8단계 89.5C)로

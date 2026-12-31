@@ -46,3 +46,26 @@ def test_rule_allows_mode4_and_engine_maps_it():
     from services import practice_engine2 as e2
     src = open(e2.__file__, encoding='utf-8').read()
     assert "4: 'bestr'" in src
+
+
+# [2027-01-01 사용자 "JJ 나 55 뒤엔 1판 쉬자"] HL 14-4번
+def test_hl_rep_pair_only_5_and_j(monkeypatch):
+    from services import practice, practice_engine as eng
+    from services import game_state
+    pz = eng.PRESETS['hilo_cap4_jk3_rep']
+    assert pz['rep_nums'] == [5, 11] and pz['jk_rest'] == 3 and pz['cap'] == 4 and pz['fixed_no'] == '14-4'
+    assert len('HL조커쉼+55·JJ쉼(14-4)') <= 20
+    cards = {}
+    monkeypatch.setattr(game_state.state, 'card', lambda g: cards.get(g))
+    cards.update({98: {'number': 5}, 99: {'number': 5}})
+    assert practice._rep_pair(100, [5, 11]) is True
+    cards.update({98: {'number': 11}, 99: {'number': 11}})
+    assert practice._rep_pair(100, [5, 11]) is True
+    cards.update({98: {'number': 4}, 99: {'number': 4}})
+    assert practice._rep_pair(100, [5, 11]) is False          # 4·4 는 안 쉼
+    cards.update({98: {'number': 5}, 99: {'number': 11}})
+    assert practice._rep_pair(100, [5, 11]) is False          # 다른 숫자
+    cards.update({98: {'number': 5, 'joker': True}, 99: {'number': 5}})
+    assert practice._rep_pair(100, [5, 11]) is False          # 조커 낀 건 아님
+    cards.update({97: {'number': 5}, 98: {'number': 5}, 99: {'number': 3}})
+    assert practice._rep_pair(100, [5, 11]) is False          # 한 판만 쉼(두 판째는 걸음)
