@@ -106,3 +106,19 @@ def test_live_summary_all_rows(monkeypatch):
     monkeypatch.setattr(practice, '_live', dict(practice._live, rows=rows, desk=None))
     assert len(practice.live_summary()['rows']) == 40
     assert len(practice.live_summary(True)['rows']) == 120
+
+
+# [2027-01-01 사용자 "14-1을 만들고 조커에도 쉼 3번 넣고 1로 올려서 최대 4연패까지"]
+def test_hl14_variant_1c_cap4_jk3():
+    from services import practice_engine as eng
+    a, b = eng.PRESETS['hilo_r15rec4_rep_jk3_1c'], eng.PRESETS['hilo_r15rec5_rep']
+    assert a['martin'] == 1.0 and a['cap'] == 4 and a['jk_rest'] == 3
+    for k in ('only', 'even', 'rec_only', 'rep_next', 'hilo'):
+        assert a[k] == b[k]                       # 나머지는 hl-14번과 같음
+    assert len('HL1.5회수4단계1C조커쉼') <= 20
+    # 본전만 회수 · 1.5배 자리: 1 → 2 → 6 → 18C (포기 한 번 27C)
+    amts, loss = [], 0.0
+    for _ in range(4):
+        amt = 1.0 if loss <= 0 else round(loss / 0.5, 2)
+        amts.append(amt); loss += amt
+    assert amts == [1.0, 2.0, 6.0, 18.0] and loss == 27.0
