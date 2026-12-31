@@ -685,11 +685,16 @@ def mirror_winstop(on):
 
 def _hl_stop_alert():
     """[2026-12-31 사용자] HL '회수 끝나면 정지'로 실제 멈춘 순간 텔레그램 알림."""
-    try:
-        from services import stop_alert
-        stop_alert.hl_stopped(_live.get('desk'))
-    except Exception as e:
-        print(f'[practice] HL 멈춤 알림 오류: {e}')
+    name = _live.get('desk')
+
+    def run():   # 잠금 안에서 불리므로 다른 잠금(데스크)을 잡는 일은 따로 돌린다
+        try:
+            from services import stop_alert
+            stop_alert.hl_stopped(name)
+        except Exception as e:
+            print(f'[practice] HL 멈춤 알림 오류: {e}')
+    import threading as _th
+    _th.Thread(target=run, daemon=True).start()
 
 
 def _after_live_change():

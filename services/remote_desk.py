@@ -584,8 +584,17 @@ def _pub_later(out):
     return out
 
 
+_stop_alerts = []
+
+
 def report(data):
     out = _report(data)
+    while _stop_alerts:
+        try:
+            from services import stop_alert
+            stop_alert.rb_stopped(_stop_alerts.pop(0))
+        except Exception as e:
+            print(f'[desk] 멈춤 알림 오류: {e}')
     if isinstance(out, dict) and out.pop('_pub', False):
         out = _pub(out)   # 잠금 밖에서 hlShare 붙임
     return out
@@ -617,11 +626,8 @@ def _report(data):
             _state['betState'] = str(data.get('betState') or '')[:80]
             # [2026-12-31 사용자] '성공 뒤 멈춤'으로 실제 멈춘 순간(봇이 '맞춰서 멈춤'을 처음 알려 온 때) 텔레그램 알림
             if _state['betState'] == '맞춰서 멈춤' and _was != '맞춰서 멈춤':
-                try:
-                    from services import stop_alert
-                    stop_alert.rb_stopped(data.get('sessionProfit', _state.get('sessionProfit')))
-                except Exception as e:
-                    print(f'[desk] 멈춤 알림 오류: {e}')
+                # 알림은 잠금 밖에서 보낸다 (stop_alert 가 public() 으로 이 잠금을 다시 잡음 — 안에서 부르면 서버가 멈춤: 2026-12-31 17:06 실제 발생)
+                _stop_alerts.append(data.get('sessionProfit', _state.get('sessionProfit')))
         for key in ('sessionProfit', 'sessionWagered', 'martinStep', 'hlProfit'):   # hlProfit: HL 만의 수익 (색과 분리, 2026-12-29)
             if key in data:
                 n = _whole(data.get(key), -1000000000, 1000000000)

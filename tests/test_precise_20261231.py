@@ -152,3 +152,16 @@ def test_stop_alert_text_and_dedup(monkeypatch):
     assert stop_alert.rb_stopped(10000) is False
     assert stop_alert.rb_stopped(10000) is False
     assert stop_alert._c(-15000) == '-1.5C'
+
+
+def test_rb_stop_alert_does_not_deadlock_with_real_notify(monkeypatch):
+    """실제 stop_alert(데스크 public() 호출)로 보고해도 서버가 멈추지 않아야 한다 (2026-12-31 17:06 교착)."""
+    import threading
+    from services import remote_desk as desk, stop_alert
+    stop_alert._last.clear()
+    desk.report({'betState': '진행'})
+    done = []
+    th = threading.Thread(target=lambda: done.append(desk.report({'betState': '맞춰서 멈춤', 'sessionProfit': 100})), daemon=True)
+    th.start(); th.join(5)
+    assert done, '보고가 5초 안에 안 끝남 (잠금 교착)'
+    assert desk.public() is not None
