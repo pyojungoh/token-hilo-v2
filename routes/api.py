@@ -486,7 +486,7 @@ def health():
 @bp.get('/api/practice')
 def practice_list():
     practice.ensure_defaults()
-    live = practice.live_summary()
+    live = practice.live_summary(request.args.get('lv') == 'all')
     if live.get('desk'):
         # [2026-12-29 사용자] 노란 박스에 '지금 신호'도: 다음 블록에 뭘 얼마나 걸지 / 왜 쉬는지
         try:

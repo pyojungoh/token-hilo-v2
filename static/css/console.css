@@ -18,7 +18,7 @@ body.cn { font-family: 'JetBrains Mono', 'Nanum Gothic Coding', Consolas, monosp
 .cn-ox { display: grid; grid-template-columns: repeat(25, minmax(0, 16px)); gap: 3px; }   /* [사용자 요청 2026-12-24] PC에서 커지지 않게 카드(최대 16px)와 같은 크기 */
 .cn-c { aspect-ratio: 1 / 1; border-radius: 2px; border: 1px solid var(--line); }
 .cn-c.o { background: var(--g); border-color: var(--g); } .cn-c.x { background: var(--r); border-color: var(--r); }
-.cn-c.rv { border: 2px solid var(--m); } .cn-c.v { border: 1px dashed var(--c); } .cn-c.p { opacity: .45; }
+.cn-c.rv { border: 2px solid var(--m); } .cn-c.v { border: 1px dashed var(--c); } .cn-c.g { border: 1px dotted #8a93a0; } .cn-c.g.p { opacity: .32; } .cn-c.p { opacity: .45; }
 .cn-c.j { background: var(--j); border-color: #ffd08a; }
 .cn-logwrap { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
 .cn-log div { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 1px; }

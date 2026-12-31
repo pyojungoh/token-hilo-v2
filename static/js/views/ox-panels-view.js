@@ -245,7 +245,7 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
 // 칸 종류: kn 정상 / kr 리시버 (안 건 판도 표시) + bt 실제 배팅 / nbt 안 건 판 · kv 마틴 쉼 중 가상으로 센 판(흐린 점선)
 function boardClasses(tb) {
     return tb.cells.map((c, i) => (c === 'O' || c === 'X')
-        ? (tb.kind[i] === 'v' ? 'kv nbt' : `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}`) : '');
+        ? (tb.kind[i] === 'v' ? 'kv nbt' : tb.kind[i] === 'g' ? 'kg nbt' : `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}`) : '');
 }
 
 // [사용자 요청] 상단 OX 를 누르면 최근 1000판 기록 (정상·리시버 합침, 실제 배팅 여부까지)
@@ -280,7 +280,7 @@ export async function showTopBoardPopup() {
     const card = ov.querySelector('.anp-card');
     if (!tb || !card) { if (card) card.querySelector('p').textContent = '기록을 불러오지 못했어요'; return; }
     const pick = (f) => tb.cells.map((c, i) => (f(i) ? c : ''));
-    const all = boardStats(pick((i) => tb.kind[i] !== 'v'));
+    const all = boardStats(pick((i) => tb.kind[i] !== 'v' && tb.kind[i] !== 'g'));   // 쉼으로 안 건 흐린 칸(g)은 성적에 안 넣음
     const vir = boardStats(pick((i) => tb.kind[i] === 'v'));
     const bet = boardStats(pick((i) => tb.bet[i]));
     const bn = boardStats(pick((i) => tb.bet[i] && tb.kind[i] === 'n'));

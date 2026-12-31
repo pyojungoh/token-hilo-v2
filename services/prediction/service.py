@@ -114,7 +114,7 @@ LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을
 
 def top_board(ox, n=50):
     """[사용자 요청] 상단 OX 한 줄: 정상·리시버 합쳐서 최근 n판 (최대 1000).
-    칸마다 O/X(그때 화면에 뜬 픽으로 채점 · 분석기를 바꿔도 지난 칸은 그대로) · kind('n' 정상 / 'r' 리시버 / 'v' 마틴 쉼 가상) · bet(실제로 배팅이 들어갔으면 1).
+    칸마다 O/X(그때 화면에 뜬 픽으로 채점 · 분석기를 바꿔도 지난 칸은 그대로) · kind('n' 정상 / 'r' 리시버 / 'v' 마틴 쉼 가상 / 'g' 그 밖의 쉼으로 안 건 판) · bet(실제로 배팅이 들어갔으면 1).
     → 화면: 정상으로 건 판 = 노란 테두리, 리시버로 건 판 = 보라 테두리, 픽만 뜨고 안 건 판 = 테두리 없음."""
     from services import bet_log
     gids = ox.get('gids') or []
@@ -154,6 +154,10 @@ def top_board(ox, n=50):
                 # 마틴 쉼 중 가상으로 센 판 (안 걸었음) → 'v' 흐린 점선 칸
                 cells.append('O' if sp['daily_shadow'] == a else 'X')
                 kind.append('v')
+            elif sp.get('daily_ghost') in ('RED', 'BLACK'):
+                # [2027-01-01 사용자 "쉼일 때 배팅만 안 들어가고 OX판에는 계속 흐리게 표시"] 쉼으로 비운 판 → 'g' 흐린 칸 (안 걸었음 · 성적 집계에는 안 넣음)
+                cells.append('O' if sp['daily_ghost'] == a else 'X')
+                kind.append('g')
             else:
                 cells.append('')
                 kind.append('')
@@ -446,6 +450,8 @@ def _fix_ox(ox, nxt):
         keys = [k for k in cur if k.startswith('daily')]
         if 'daily_shadow' not in keys:
             keys.append('daily_shadow')   # 마틴 쉼 중 가상으로 센 픽 (상단 OX 흐린 칸)
+        if 'daily_ghost' not in keys:
+            keys.append('daily_ghost')    # [2027-01-01] 그 밖의 쉼으로 비운 판의 원래 픽 (상단 OX 흐린 칸)
         # 엄격 규칙: 배팅 마감 예상 3초 전부터는 픽을 바꾸지 않는다 (그 뒤에 온 픽은 채점에 안 씀)
         closed = False
         close_at = None
@@ -544,6 +550,7 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = cur.get('daily_mix_recv')
             else:
                 cur['daily_mix'] = cur.get('daily_mix_normal', cur.get('daily_mix'))
+            _ghost = cur.get('daily_mix') if cur.get('daily_mix') in ('RED', 'BLACK') else None   # [2027-01-01] 쉼으로 비우기 전 픽 (흐린 칸용)
             if (ox.get('daily_warmup_left') or 0) > 0:
                 cur['daily_mix'] = None   # 연패 분석기 교체 직후 처음 10번은 쉼
             ox['swap_now'] = bool(locals().get('_swapped_now'))
@@ -598,6 +605,8 @@ def _fix_ox(ox, nxt):
                     #   전엔 비어 있어도 구간 픽을 넣어서 재현보다 더 자주 걸었다(1등 모드 재현: 12-27 다운 0 → 서버 방식이면 다운 1).
                     if cur.get('daily_mix') or int(_rules.num('short_zone_mode') or 0) == _szn.MODE_REST:
                         cur['daily_mix'] = _sz['pick']
+                        if _sz['pick'] in ('RED', 'BLACK'):
+                            _ghost = _sz['pick']   # 구간 픽으로 바뀐 뒤 다른 쉼에 걸리면 그 픽을 흐리게 보여 줌
                     else:
                         _sz['why'] = _sz['why'] + ' · 종합 픽 없어 쉼'
                         _sz['pick'] = None
@@ -745,6 +754,10 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = _mcolor
                 why = (f"MANUAL · {str(nxt)[-3:]}회 {_mcolor} 선택됨" if _mcolor
                        else 'MANUAL · RED/BLACK 를 눌러야 걸려요') + (f' (분석: {why})' if why else '')
+            # [2027-01-01 사용자] 쉼(교체 직후·장줄·시간·강화·구간대기 등)으로 비운 판은 걸지는 않고 OX판에만 흐리게 남긴다.
+            #   마틴 쉼 가상 칸(daily_shadow)·수동 모드·픽 OFF·방금 교체된 판은 제외. 실제 신호(daily_mix)는 건드리지 않는다.
+            cur['daily_ghost'] = (_ghost if (not cur.get('daily_mix') and not cur.get('daily_shadow') and not _man
+                                             and not rs.get('pickoff') and not ox.get('swap_now')) else None)
             ox['pick_why'] = why
             cur['daily_recv_on'] = (bool(_shape_recv) if _shape_recv is not None else bool(rs.get('on'))) and not _man
             cur['daily_manual'] = _man

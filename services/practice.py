@@ -990,7 +990,7 @@ def live_mark_unsent(gid_from, gid_to, note=''):
     return {'ok': True, 'changed': n}
 
 
-def live_summary():
+def live_summary(full=False):
     """[2026-12-29 사용자] 실전 카드용: 실제 건 기록(연습 데스크 기록과 회차로 합쳐 직전 카드·배당·결과 카드까지) + 오늘/전체 성적 + 보유·세션 수익."""
     rows = list(_live.get('rows') or [])
     today = _today()
@@ -1026,7 +1026,8 @@ def live_summary():
             _save()
         rows = list(_live.get('rows') or [])
     out_rows = []
-    for r in rows[-60:]:
+    # [2027-01-01 사용자 "실전기 OX 전체 보기는 왜 전체가 안 나와"] 화면은 300판까지 펼치는데 서버가 40판만 줬다 → 'OX 전체'를 열었을 때(full)는 저장된 300판을 다 준다
+    for r in rows[-(300 if full else 60):]:
         dr = drows.get(int(r.get('gid') or 0)) or {}
         out_rows.append({**r, 'prev': dr.get('prev'), 'rate': dr.get('rate'), 'actual': dr.get('actual') or r.get('result'),
                          'fav': dr.get('fav'), 'rate_hi': dr.get('rate_hi'), 'rate_lo': dr.get('rate_lo'), 'desk_amount': dr.get('amount'),
@@ -1046,7 +1047,7 @@ def live_summary():
     with _lock:
         dl = (_load().get(name) if name else None) or {}
     pz_live = _pz_for(dl) if name else {}
-    return {'desk': name, 'rows': out_rows[-40:], 'today': stats([r for r in all_rows if r['day'] == today]),
+    return {'desk': name, 'rows': out_rows[-(300 if full else 40):], 'today': stats([r for r in all_rows if r['day'] == today]),
             'total': stats([r for r in all_rows if int(r.get('at') or 0) >= since * 1000]), 'money': money,
             'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or '',
             'both': bool(_live.get('both')), 'paused': bool(_live.get('paused')), 'stop_after_win': bool(_live.get('stop_after_win')),

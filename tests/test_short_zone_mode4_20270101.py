@@ -69,3 +69,40 @@ def test_hl_rep_pair_only_5_and_j(monkeypatch):
     assert practice._rep_pair(100, [5, 11]) is False          # 조커 낀 건 아님
     cards.update({97: {'number': 5}, 98: {'number': 5}, 99: {'number': 3}})
     assert practice._rep_pair(100, [5, 11]) is False          # 한 판만 쉼(두 판째는 걸음)
+
+
+# [2027-01-01 사용자 "쉼일 때 배팅만 안 들어가고 OX판에는 계속 흐리게 표시"]
+def test_top_board_ghost_cells(monkeypatch):
+    from services.prediction import service as svc
+    from services.prediction import daily_live
+    from services import bet_log
+    gids = [101, 102, 103, 104]
+    ox = {'gids': gids, 'acts': 'RBRB', 'history': {'daily_mix': {'cells': ['', '', '', '']}}}
+    snaps = {101: {'daily_mix': 'RED', 'daily_recv_on': False},              # 실제 신호 → n
+             102: {'daily_mix': None, 'daily_shadow': 'BLACK'},              # 마틴 쉼 가상 → v
+             103: {'daily_mix': None, 'daily_ghost': 'BLACK'},               # 다른 쉼 → g (틀림)
+             104: {'daily_mix': None}}                                       # 픽 자체가 없던 판 → 빈칸
+    monkeypatch.setattr(daily_live, 'snapshots', lambda gw, n: snaps)
+    monkeypatch.setattr(daily_live, 'recv_shown', lambda gw: {})
+    monkeypatch.setattr(daily_live, 'recv_gids', lambda gw: [])
+    monkeypatch.setattr(bet_log, '_cached', lambda: [])
+    tb = svc.top_board(ox, 50)
+    assert tb['kind'] == ['n', 'v', 'g', ''] and tb['cells'] == ['O', 'O', 'X', '']
+    assert tb['bet'] == [0, 0, 0, 0]                                         # 흐린 칸은 건 판이 아님
+
+
+def test_ghost_never_becomes_real_pick_and_stats_skip_it():
+    src = open('services/prediction/service.py', encoding='utf-8').read()
+    assert "cur['daily_ghost'] = (_ghost if (not cur.get('daily_mix') and not cur.get('daily_shadow') and not _man" in src
+    js = open('static/js/views/ox-panels-view.js', encoding='utf-8').read()
+    assert "tb.kind[i] !== 'v' && tb.kind[i] !== 'g'" in js and "'kg nbt'" in js
+    assert "kind[i] === 'g'" in open('static/js/console.js', encoding='utf-8').read()
+
+
+# [2027-01-01 사용자 "실전기 OX 전체 보기는 왜 전체가 안 나와"]
+def test_live_summary_all_rows(monkeypatch):
+    from services import practice
+    rows = [{'gid': 1000 + i, 'at': 1798750000000 + i * 1000, 'pick': 'HI', 'amount': 5000, 'delta': 1000} for i in range(120)]
+    monkeypatch.setattr(practice, '_live', dict(practice._live, rows=rows, desk=None))
+    assert len(practice.live_summary()['rows']) == 40
+    assert len(practice.live_summary(True)['rows']) == 120

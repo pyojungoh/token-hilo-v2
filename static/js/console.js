@@ -171,6 +171,7 @@ function renderOx() {
             cls += c === 'O' ? ' o' : ' x';
             if (kind[i] === 'r') cls += ' rv';
             if (kind[i] === 'v') cls = `cn-c v${c === 'O' ? ' o p' : ' x p'}`;
+            else if (kind[i] === 'g') cls = `cn-c g${c === 'O' ? ' o p' : ' x p'}`;   // [2027-01-01] 쉼으로 안 건 판 (흐리게)
             else if (!bet[i]) cls += ' p';
         }
         out.push(`<span class="${cls}"></span>`);

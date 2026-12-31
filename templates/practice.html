@@ -31,7 +31,7 @@
     (function () {
         const el = document.getElementById('m-practice');
         async function load() {
-            try { const r = await fetch('/api/practice', { cache: 'no-store' }); el.innerHTML = window.practiceHtml(await r.json()); }
+            try { const r = await fetch(`/api/practice${window.prOxOpen && window.prOxOpen.has('__live') ? '?lv=all' : ''}`, { cache: 'no-store' }); el.innerHTML = window.practiceHtml(await r.json()); }
             catch (e) { el.textContent = '연습 기록을 못 읽었어요'; }
         }
         el.addEventListener('change', async (ev) => {

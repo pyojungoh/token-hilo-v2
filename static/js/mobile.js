@@ -926,7 +926,7 @@ async function loadPractice() {
     const el = document.getElementById('m-practice');
     if (!el) return;
     try {
-        const r = await fetch('/api/practice', { cache: 'no-store' });
+        const r = await fetch(`/api/practice${window.prOxOpen && window.prOxOpen.has('__live') ? '?lv=all' : ''}`, { cache: 'no-store' });   // OX 전체를 열어 둔 동안은 실전 기록 300판까지
         el.innerHTML = practiceHtml(await r.json());
     } catch (e) { el.textContent = '연습 기록을 못 읽었어요'; }
 }
