@@ -93,3 +93,25 @@ def test_keep_is_silent_in_tests(tmp_path):
     from services.prediction import keep
     keep.save('zzz_test', {'a': 1})
     assert keep.load('zzz_test', 'none') == 'none'
+
+
+def test_midnight_does_not_repick_when_auto_swap_on(monkeypatch):
+    """자정에 날짜만 바뀌었으면(자동 교체 켜짐) 채굴기 묶음을 그대로 둔다. 자동 교체가 꺼져 있으면 예전처럼 새로 고른다."""
+    from datetime import datetime
+    from services.prediction import daily_combo as dc
+    monkeypatch.setattr(dc, 'PICK_FILE', None)
+    calls = []
+    monkeypatch.setattr(dc, 'select_set', lambda *a, **k: (calls.append(1) or [{'key': f'k{len(calls)}'}], 'r', [], None, None))
+    monkeypatch.setattr(dc, '_replace_slots', lambda *a, **k: None)
+    old = dict(dc._cache)
+    try:
+        dc._cache.update(day=None, sig=None, picked=None)
+        monkeypatch.setattr(dc, '_auto_swap_on', lambda: True)
+        a = dc.pick_today(['s1'], [], [], now=datetime(2026, 12, 31, 23, 59), since=10)
+        b = dc.pick_today(['s1'], [], [], now=datetime(2027, 1, 1, 0, 0), since=20)
+        assert len(calls) == 1 and b is a and dc._cache['day'] == '2027-01-01'
+        monkeypatch.setattr(dc, '_auto_swap_on', lambda: False)
+        dc.pick_today(['s1'], [], [], now=datetime(2027, 1, 2, 0, 0), since=30)
+        assert len(calls) == 2
+    finally:
+        dc._cache.clear(); dc._cache.update(old)

@@ -495,11 +495,24 @@ def _remember_pool(pool, top6, mode, swapped):
         print(f'[daily_combo] 후보 기록 오류: {e}')
 
 
+def _auto_swap_on():
+    try:
+        from services.prediction import rules as _r
+        return bool(_r.on('c_timed_swap') or _r.on('r_flip_swap'))
+    except Exception:
+        return False
+
+
 def pick_today(src_keys, src_rows, acts, now=None, since=None):
     """src_rows: 회차별 소스 색 튜플(1/-1/0), acts: 회차별 실제(1/-1). 오늘 고른 조합 정보(캐시)."""
     day = (now or datetime.now(KST)).strftime('%Y-%m-%d')
     _rp, _kind = current_repick()
     sig = (_rp, _kind) + tuple(k for k in src_keys if not k.startswith('x_'))
+    # [2026-12-31 사용자 "만들어"] 자정에 날짜가 바뀌면 무조건 새로 고르던 옛 규칙: 부스트 중이어도, 방금(3분 전) 교체했어도 또 바뀌고
+    #   기록에도 안 남았다(5일 내내 매일 00:00). 자동 교체(30분·사망)가 켜져 있으면 교체는 그쪽 조건으로만 하고 자정엔 그대로 둔다.
+    if _cache['day'] != day and _cache['sig'] == sig and _cache['picked'] is not None and _auto_swap_on():
+        _cache['day'] = day
+        _save_pick()
     if _cache['day'] == day and _cache['sig'] == sig and _cache['picked'] is not None:
         cached = _cache['picked']
         if cached and len(cached) > TOP_N:
