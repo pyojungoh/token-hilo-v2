@@ -165,3 +165,11 @@ def test_rb_stop_alert_does_not_deadlock_with_real_notify(monkeypatch):
     th.start(); th.join(5)
     assert done, '보고가 5초 안에 안 끝남 (잠금 교착)'
     assert desk.public() is not None
+
+
+def test_desk_14_3_is_14_with_joker_rest():
+    from services import practice_engine as eng
+    pz, base = eng.PRESETS['hilo_cap4_jk3'], eng.PRESETS['hilo_cap4']
+    assert pz['fixed_no'] == '14-3' and pz['jk_rest'] == 3 and not pz.get('even')
+    assert all(pz[k] == base[k] for k in ('martin', 'cap', 'hilo'))
+    assert len('HL한도조커쉼0.5먹기(14-3)') <= 20
