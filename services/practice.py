@@ -414,6 +414,7 @@ def on_round(snap):
             # [2026-12-29 사용자] HL '회수 끝나면 정지': 연결 데스크의 회수 대기가 0이 되면 HL 정지
             if _live.get('stop_after_win') and _live.get('desk') in desks and _real_seq()[0] <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False
+                _hl_stop_alert()
             _save()
 
 
@@ -682,12 +683,22 @@ def mirror_winstop(on):
         _after_live_change()
 
 
+def _hl_stop_alert():
+    """[2026-12-31 사용자] HL '회수 끝나면 정지'로 실제 멈춘 순간 텔레그램 알림."""
+    try:
+        from services import stop_alert
+        stop_alert.hl_stopped(_live.get('desk'))
+    except Exception as e:
+        print(f'[practice] HL 멈춤 알림 오류: {e}')
+
+
 def _after_live_change():
     """회수가 안 걸려 있으면 '회수 끝나면 정지'는 바로 정지로. 봇이 다음 신호를 새로 받게 가벼운 판 갱신."""
     with _lock:
         if _live.get('stop_after_win') and _live.get('desk'):
             if _real_seq()[0] <= 0:
                 _live['paused'] = True; _live['stop_after_win'] = False; _save()
+                _hl_stop_alert()
     try:
         from services.prediction import service as _ps
         _ps.refresh_lite()

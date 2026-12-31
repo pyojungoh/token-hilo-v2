@@ -132,3 +132,23 @@ def test_desk_14_2_exists_and_sorts_after_14_1():
     base = eng.PRESETS['hilo_cap4_even']
     assert pz['fixed_no'] == '14-2' and pz['jk_rest'] == 3
     assert all(pz[k] == base[k] for k in ('martin', 'cap', 'even', 'hilo'))
+
+
+def test_rb_stop_on_win_sends_alert_once(monkeypatch):
+    from services import remote_desk as desk, stop_alert
+    sent = []
+    monkeypatch.setattr(stop_alert, 'rb_stopped', lambda p=None: sent.append(p))
+    desk.report({'betState': 'RED 성공 +4850원', 'sessionProfit': 4850})
+    assert sent == []
+    desk.report({'betState': '맞춰서 멈춤', 'sessionProfit': 24250})
+    desk.report({'betState': '맞춰서 멈춤', 'sessionProfit': 24250})   # 같은 상태 반복 보고엔 또 안 보냄
+    assert sent == [24250]
+
+
+def test_stop_alert_text_and_dedup(monkeypatch):
+    from services import stop_alert, remote_desk
+    monkeypatch.setattr(remote_desk, 'public', lambda: {})        # 텔레그램 설정 없으면 조용히 넘어감
+    stop_alert._last.clear()
+    assert stop_alert.rb_stopped(10000) is False
+    assert stop_alert.rb_stopped(10000) is False
+    assert stop_alert._c(-15000) == '-1.5C'
