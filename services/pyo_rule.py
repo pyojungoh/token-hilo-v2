@@ -59,7 +59,10 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   flat_dir : hold 들어올 때 방향 그대로(규칙·화살표 전환을 안 함) · fwd 정방향만 · rev 역방향만 · d5 최근 5블록에 더 맞은 쪽 · anti 그 반대
                 #   flat_rest: all 구간 동안 쉼 · lose 연패 중(2연패+)일 때만 쉼 · start 새로 시작하는 판만 쉼(타던 부스트는 이어감)
                 #   flat_k   : 0 이면 flat_n 블록 전부, 아니면 flat_n 블록 중 flat_k 블록 이상이 범위 안 + 지금 값도 범위 안(가끔 튀어도 떨림으로 봄)
-                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='')
+                #   [23:25 사용자 "근데 방향이 자동으로 계속 바뀔 거 아냐"] 실제로 21:47~23:25 방향 바뀜 15번 중 9번이 조합 45~56% 에서 났다(100블록당 12번 vs 밖 3번).
+                #   flat_run : flat_dir='hold' 일 때, 실제 연패가 이 수 이상이면 그대로 두지 않고 평소 규칙대로 판단(0 = 끝까지 그대로)
+                #   flat_hold: 떨림 구간에서는 바꾼 뒤 이 블록 수만큼은 다시 안 바꿈(평소 hold 3 대신 · 0 = 안 씀) — flat_dir 없이 단독으로 씀
+                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='', flat_run=0, flat_hold=0)
 
 
 class State:
@@ -183,6 +186,8 @@ class State:
             cur = base if self.ov is None else self.ov
             self.cur.append(cur); return cur, self.ov is not None
         fd = o.get('flat_dir') if (self.flat[i] and age > 0) else ''
+        if fd == 'hold' and o.get('flat_run') and run >= int(o['flat_run']):
+            fd = ''                       # 연패가 길어지면 그대로 두지 않고 평소 규칙대로
         if fd:                            # 떨림 구간(실험): 방향을 따로 정함
             prev = self.cur[-1] if self.cur else base
             if fd == 'fwd': tgt = False
@@ -217,6 +222,8 @@ class State:
             if len(after) > o['rev_w']:
                 self.sw_i = None
         hold = (i - self.last_sw) < o['hold']
+        if o.get('flat_hold') and self.flat[i]:
+            hold = (i - self.last_sw) < int(o['flat_hold'])
         # ⑤ 빠른 길: 조합 % 급변
         if want is None and cw is not None:
             pv = None; since = r.get('since')
