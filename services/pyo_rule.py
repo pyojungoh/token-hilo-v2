@@ -35,7 +35,12 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 jk_n=5, jk_hi=4, jk_lo=1, use_dir=True, use_pong=True, use_jk=True,
                 # [2027-01-01 21:15 사용자 "내가 수동으로 똑같이 방향 바꿀 수도 있어야 해"] 손으로 바꾼 블록(man: {블록 번호: 역방향이냐})은 그 방향이 먼저다.
                 #   규칙은 그 자리를 '바꾼 자리'로 보고 man_hold 블록은 건드리지 않은 뒤, 거기서부터의 결과로 다시 읽는다. 채굴기가 바뀌면 손으로 바꾼 것도 처음부터.
-                man_hold=3)
+                man_hold=3,
+                # [2027-01-01 21:51 사용자 "큰 그래프를 보면 결국 떨면서 내려갔다 떨면서 올라오잖아. 그 방향을 잘 잡아야 하고,
+                #   계속 정방향이 이겼다면 슬슬 역방향이 나오겠다 — 이걸 빠르게 캐치해야 돼"] 실험 값(기본 0 = 안 씀):
+                #   pk_age·pk_drop: 한쪽 구간(조합 55%↑/45%↓)이 pk_age 블록 넘게 이어진 뒤, 조합 % 가 그 구간의 꼭대기(바닥)에서 pk_drop 만큼 되돌아오면 반대쪽으로(꺾임을 빨리 잡기)
+                #   tr_n·tr_d·tr_mode: 최근 tr_n 블록의 큰 기울기가 tr_d 이상이면 그쪽이 '큰 방향' — trig: 큰 방향과 반대로 가며 지는 중이면 큰 방향으로 · veto: 큰 방향을 거스르는 전환(성적 비교 길)은 안 함
+                pk_age=0, pk_drop=0.10, tr_n=0, tr_d=0.12, tr_mode='trig')
 
 
 class State:
@@ -57,6 +62,7 @@ class State:
         self.run_now = 0          # 계산기가 알려 주는 '이 블록 직전 연패 수'(실전 적용에서 퐁당 쉼 판단에 씀)
         # 파동: 조합 % 55% 위 = 정방향 구간, 45% 아래 = 역방향 구간, 그 사이는 직전 구간 유지
         self.phase = []; side = None; st = 0
+        self.pext = []; ext = None   # 지금 구간에서 조합 % 가 가장 멀리 간 값(정방향 구간이면 꼭대기, 역방향 구간이면 바닥)
         for i, r in enumerate(PR):
             cw = r.get('combo_w')
             new = side
@@ -64,8 +70,11 @@ class State:
                 if cw >= 0.55: new = False
                 elif cw <= 0.45: new = True
             if new != side:
-                side = new; st = i
+                side = new; st = i; ext = cw
+            elif cw is not None and side is not None:
+                ext = cw if ext is None else (max(ext, cw) if side is False else min(ext, cw))
             self.phase.append((side, i - st))
+            self.pext.append(ext)
 
     # ── 도우미 ──
     def _hist(self, i, n):
@@ -81,6 +90,19 @@ class State:
                 if len(out) >= n:
                     break
         return out
+
+    def _trend(self, i, n):
+        """같은 채굴기 안에서 최근 n블록 조합 % 의 큰 기울기(직선으로 맞춘 처음→끝 움직임). 자료가 모자라면 None."""
+        since = self.PR[i].get('since'); w = []
+        for j in range(i, max(-1, i - n), -1):
+            q = self.PR[j]
+            if q.get('since') != since: break
+            if q.get('combo_w') is not None: w.append(q['combo_w'])
+        if len(w) < max(8, n * 2 // 3):
+            return None
+        w.reverse(); m = len(w); mx = (m - 1) / 2; my = sum(w) / m
+        den = sum((k - mx) ** 2 for k in range(m))
+        return (sum((k - mx) * (y - my) for k, y in enumerate(w)) / den) * (m - 1) if den else 0.0
 
     @staticmethod
     def _diff(h):
@@ -148,6 +170,17 @@ class State:
             tgt = not cur
             if (cw <= 0.50) if tgt else (cw >= 0.50):
                 want, why = tgt, f"연패 중 {'역' if tgt else '정'}방향으로 쏠리기 시작({vrun}블록 연달아) · 조합 {round(cw * 100)}%"
+        big = None
+        if o.get('tr_n') and cw is not None:
+            mv30 = self._trend(i, int(o['tr_n']))
+            if mv30 is not None:
+                big = True if mv30 <= -o['tr_d'] else (False if mv30 >= o['tr_d'] else None)   # 조합이 내려가는 중 = 역방향이 큰 방향
+                if want is None and o.get('tr_mode') == 'trig' and big is not None and cur != big and losing:
+                    want, why = big, f"큰 방향({'내림 → 역' if big else '오름 → 정'}방향 · {int(o['tr_n'])}블록에 {round(mv30 * 100):+d}%p)"
+        if want is None and o.get('pk_age') and cw is not None:
+            ph0, page0 = self.phase[i]; ext0 = self.pext[i]
+            if ph0 is not None and ext0 is not None and page0 >= o['pk_age'] and cur == ph0 and abs(ext0 - cw) >= o['pk_drop']:
+                want, why = (not ph0), f"{'역' if ph0 else '정'}방향 구간 {page0}블록째 꺾임(조합 {round(ext0 * 100)}→{round(cw * 100)}%)"
         if want is None and len(H) < o['swap_n'] and not self.h0_rule:
             # ⑦ 교체 직후: 조합 % 만으로
             if cw is not None:
@@ -175,7 +208,7 @@ class State:
                     sim = True
                     if d5 >= o['d5']: cand = True
                     elif d5 <= -o['d5']: cand = False
-                if cand is not None and cand != cur and losing:
+                if cand is not None and cand != cur and losing and not (o.get('tr_mode') == 'veto' and big is not None and cand != big):
                     ok_combo = sim or cw is None or (cw <= 0.50 if cand else cw >= 0.50)
                     ok_recent = any(x == cand for x, _ in H[:2])
                     if ok_combo and ok_recent:
