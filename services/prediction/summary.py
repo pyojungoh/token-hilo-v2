@@ -705,7 +705,9 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
     #   → 교체 전 블록들에 대해 '지금 분석기였다면 그때 화면에 떴을 조합 % · 100블록 평균'을 같은 식으로 계산해 그래프 쪽에 넘긴다.
     #     (그 블록의 신호가 나갈 때 값 = 그 블록 결과가 나오기 전까지의 기록으로 계산 — 화면 숫자와 같은 기준)
     try:
-        if daily_keys and _since0 and len(_gl) == len(acts) and _gl and _gl[-1] >= _since0:
+        # [2027-01-02 01:05 사용자 "분석기 교체를 해도 그래프가 바뀌질 않지"] 교체한 순간(_since0 = 다음 블록)에도 바로 계산한다.
+        #   전엔 '교체 뒤 블록이 하나라도 끝난 뒤'에만 넘겨서, 교체 직후 한 블록(약 20초) 동안 예전 분석기 선이 그대로 보였다.
+        if daily_keys and _since0 and len(_gl) == len(acts) and _gl:
             _bk = [[_gl[i], _wrate(combo_r[:i]), _plain(combo_r[:i])] for i in range(max(0, len(acts) - 160), len(acts)) if _gl[i] < _since0]
             from services.prediction import pattern_log as _plb
             _plb.set_back(_since0, [p for p in _bk if p[1] is not None])

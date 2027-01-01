@@ -32,7 +32,7 @@ def test_back_of_another_set_is_ignored(monkeypatch):
     from services.prediction import pattern_log as pl
     _setup(pl, monkeypatch)
     pl.set_back(103, [[100, 0.70, 0.60], [101, 0.72, 0.60]])       # 이미 지나간 묶음의 것(막 교체돼 아직 새로 계산 전)
-    assert [p[5] for p in pl.combo_hist(40)] == [0] * 10
+    assert [p[5] for p in pl.combo_hist(40)] == [0] * 10      # 넘겨받은 것이 더 예전 묶음이면 안 씀
     pl.set_back(0, [])
 
 
@@ -48,3 +48,16 @@ def test_long_graph_gives_overlay(monkeypatch):
     assert all(len(p) == 7 for p in d['points'])                                                         # 기록 점은 그대로
     pl.set_back(0, [])
     assert pl.combo_long(50)['back'] == []
+
+
+def test_right_after_swap_shows_new_past_at_once(monkeypatch):
+    """[2027-01-02 01:05 사용자 "분석기 교체를 해도 그래프가 바뀌질 않지"] 교체한 직후(블록 기록·진행 중 블록엔 아직 예전 묶음)에도
+    summary 가 넘긴 새 묶음의 과거를 바로 쓴다 — 전엔 교체 뒤 첫 블록이 끝날 때까지 예전 선이 그대로 보였다."""
+    from services.prediction import pattern_log as pl
+    _setup(pl, monkeypatch)                                   # 기록 100~108 (마지막 묶음 106) · 진행 중 109 (아직 106 으로 찍혀 있음)
+    pl.set_back(109, [[g, 0.70 + (g - 100) * 0.01, 0.6] for g in range(100, 109)])    # 109 부터 새 묶음
+    h = pl.combo_hist(40)
+    assert [p[0] for p in h] == list(range(100, 110))
+    assert [p[5] for p in h] == [1] * 9 + [0] and [p[4] for p in h] == [0] * 9 + [1]      # 기록된 블록은 전부 새 묶음의 과거, 교체 표시는 진행 중 블록에
+    assert h[0][1] == 0.70 and h[8][1] == 0.78 and h[9][1] == 0.62
+    pl.set_back(0, [])

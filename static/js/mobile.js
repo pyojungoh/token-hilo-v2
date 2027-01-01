@@ -210,10 +210,11 @@ function renderComboGraph(el, state) {
     }
     h = h.slice(-30);
     // [2027-01-01 21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시가 되어야"] 다섯째 칸(1) = 그 블록에서 채굴기 교체 → 주황 세로선
-    const swAt = h.map((r, i) => (r[4] ? i : -1)).filter((i) => i > 0);
     // [2027-01-01 23:44 사용자 "그래프도 갖고 온 분석기의 과거 내역으로 바뀌어야 방향 잡기가 좋을 텐데"] 여섯째 칸(1) = 교체 전 블록을 '지금 분석기였다면 보였을 값'으로 다시 계산한 점
     //   → 교체선 왼쪽은 새 분석기의 과거(점선), 오른쪽은 교체 뒤 실제로 찍힌 값(실선). 숫자·OX 판과 같은 기준이 된다.
     let bEnd = -1; h.forEach((r, i) => { if (r[5]) bEnd = i; });
+    if (bEnd >= 0 && bEnd < h.length - 1) h[bEnd + 1][4] = 1;   // 교체 직후(기록에 새 묶음이 아직 없을 때)에도 경계에 교체선
+    const swAt = h.map((r, i) => (r[4] ? i : -1)).filter((i) => i > 0);
     const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h[h.length - 1][3]}:${h.length}:${swAt.join(',')}:${bEnd}:${bEnd >= 0 ? h[bEnd][1] : ''}` : 'none';
     if (el.dataset.k === key) return;
     el.dataset.k = key;

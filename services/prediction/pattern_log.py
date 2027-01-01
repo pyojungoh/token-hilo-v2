@@ -201,11 +201,15 @@ def set_back(since, pts):
 
 
 def _back_for(since):
-    """지금 쓰는 분석기 묶음(since)의 다시 계산한 과거. 묶음이 다르면(막 교체돼 아직 계산 전) 빈 것."""
+    """지금 쓰는 분석기 묶음의 다시 계산한 과거와 그 묶음이 시작한 블록. → (과거 {블록: (조합 %, 100블록 평균)}, 시작 블록)
+    since: 블록 기록에 마지막으로 찍힌 묶음. 넘겨받은 묶음이 그보다 새것이거나 같으면 쓴다
+    (교체 직후엔 기록에 새 묶음이 아직 안 찍혔지만 summary 는 이미 새 묶음으로 계산해 넘겼다 — 바로 보여 준다).
+    넘겨받은 것이 더 예전 묶음이면(새 묶음 계산 전) 안 쓴다."""
     with _lock:
-        if since and int(since) == _back['since']:
-            return dict(_back['map'])
-    return {}
+        bs = int(_back['since'] or 0)
+        if bs and bs >= int(since or 0):
+            return dict(_back['map']), bs
+    return {}, 0
 
 
 def combo_hist(n=40):
@@ -247,15 +251,19 @@ def combo_hist(n=40):
         cur_since = int((rows[-1].get('since') if rows else 0) or 0)
     except (TypeError, ValueError):
         cur_since = 0
-    bk = _back_for(cur_since)
+    bk, bs = _back_for(cur_since)
     if bk:
-        fixed = []
+        fixed = []; marked = False
         for p in out:
-            if p[0] < cur_since:
+            if p[0] < bs:
                 v = bk.get(p[0])
                 if v is None:
                     continue          # 새 분석기가 그때 보여 줄 값이 없던 블록은 뺀다
                 p = [p[0], v[0], v[1] if v[1] is not None else p[2], p[3], 0, 1]
+            elif not marked:
+                p = [p[0], p[1], p[2], p[3], 1, 0]; marked = True   # 교체 표시는 지금 묶음이 시작한 자리에 하나
+            else:
+                p = [p[0], p[1], p[2], p[3], 0, 0]
             fixed.append(p)
         out = fixed
     return out
@@ -313,10 +321,10 @@ def combo_long(n=300):
     back = []
     try:
         cur_since = int((rows[-1].get('since') if rows else 0) or 0)
-        bk = _back_for(cur_since)
+        bk, bs = _back_for(cur_since)
         if bk:
             g0 = pts[0][0] if pts else 0
-            back = [[g, v[0], v[1]] for g, v in sorted(bk.items()) if g0 <= g < cur_since]
+            back = [[g, v[0], v[1]] for g, v in sorted(bk.items()) if g0 <= g < bs]
     except (TypeError, ValueError):
         back = []
     return {'n': n, 'points': pts, 'segs': segs[-8:], 'back': back}
