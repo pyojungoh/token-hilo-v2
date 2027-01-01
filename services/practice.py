@@ -158,6 +158,24 @@ def _save():
     os.replace(tmp, STATE_FILE)
 
 
+def rows_snapshot():
+    """[2027-01-01 표마왕 규칙 실전 적용] 최근 블록 기록(조커 블록 포함) 사본. 서버가 막 켜졌으면 파일에서 먼저 채운다.
+    연습기 계산과 같은 기록을 써야 실전 방향이 표마왕규칙 연습기와 같은 계산으로 나온다."""
+    got = _lock.acquire(timeout=1.5)
+    try:
+        if got:
+            _load_rows()
+        for _ in range(3):
+            try:
+                return list(_rows)
+            except RuntimeError:   # 복사하는 사이 다른 쪽에서 한 줄 붙임 → 다시
+                continue
+        return []
+    finally:
+        if got:
+            _lock.release()
+
+
 def _rest_keep(d, gid, when, det, actual):
     """[2027-01-01 사용자 "rb-17·18 OX 판도 쉴 때 흐리게, 들어갔을 때 진하게, 역이면 보라 테두리, 정이면 노란 테두리"]
     쉬느라 안 건 블록을 따로 적어 둔다: 쉬지 않았다면 냈을 신호와 그 결과, 그때 방향, 쉰 이유.

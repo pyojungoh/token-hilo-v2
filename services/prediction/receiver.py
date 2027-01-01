@@ -28,7 +28,10 @@ _st = {'on': False, 'at': 0.0, 'gid': None,
        # [2026-12-31 20:55 발견] 아래 둘이 기본값에 없어서 _load 가 파일에서 안 읽어 왔다 → 서버가 다시 켜질 때마다(푸시·재시작)
        #   arrow_since 가 비어 '채굴기 바뀜'으로 잘못 보고 화살표 방향을 처음부터 다시 정함(20:24 배포: 차이 −10.4, 역방향 → 정방향으로 뒤집힘).
        #   기본값에 넣어 재시작 뒤에도 방향을 그대로 이어간다. flip_hold(전환 고정)도 같은 이유로 풀리고 있었다.
-       'arrow_since': None, 'flip_hold': False, 'arrow_wait': None}
+       'arrow_since': None, 'flip_hold': False, 'arrow_wait': None,
+       # [2027-01-01 21:15 사용자 "내가 수동으로 똑같이 방향 바꿀 수도 있어야 해"] 손으로 버튼을 누른 자리: [[블록 번호, 역방향이냐], …] 최근 40개
+       #   표마왕 규칙이 실전 방향을 잡을 때 이 블록들은 손으로 정한 방향이 먼저다. 파일에 저장해 서버가 다시 켜져도 이어진다.
+       'man_log': []}
 _events = []   # 텔레그램으로 보낼 자동 전환 알림
 
 ON_MAX = 0.45      # 자동 ON: 분석기·조합 둘 다 이 이하
@@ -66,7 +69,7 @@ def _save():
 
 def get():
     with _lock:
-        return {k: v for k, v in _st.items() if k != 'hist'}
+        return {k: v for k, v in _st.items() if k not in ('hist', 'man_log')}
 
 
 def set_on(on, gid=None):
@@ -77,6 +80,64 @@ def set_on(on, gid=None):
         _st['flip_hold'] = False   # 손으로 바꾸면 자동 교체 유지 풀림 (자동 교체는 이 뒤에 다시 켬)
         _save()
         return {k: v for k, v in _st.items() if k != 'hist'}
+
+
+def note_manual(gid, on):
+    """손으로 역방향 버튼을 누른 자리를 적어 둔다(다음에 신호가 나갈 블록 번호 기준)."""
+    try:
+        g = int(gid or 0)
+    except (TypeError, ValueError):
+        g = 0
+    if g <= 0:
+        return
+    with _lock:
+        log = [x for x in (_st.get('man_log') or []) if isinstance(x, (list, tuple)) and len(x) == 2 and int(x[0]) != g]
+        log.append([g, bool(on)])
+        _st['man_log'] = log[-40:]
+        _save()
+
+
+def man_map():
+    """손으로 바꾼 블록 → 방향(True=역방향)."""
+    with _lock:
+        out = {}
+        for x in _st.get('man_log') or []:
+            try:
+                out[int(x[0])] = bool(x[1])
+            except (TypeError, ValueError, IndexError):
+                pass
+        return out
+
+
+def pyo_step(gid, want, why='', since=None):
+    """[2027-01-01 21:15 사용자 "내가 만든 규칙을 적용시켜 · 화살표 ON 일 때 내 규칙이 들어가는 것"]
+    표마왕 규칙이 정한 방향(want: True=역방향)으로 리시버를 맞춘다. 바뀌면 ('on'|'off', 글), 그대로면 None.
+    화살표 전환(arrow_step)과 같은 방식으로 상태를 바꾼다(끌 때 reset_gid · 전환 횟수 표시). 픽 OFF 중엔 안 함."""
+    if not gid:
+        return None
+    with _lock:
+        if _st.get('pickoff'):
+            return None
+        dirty = False
+        if since is not None and _st.get('arrow_since') != since:
+            _st['arrow_since'] = since; dirty = True    # 규칙을 끄고 화살표로 돌아갈 때 '채굴기 바뀜'으로 잘못 보지 않게
+        if _st.get('arrow_wait'):
+            _st['arrow_wait'] = None; dirty = True
+        want = bool(want)
+        if want == bool(_st['on']):
+            if dirty:
+                _save()
+            return None
+        if want:
+            _st.update(on=True, at=time.time(), gid=gid, stage='on')
+            ev = ('on', f'◆ 표마왕 규칙: {why} → 리시버 ON (역방향)')
+        else:
+            _st['reset_gid'] = gid
+            _st.update(on=False, at=time.time(), gid=gid, stage='idle')
+            ev = ('off', f'◆ 표마왕 규칙: {why} → 리시버 OFF (정방향)')
+        _flip_mark(gid)
+        _save()
+        return ev
 
 
 def set_auto(on):

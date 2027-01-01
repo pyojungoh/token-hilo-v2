@@ -571,8 +571,12 @@ function renderRecv(state) {
     const _mdA = state.prediction?.ox_panels?.daily_mode;
     const _idle = _mdA === 'lose' || _mdA === 'pong';
     fb.classList.toggle('idle', _idle);
-    const _base = fr?.on ? `화살표 ON ${ap?.value ?? 8}%` : '화살표 OFF';
-    const _html = _idle ? `${_base}<small>${_mdA === 'lose' ? '연패' : '퐁당'}엔 리시버 버튼</small>` : _base;
+    // [2027-01-01 21:15 사용자 "화살표 ON 일 때 내 규칙이 들어가는 것"] 표마왕 규칙 스위치(r_pyo)가 켜져 있으면 버튼에 '+규칙' 과 지금 방향을 누가 잡았는지(손·규칙·화살표) 한 줄
+    const pyoOn = !!(state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_pyo')?.on;
+    const pyo = state.prediction?.ox_panels?.pyo;
+    const _base = fr?.on ? `화살표${pyoOn ? '+규칙' : ''} ON ${ap?.value ?? 8}%` : '화살표 OFF';
+    const _who = (fr?.on && pyoOn && pyo && !_idle) ? `<small>${pyo.man || pyo.hold_left > 0 ? `손으로 · ${pyo.hold_left || 0}블록 유지` : pyo.by_rule ? '규칙이 방향 잡음' : '화살표 방향 그대로'}</small>` : '';
+    const _html = _idle ? `${_base}<small>${_mdA === 'lose' ? '연패' : '퐁당'}엔 리시버 버튼</small>` : `${_base}${_who}`;
     if (fb.innerHTML !== _html) fb.innerHTML = _html;
     fb.title = _idle ? '연패·퐁당 분석기에서는 화살표가 리시버를 바꾸지 않아요. 왼쪽 리시버 버튼으로 바꾸세요'
         : '조합 %가 평소(100판)보다 기준% 넘게 ↘면 리시버 ON, ↗면 OFF (정상 분석기)';

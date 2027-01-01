@@ -11,6 +11,7 @@
 import datetime as _D
 
 _KST = _D.timezone(_D.timedelta(hours=9))
+import threading
 WINDOW = 600
 
 
@@ -251,7 +252,17 @@ def sides(PR, cfg):
     return out
 
 
-def picks(PR, cfg, use_martin=True):
+_PLOCK = threading.RLock()   # sides() 가 모듈 전역(_ARROW)을 쓰므로 계산은 한 번에 하나씩 (연습기 계산과 실전 적용 계산이 겹치지 않게)
+
+
+def picks(PR, cfg, use_martin=True, aux=None):
+    """블록마다 신호(없으면 None). aux(dict)를 주면 규칙 상태·블록별 상세·화살표 방향을 거기에 담고, 모듈의 '마지막 계산' 칸(_PYO·_DET)은 건드리지 않는다
+    (실전 적용 계산이 연습기의 방금 계산 결과를 덮어쓰지 않게)."""
+    with _PLOCK:
+        return _picks(PR, cfg, use_martin, aux)
+
+
+def _picks(PR, cfg, use_martin=True, aux=None):
     acts = [r['actual'] for r in PR]
     S = sides(PR, cfg)
     whip = [False] * len(PR)
@@ -276,8 +287,11 @@ def picks(PR, cfg, use_martin=True):
                 vh.append((v_ if recv else n_) == a_)
     trw = cfg.get('tr') or []
     py = _pyo.State(PR, cfg['pyo']) if cfg.get('pyo') is not None else None
-    _PYO['last'] = py
-    det = [None] * len(PR); _DET['last'] = det
+    det = [None] * len(PR)
+    if aux is None:
+        _PYO['last'] = py; _DET['last'] = det
+    else:
+        aux['py'] = py; aux['det'] = det; aux['arrow'] = list(AR)
     for i, (r, recv) in enumerate(zip(PR, S)):
         if r.get('since') != since:
             since = r.get('since'); age = 0
@@ -286,6 +300,7 @@ def picks(PR, cfg, use_martin=True):
         mode = r.get('mode')
         _pov = False
         if py is not None and mode == 'normal':
+            py.run_now = run
             recv, _pov = py.side(i, recv, age, run)     # [2027-01-01 표마왕 규칙] 화살표는 바탕, 규칙이 맞으면 규칙 쪽 방향으로
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None

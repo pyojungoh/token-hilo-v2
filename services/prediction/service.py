@@ -274,6 +274,7 @@ def _lite(p):
     except Exception:
         lox['bet_gids'] = []
     lox['daily_excluded'] = ox.get('daily_excluded') or {}
+    lox['pyo'] = ox.get('pyo')   # [2027-01-01] 표마왕 규칙이 실전에 적용 중일 때: 방향·바탕·손으로 정했나·퐁당 쉼·조커 신호 (꺼져 있으면 None)
     lox['live_fixed'] = ox.get('live_fixed', 0)
     # 모바일 OX 줄(최근 50칸)에 조커 회차를 'J' 칸으로 끼워 넣는다
     gids = ox.get('gids') or []
@@ -535,8 +536,24 @@ def _fix_ox(ox, nxt):
                         _hold = _run >= int(_rf.num('arrow_hold_n') or 3)
                     except Exception as e:
                         print(f'[arrow_hold] 오류: {e}')
-                ev = receiver.arrow_step(nxt, _md0.get('combo_w'), _md0.get('combo_100r'), _rf.num('arrow_pct') / 100,
-                                         since=ox.get('daily_since'), hold=_hold)
+                # [2027-01-01 21:15 사용자 "내가 만든 규칙을 적용시켜 · 화살표 ON 일 때 내 규칙 · 손으로도 똑같이 바꿀 수 있어야"]
+                #   표마왕 규칙 스위치(r_pyo)가 켜져 있으면 화살표는 규칙 안에서 바탕으로만 쓰이고, 방향은 규칙(과 손으로 누른 버튼)이 정한다.
+                #   계산이 아직 안 되는 순간(앞 블록 결과 대기 등)엔 방향을 그대로 두고, 계산 자체가 오류면 예전 화살표 방식으로 간다.
+                _pyo_dec = None; _pyo_err = False
+                if _rf.on('r_pyo'):
+                    try:
+                        from services import pyo_live
+                        _pyo_dec = pyo_live.decide(ox, cur, nxt, man=receiver.man_map(), man_hold=_rf.num('pyo_man_hold'))
+                    except Exception as e:
+                        print(f'[pyo_live] 오류: {e}')
+                        _pyo_err = True
+                if _pyo_dec:
+                    ev = receiver.pyo_step(nxt, _pyo_dec['recv'], _pyo_dec.get('why') or '', since=ox.get('daily_since'))
+                elif _rf.on('r_pyo') and not _pyo_err:
+                    ev = None
+                else:
+                    ev = receiver.arrow_step(nxt, _md0.get('combo_w'), _md0.get('combo_100r'), _rf.num('arrow_pct') / 100,
+                                             since=ox.get('daily_since'), hold=_hold)
             elif _rf.on('r_flip') and not _shape_on and not _lose_fix:
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
                 line = None
@@ -662,13 +679,34 @@ def _fix_ox(ox, nxt):
                     ox['short_zone'] = _sz
                     # [2026-12-29 검토] 종합 픽이 이미 비어 있으면(동점·2:1·흔들림·쉬는 구간 등) 구간 픽으로 되살리지 않는다 — 재현 계산기와 같은 규칙.
                     #   전엔 비어 있어도 구간 픽을 넣어서 재현보다 더 자주 걸었다(1등 모드 재현: 12-27 다운 0 → 서버 방식이면 다운 1).
-                    if cur.get('daily_mix') or int(_rules.num('short_zone_mode') or 0) == _szn.MODE_REST:
+                    _pd0 = locals().get('_pyo_dec') or {}
+                    if _pd0.get('by_rule') or _pd0.get('man'):
+                        _sz['why'] = _sz['why'] + ' · 표마왕 규칙이 방향을 잡아 구간 신호 안 씀'   # 연습기(rb-17)와 같은 규칙: 규칙이 주
+                        _sz['pick'] = cur.get('daily_mix')
+                    elif cur.get('daily_mix') or int(_rules.num('short_zone_mode') or 0) == _szn.MODE_REST:
                         cur['daily_mix'] = _sz['pick']
                         if _sz['pick'] in ('RED', 'BLACK'):
                             _ghost = _sz['pick']   # 구간 픽으로 바뀐 뒤 다른 쉼에 걸리면 그 픽을 흐리게 보여 줌
                     else:
                         _sz['why'] = _sz['why'] + ' · 종합 픽 없어 쉼'
                         _sz['pick'] = None
+            # [2027-01-01 21:15 사용자] 표마왕 규칙: 조커 뒤 같은 색/다른 색 신호 · 퐁당 3회 이상 진행 중 쉼 (방향은 위에서 이미 반영)
+            #   연습기 계산과 같은 순서: 방향·구간 신호 → 퐁당 쉼 → 조커 신호(우선) → 그 뒤의 쉼(줄·장줄·시간 쉼 …)은 그대로 적용
+            ox['pyo'] = None
+            try:
+                _pd = locals().get('_pyo_dec')
+                if _pd:
+                    ox['pyo'] = {k: _pd.get(k) for k in ('gid', 'recv', 'base', 'by_rule', 'man', 'rest', 'jk', 'jk_why', 'why', 'hold_left')}
+                    _free = (not rs.get('pickoff') and not ox.get('swap_now') and (ox.get('daily_warmup_left') or 0) <= 0
+                             and not ox.get('shake_rest') and ok and not (ss.get('chop_rest') and _chop) and not ox.get('recv_pong_rest'))
+                    if _pd.get('jk') in ('RED', 'BLACK') and _free:
+                        cur['daily_mix'] = _pd['jk']; _ghost = _pd['jk']
+                        ox['pyo']['applied'] = 'jk'
+                    elif _pd.get('rest') and cur.get('daily_mix'):
+                        cur['daily_mix'] = None
+                        ox['pyo']['applied'] = 'rest'
+            except Exception as e:
+                print(f'[pyo_live] 쉼·조커 적용 오류: {e}')
             # [사용자 규칙] 줄 역배팅 쉼: 줄이 이어지는데 픽이 반대 색이면 줄이 끝날 때까지 쉼 (정상·리시버 모두)
             ox['line_guard'] = None
             if _rules.on('c_line_guard'):
@@ -784,6 +822,8 @@ def _fix_ox(ox, nxt):
             elif ox.get('line_guard'):
                 _lgd = ox['line_guard']
                 why = f"줄 역배팅 쉼 · {_lgd['color']} {_lgd['n']}줄 끝날 때까지"
+            elif (ox.get('pyo') or {}).get('applied') == 'rest' and not cur.get('daily_mix'):
+                why = f"표마왕 규칙 쉼 · {ox['pyo'].get('rest')}"
             elif ox.get('short_zone') and not cur.get('daily_mix'):
                 why = ox['short_zone']['why']
             elif ox.get('daily_pong_wait'):
@@ -794,6 +834,11 @@ def _fix_ox(ox, nxt):
                     why = mix_rest_why(cur, ox, bool(rs.get('on')))
                 if ox.get('short_zone') and cur.get('daily_mix'):
                     why = ox['short_zone']['why'] + (f' · {why}' if why else '')
+                _po = ox.get('pyo') or {}
+                if _po and cur.get('daily_mix') and not why:
+                    # 신호가 나가는 블록: 규칙이 무엇을 보고 이 방향(또는 조커 신호)인지 한 줄
+                    why = (f"표마왕 규칙 · {_po.get('jk_why')}" if _po.get('applied') == 'jk'
+                           else f"표마왕 규칙 · {'역' if _po.get('recv') else '정'}방향 ({_po.get('why')})")
             # 쉬는 구간(정상·리시버 둘 다 길게 지는 구간)이면 맨 앞에 경고
             try:
                 from services.prediction.mood_alerts import chop_state
@@ -1103,6 +1148,10 @@ def set_receiver(on):
     except Exception:
         pass
     st = receiver.set_on(on, nxt)
+    try:
+        receiver.note_manual(nxt, on)   # [2027-01-01] 손으로 바꾼 자리 — 표마왕 규칙이 켜져 있어도 이 블록은 손으로 정한 방향이 먼저
+    except Exception as e:
+        print(f'[receiver] 손으로 바꾼 자리 기록 오류: {e}')
     # [사용자 요청] 연패·퐁당 분석기는 리시버가 자동 고정이라 버튼으로 못 끄던 문제:
     #   그 분석기일 땐 리시버 버튼이 '연패 분석기 리시버 고정'(r_lose_recv)도 같이 켜고 끈다 → 바로 정상 픽으로
     try:

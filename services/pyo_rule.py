@@ -32,7 +32,10 @@ C = ('RED', 'BLACK')
 DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k=3, jump_d=0.15, hold=3, rev_n=0, rev_w=6,
                 sud_v=3, sud_run=2, min_h=6,
                 swap_n=8, swap_lo=0.45, swap_hi=0.55, wave_lo=20, wave_hi=60, pong_n=3, pong_long=4, pong_win=60, pong_cnt=3,
-                jk_n=5, jk_hi=4, jk_lo=1, use_dir=True, use_pong=True, use_jk=True)
+                jk_n=5, jk_hi=4, jk_lo=1, use_dir=True, use_pong=True, use_jk=True,
+                # [2027-01-01 21:15 사용자 "내가 수동으로 똑같이 방향 바꿀 수도 있어야 해"] 손으로 바꾼 블록(man: {블록 번호: 역방향이냐})은 그 방향이 먼저다.
+                #   규칙은 그 자리를 '바꾼 자리'로 보고 man_hold 블록은 건드리지 않은 뒤, 거기서부터의 결과로 다시 읽는다. 채굴기가 바뀌면 손으로 바꾼 것도 처음부터.
+                man_hold=3)
 
 
 class State:
@@ -49,6 +52,9 @@ class State:
         self.bets = []            # 이 데스크가 실제로 건 판의 성공 여부(최근 것 뒤)
         self.trace = []           # (i, gid, 사건, 설명) — 지켜보기·손으로 바꾼 자리와 맞춰 보기용
         self.cur = []             # 블록마다 최종 방향(True=역방향)
+        self.man = {int(k): bool(v) for k, v in (self.o.get('man') or {}).items()}   # 손으로 방향을 바꾼 블록 → 방향
+        self.hold_until = -1      # 손으로 바꾼 뒤 이 블록 전까지는 규칙·화살표가 방향을 안 건드림
+        self.run_now = 0          # 계산기가 알려 주는 '이 블록 직전 연패 수'(실전 적용에서 퐁당 쉼 판단에 씀)
         # 파동: 조합 % 55% 위 = 정방향 구간, 45% 아래 = 역방향 구간, 그 사이는 직전 구간 유지
         self.phase = []; side = None; st = 0
         for i, r in enumerate(PR):
@@ -91,7 +97,18 @@ class State:
             self.cur.append(base); return base, False
         r = self.PR[i]
         if age == 0:                      # 채굴기 교체: 규칙 상태는 처음부터
-            self.ov = None; self.sw_i = None; self.h0 = i; self.h0_rule = False
+            self.ov = None; self.sw_i = None; self.h0 = i; self.h0_rule = False; self.hold_until = -1
+        if self.man:
+            m = self.man.get(int(r.get('gid') or 0))
+            if m is not None:             # 손으로 바꾼 블록: 그 방향 그대로, 여기서부터 새로 센다
+                self.ov = m; self.sw_i = None; self.sw_prev = None
+                self.last_sw = i; self.h0 = i; self.h0_rule = True
+                self.hold_until = i + max(1, int(o.get('man_hold') or o['hold']))
+                self._note(i, '손으로 역방향' if m else '손으로 정방향', f"버튼 · {self.hold_until - i}블록은 그대로 둠")
+                self.cur.append(m); return m, True
+        if i < self.hold_until:           # 손으로 바꾼 직후: 화살표가 움직여도 그대로
+            cur = base if self.ov is None else self.ov
+            self.cur.append(cur); return cur, self.ov is not None
         if self.ov is not None and self.ov == base:
             self.ov = None; self.sw_i = None      # 화살표가 같은 쪽으로 따라옴
         cur = base if self.ov is None else self.ov
@@ -202,16 +219,16 @@ class State:
         if k >= o['pong_long']: cnt += 1
         return cnt >= o['pong_cnt']
 
-    def after(self, i, p, run):
-        """방향·구간 신호가 정해진 뒤: 퐁당 쉼 → 조커 신호(우선). 돌려줌: 신호."""
-        o = self.o; r = self.PR[i]
-        if o.get('use_pong') and p:
+    def peek(self, i, run):
+        """이 블록에서 퐁당 쉼·조커 신호가 걸리는지만 본다(상태·기록은 안 건드림). 돌려줌: (쉼 이유 또는 None, 조커 색 또는 None, (조커 사건, 설명))."""
+        o = self.o; r = self.PR[i]; rest = None; jk = None; jkw = ('', '')
+        if o.get('use_pong'):
             alt = self._alt(i)
             if alt >= o['pong_n']:
                 if run >= o['lose_run']:
-                    p = None; self._note(i, '쉼', f'연패 중 {alt}퐁당 진행')
+                    rest = f'연패 중 {alt}퐁당 진행'
                 elif self._long_pong(i):
-                    p = None; self._note(i, '쉼', f'긴 퐁당 구간 · {alt}퐁당 진행')
+                    rest = f'긴 퐁당 구간 · {alt}퐁당 진행'
         if o.get('use_jk') and int(r.get('jk') or 0) >= 1 and i >= 1:
             same = []
             for j in range(i - 1, 0, -1):
@@ -221,9 +238,18 @@ class State:
             if len(same) >= o['jk_n']:
                 n = sum(same); prev = self.acts[i - 1]
                 if n >= o['jk_hi']:
-                    p = prev; self._note(i, '조커 뒤 같은 색', f"최근 {o['jk_n']}번 중 {n}번 같은 색")
+                    jk = prev; jkw = ('조커 뒤 같은 색', f"최근 {o['jk_n']}번 중 {n}번 같은 색")
                 elif n <= o['jk_lo']:
-                    p = 'BLACK' if prev == 'RED' else 'RED'; self._note(i, '조커 뒤 다른 색', f"최근 {o['jk_n']}번 중 {n}번만 같은 색")
+                    jk = 'BLACK' if prev == 'RED' else 'RED'; jkw = ('조커 뒤 다른 색', f"최근 {o['jk_n']}번 중 {n}번만 같은 색")
+        return rest, jk, jkw
+
+    def after(self, i, p, run):
+        """방향·구간 신호가 정해진 뒤: 퐁당 쉼 → 조커 신호(우선). 돌려줌: 신호."""
+        rest, jk, jkw = self.peek(i, run)
+        if rest and p:
+            p = None; self._note(i, '쉼', rest)
+        if jk:
+            p = jk; self._note(i, jkw[0], jkw[1])
         return p
 
     def bet(self, won):
