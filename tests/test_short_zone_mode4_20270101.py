@@ -271,7 +271,7 @@ def test_new_hl_concepts_stake_and_wait(monkeypatch):
     seq = []
     for w in (True, True, False, True, True, True, True, False):
         seq.append(practice._stake_amount(d, par)); practice._stake_after(d, par, w)
-    assert seq == [1, 2, 4, 1, 2, 4, 8, 1]            # 이기면 올리고, 지거나 8C 까지 이기면 1C 로
+    assert seq == [0.5, 1, 2, 0.5, 1, 2, 0.5, 1] and max(par['ladder']) == 2   # [사용자 "최대 2까지만"] 이기면 올리고, 지거나 2C 까지 이기면 0.5C 로
     st = engine.PRESETS['hilo_stair']['stake']; d = {}; seq = []
     for w in (False, False, True, False) + (False,) * 10:
         seq.append(practice._stake_amount(d, st)); practice._stake_after(d, st, w)
@@ -283,7 +283,7 @@ def test_new_hl_concepts_stake_and_wait(monkeypatch):
     assert '2번 연달아 틀린' in dict(practice.desk_spec({'preset': 'hilo_wait2', 'name': 'w'}))['채굴']
     # 한 판 최대가 hl-14(27C) 안쪽
     assert max(par['ladder']) <= 27 and st['cap'] <= 27
-    assert practice._hilo_amount({}, engine.PRESETS['hilo_paroli'], 1.5) == 1
+    assert practice._hilo_amount({}, engine.PRESETS['hilo_paroli'], 1.5) == 0.5
     # 연습 전용은 실전 연결이 안 됨
     monkeypatch.setattr(practice, '_load', lambda: {'x': {'name': 'x', 'preset': 'hilo_paroli'}})
     out = practice.set_live('x')

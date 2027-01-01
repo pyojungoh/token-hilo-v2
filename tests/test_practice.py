@@ -426,10 +426,10 @@ def test_hilo_new_concepts_round_by_round(tmp_path):
     for g in range(101, 112):
         P.on_round({'gid': g, 'pick': None, 'actual': 'RED', 't': 1.0})
     rows = lambda n: [(x['gid'], x['amount'], x['win']) for x in P._load()[n]['rows']]
-    # 이긴 뒤 올리기: 1 → 2 → 4(짐) → 1(짐) → 1 → 2
-    assert rows('p') == [(101, 1, True), (103, 2, True), (105, 4, False), (107, 1, False), (109, 1, True), (111, 2, True)]
+    # 이긴 뒤 올리기(최대 2C): 0.5 → 1 → 2(짐) → 0.5(짐) → 0.5 → 1
+    assert rows('p') == [(101, 0.5, True), (103, 1, True), (105, 2, False), (107, 0.5, False), (109, 0.5, True), (111, 1, True)]
     # 계단: 1(✓) → 1(✓) → 1(✗) → 2(✗) → 3(✓) → 2(✓)
     assert rows('s') == [(101, 1, True), (103, 1, True), (105, 1, False), (107, 2, False), (109, 3, True), (111, 2, True)]
     # 2패 본 뒤 들어가기: 105·107 두 번 틀린 걸 본 뒤 109 에서 0.5C 로 시작 → 이겨서 묶음 끝 → 111 은 다시 지켜보기
     assert rows('w') == [(109, 0.5, True)]
-    assert P._load()['p']['max_amt'] == 4 and P._load()['w'].get('armed') is False
+    assert P._load()['p']['max_amt'] == 2 and P._load()['w'].get('armed') is False
