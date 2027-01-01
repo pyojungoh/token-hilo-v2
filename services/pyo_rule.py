@@ -53,7 +53,13 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   실험 값(기본 0 = 안 씀): amp_n 블록 동안의 조합 % 폭(가장 높은 값 − 가장 낮은 값, 같은 채굴기 안)을 재서
                 #   jump_f  : 빠른 길 기준을 15%p 고정 대신 '폭 × jump_f'(8~25%p 사이)로
                 #   zone_f  : 정방향/역방향 구간 경계를 55/45 고정 대신 '50 ± 폭 × zone_f'(±3~12%p 사이)로 — 구간 나이·교체 직후 판단에 쓰임
-                amp_n=0, jump_f=0.0, zone_f=0.0)
+                amp_n=0, jump_f=0.0, zone_f=0.0,
+                # [2027-01-01 23:14 사용자 "내가 보는 조합 48~53 에서 그래프가 떨고 있으면 방향 잡기가 너무 애매하다. 이럴 땐 어떻게 할까"]
+                #   실험 값(기본 0 = 안 씀): 같은 채굴기 안에서 최근 flat_n 블록의 조합 % (화면 숫자 = 반올림)가 전부 flat_lo~flat_hi 안이면 '떨림 구간'.
+                #   flat_dir : hold 들어올 때 방향 그대로(규칙·화살표 전환을 안 함) · fwd 정방향만 · rev 역방향만 · d5 최근 5블록에 더 맞은 쪽 · anti 그 반대
+                #   flat_rest: all 구간 동안 쉼 · lose 연패 중(2연패+)일 때만 쉼 · start 새로 시작하는 판만 쉼(타던 부스트는 이어감)
+                #   flat_k   : 0 이면 flat_n 블록 전부, 아니면 flat_n 블록 중 flat_k 블록 이상이 범위 안 + 지금 값도 범위 안(가끔 튀어도 떨림으로 봄)
+                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='')
 
 
 class State:
@@ -86,6 +92,22 @@ class State:
                     win.append(r['combo_w']); win = win[-an:]
                 if len(win) >= 15:
                     self.amp[i] = max(win) - min(win)
+        # 떨림 구간: 최근 flat_n 블록의 조합 % (반올림한 화면 숫자)가 전부 flat_lo~flat_hi 안
+        self.flat = [False] * len(PR)
+        fn = int(self.o.get('flat_n') or 0)
+        if fn:
+            flo, fhi = int(self.o['flat_lo']), int(self.o['flat_hi']); fk = int(self.o.get('flat_k') or 0)
+            win = []; ws = None
+            for i, r in enumerate(PR):
+                if r.get('since') != ws:
+                    ws = r.get('since'); win = []
+                if r.get('combo_w') is None:
+                    continue
+                win.append(round(r['combo_w'] * 100)); win = win[-fn:]
+                if fk:
+                    self.flat[i] = len(win) >= fn and flo <= win[-1] <= fhi and sum(1 for x in win if flo <= x <= fhi) >= fk
+                else:
+                    self.flat[i] = len(win) >= fn and min(win) >= flo and max(win) <= fhi
         zf = float(self.o.get('zone_f') or 0)
         self.zone = [(0.45, 0.55)] * len(PR)      # 블록마다 (역방향 구간 경계, 정방향 구간 경계)
         if zf:
@@ -160,6 +182,17 @@ class State:
         if i < self.hold_until:           # 손으로 바꾼 직후: 화살표가 움직여도 그대로
             cur = base if self.ov is None else self.ov
             self.cur.append(cur); return cur, self.ov is not None
+        fd = o.get('flat_dir') if (self.flat[i] and age > 0) else ''
+        if fd:                            # 떨림 구간(실험): 방향을 따로 정함
+            prev = self.cur[-1] if self.cur else base
+            if fd == 'fwd': tgt = False
+            elif fd == 'rev': tgt = True
+            elif fd in ('d5', 'anti'):
+                d = self._diff(self._hist(i, o['nr']))
+                tgt = prev if d == 0 else ((d > 0) if fd == 'd5' else (d < 0))
+            else: tgt = prev              # hold
+            self.ov = None if tgt == base else tgt
+            self.cur.append(tgt); return tgt, True
         if self.ov is not None and self.ov == base:
             self.ov = None; self.sw_i = None      # 화살표가 같은 쪽으로 따라옴
         cur = base if self.ov is None else self.ov
@@ -302,6 +335,9 @@ class State:
                     rest = f'연패 중 {alt}퐁당 진행'
                 elif self._long_pong(i):
                     rest = f'긴 퐁당 구간 · {alt}퐁당 진행'
+        fr = o.get('flat_rest') if self.flat[i] else ''
+        if fr and not rest and (fr == 'all' or (fr == 'lose' and run >= o['lose_run']) or (fr == 'start' and run == 0)):
+            rest = f"조합 떨림 구간({o['flat_lo']}~{o['flat_hi']}%)"
         if o.get('use_jk') and int(r.get('jk') or 0) >= 1 and i >= 1:
             same = []
             for j in range(i - 1, 0, -1):
