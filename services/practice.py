@@ -525,6 +525,98 @@ def cap_table(d, pz, n_max=6):
     return out
 
 
+def _c(x):
+    x = round(float(x), 2)
+    return (str(int(x)) if x == int(x) else str(x)) + 'C'
+
+
+def desk_spec(d):
+    """[2027-01-01 사용자 "각 연습기 설명을 채굴 / 부스트 / 쉼 / 단계 식으로 보기 좋게"]
+    데스크 설정을 네 줄(채굴 · 부스트 · 쉼 · 단계)로 풀어 준다. 돌려줌: [[항목, 내용], …]. 설정값에서 직접 만들어 글과 실제가 어긋나지 않게 한다."""
+    key = d.get('preset') or 'server'
+    pz = engine.PRESETS.get(key, {})
+    try:
+        if pz.get('hilo'):
+            only = pz.get('only')
+            if not only:
+                mine = '3·4·5 뒤엔 HI, J·Q·K 뒤엔 LO — 배당 1.2·1.33·1.5 자리 전부'
+            elif list(only) == [1.5]:
+                mine = '5 뒤 HI, J 뒤 LO — 배당 1.5 자리만'
+            else:
+                mine = '4·5 뒤 HI, J·Q 뒤 LO — 배당 1.33·1.5 자리만 (3·K 의 1.2 는 안 함)'
+            if pz.get('after_win'):
+                mine += ' · 직전 판이 정배 성공이었을 때만'
+            if pz.get('flat'):
+                boost = f"없음 — 매 판 {_c(pz['flat'])} 그대로"
+            else:
+                base = float(pz.get('martin') or 0.5)
+                boost = f"시작 {_c(base)} · 지면 " + ('잃은 돈만 되찾음(본전)' if pz.get('even') else f'잃은 돈 + {_c(base)} 를 한 번에 되찾음')
+                if pz.get('rec_only'):
+                    boost += ' · 회수는 배당 ' + '·'.join(str(x) for x in pz['rec_only']) + ' 자리에서만'
+                if pz.get('per_rate'):
+                    boost += ' · 배당마다 따로 셈'
+            rest = []
+            if pz.get('rep_next'):
+                rest.append('같은 숫자 연속 뒤 1장')
+            if pz.get('rep_nums'):
+                lab = {3: '3', 4: '4', 5: '5', 11: 'J', 12: 'Q', 13: 'K'}
+                rest.append(' / '.join(f"{lab.get(n, n)}·{lab.get(n, n)}" for n in pz['rep_nums']) + ' 뒤 1장')
+            if pz.get('jk_rest'):
+                rest.append(f"조커 뒤 {int(pz['jk_rest'])}장")
+            if pz.get('low_skip'):
+                rest.append(f"앞 15장에 낮은 카드(2~5)가 {int(pz['low_skip'])}장 이하면")
+            if pz.get('flat'):
+                stage = '없음 (금액이 안 올라감)'
+            elif pz.get('cap'):
+                ct = cap_table(d, pz, int(pz['cap'])).get(int(pz['cap'])) or {}
+                stage = (f"{int(pz['cap'])}번 지면 포기 · 가장 나쁠 때 " + ' → '.join(_c(a).rstrip('C') for a in ct.get('amts') or []) + 'C'
+                         + f" (포기 한 번 {_c(ct.get('total') or 0)})")
+            else:
+                ct = cap_table(d, pz, 5).get(5) or {}
+                stage = '한도 없음 — 맞을 때까지 · 가장 나쁠 때 ' + ' → '.join(_c(a).rstrip('C') for a in ct.get('amts') or []) + 'C …'
+            return [['채굴', mine], ['부스트', boost], ['쉼', ' · '.join(rest) if rest else '없음'], ['단계', stage]]
+        # RB(색) 데스크
+        if key == 'color_mom':
+            cfg = dict(_server_cfg2() or {})
+            mine = f"최근 {pz['cfg']['cm_w']}장에서 한 색이 {pz['cfg']['cm_t']}장 넘게 많으면 그 색"
+        else:
+            cfg = dict(engine2.fixed_cfg(key) if pz.get('fixed') else dict(_server_cfg2() or {}, **(pz.get('cfg') or {})))
+            if cfg.get('side') in ('n', 'r'):
+                mine = '정방향 고정' if cfg['side'] == 'n' else '역방향 고정'
+            elif cfg.get('side') == 'mix':
+                mine = f"화살표 {int(round((cfg.get('arrow') or 0) * 100))}% + 최근 성적 차이 {cfg.get('sm')} 이상이면 성적 쪽"
+            else:
+                mine = f"화살표 {int(round((cfg.get('arrow') or 0) * 100))}% 로 정방향·역방향 전환" if cfg.get('arrow') else '화살표 없음'
+            if cfg.get('srw'):
+                mine += ' · 짧은 줄 구간: ' + {'rest': '쉼', 'best': '1등 채굴기만', 'r': '역방향만', 'n': '정방향만', 'auto': '자동',
+                                            'bestr': '1등 채굴기, 없으면 역방향'}.get(cfg.get('srmode'), str(cfg.get('srmode')))
+            else:
+                mine += ' · 짧은 줄 구간 처리 없음'
+        plan = [float(x) for x in (d.get('plan') or [])]
+        boost = ' → '.join(_c(a).rstrip('C') for a in plan) + 'C' if plan else '-'
+        rest = []
+        if cfg.get('K'):
+            rest.append(f"{cfg['K']}연패 뒤 " + (f"가상 {cfg['win']}승이면 복귀(최대 {cfg.get('cap')}판)" if cfg.get('win') else f"{cfg.get('cap')}판"))
+        if cfg.get('line'):
+            rest.append(f"줄 {cfg['line']}장+ 꺾는 신호")
+        if cfg.get('ll'):
+            rest.append(f"장줄 {cfg['ll']}장+ (끝난 뒤 {cfg.get('lla') or 0}장)")
+        if cfg.get('zw'):
+            rest.append(f"긴 교차 {cfg['zw']}장이면 {cfg.get('zr')}블록")
+        if cfg.get('ww'):
+            rest.append(f"엇박자 {cfg['ww']}블록에 {cfg.get('wk')}번")
+        if cfg.get('wc'):
+            rest.append(f"강화 {cfg['wc']}블록 중 {cfg.get('wck')}번 이하")
+        if cfg.get('warm'):
+            rest.append(f"교체 직후 {cfg['warm']}판")
+        if cfg.get('tr'):
+            rest.append('시간 쉼')
+        stage = f"{len(plan)}단계 · 다 지면 다운 {_c(sum(plan))}" if plan else '-'
+        return [['채굴', mine], ['부스트', boost], ['쉼', ' · '.join(rest) if rest else '없음'], ['단계', stage]]
+    except Exception as e:
+        return [['설정', f'설명을 못 만들었어요 ({e})']]
+
+
 def set_live_cap(n):
     with _lock:
         try:
@@ -1104,7 +1196,7 @@ def summary():
                 'name': d['name'], 'title': re.sub(r'\(14-\d\)?$', '', d['name']), 'no': str(d.get('no') or ''), 'old_no': str(d.get('old_no') or ''), 'kind': _kind(d),
                 'fixed': bool(engine.PRESETS.get(d.get('preset') or 'server', {}).get('fixed')), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
                 'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
-                'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
+                'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'spec': desk_spec(d), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
                 'total_pl': round(float(d.get('pl') or 0), 2),
                 'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,

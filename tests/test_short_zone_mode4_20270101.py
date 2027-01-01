@@ -197,3 +197,24 @@ def test_session_start_reanchors_until_first_color_bet(monkeypatch):
         rd._state.update(base, sessionStartedAt=started); out = dict(rd._state, hlShare=0)
         rd._reanchor_start(out)
         assert out['sessionStart'] == 1416843
+
+
+# [2027-01-01 사용자 "각 연습기 설명을 채굴 / 부스트 / 쉼 / 단계 식으로 보기 좋게"]
+def test_desk_spec_four_lines(monkeypatch):
+    from services import practice, practice_engine as eng
+    monkeypatch.setattr(practice, '_server_cfg2', lambda: dict(arrow=0.10, K=4, win=2, cap=15, line=0, ll=7, lla=2, zw=0, zr=6, ww=0, wk=2,
+                                                               wc=20, wck=7, warm=10, srw=30, srmode='bestr', bls=1, tr=[(480, 540)], side=None))
+    for key, pz in eng.PRESETS.items():
+        d = {'preset': key, 'plan': practice.PLANS['bot'] if pz.get('fixed') else practice.PLANS['home']}
+        sp = practice.desk_spec(d)
+        assert [k for k, _v in sp] == ['채굴', '부스트', '쉼', '단계'], (key, sp)
+        assert all(isinstance(v, str) and v for _k, v in sp)
+    s13 = dict(practice.desk_spec({'preset': 'hilo_r15rec5_win', 'plan': practice.PLANS['home']}))
+    assert '성공이었을 때만' in s13['채굴'] and '1.5 자리에서만' in s13['부스트'] and s13['쉼'] == '없음'
+    assert '5번 지면 포기' in s13['단계'] and '0.5 → 1 → 3 → 9 → 27C' in s13['단계']
+    s16 = dict(practice.desk_spec({'preset': 'hilo_r15rec4_rep_jk3_1c', 'plan': practice.PLANS['home']}))
+    assert s16['쉼'] == '같은 숫자 연속 뒤 1장 · 조커 뒤 3장' and '1 → 2 → 6 → 18C' in s16['단계']
+    srv = dict(practice.desk_spec({'preset': 'server', 'plan': practice.PLANS['home']}))
+    assert '4연패 뒤 가상 2승이면 복귀(최대 15판)' in srv['쉼'] and '줄' not in srv['쉼'].split('장줄')[0]
+    js = open('static/js/practice.js', encoding='utf-8').read()
+    assert 'pr-spec' in js and 'pr-why' in js

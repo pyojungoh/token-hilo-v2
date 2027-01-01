@@ -189,7 +189,9 @@ window.practiceHtml = function practiceHtml(d) {
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
         return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
             <div class="pr-head"><b>${noTag(x)} ${esc(x.title || x.name)}</b>${x.fixed ? ' <b class="pr-fx">고정</b>' : ''}${oldTag(x)} <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
-            <div class="pr-set"><b>${x.preset_label || '지금 설정 그대로'}</b> — ${x.preset_desc || ''}</div>
+            <div class="pr-set"><b>${x.preset_label || '지금 설정 그대로'}</b></div>
+            ${(x.spec || []).length ? `<dl class="pr-spec">${x.spec.map(([k, v]) => `<dt class="k-${k === '채굴' ? 'mine' : k === '부스트' ? 'boost' : k === '쉼' ? 'rest' : 'stage'}">${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+            ${x.preset_desc ? `<details class="pr-why"><summary>만든 이유·계산</summary><div>${x.preset_desc}</div></details>` : ''}
             <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>성공 ${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 연속 실패 ${t.max_lose || 0}</span></div>
             <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C 걸 차례 · 연속 실패 ${x.lose_run}</span></div>
             ${x.max_amt ? `<div class="pr-row"><span>깊이</span><span>오늘 최대 ${x.today?.max_amt ?? 0}C</span><span>전체 최대 ${x.max_amt}C · 회수 대기 ${x.seq_loss}C</span></div>` : ''}

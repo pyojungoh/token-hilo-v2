@@ -944,6 +944,13 @@ body.m-page .pr-live-rows .px { color: #ff6b81; }
 body.m-page .pr-live-now { margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: #1b1e33; color: #e8ecff; font-size: 13px; }
 body.m-page .pr-live-now b { color: #ffd166; }
 /* [2026-12-29 사용자] 실전 연결 카드 */
+/* [2027-01-01 사용자 "각 연습기 설명을 채굴 / 부스트 / 쉼 / 단계 식으로 보기 좋게"] 데스크 설정 네 줄 */
+.pr-spec { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 6px 0 4px; font-size: 12.5px; line-height: 1.45; }
+.pr-spec dt { align-self: start; padding: 1px 7px; border-radius: 9px; font-weight: 700; font-size: 11px; white-space: nowrap; background: #23263a; color: #c3c8e6; }
+.pr-spec dt.k-mine { background: #0d2c33; color: #7df3ff; } .pr-spec dt.k-boost { background: #33290d; color: #ffd166; }
+.pr-spec dt.k-rest { background: #2a1733; color: #d9a6ff; } .pr-spec dt.k-stage { background: #33121a; color: #ff8fa3; }
+.pr-spec dd { margin: 0; color: #dfe3f7; word-break: keep-all; }
+.pr-why { margin: 2px 0 6px; font-size: 11.5px; color: #8a90b4; } .pr-why summary { cursor: pointer; } .pr-why div { margin-top: 4px; line-height: 1.5; }
 /* [2027-01-01 사용자] 실전 카드 위 최근 카드 15장 (맨 왼쪽 한 칸 = 다음 판 · 그다음부터 최신 순) · 테두리: 노랑 = 걸어 둠 / 초록 = 성공 / 빨강 = 실패 */
 .lv-cards { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin: 6px 0 6px; }
 .lv-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; aspect-ratio: 3 / 4; border-radius: 5px; font-size: 11px; line-height: 1.05; background: #12131f; color: #c3c8e6; border: 1px solid #2c3048; }
