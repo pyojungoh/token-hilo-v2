@@ -700,6 +700,17 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
                    'ana_w': _wrate(ana_r), 'ana_100r': _plain(ana_r),
                    'combo_w': _wrate(combo_r), 'combo_100r': _plain(combo_r),
                    'combo_n': len([x for x in combo_r[-100:] if x is not None])}
+    # [2027-01-01 23:44 사용자 "그래프나 종합 OX 들도 갖고 온 분석기의 과거 내역으로 바뀌어야 방향 잡기가 좋을 텐데, 내가 하던 게 이어지는 것 같아"]
+    #   종합 OX 판·조합 % 숫자는 이미 새 분석기의 과거로 다시 계산되는데, 그래프(블록마다 찍어 둔 값)만 예전 분석기 값이 이어졌다.
+    #   → 교체 전 블록들에 대해 '지금 분석기였다면 그때 화면에 떴을 조합 % · 100블록 평균'을 같은 식으로 계산해 그래프 쪽에 넘긴다.
+    #     (그 블록의 신호가 나갈 때 값 = 그 블록 결과가 나오기 전까지의 기록으로 계산 — 화면 숫자와 같은 기준)
+    try:
+        if daily_keys and _since0 and len(_gl) == len(acts) and _gl and _gl[-1] >= _since0:
+            _bk = [[_gl[i], _wrate(combo_r[:i]), _plain(combo_r[:i])] for i in range(max(0, len(acts) - 160), len(acts)) if _gl[i] < _since0]
+            from services.prediction import pattern_log as _plb
+            _plb.set_back(_since0, [p for p in _bk if p[1] is not None])
+    except Exception as e:
+        print(f'[summary] 그래프 과거 다시 계산 오류: {e}')
     out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}
     out['daily_excluded'] = excluded_now
     out['mix_rule'] = dict(mrule)   # 지금 종합 규칙(같은 색 최소·차이 최소·2:1 쉼·전부 같으면 쉼) — 쉼 설명 문구가 실제 이유를 말하게 하려고 같이 내보냄

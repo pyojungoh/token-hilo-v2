@@ -179,7 +179,7 @@ def test_combo_hist_for_mobile_graph(tmp_path, monkeypatch):
     monkeypatch.setattr(pl, 'rounds', lambda since=0, limit=5000, until=0: old)
     h = pl.combo_hist(12)
     assert [x[0] for x in h] == [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]       # 파일 꼬리(10 미만) + 최근 목록 + 진행 중 블록, 겹치지 않음
-    assert h[-1] == [16, 0.61, 0.52, 0, 0] and h[5] == [10, 0.4, 0.5, 1, 0]
+    assert h[-1] == [16, 0.61, 0.52, 0, 0, 0] and h[5] == [10, 0.4, 0.5, 1, 0, 0]
     # [21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시"] 다섯째 칸: 앞 블록과 since 가 다른 자리만 1
     monkeypatch.setattr(pl, '_recent', deque([{'gid': 20 + i, 'combo_w': 0.5, 'combo_100r': 0.5, 'recv_on': False, 'since': 'A' if i < 4 else 'B'} for i in range(8)], maxlen=120))
     monkeypatch.setattr(pl, '_cur', {'gid': 28, 'snap': {'gid': 28, 'combo_w': 0.5, 'combo_100r': 0.5, 'recv_on': False, 'since': 'C'}})

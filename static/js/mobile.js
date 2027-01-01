@@ -206,12 +206,15 @@ function renderComboGraph(el, state) {
         const last = h[h.length - 1];
         const recvNow = state.prediction?.ox_panels?.receiver?.on ? 1 : 0;
         if (last && nextG && Number(last[0]) >= nextG) { last[1] = nowCw; if (md.combo_100r != null) last[2] = md.combo_100r; last[3] = recvNow; }
-        else h.push([nextG || (last ? Number(last[0]) + 1 : 0), nowCw, md.combo_100r ?? (last ? last[2] : null), recvNow, 0]);
+        else h.push([nextG || (last ? Number(last[0]) + 1 : 0), nowCw, md.combo_100r ?? (last ? last[2] : null), recvNow, 0, 0]);
     }
     h = h.slice(-30);
     // [2027-01-01 21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시가 되어야"] 다섯째 칸(1) = 그 블록에서 채굴기 교체 → 주황 세로선
     const swAt = h.map((r, i) => (r[4] ? i : -1)).filter((i) => i > 0);
-    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h[h.length - 1][3]}:${h.length}:${swAt.join(',')}` : 'none';
+    // [2027-01-01 23:44 사용자 "그래프도 갖고 온 분석기의 과거 내역으로 바뀌어야 방향 잡기가 좋을 텐데"] 여섯째 칸(1) = 교체 전 블록을 '지금 분석기였다면 보였을 값'으로 다시 계산한 점
+    //   → 교체선 왼쪽은 새 분석기의 과거(점선), 오른쪽은 교체 뒤 실제로 찍힌 값(실선). 숫자·OX 판과 같은 기준이 된다.
+    let bEnd = -1; h.forEach((r, i) => { if (r[5]) bEnd = i; });
+    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h[h.length - 1][3]}:${h.length}:${swAt.join(',')}:${bEnd}:${bEnd >= 0 ? h[bEnd][1] : ''}` : 'none';
     if (el.dataset.k === key) return;
     el.dataset.k = key;
     if (h.length < 2) { el.className = 'm-combo-graph none'; el.innerHTML = '<small class="mcg-wait">조합 그래프<br>모으는 중</small>'; return; }
@@ -219,7 +222,9 @@ function renderComboGraph(el, state) {
     const y = (r) => H - PAD - ((Math.min(HI, Math.max(LO, r)) - LO) / (HI - LO)) * (H - PAD * 2);
     const x = (i) => (h.length === 1 ? W : (i / (h.length - 1)) * W);
     const vals = h.map((r) => r[1]);
-    const line = h.map((r, i) => `${x(i).toFixed(1)},${y(r[1]).toFixed(1)}`).join(' ');
+    const pt = (r, i) => `${x(i).toFixed(1)},${y(r[1]).toFixed(1)}`;
+    const line = h.map((r, i) => (i >= bEnd ? pt(r, i) : '')).filter(Boolean).join(' ');                 // 교체 뒤(실제 기록) — 이어지게 교체 전 마지막 점부터
+    const backLine = bEnd >= 1 ? h.map((r, i) => (i <= bEnd ? pt(r, i) : '')).filter(Boolean).join(' ') : '';   // 교체 전 = 새 분석기의 과거
     const avg = h.filter((r) => r[2] != null).length === h.length ? h.map((r, i) => `${x(i).toFixed(1)},${y(r[2]).toFixed(1)}`).join(' ') : '';
     const [cls, word] = comboTrend(vals);
     const now = vals[vals.length - 1];
@@ -230,11 +235,12 @@ function renderComboGraph(el, state) {
         + `<line class="mcg-mid" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>`
         + (avg ? `<polyline class="mcg-avg" points="${avg}"/>` : '')
         + swAt.map((i) => `<line class="mcg-sw" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/>`).join('')
-        + `<polyline class="mcg-line" points="${line}"/></svg>`
+        + (backLine ? `<polyline class="mcg-line mcg-back" points="${backLine}"/>` : '')
+        + (line.includes(' ') ? `<polyline class="mcg-line" points="${line}"/>` : '') + `</svg>`
         + swAt.map((i) => `<u class="mcg-swm" style="left:calc((100% - 7px) * ${(x(i) / W).toFixed(3)})">교체</u>`).join('')
         + `<i class="mcg-dot" style="top:calc(12px + (100% - 18px) * ${(y(now) / H).toFixed(3)})"></i>`
         + `<div class="mcg-dir">${dirs}</div>`;
-    el.title = `조합 % 최근 ${h.length}블록 (왼쪽 예전 → 오른쪽 지금) · 점선 50% · 흐린 선 100블록 평균 · 아래 띠: 보라 역방향 / 청록 정방향 · 주황 세로선: 채굴기 교체${swAt.length ? ` (${swAt.length}번)` : ''}`;
+    el.title = `조합 % 최근 ${h.length}블록 (왼쪽 예전 → 오른쪽 지금) · 점선 50% · 흐린 선 100블록 평균 · 아래 띠: 보라 역방향 / 청록 정방향 · 주황 세로선: 채굴기 교체 (왼쪽 점선 = 새 분석기였다면 보였을 과거)${swAt.length ? ` (${swAt.length}번)` : ''}`;
 }
 function renderMoodMini(state) {
     const el = document.getElementById('m-mood-mini');

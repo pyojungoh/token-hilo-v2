@@ -17,6 +17,11 @@ function draw(card, data) {
     const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p[2]).toFixed(1)}`).join(' ');
     const avg = pts.filter((p) => p[3] != null).length === pts.length ? pts.map((p, i) => `${x(i).toFixed(1)},${y(p[3]).toFixed(1)}`).join(' ') : '';
     const sw = pts.map((p, i) => (p[5] ? i : -1)).filter((i) => i > 0);
+    // [2027-01-01 23:44 사용자 "그래프도 갖고 온 분석기의 과거 내역으로"] 마지막 교체 전 구간에 '지금 분석기였다면 보였을 조합 %'를 노란 점선으로 겹친다(기록 선은 그대로)
+    const gi = new Map(pts.map((p, i) => [p[0], i]));
+    const bk = (data.back || []).filter((b) => gi.has(b[0]) && b[1] != null);
+    const lastSw = sw.length ? sw[sw.length - 1] : -1;
+    const backLine = bk.length >= 2 ? bk.map((b) => `${x(gi.get(b[0])).toFixed(1)},${y(b[1]).toFixed(1)}`).concat(lastSw > 0 ? [`${x(lastSw).toFixed(1)},${y(pts[lastSw][2]).toFixed(1)}`] : []).join(' ') : '';
     // 방향 띠·성공/실패 눈금은 같은 값이 이어지는 구간을 한 칸으로 묶어 그림
     let band = ''; let s0 = 0;
     for (let i = 1; i <= pts.length; i += 1) {
@@ -43,6 +48,7 @@ function draw(card, data) {
                 ${sw.map((i) => `<line class="cgp-sw" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/>`).join('')}
                 ${avg ? `<polyline class="cgp-avg" points="${avg}"/>` : ''}
                 <polyline class="cgp-line" points="${line}"/>
+                ${backLine ? `<polyline class="cgp-back" points="${backLine}"/>` : ''}
                 ${ticks}${band}
             </svg>
             ${[0.55, 0.5, 0.45].map((v) => `<em class="cgp-y" style="top:${yPct(v)}">${Math.round(v * 100)}</em>`).join('')}
@@ -50,7 +56,7 @@ function draw(card, data) {
             <i class="cgp-cur" style="top:${yPct(last[2])}"></i>
         </div>
         <div class="cgp-x"><span>${hm(pts[0][1])}</span><span>${hm(pts[Math.floor(pts.length / 2)][1])}</span><span>${hm(last[1])}</span></div>
-        <div class="cgp-legend">굵은 선 조합 % · 흐린 선 100블록 평균 · 가운데 띠 45~55% · <u class="sw">주황 점선</u> 채굴기 교체 · 아래 눈금 <i class="w"></i>성공 <i class="l"></i>실패(실제로 나간 신호) · 맨 아래 띠 <i class="r"></i>역방향 <i class="n"></i>정방향</div>
+        <div class="cgp-legend">굵은 선 조합 %(그때 화면 값) · ${backLine ? '<u class="bk">노란 점선</u> 지금 분석기였다면 보였을 값(교체 전) · ' : ''}흐린 선 100블록 평균 · 가운데 띠 45~55% · <u class="sw">주황 점선</u> 채굴기 교체 · 아래 눈금 <i class="w"></i>성공 <i class="l"></i>실패(실제로 나간 신호) · 맨 아래 띠 <i class="r"></i>역방향 <i class="n"></i>정방향</div>
         <div class="cgp-segs"><h4>채굴기별 성적 (최신이 위)</h4>${segs.map(segRow).join('')}</div>`;
 }
 

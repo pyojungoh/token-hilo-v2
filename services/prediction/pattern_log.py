@@ -184,6 +184,30 @@ def events(n=50):
 _hist_seed = {'done': False, 'rows': []}
 
 
+# [2027-01-01 23:44 사용자 "그래프도 갖고 온 분석기의 과거 내역으로 바뀌어야"] 지금 분석기 묶음(since)이 '교체 전 블록'에서 보였을 조합 % — summary 가 블록마다 넘겨 준다
+_back = {'since': 0, 'map': {}}
+
+
+def set_back(since, pts):
+    """pts: [[블록, 조합 %, 100블록 평균], …] — 지금 분석기였다면 그 블록에서 화면에 떴을 값(교체 전 블록만)."""
+    m = {}
+    for p in pts or []:
+        try:
+            m[int(p[0])] = (round(float(p[1]), 3), None if p[2] is None else round(float(p[2]), 3))
+        except (TypeError, ValueError, IndexError):
+            continue
+    with _lock:
+        _back['since'] = int(since or 0); _back['map'] = m
+
+
+def _back_for(since):
+    """지금 쓰는 분석기 묶음(since)의 다시 계산한 과거. 묶음이 다르면(막 교체돼 아직 계산 전) 빈 것."""
+    with _lock:
+        if since and int(since) == _back['since']:
+            return dict(_back['map'])
+    return {}
+
+
 def combo_hist(n=40):
     """[2027-01-01 20:01 사용자 "모바일 시그널 오른쪽에 조합의 그래프 — 올라가는 중인지 내려가는 중인지 떨고 있는지"]
     최근 n블록의 조합 %(화면 숫자 = combo_w) 흐름. 돌려줌: [[블록, 조합 %, 100블록 평균, 역방향이었나(1/0), 이 블록에서 채굴기 교체(1/0)], …] 오래된 것 → 지금(진행 중 블록 포함).
@@ -217,7 +241,23 @@ def combo_hist(n=40):
         if cw is None:
             continue
         c1 = r.get('combo_100r')
-        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0, sw])
+        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0, sw, 0])
+    # 교체 전 블록은 '지금 분석기였다면 보였을 값'으로 바꾼다(여섯째 칸 1 = 다시 계산한 과거). 그 구간의 예전 교체 표시는 지움 — 지금 분석기 기준으로 한 줄이 되게.
+    try:
+        cur_since = int((rows[-1].get('since') if rows else 0) or 0)
+    except (TypeError, ValueError):
+        cur_since = 0
+    bk = _back_for(cur_since)
+    if bk:
+        fixed = []
+        for p in out:
+            if p[0] < cur_since:
+                v = bk.get(p[0])
+                if v is None:
+                    continue          # 새 분석기가 그때 보여 줄 값이 없던 블록은 뺀다
+                p = [p[0], v[0], v[1] if v[1] is not None else p[2], p[3], 0, 1]
+            fixed.append(p)
+        out = fixed
     return out
 
 
@@ -269,7 +309,17 @@ def combo_long(n=300):
                     1 if r.get('recv_on') else 0, sw, res])
     if segs:
         segs[-1]['now'] = True
-    return {'n': n, 'points': pts, 'segs': segs[-8:]}
+    # 큰 그래프: 기록은 그대로 두고, 마지막 교체 전 구간에 '지금 분석기였다면'을 겹쳐 그릴 수 있게 따로 준다
+    back = []
+    try:
+        cur_since = int((rows[-1].get('since') if rows else 0) or 0)
+        bk = _back_for(cur_since)
+        if bk:
+            g0 = pts[0][0] if pts else 0
+            back = [[g, v[0], v[1]] for g, v in sorted(bk.items()) if g0 <= g < cur_since]
+    except (TypeError, ValueError):
+        back = []
+    return {'n': n, 'points': pts, 'segs': segs[-8:], 'back': back}
 
 
 def rounds(since=0, limit=5000, until=0):
