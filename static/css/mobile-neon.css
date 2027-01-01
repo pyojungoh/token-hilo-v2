@@ -1147,3 +1147,7 @@ body.m-page .m-top-money b { font-family: 'Orbitron', sans-serif; font-weight: 7
 body.m-page .m-top-money b.plus { color: #5ef2a0; }
 body.m-page .m-top-money b.minus { color: #ff5c77; }
 body.m-page .m-top-money b.dim { color: #6b7388; }
+
+/* [2027-01-01 21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시"] 조합 그래프의 채굴기 교체 자리: 주황 세로 점선 + 위쪽 작은 글자 */
+body.m-page .m-combo-graph .mcg-sw { stroke: #ffa53d; stroke-width: 1.5; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+body.m-page .m-combo-graph .mcg-swm { position: absolute; top: 14px; transform: translateX(-50%); z-index: 2; font: 800 7.5px/1 'Noto Sans KR', sans-serif; text-decoration: none; color: #ffa53d; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }

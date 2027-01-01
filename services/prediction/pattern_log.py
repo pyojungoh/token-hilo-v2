@@ -186,7 +186,7 @@ _hist_seed = {'done': False, 'rows': []}
 
 def combo_hist(n=40):
     """[2027-01-01 20:01 사용자 "모바일 시그널 오른쪽에 조합의 그래프 — 올라가는 중인지 내려가는 중인지 떨고 있는지"]
-    최근 n블록의 조합 %(화면 숫자 = combo_w) 흐름. 돌려줌: [[블록, 조합 %, 100블록 평균, 역방향이었나(1/0)], …] 오래된 것 → 지금(진행 중 블록 포함).
+    최근 n블록의 조합 %(화면 숫자 = combo_w) 흐름. 돌려줌: [[블록, 조합 %, 100블록 평균, 역방향이었나(1/0), 이 블록에서 채굴기 교체(1/0)], …] 오래된 것 → 지금(진행 중 블록 포함).
     서버가 막 켜져 최근 목록이 짧으면 파일 꼬리를 한 번 읽어 앞쪽을 채운다(배포 직후에도 그래프가 비지 않게).
     최근 목록(_recent)은 신호 계산에도 쓰이므로 건드리지 않고, 읽어 온 것은 그래프용으로만 따로 둔다."""
     n = max(5, min(120, int(n or 40)))
@@ -205,12 +205,19 @@ def combo_hist(n=40):
     if cur and (not rows or int(cur.get('gid') or 0) > int(rows[-1].get('gid') or 0)):
         rows = rows + [cur]
     out = []
+    # [2027-01-01 21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시가 되어야"] 다섯째 칸 = 이 블록에서 채굴기가 바뀌었나(1/0)
+    #   (같은 채굴기 묶음은 since 가 같다 — 바로 앞 블록과 since 가 다르면 교체된 자리)
+    prev_since = rows[-n - 1].get('since') if len(rows) > n else None
+    have_prev = len(rows) > n
     for r in rows[-n:]:
+        since = r.get('since')
+        sw = 1 if (have_prev and since != prev_since) else 0
+        prev_since = since; have_prev = True
         cw = r.get('combo_w')
         if cw is None:
             continue
         c1 = r.get('combo_100r')
-        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0])
+        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0, sw])
     return out
 
 
