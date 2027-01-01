@@ -536,7 +536,7 @@ def desk_action():
     return _no_store({'ok': True, 'running': out.get('running'), 'paused': out.get('paused'), 'stopAfterWin': out.get('stopAfterWin')})
 
 
-@bp.get('/api/practice/<name>/rows')
+@bp.get('/api/practice/<path:name>/rows')
 def practice_rows(name):
     """[2026-12-30 사용자] 데스크 OX 전체 보기 — ?limit=N (기본 300)."""
     try:
@@ -548,7 +548,7 @@ def practice_rows(name):
     return _no_store({'ok': True, 'name': name, 'rows': [{k: r.get(k) for k in keys} for r in rows]})
 
 
-@bp.post('/api/practice/<name>/clear-seq')
+@bp.post('/api/practice/<path:name>/clear-seq')
 def practice_clear_seq(name):
     return _no_store(practice.clear_seq(name))
 
@@ -620,19 +620,19 @@ def practice_run_all():
     return _no_store(practice.run_all(body.get('on', True)))
 
 
-@bp.post('/api/practice/<name>/reset')
+@bp.post('/api/practice/<path:name>/reset')
 def practice_reset(name):
     body = request.get_json(silent=True) or {}
     return _no_store(practice.reset(name, body.get('start'), body.get('plan')))
 
 
-@bp.post('/api/practice/<name>/run')
+@bp.post('/api/practice/<path:name>/run')
 def practice_run(name):
     body = request.get_json(silent=True) or {}
     return _no_store(practice.run(name, body.get('on', True)))
 
 
-@bp.delete('/api/practice/<name>')
+@bp.delete('/api/practice/<path:name>')
 def practice_delete(name):
     return _no_store(practice.remove(name))
 

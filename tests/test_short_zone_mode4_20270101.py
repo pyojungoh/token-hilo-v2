@@ -247,3 +247,18 @@ def test_arrow_flip_waits_while_signals_are_winning(monkeypatch):
     assert rules.DEFAULT_BOOL['r_arrow_hold'] is False if hasattr(rules, 'DEFAULT_BOOL') else True
     assert rules.NUM_SPEC['arrow_hold_n'][:3] == (3, 1, 6)
     assert "'arrow_wait': None" in open('services/prediction/receiver.py', encoding='utf-8').read()
+
+
+def test_practice_desk_with_slash_in_name_opens(monkeypatch):
+    """[2027-01-01 13:27 사용자 "해당 연습기 OX 판을 보니까 이상해"] rb-9~14 는 이름에 '/'(3/2/6·2/2/8)가 있어 OX 전체·다시·멈춤·지움 주소가 404 였다."""
+    from urllib.parse import quote
+    from app import app
+    from services import practice
+    name = '고정 화살표12·2/2/8·줄4'
+    seen = {}
+    monkeypatch.setattr(practice, 'desk_rows', lambda n, limit=300: (seen.setdefault('name', n), [{'gid': 1, 'kind': 'bet', 'win': True, 't': 1.0}])[1])
+    r = app.test_client().get(f"/api/practice/{quote(name, safe='')}/rows?limit=300")
+    assert r.status_code == 200 and seen['name'] == name and r.get_json()['rows'][0]['gid'] == 1
+    # 빗금 없는 이름과 실전 연결 주소는 그대로
+    assert app.test_client().get('/api/practice/' + quote('연습') + '/rows').status_code == 200
+    assert app.test_client().post('/api/practice/live/ctl', json={'action': 'none'}).status_code != 404
