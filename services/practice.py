@@ -129,6 +129,7 @@ def _load():
         _desks = {d['name']: d for d in data.get('desks', []) if d.get('name')}
         _live['desk'] = data.get('live') or None   # [2026-12-29 사용자] 실전 봇에 연결한 하이로우 데스크 이름
         _live['rows'] = list(data.get('live_rows') or [])[-300:]
+        _live['arch'] = [list(x) for x in (data.get('live_arch') or [])][-5000:]   # [2027-01-01] 300판 밖으로 밀리거나 리셋으로 지운 HL 판의 (시각, 손익) — 색 손익에서 HL 몫을 뺄 때만 씀
         _live['since'] = data.get('live_since') or 0          # 연결/리셋 시각(초) — 경과 시간·수익 집계 기준
         _live['target'] = data.get('live_target') or 0        # 목표 수익(C) — 넘으면 봇 멈춤
         _live['limit'] = data.get('live_limit') or 0          # 손실 한도(C) — 넘으면 봇 멈춤
@@ -149,7 +150,7 @@ def _load():
 def _save():
     tmp = STATE_FILE + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:],
+        json.dump({'desks': list(_desks.values()), 'live': _live.get('desk'), 'live_rows': (_live.get('rows') or [])[-300:], 'live_arch': (_live.get('arch') or [])[-5000:],
                    'live_since': _live.get('since') or 0, 'live_target': _live.get('target') or 0, 'live_limit': _live.get('limit') or 0,
                    'live_stopped': _live.get('stopped') or '', 'live_both': bool(_live.get('both')),
                    'live_paused': bool(_live.get('paused')), 'live_saw': bool(_live.get('stop_after_win')), 'live_cap': _live.get('cap') or 0,
@@ -591,12 +592,28 @@ def _hl_share():
         st = _rd.raw_state()
         if not (st.get('running') or st.get('paused') or int(st.get('sessionStartedAt') or 0)):
             return 0
-        return hl_pl_since(int(st.get('sessionStartedAt') or 0))
+        return hl_pl_since(int(st.get('sessionStartedAt') or 0), pending=True)
     except Exception:
         return 0
 
 
-def hl_pl_since(ts_ms):
+def _archive_rows(dropped):
+    """[2027-01-01 사용자 "RB 메뉴 실시간 수익이 RB 만 계산되는 게 아닌 것 같아"] 실전 HL 기록은 300판만 남기고(리셋하면 전부) 버렸다.
+    그러면 색 판이 길어질 때 오래된 HL 손익이 사라져서 '보유 − 시작 − HL 몫'인 색 손익에 HL 돈이 섞였다.
+    → 버리는 판의 (시각, 손익)만 따로 남겨 hl_pl_since 가 계속 셀 수 있게 한다. 잠금 안에서 부를 것."""
+    arch = _live.setdefault('arch', [])
+    for r in dropped or []:
+        if r.get('sent') is False or r.get('delta') is None:
+            continue
+        try:
+            arch.append([int(r.get('at') or 0), int(r.get('delta'))])
+        except (TypeError, ValueError):
+            pass
+    if len(arch) > 5000:
+        del arch[:len(arch) - 5000]
+
+
+def hl_pl_since(ts_ms, pending=False):
     """[2026-12-29] ts_ms(밀리초) 이후 실제로 건 HL 판의 손익 합(원). 미정산 판은 데스크/카드로 판정.
     색 손익(보유 − 시작)에서 HL 몫을 뺄 때 쓴다 — 확장의 자체 집계 대신 서버 기록이 기준."""
     try:
@@ -607,18 +624,26 @@ def hl_pl_since(ts_ms):
         return 0
     with _lock:
         rows = [dict(r) for r in (_live.get('rows') or []) if r.get('sent') is not False and int(r.get('at') or 0) >= ts]
+        old_pl = sum(int(d) for a, d in (_live.get('arch') or []) if int(a or 0) >= ts)   # 300판 밖으로 밀렸거나 리셋으로 지운 판
         drows = {}
         try:
             for dr in (_load().get(_live.get('desk')) or {}).get('rows') or []:
                 drows[int(dr.get('gid') or 0)] = dr
         except Exception:
             pass
-    total = 0
+    total = old_pl
+    import time as _t
+    _now_ms = int(_t.time() * 1000)
     for r in rows:
         delta = r.get('delta')
         if delta is None:
             w, rt = _resolve_row(r, drows)
             if w is None:
+                # [2027-01-01 사용자 "RB 실시간 수익이 RB 만 계산되는 게 아닌 것 같아"] 걸어 둔 HL 판은 결과 전에도 금액이 보유에서 이미 빠져 있다.
+                #   색 손익(보유 − 시작 − HL 몫)에서 이걸 안 빼면 HL 을 걸 때마다 색 손익이 그 금액만큼 출렁였다(9C 걸면 −9C).
+                #   pending=True(색 손익 계산용)일 때만, 방금(3분 안) 건 판의 금액을 HL 몫으로 센다.
+                if pending and int(r.get('at') or 0) >= _now_ms - 180000:
+                    total -= int(r.get('amount') or 0)
                 continue
             delta = int(round(int(r.get('amount') or 0) * (rt - 1))) if w else -int(r.get('amount') or 0)
         total += int(delta)
@@ -804,6 +829,7 @@ def live_reset():
     import time as _t
     with _lock:
         _book_now('리셋')
+        _archive_rows(_live.get('rows') or [])   # 리셋해도 색 손익 계산용 HL 손익은 남긴다
         _live['rows'] = []; _live['since'] = int(_t.time()); _live['stopped'] = ''
         _save()
     return {'ok': True}
@@ -961,6 +987,8 @@ def live_log(row):
                 break
         else:
             rows.append(clean)
+        if len(rows) > 300:
+            _archive_rows(rows[:-300])
         _live['rows'] = rows[-300:]
         _save()
         if clean.get('delta') is not None:

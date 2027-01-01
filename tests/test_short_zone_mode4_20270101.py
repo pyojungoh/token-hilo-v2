@@ -151,3 +151,49 @@ def test_static_files_are_versioned_and_revalidated():
     assert re.search(r'/static/js/practice\.js\?v=\d+$', u)
     r = app.test_client().get('/static/js/practice.js')
     assert r.status_code == 200 and r.headers['Cache-Control'] == 'no-cache'
+
+
+# [2027-01-01 사용자 "RB 메뉴 실시간 수익이 RB 만 계산되는 게 아닌 것 같아"]
+def test_hl_share_keeps_archived_and_pending(monkeypatch):
+    import time
+    from services import practice
+    now = int(time.time() * 1000); t0 = now - 3600_000
+    rows = [{'gid': 1, 'at': now - 600_000, 'amount': 5000, 'delta': 2500, 'sent': True},
+            {'gid': 2, 'at': now - 500_000, 'amount': 5000, 'delta': -5000, 'sent': True},
+            {'gid': 3, 'at': now - 400_000, 'amount': 90000, 'delta': -90000, 'sent': False},     # 못 건 판은 안 셈
+            {'gid': 4, 'at': now - 20_000, 'amount': 90000, 'delta': None, 'sent': True},          # 방금 걸어 둠(결과 전)
+            {'gid': 5, 'at': now - 900_000, 'amount': 30000, 'delta': None, 'sent': True}]         # 오래된 미정산은 안 셈
+    live = dict(practice._live, rows=rows, arch=[[t0 + 1000, -40000], [t0 - 999_000, 70000]], desk=None)
+    monkeypatch.setattr(practice, '_live', live)
+    monkeypatch.setattr(practice, '_resolve_row', lambda r, d: (None, 0))
+    assert practice.hl_pl_since(t0) == -40000 + 2500 - 5000                    # HL 수익 표시: 걸어 둔 판은 아직 안 셈
+    assert practice.hl_pl_since(t0, pending=True) == -40000 + 2500 - 5000 - 90000   # 색 손익용: 걸어 둔 금액은 HL 몫
+    # 300판 넘어 밀려난 판·리셋으로 지운 판은 (시각, 손익)만 남는다
+    practice._archive_rows([{'at': now, 'delta': 1234, 'sent': True}, {'at': now, 'delta': None}, {'at': now, 'delta': 9, 'sent': False}])
+    assert live['arch'][-1] == [now, 1234] and len(live['arch']) == 3
+
+
+def test_session_start_reanchors_until_first_color_bet(monkeypatch):
+    import time
+    from services import remote_desk as rd
+    monkeypatch.setattr(rd, '_save', lambda: None)
+    now = int(time.time() * 1000)
+    base = dict(sessionStartedAt=now - 5000, sessionWagered=0, sessionProfit=0, bettingNow=False, nowBet='없음',
+                tableMoney=1314343, sessionStart=1416843, sessionCashout=0, sessionDeposit=0)
+    monkeypatch.setattr(rd, '_state', dict(base))
+    out = dict(base, hlShare=0)
+    rd._reanchor_start(out)
+    assert out['sessionStart'] == 1314343 and rd._state['sessionStart'] == 1314343     # 옛 보유로 찍힌 시작을 실제 보유로
+    # 시작 뒤 HL 이 +15,000 벌었으면 그만큼은 HL 몫 → 색 손익은 0 그대로
+    rd._state.update(tableMoney=1329343); out = dict(rd._state, hlShare=15000)
+    rd._reanchor_start(out)
+    assert out['sessionStart'] == 1314343
+    # 색을 한 판이라도 걸었거나 지금 걸어 둔 색이 있으면 안 건드림
+    for patch in (dict(sessionWagered=5000), dict(sessionProfit=-5000), dict(bettingNow=True), dict(nowBet='5000원 빨강')):
+        rd._state.update(base, **patch); out = dict(rd._state, hlShare=0)
+        rd._reanchor_start(out)
+        assert out['sessionStart'] == 1416843
+    for started in (0, now - 200000):                                                  # 시작 전이거나 시작한 지 90초가 지났으면 안 건드림
+        rd._state.update(base, sessionStartedAt=started); out = dict(rd._state, hlShare=0)
+        rd._reanchor_start(out)
+        assert out['sessionStart'] == 1416843

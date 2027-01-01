@@ -121,14 +121,46 @@ def raw_state():
 def _hl_share_now():
     try:
         from services import practice as _pr
-        return int(_pr.hl_pl_since(int(_state.get('sessionStartedAt') or 0)) or 0) if (_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0)) else 0
+        return int(_pr.hl_pl_since(int(_state.get('sessionStartedAt') or 0), pending=True) or 0) if (_state.get('running') or _state.get('paused') or int(_state.get('sessionStartedAt') or 0)) else 0
     except Exception:
         return 0
+
+
+def _reanchor_start(out):
+    """[2027-01-01 사용자 "RB 메뉴 실시간 수익이 RB 만 계산되는 게 아닌 것 같아"]
+    색 판을 시작(begin)할 때 '시작할 때 보유'를 그 순간 서버가 알던 보유로 찍는데, 그 값이 HL 이 움직이기 전 옛 값일 때가 있었다
+    (09:18 시작: 141.68C 로 찍힘 · 실제 131.43C → 색은 +0.47C 인데 손익 칸은 −9.78C. 차이 10.25C = 09:02~09:17 HL 네 판).
+    → 시작하고 90초 안이고, 색을 한 판도 안 걸었고 지금 걸어 둔 색도 없는 동안에는, 새 보유가 올 때마다 시작 보유를 '지금 보유 − 그 뒤 HL 몫'으로 다시 맞춘다.
+    색을 한 판이라도 걸면 그때부터는 안 건드린다. remote_desk 잠금 밖에서 부를 것."""
+    try:
+        started = int(out.get('sessionStartedAt') or 0)
+        if not started or not (0 <= time.time() * 1000 - started <= 90000):
+            return   # 시작하고 90초 안에서만 (그 뒤에는 보유가 바뀐 게 색 때문일 수 있어 안 건드림)
+        if int(out.get('sessionWagered') or 0) or int(out.get('sessionProfit') or 0) or out.get('bettingNow'):
+            return
+        if str(out.get('nowBet') or '') not in ('', '없음'):
+            return
+        money = out.get('tableMoney')
+        if not isinstance(money, int) or money < 0:
+            return
+        want = money + int(out.get('sessionCashout') or 0) - int(out.get('sessionDeposit') or 0) - int(out.get('hlShare') or 0)
+        if want < 0 or out.get('sessionStart') == want:
+            return
+        with _lock:
+            if (int(_state.get('sessionStartedAt') or 0) == int(out.get('sessionStartedAt') or 0)
+                    and not int(_state.get('sessionWagered') or 0) and not int(_state.get('sessionProfit') or 0)
+                    and not _state.get('bettingNow') and _state.get('tableMoney') == money):
+                _state['sessionStart'] = want
+                out['sessionStart'] = want
+                _save()
+    except Exception as e:
+        print(f'[remote_desk] 시작 보유 다시 맞추기 오류: {e}')
 
 
 def _pub(out):
     """방송용 상태: hlShare(색 판 시작 뒤 HL 이 움직인 돈)를 붙인다. remote_desk 잠금 밖에서 부를 것(practice 잠금을 씀)."""
     out['hlShare'] = _hl_share_now()
+    _reanchor_start(out)
     return out
 
 
