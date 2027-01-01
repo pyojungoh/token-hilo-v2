@@ -192,6 +192,8 @@ window.practiceHtml = function practiceHtml(d) {
             <div class="pr-set"><b>${x.preset_label || '지금 설정 그대로'}</b></div>
             ${(x.spec || []).length ? `<dl class="pr-spec">${x.spec.map(([k, v]) => `<dt class="k-${k === '채굴' ? 'mine' : k === '부스트' ? 'boost' : k === '쉼' ? 'rest' : 'stage'}">${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
             ${x.preset_desc ? `<details class="pr-why"><summary>만든 이유·계산</summary><div>${x.preset_desc}</div></details>` : ''}
+            ${x.pyo_log ? `<div class="pr-row pr-pyo"><span>방향</span><span>${x.pyo_now ? (x.pyo_now.recv ? '역방향' : '정방향') : '-'}</span><span>${x.pyo_now ? (x.pyo_now.by_rule ? '규칙이 잡은 방향' : '화살표(바탕) 그대로') : '아직 계산 전'}</span></div>
+            <details class="pr-why pr-pyolog"><summary>규칙이 한 일 (최근 ${x.pyo_log.length}건)</summary><div>${x.pyo_log.length ? [...x.pyo_log].reverse().map((e) => `<p><b>${esc(e.at || '')}</b> ${esc(String(e.gid).slice(-3))} · ${esc(e.ev)} <small>${esc(e.why || '')}</small></p>`).join('') : '<small>아직 없음</small>'}</div></details>` : ''}
             <div class="pr-row"><span>오늘</span><span class="${t.pl >= 0 ? 'up' : 'dn'}">${c(t.pl || 0)}</span><span>성공 ${t.wins || 0}/${t.bets || 0} · 다운 ${t.downs || 0} · 최장 연속 실패 ${t.max_lose || 0}</span></div>
             <div class="pr-row"><span>지금</span><span>${x.step}단계</span><span>다음 ${x.next_amount ?? '-'}C 걸 차례 · 연속 실패 ${x.lose_run}</span></div>
             ${x.max_amt ? `<div class="pr-row"><span>깊이</span><span>오늘 최대 ${x.today?.max_amt ?? 0}C</span><span>전체 최대 ${x.max_amt}C · 회수 대기 ${x.seq_loss}C</span></div>` : ''}

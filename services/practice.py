@@ -158,6 +158,24 @@ def _save():
     os.replace(tmp, STATE_FILE)
 
 
+def _pyo_keep(d, gid, when):
+    """[2027-01-01 사용자 "데스크를 만들고 지켜봐 보자"] 표마왕 규칙 데스크: 이번 블록에 규칙이 한 일(전환·쉼·조커 신호)과 지금 방향을 데스크에 남긴다.
+    계산기는 매 블록 최근 기록을 통째로 다시 돌리므로, 방금 계산의 발동 기록 중 이번 블록 것만 덧붙인다."""
+    try:
+        py = engine2._PYO.get('last')
+        if py is None:
+            return
+        log = d.get('pyo_log') or []
+        for _i, g, ev, why in py.trace:
+            if int(g or 0) == int(gid):
+                log.append({'gid': int(gid), 'at': datetime.fromtimestamp(float(when), _KST).strftime('%H:%M') if when else '', 'ev': ev, 'why': why})
+        d['pyo_log'] = log[-60:]
+        if py.cur:
+            d['pyo_now'] = {'recv': bool(py.cur[-1]), 'by_rule': py.ov is not None}
+    except Exception as e:
+        print(f'[practice] 표마왕 규칙 기록 오류: {e}')
+
+
 def desk_rows(name, limit=300):
     """[2026-12-30 사용자 'OX 전체 보기'] 데스크의 지난 판 기록(파일)에서 최근 limit 개 — 오래된 것부터."""
     name = str(name or ''); out = []
@@ -453,6 +471,8 @@ def on_round(snap):
                         if base2 is None:
                             base2 = _server_cfg2()
                         my_pick = engine2.pick_last(list(_rows), dict(base2, **pc)) if actual != 'JOKER' else None
+                        if pc.get('pyo') is not None and actual != 'JOKER':
+                            _pyo_keep(d, gid, when)
                 except Exception as e:
                     print(f'[practice] {d["name"]} 계산 오류: {e}')
                     my_pick = None
@@ -620,6 +640,8 @@ def desk_spec(d):
                                             'bestr': '1등 채굴기, 없으면 역방향'}.get(cfg.get('srmode'), str(cfg.get('srmode')))
             else:
                 mine += ' · 짧은 줄 구간 처리 없음'
+            if cfg.get('pyo') is not None:
+                mine = '표마왕 규칙이 주 — 15·25블록 정·역방향 성적 + 최근 5블록 + 조합 % + 지금 방향이 지는 중이면 전환, 조합이 3블록에 15%p 튀면 바로 전환, 조커 뒤 같은 색/다른 색 · 바탕: ' + mine
         plan = [float(x) for x in (d.get('plan') or [])]
         boost = ' → '.join(_c(a).rstrip('C') for a in plan) + 'C' if plan else '-'
         rest = []
@@ -635,6 +657,8 @@ def desk_spec(d):
             rest.append(f"엇박자 {cfg['ww']}블록에 {cfg.get('wk')}번")
         if cfg.get('wc'):
             rest.append(f"강화 {cfg['wc']}블록 중 {cfg.get('wck')}번 이하")
+        if cfg.get('pyo') is not None:
+            rest.append('퐁당 3회+ 진행 중(긴 퐁당 구간이거나 연패 중일 때)')
         if cfg.get('warm'):
             rest.append(f"교체 직후 {cfg['warm']}판")
         if cfg.get('tr'):
@@ -1251,6 +1275,7 @@ def summary():
                 'fixed': bool(engine.PRESETS.get(d.get('preset') or 'server', {}).get('fixed')), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
                 'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
                 'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'spec': desk_spec(d), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
+                'pyo_log': (d.get('pyo_log') or [])[-15:] if d.get('pyo_log') is not None or d.get('preset') == 'pyo1' else None, 'pyo_now': d.get('pyo_now'),
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
                 'total_pl': round(float(d.get('pl') or 0), 2),
                 'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,
@@ -1436,9 +1461,9 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_r15rec4_rep_jk3_1c', 'HL1.5회수4단계1C조커쉼'), ('hilo_paroli', 'HL이긴뒤올리기'), ('hilo_stair', 'HL계단'), ('hilo_wait2', 'HL2패본뒤들어가기'), ('hilo_once', 'HL한번만회수'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('pyo1', '표마왕규칙'), ('auto_base', '지금설정자동'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_r15rec4_rep_jk3_1c', 'HL1.5회수4단계1C조커쉼'), ('hilo_paroli', 'HL이긴뒤올리기'), ('hilo_stair', 'HL계단'), ('hilo_wait2', 'HL2패본뒤들어가기'), ('hilo_once', 'HL한번만회수'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
-                desks[name] = _new(name, 100, 'home', '', key)
+                desks[name] = _new(name, 100, engine.PRESETS.get(key, {}).get('plan') or 'home', '', key)
         # [2026-12-31 사용자] 고정 설정 데스크(다운 0 조합) — 봇 금액표(8단계 89.5C)로
         for key, (label, _desc, _diff) in engine2.FIXED.items():
             if not any(x.get('preset') == key for x in desks.values()):

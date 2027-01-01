@@ -1,0 +1,144 @@
+"""[2027-01-01 19:41 사용자(표마왕) "이제 데스크를 만들고, 지켜봐 보자"] 표마왕 규칙(services/pyo_rule.py) — 방향·퐁당·조커."""
+from services import pyo_rule as P
+from services import practice_engine2 as E2
+from services import practice_engine as E1
+
+R, B = 'RED', 'BLACK'
+
+
+def _row(gid, actual, recv_hit=None, cw=0.5, since=1, jk=0):
+    """정방향 신호 = 결과와 같게/다르게 만들어 '역방향이 맞았나'를 정한다. recv_hit None 이면 신호 없음."""
+    other = B if actual == R else R
+    if recv_hit is None:
+        nm = rc = None
+    else:
+        rc = actual if recv_hit else other
+        nm = other if recv_hit else actual
+    return {'gid': gid, 'actual': actual, 'normal': nm, 'recv': rc, 'combo_w': cw, 'combo_100r': 0.5, 'since': since, 'mode': 'normal', 'jk': jk, 't': 1.0}
+
+
+def _state(rows, **opt):
+    return P.State(rows, dict(opt))
+
+
+def test_switch_needs_better_side_combo_and_losing():
+    # 같은 채굴기 20블록: 역방향이 15블록 중 11번 맞음(최근 5블록도 4번) · 조합 42% → 정방향으로 지는 중이면 역방향으로
+    hits = [False] * 5 + [True, False, True, True, False, True, True, True, False, True, True, True, True, False, True]
+    rows = [_row(100 + i, R if i % 3 else B, h, cw=0.42) for i, h in enumerate(hits)] + [_row(200, R, True, cw=0.42)]
+    st = _state(rows, use_pong=False, use_jk=False)
+    i = len(rows) - 1
+    assert st.side(i, False, 50, run=2) == (True, True)          # 2연패 중 → 역방향으로, 규칙이 덮어씀
+    assert st.trace and st.trace[-1][2] == '역방향으로'
+    st2 = _state(rows, use_pong=False, use_jk=False)
+    assert st2.side(i, False, 50, run=0) == (False, False)       # 지고 있지 않으면 안 바꿈(가상 성적도 최근 판은 정방향이 맞음)
+    rows3 = [dict(r, combo_w=0.58) for r in rows]
+    st3 = _state(rows3, use_pong=False, use_jk=False)
+    assert st3.side(i, False, 50, run=2) == (False, False)       # 조합 % 가 50% 위면 역방향으로 안 감
+
+
+def test_jump_fast_lane_and_hold_and_revert():
+    # 조합 % 가 3블록 사이 35 → 52%: 성적을 기다리지 않고 정방향으로
+    rows = [_row(100 + i, R, i % 2 == 0, cw=0.35) for i in range(12)]
+    rows += [_row(112, R, True, cw=0.41), _row(113, R, True, cw=0.47), _row(114, B, False, cw=0.52)]
+    st = _state(rows, use_pong=False, use_jk=False)
+    out = [st.side(i, True, 30 + i, run=0) for i in range(len(rows))]
+    assert out[14] == (False, True) and '급등' in st.trace[-1][3]
+    # 바꾼 직후 정방향이 2번 연달아 틀리면 되돌림(역방향) — 화살표와 같아지니 덮어쓰기 해제
+    rows += [_row(115, R, True, cw=0.50), _row(116, B, True, cw=0.46), _row(117, R, True, cw=0.44)]
+    st = _state(rows, use_pong=False, use_jk=False)
+    out = [st.side(i, True, 30 + i, run=0) for i in range(len(rows))]
+    assert out[14][0] is False and out[15][0] is False           # hold: 바로는 유지
+    assert out[17] == (True, False) and '되돌림' in st.trace[-1][3]
+
+
+def test_after_swap_uses_combo_only():
+    # 채굴기 교체 직후(같은 채굴기 기록 8블록 미만): 조합 37% 면 역방향으로 시작 (18:48 에 37% 인데 정방향으로 시작했던 자리)
+    rows = [_row(100 + i, R, True, cw=0.5, since=1) for i in range(20)] + [_row(130, R, None, cw=0.37, since=2), _row(131, B, False, cw=0.37, since=2)]
+    st = _state(rows, use_pong=False, use_jk=False)
+    for i in range(20):
+        st.side(i, False, 40 + i, run=0)
+    assert st.side(20, False, 0, run=0) == (True, True) and '교체 직후' in st.trace[-1][3]
+
+
+def test_pong_rest_only_in_long_pong_zone_or_when_losing():
+    # 긴 퐁당(5퐁당)이 최근 세 번 나온 뒤, 지금 3퐁당 진행 중
+    alt = ([R, B, R, B, R, B] + [B, B, R, R]) * 3 + [R, B, R, B] + [R]   # 맨 끝이 이번 블록
+    rows = [_row(100 + i, c, True) for i, c in enumerate(alt)]
+    st = _state(rows, use_dir=False, use_jk=False)
+    i = len(rows) - 1
+    assert st._alt(i) == 3 and st._long_pong(i)
+    assert st.after(i, R, run=0) is None                          # 긴 퐁당 구간 + 퐁당 진행 중 → 쉼
+    # 짧은 퐁당 위주(2~3퐁당 뒤 끊김): 긴 퐁당 구간 아님 → 연패 중일 때만 쉼
+    seq = [R, R, B, R, B, B, R, B, R, R] * 6 + [B, R, B] + [R]    # 끝에 3퐁당 진행 중(맨 끝이 이번 블록)
+    rows = [_row(100 + i, c, True) for i, c in enumerate(seq)]
+    st = _state(rows, use_dir=False, use_jk=False)
+    i = len(rows) - 1
+    assert st._alt(i) == 3 and not st._long_pong(i)
+    assert st.after(i, R, run=0) == R and st.after(i, R, run=2) is None
+
+
+def test_joker_follows_recent_tendency():
+    # 조커 5번 모두 다음 카드가 전 회차와 같은 색 → 이번 조커 뒤에도 전 회차 색
+    rows = []
+    g = 100
+    for k in range(5):
+        rows += [_row(g, R, True), _row(g + 1, B, True), _row(g + 2, B, True, jk=1), _row(g + 3, R, True)]; g += 4
+    rows += [_row(g, R, True), _row(g + 1, R, None, jk=1)]
+    st = _state(rows, use_dir=False, use_pong=False)
+    assert st.after(len(rows) - 1, None, run=0) == R              # 신호가 없던 블록이어도 같은 색으로
+    # 5번 모두 다른 색이었으면 다른 색
+    rows = []; g = 100
+    for k in range(5):
+        rows += [_row(g, R, True), _row(g + 1, B, True), _row(g + 2, R, True, jk=1), _row(g + 3, R, True)]; g += 4
+    rows += [_row(g, B, True), _row(g + 1, R, None, jk=1)]
+    st = _state(rows, use_dir=False, use_pong=False)
+    assert st.after(len(rows) - 1, B, run=0) == R
+    # 3번만 같았으면 안 건드림
+    rows = []; g = 100
+    for k in range(5):
+        rows += [_row(g, R, True), _row(g + 1, B, True), _row(g + 2, B if k < 3 else R, True, jk=1), _row(g + 3, R, True)]; g += 4
+    rows += [_row(g, B, True), _row(g + 1, R, None, jk=1)]
+    st = _state(rows, use_dir=False, use_pong=False)
+    assert st.after(len(rows) - 1, 'BLACK', run=0) == 'BLACK'
+
+
+def test_engine_runs_with_rule_and_without_it_is_unchanged():
+    import random
+    rnd = random.Random(7)
+    rows = []
+    cw = 0.5
+    for i in range(400):
+        a = rnd.choice([R, B]); h = rnd.random() < 0.5
+        cw = min(0.9, max(0.1, cw + (0.05 if not h else -0.05)))
+        rows.append(dict(_row(1000 + i, a, h, cw=round(cw, 2), since=1 + i // 90), pick=None, why='', chop=False))
+    base = E2.base_cfg({'r_arrow': True, 'arrow_pct': 15, 'c_martin_rest': True, 'martin_rest_k': 4, 'martin_rest_win': 0, 'martin_rest_n': 10,
+                        'c_short_zone': True, 'short_zone_mode': 4, 'short_zone_lose': 1, 'c_long_line': True, 'long_line_k': 7, 'r_pong_rest': False,
+                        'r_arrow_hold': True, 'arrow_hold_n': 3}, False)
+    assert base['fwa'] == 3
+    a = E2.picks(rows, dict(base)); assert E2._PYO['last'] is None
+    b = E2.picks(rows, dict(base, pyo={})); py = E2._PYO['last']
+    assert len(a) == len(b) == 400 and py is not None and py.trace
+    assert a != b                                                  # 규칙이 실제로 신호를 바꾼다
+    assert E2.picks(rows, dict(base)) == a                         # 규칙 없는 계산은 그대로
+    off = E2.picks(rows, dict(base, pyo=dict(use_dir=False, use_pong=False, use_jk=False)))
+    assert off == a                                                # 규칙을 다 끄면 바탕과 똑같다
+
+
+def test_desk_presets_and_log(tmp_path, monkeypatch):
+    from services import practice
+    assert E1.PRESETS['pyo1']['cfg'] == {'pyo': {}} and E1.PRESETS['pyo1']['plan'] == 'bot' and E1.PRESETS['auto_base']['cfg'] == {}
+    monkeypatch.setattr(practice, 'STATE_FILE', str(tmp_path / 'p.json')); monkeypatch.setattr(practice, 'ROWS_FILE', str(tmp_path / 'r.jsonl'))
+    practice._reset_for_test()
+    practice.ensure_defaults()
+    ds = {x['preset']: x for x in practice.summary()}
+    assert ds['pyo1']['plan'] == practice.PLANS['bot'] and ds['auto_base']['plan'] == practice.PLANS['bot']
+    assert ds['pyo1']['kind'] == 'rb' and ds['pyo1']['pyo_log'] == [] and ds['auto_base']['pyo_log'] is None
+    spec = dict(ds['pyo1']['spec']); assert '표마왕 규칙' in spec['채굴'] and '퐁당' in spec['쉼']
+    # 발동 기록: 이번 블록 것만 덧붙는다
+    class _Py:
+        trace = [(3, 500, '역방향으로', '조합 급락(60→44%)'), (9, 501, '쉼', '연패 중 3퐁당 진행')]; cur = [False, True]; ov = True
+    monkeypatch.setitem(E2._PYO, 'last', _Py())
+    d = {}
+    practice._pyo_keep(d, 501, 1798790000.0)
+    assert [e['ev'] for e in d['pyo_log']] == ['쉼'] and d['pyo_now'] == {'recv': True, 'by_rule': True} and len(d['pyo_log'][0]['at']) == 5
+    practice._reset_for_test()

@@ -1,0 +1,215 @@
+"""[2027-01-01 19:41 사용자(표마왕) "이제 데스크를 만들고, 지켜봐 보자"] 표마왕 규칙 — 사용자가 손으로 방향을 바꿀 때 보는 것들을 그대로 옮긴 것.
+
+큰 그림(사용자 말): 정방향·역방향은 파도처럼 번갈아 잘 맞는다. 다음 카드를 맞히는 게 아니라 '지금 어느 쪽 물결인지, 곧 꺾이는지'를 읽는다.
+기존 화살표(조합 % 가 100블록 평균에서 기준 % 만큼 벗어나면 전환)는 바탕(그날 튀는 정도의 기준선)으로 두고, 아래 규칙이 주가 된다.
+사용자가 보는 조합 % 는 모바일 화면 시그널 옆 숫자 = 블록 기록의 combo_w (최근 20블록 가중).
+
+방향 (side):
+  ① 최근 n1(15)블록 정·역방향 성적 비교, 비슷하면 n2(25)블록까지. 최근 nr(5)블록은 두 번 센다(최근 위주).
+  ② 25블록까지 비슷하면 가장 최근 5블록 승패를 본다.
+  ③ 한쪽이 더 잘 맞고 + 조합 % 도 그쪽(정방향이면 50% 이상, 역방향이면 50% 이하) + 지금 방향이 틀리는 중(연패·잦은 실패) → 바꾼다.
+  ④ 바꿀 쪽이 직전 1~2블록에서 실제로 맞았을 때만.
+  ⑤ 빠른 길: 조합 % 가 jump_k(3)블록 사이 jump_d(15%p) 이상 튀면 성적을 기다리지 않고 그 방향으로.
+  ⑥ 바꾼 뒤 hold(3)블록은 유지. 단 쉬는 동안에도 계속 계산해서, 바꾼 쪽이 곧바로 rev_n(2)번 연달아 틀리면 되돌린다.
+  ⑦ 채굴기 교체 직후(같은 채굴기 기록이 swap_n(8)블록 미만)엔 조합 % 만으로: 45% 이하면 역방향, 55% 이상이면 정방향.
+  ⑧ 파동 나이: 조합 % 가 55% 위(정방향 구간)/45% 아래(역방향 구간)로 간 지 20~60블록이면 문턱을 한 칸 낮추고(꺾일 때가 가까움),
+     60블록을 넘기면 큰 흐름 — 먼저 내리지 않는다(문턱을 올림). 큰 흐름 반대편에서 지고 있으면 흐름 쪽으로 탄다.
+쉼·신호 (after):
+  ⑨ 퐁당: 최근 pong_win(60)블록에 4퐁당 이상이 pong_cnt(3)번 이상이면 '긴 퐁당 구간' → 퐁당이 3회 이상 이어지는 동안 쉼.
+     연패 중(2연패+)이면 구간과 상관없이 퐁당 3회 이상 진행 중엔 끝날 때까지 쉼. (N퐁당 = 색이 N번 연달아 바뀜)
+  ⑩ 조커: 조커 다음 카드가 전 회차(조커 바로 앞 카드)와 같은 색이었는지 계속 적어 두고, 최근 jk_n(5)번 중 jk_hi(4)번+ 같았으면 같은 색,
+     jk_lo(1)번 이하면 다른 색으로 건다. 그 사이면 안 건드린다.
+
+PR 은 색 블록만(조커는 다음 색 블록의 jk 로 붙음 — practice_engine2.prep / replay_lab2.load). 상태는 PR 을 앞에서부터 한 번 훑으며 만든다."""
+
+C = ('RED', 'BLACK')
+DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k=3, jump_d=0.15, hold=3, rev_n=2, rev_w=6,
+                swap_n=8, swap_lo=0.45, swap_hi=0.55, wave_lo=20, wave_hi=60, pong_n=3, pong_long=4, pong_win=60, pong_cnt=3,
+                jk_n=5, jk_hi=4, jk_lo=1, use_dir=True, use_pong=True, use_jk=True)
+
+
+class State:
+    def __init__(self, PR, opt=None):
+        self.PR = PR
+        self.o = dict(DEFAULTS, **(opt or {}))
+        self.acts = [r.get('actual') for r in PR]
+        self.ov = None            # None = 화살표(바탕) 그대로 · True = 역방향 · False = 정방향
+        self.sw_i = None          # 규칙으로 바꾼 블록(되돌리기 판단용)
+        self.sw_prev = None       # 바꾸기 전 방향
+        self.last_sw = -10 ** 9   # 마지막으로 규칙이 방향을 바꾼(되돌린) 블록 — hold 용
+        self.bets = []            # 이 데스크가 실제로 건 판의 성공 여부(최근 것 뒤)
+        self.trace = []           # (i, gid, 사건, 설명) — 지켜보기·손으로 바꾼 자리와 맞춰 보기용
+        self.cur = []             # 블록마다 최종 방향(True=역방향)
+        # 파동: 조합 % 55% 위 = 정방향 구간, 45% 아래 = 역방향 구간, 그 사이는 직전 구간 유지
+        self.phase = []; side = None; st = 0
+        for i, r in enumerate(PR):
+            cw = r.get('combo_w')
+            new = side
+            if cw is not None:
+                if cw >= 0.55: new = False
+                elif cw <= 0.45: new = True
+            if new != side:
+                side = new; st = i
+            self.phase.append((side, i - st))
+
+    # ── 도우미 ──
+    def _hist(self, i, n):
+        """같은 채굴기(since) 안에서 i 이전, 정·역방향 신호가 둘 다 있던 블록의 '역방향이 맞았나' — 최근 것부터 n개."""
+        out = []; since = self.PR[i].get('since')
+        for j in range(i - 1, max(-1, i - 90), -1):
+            q = self.PR[j]
+            if q.get('since') != since:
+                break
+            a, nm, rc = q.get('actual'), q.get('normal'), q.get('recv')
+            if a in C and nm in C and rc in C and nm != rc:
+                out.append((rc == a, j))
+                if len(out) >= n:
+                    break
+        return out
+
+    @staticmethod
+    def _diff(h):
+        return sum(1 if x else -1 for x, _ in h)   # 역방향이 맞은 수 − 정방향이 맞은 수
+
+    def _note(self, i, ev, why):
+        self.trace.append((i, self.PR[i].get('gid'), ev, why))
+
+    # ── 방향 ──
+    def side(self, i, base, age, run):
+        """base: 화살표(바탕)가 정한 방향(True=역방향). 돌려줌: (최종 방향, 규칙이 덮어썼나)."""
+        o = self.o
+        if not o.get('use_dir'):
+            self.cur.append(base); return base, False
+        r = self.PR[i]
+        if age == 0:                      # 채굴기 교체: 규칙 상태는 처음부터
+            self.ov = None; self.sw_i = None
+        if self.ov is not None and self.ov == base:
+            self.ov = None; self.sw_i = None      # 화살표가 같은 쪽으로 따라옴
+        cur = base if self.ov is None else self.ov
+        H = self._hist(i, o['n2'])
+        cw = r.get('combo_w')
+        # 지금 방향이 틀리는 중인가: 실제 연패 · 그 방향의 가상 연패(쉬는 동안에도 셈) · 최근 6판 중 4번 실패
+        vrun = 0
+        for x, _ in H:
+            if x == cur: break
+            vrun += 1
+        last6 = self.bets[-6:]
+        losing = run >= o['lose_run'] or vrun >= o['lose_run'] or (len(last6) >= 6 and last6.count(False) >= o['l6'])
+        want = None; why = ''
+        # ⑥ 되돌리기: 바꾼 쪽이 곧바로 연달아 틀림
+        if self.sw_i is not None:
+            after = [x == cur for x, j in H if j >= self.sw_i]            # 최근 것부터
+            if len(after) <= o['rev_w'] and len(after) >= o['rev_n'] and not any(after[:o['rev_n']]):
+                want = self.sw_prev; why = f"되돌림(바꾼 뒤 {o['rev_n']}번 연달아 틀림)"
+                self._apply(i, want, base, cur, why, revert=True)
+                cur = base if self.ov is None else self.ov
+                self.cur.append(cur); return cur, self.ov is not None
+            if len(after) > o['rev_w']:
+                self.sw_i = None
+        hold = (i - self.last_sw) < o['hold']
+        # ⑤ 빠른 길: 조합 % 급변
+        if want is None and cw is not None:
+            pv = None; since = r.get('since')
+            j = i - o['jump_k']
+            if j >= 0 and self.PR[j].get('since') == since:
+                pv = self.PR[j].get('combo_w')
+            if pv is not None:
+                mv = cw - pv
+                if mv >= o['jump_d']: want, why = False, f"조합 급등({round(pv * 100)}→{round(cw * 100)}%)"
+                elif mv <= -o['jump_d']: want, why = True, f"조합 급락({round(pv * 100)}→{round(cw * 100)}%)"
+        if want is None and len(H) < o['swap_n']:
+            # ⑦ 교체 직후: 조합 % 만으로
+            if cw is not None:
+                if cw <= o['swap_lo']: want, why = True, f"교체 직후 조합 {round(cw * 100)}%"
+                elif cw >= o['swap_hi']: want, why = False, f"교체 직후 조합 {round(cw * 100)}%"
+        elif want is None:
+            ph, page = self.phase[i]
+            t15, t25 = o['t15'], o['t25']
+            if ph is not None and o['wave_lo'] <= page < o['wave_hi']:
+                t15, t25 = t15 - 1, t25 - 1
+            elif ph is not None and page >= o['wave_hi']:
+                t15, t25 = t15 + 1, t25 + 2
+                if cur != ph and losing:
+                    want, why = ph, f"큰 흐름({page}블록째) 쪽으로"
+            if want is None:
+                d5 = self._diff(H[:o['nr']])
+                s15 = self._diff(H[:o['n1']]) + d5
+                s25 = self._diff(H[:o['n2']]) + d5
+                cand = None; sim = False
+                if s15 >= t15: cand = True
+                elif s15 <= -t15: cand = False
+                elif len(H) >= 20 and s25 >= t25: cand = True
+                elif len(H) >= 20 and s25 <= -t25: cand = False
+                else:
+                    sim = True
+                    if d5 >= o['d5']: cand = True
+                    elif d5 <= -o['d5']: cand = False
+                if cand is not None and cand != cur and losing:
+                    ok_combo = sim or cw is None or (cw <= 0.50 if cand else cw >= 0.50)
+                    ok_recent = any(x == cand for x, _ in H[:2])
+                    if ok_combo and ok_recent:
+                        want = cand
+                        why = (f"최근 5블록 {'역' if cand else '정'}방향 우세(비슷한 구간)" if sim else
+                               f"{'역' if cand else '정'}방향 우세(15블록 {s15:+d} · 25블록 {s25:+d})") + (f" · 조합 {round(cw * 100)}%" if cw is not None else '')
+        if want is not None and want != cur and not hold:
+            self._apply(i, want, base, cur, why)
+            cur = base if self.ov is None else self.ov
+        self.cur.append(cur)
+        return cur, self.ov is not None
+
+    def _apply(self, i, want, base, cur, why, revert=False):
+        self.ov = None if want == base else want
+        self.last_sw = i
+        if revert:
+            self.sw_i = None; self.sw_prev = None
+        else:
+            self.sw_i = i; self.sw_prev = cur
+        self._note(i, '역방향으로' if want else '정방향으로', why)
+
+    # ── 퐁당·조커 ──
+    def _alt(self, i):
+        """i 직전까지 색이 연달아 바뀐 횟수(N퐁당)."""
+        a = self.acts; k = 0
+        while i - 2 - k >= 0 and a[i - 1 - k] != a[i - 2 - k]:
+            k += 1
+        return k
+
+    def _long_pong(self, i):
+        """최근 pong_win 블록에 pong_long 퐁당 이상이 pong_cnt 번 이상 나왔나(긴 퐁당 구간)."""
+        o = self.o; a = self.acts[max(0, i - o['pong_win']):i]
+        cnt = 0; k = 0
+        for j in range(1, len(a)):
+            if a[j] != a[j - 1]:
+                k += 1
+            else:
+                if k >= o['pong_long']: cnt += 1
+                k = 0
+        if k >= o['pong_long']: cnt += 1
+        return cnt >= o['pong_cnt']
+
+    def after(self, i, p, run):
+        """방향·구간 신호가 정해진 뒤: 퐁당 쉼 → 조커 신호(우선). 돌려줌: 신호."""
+        o = self.o; r = self.PR[i]
+        if o.get('use_pong') and p:
+            alt = self._alt(i)
+            if alt >= o['pong_n']:
+                if run >= o['lose_run']:
+                    p = None; self._note(i, '쉼', f'연패 중 {alt}퐁당 진행')
+                elif self._long_pong(i):
+                    p = None; self._note(i, '쉼', f'긴 퐁당 구간 · {alt}퐁당 진행')
+        if o.get('use_jk') and int(r.get('jk') or 0) >= 1 and i >= 1:
+            same = []
+            for j in range(i - 1, 0, -1):
+                if int(self.PR[j].get('jk') or 0) >= 1:
+                    same.append(self.acts[j] == self.acts[j - 1])
+                    if len(same) >= o['jk_n']: break
+            if len(same) >= o['jk_n']:
+                n = sum(same); prev = self.acts[i - 1]
+                if n >= o['jk_hi']:
+                    p = prev; self._note(i, '조커 뒤 같은 색', f"최근 {o['jk_n']}번 중 {n}번 같은 색")
+                elif n <= o['jk_lo']:
+                    p = 'BLACK' if prev == 'RED' else 'RED'; self._note(i, '조커 뒤 다른 색', f"최근 {o['jk_n']}번 중 {n}번만 같은 색")
+        return p
+
+    def bet(self, won):
+        self.bets.append(bool(won)); self.bets = self.bets[-12:]

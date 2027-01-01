@@ -32,6 +32,7 @@ def base_cfg(rl, recv_on):
         aw=int(rl.get('short_zone_auto_n', 20) or 20), am=int(rl.get('short_zone_auto_m', 2) or 0),
         bls=int(rl.get('short_zone_lose', 0) or 0) if rl.get('c_short_zone') else 0,
         zw=int(rl.get('pong_zone_n', 12) or 0) if rl.get('c_pong_zone') else 0, zr=int(rl.get('pong_zone_rest', 15) or 0),
+        fwa=int(rl.get('arrow_hold_n', 3) or 3) if rl.get('r_arrow_hold') else 0,   # [2027-01-01] 화살표 전환 미루기(낸 신호가 N연승 중이면 전환을 미룸)
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
@@ -100,6 +101,8 @@ def pick_last(rows, cfg):
     return picks(PR, cfg)[-1]
 
 
+from services import pyo_rule as _pyo   # noqa: E402
+_PYO = {'last': None}   # 마지막 계산의 표마왕 규칙 상태(발동 기록 trace 를 꺼내 보려고)
 _BLS = {'n': 0}
 def _rig_losing(PR, i, kx, n):
     c = 0
@@ -183,6 +186,11 @@ def sides(PR, cfg):
             for q in PR[n:n + 40]:
                 if q.get('since') != since: break
                 pk, nm, rc = q.get('pick'), q.get('normal'), q.get('recv')
+                _cw, _c1 = q.get('combo_w'), q.get('combo_100r')
+                if th and _cw is not None and _c1 is not None and abs(_cw - _c1) >= th:
+                    break      # [2027-01-01 11:35] 화살표가 바뀔 수 있는 지점을 지나면 그 뒤 픽은 교체 직후 방향이 아니다
+                if '짧은 줄 구간' in (q.get('why') or ''):
+                    continue   # [2027-01-01 11:30] 구간 픽(1등 채굴기·역방향 대체)은 화살표 방향이 아니다
                 if pk in ('RED', 'BLACK') and nm in ('RED', 'BLACK') and rc in ('RED', 'BLACK') and nm != rc:
                     srv_on = (pk == rc); break
             if srv_on is not None:
@@ -194,7 +202,22 @@ def sides(PR, cfg):
             k = th * (cfg.get('bx', 1) if (cfg.get('bw') and n - last_sw[0] < cfg['bw']) else 1)
             if zone and srmode == 'arrow':
                 k = th * cfg.get('srx', 0.5)   # 짧은 줄 구간: 화살표를 더 빨리(기준 × srx) 움직임
-            if n - last_sw[0] >= hold:
+            # [2027-01-01 사용자 "꺾이 연승하고 있는데 바꾸라는 신호가 오면, 패를 한 뒤에 바꾸는 게 낫지 않아?"] 서버 r_arrow_hold 와 같음(replay_lab2 fwa):
+            #   서버가 실제로 낸 신호가 최근 fwa 번 연달아 맞았으면 전환을 미루고, 한 번 지면 그때 바꾼다.
+            _hold = False
+            if cfg.get('fwa') and ((not on and d <= -k) or (on and d >= k)):
+                need = int(cfg['fwa']); w = 0
+                for q in reversed(PR[max(0, n - 60):n]):
+                    pk = q.get('pick')
+                    if pk not in ('RED', 'BLACK') or q.get('actual') not in ('RED', 'BLACK'):
+                        continue
+                    if pk == q.get('actual'):
+                        w += 1
+                        if w >= need: break
+                    else:
+                        break
+                _hold = w >= need
+            if n - last_sw[0] >= hold and not _hold:
                 if not on and d <= -k:
                     on = True; last_sw[0] = n
                 elif on and d >= k:
@@ -234,12 +257,17 @@ def picks(PR, cfg, use_martin=True):
             if a_ in ('RED', 'BLACK') and n_ in ('RED', 'BLACK') and v_ in ('RED', 'BLACK'):
                 vh.append((v_ if recv else n_) == a_)
     trw = cfg.get('tr') or []
+    py = _pyo.State(PR, cfg['pyo']) if cfg.get('pyo') is not None else None
+    _PYO['last'] = py
     for i, (r, recv) in enumerate(zip(PR, S)):
         if r.get('since') != since:
             since = r.get('since'); age = 0
         else:
             age += 1
         mode = r.get('mode')
+        _pov = False
+        if py is not None and mode == 'normal':
+            recv, _pov = py.side(i, recv, age, run)     # [2027-01-01 표마왕 규칙] 화살표는 바탕, 규칙이 맞으면 규칙 쪽 방향으로
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
         # [2026-12-31 14:20] 구간 모드(정/역방향)로 방향을 덮어쓴 블록: 서버는 화살표 쪽 종합 픽이 비어 있으면(동점·2:1 등) 구간 픽으로 되살리지 않고 쉼
@@ -255,7 +283,8 @@ def picks(PR, cfg, use_martin=True):
             p = best_rig_pick(PR, i)
         # [사용자 제안 2026-12-28] 짧은 줄 연속 구간 쉼: 최근 srw블록 안에 srl장 이상 줄이 하나도 없으면(짧은 줄만 붙어 나오면) 쉼
         # szall=1: 서버처럼 종합 픽이 비어 있어도(동점·2:1 등) 구간이면 구간 픽을 쓴다 (2026-12-29 검토에서 발견한 차이)
-        if (p or cfg.get('szall')) and cfg.get('srw') and (cfg.get('srmode') or 'rest') in ('rest', 'best', 'best2', 'auto', 'regime', 'bestr') and mode == 'normal' and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
+        # (표마왕 규칙이 방향을 덮어쓴 블록은 구간 신호(1등 채굴기·역방향 대체)로 바꾸지 않는다 — 규칙이 주)
+        if not _pov and (p or cfg.get('szall')) and cfg.get('srw') and (cfg.get('srmode') or 'rest') in ('rest', 'best', 'best2', 'auto', 'regime', 'bestr') and mode == 'normal' and short_zone(acts, i, cfg['srw'], cfg.get('srl', 5)):
             if (cfg.get('srmode') or 'rest') == 'rest':
                 p = None
             else:
@@ -293,6 +322,8 @@ def picks(PR, cfg, use_martin=True):
                 elif (cfg.get('srmode') or 'rest') != 'auto':
                     p = bp if (bp or (cfg.get('srmode') or 'rest') != 'best2') else p
         last = acts[max(0, i - 4):i]
+        if py is not None and mode == 'normal':
+            p = py.after(i, p, run)                     # 퐁당 쉼 · 조커 뒤 신호
         if p and cfg['pong'] and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
             p = None
         if p and mode == 'pong' and not (len(last) >= 3 and last[-1] != last[-2] and last[-2] != last[-3]):
@@ -375,6 +406,8 @@ def picks(PR, cfg, use_martin=True):
                 out.append(None); continue
         if p:
             lastb[0] = i; lastb[1] = (p == r['actual'])
+            if py is not None:
+                py.bet(p == r['actual'])
             if p == r['actual']:
                 run = 0; armed = True
             else:
