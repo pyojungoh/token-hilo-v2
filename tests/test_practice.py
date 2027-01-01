@@ -411,3 +411,25 @@ def test_hilo_desk_counts_joker_as_loss(tmp_path):
     h = P._load()['h']; c = P._load()['c']
     assert h['bets'] == 1 and h['seq_loss'] > 0 and h['rows'][-1]['win'] is False and h['rows'][-1]['actual'] == 'JOKER'
     assert c['bets'] == 0                                                      # 색 데스크는 조커 블록 안 셈
+
+
+def test_hilo_new_concepts_round_by_round(tmp_path):
+    """[2027-01-01 사용자 "안 겹치는 컨셉의 HL"] 이긴 뒤 올리기 · 계단 · 정배 2패 본 뒤 들어가기를 한 판씩 돌려 본다."""
+    from services import practice as P
+    from services.game_state import state
+    # 100:5 → 101:9(✓) → 102:5 → 103:9(✓) → 104:5 → 105:2(✗) → 106:J → 107:K(✗) → 108:5 → 109:9(✓) → 110:J → 111:2(✓)
+    nums = {100: 5, 101: 9, 102: 5, 103: 9, 104: 5, 105: 2, 106: 11, 107: 13, 108: 5, 109: 9, 110: 11, 111: 2}
+    lab = {11: 'J', 13: 'K'}
+    state.card = lambda g: ({'number': nums[g], 'label': lab.get(nums[g], str(nums[g]))} if g in nums else None)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('p', 100, 'office', preset='hilo_paroli'); P.create('s', 100, 'office', preset='hilo_stair'); P.create('w', 100, 'office', preset='hilo_wait2')
+    for g in range(101, 112):
+        P.on_round({'gid': g, 'pick': None, 'actual': 'RED', 't': 1.0})
+    rows = lambda n: [(x['gid'], x['amount'], x['win']) for x in P._load()[n]['rows']]
+    # 이긴 뒤 올리기: 1 → 2 → 4(짐) → 1(짐) → 1 → 2
+    assert rows('p') == [(101, 1, True), (103, 2, True), (105, 4, False), (107, 1, False), (109, 1, True), (111, 2, True)]
+    # 계단: 1(✓) → 1(✓) → 1(✗) → 2(✗) → 3(✓) → 2(✓)
+    assert rows('s') == [(101, 1, True), (103, 1, True), (105, 1, False), (107, 2, False), (109, 3, True), (111, 2, True)]
+    # 2패 본 뒤 들어가기: 105·107 두 번 틀린 걸 본 뒤 109 에서 0.5C 로 시작 → 이겨서 묶음 끝 → 111 은 다시 지켜보기
+    assert rows('w') == [(109, 0.5, True)]
+    assert P._load()['p']['max_amt'] == 4 and P._load()['w'].get('armed') is False

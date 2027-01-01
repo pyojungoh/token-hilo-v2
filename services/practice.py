@@ -339,6 +339,12 @@ def on_round(snap):
                 if not hp:
                     continue
                 hw, hr = hilo_result(hp, prev, cur)
+                if pz.get('wait_fav') and float(d.get('seq_loss') or 0) <= 0 and not d.get('armed'):
+                    # [2027-01-01 사용자 "안 겹치는 컨셉의 HL"] 지켜보고 들어가기: 정배가 wait_fav 번 연달아 틀린 걸 본 뒤에만 시작
+                    d['vl'] = 0 if hw else int(d.get('vl') or 0) + 1
+                    if d['vl'] >= int(pz['wait_fav']):
+                        d['armed'] = True; d['vl'] = 0
+                    continue
                 if pz.get('only') and hr not in pz['only']:
                     continue   # [2026-12-29 사용자] 낮은 배당은 아예 안 함
                 if pz.get('low_skip') is not None:
@@ -353,6 +359,9 @@ def on_round(snap):
                     rk = str(hr); by = d.setdefault('by_rate', {}); st = by.get(rk) or {}
                     d['seq_loss'] = st.get('seq_loss', 0.0); d['seq_n'] = st.get('seq_n', 0); d['cur_seq'] = st.get('cur_seq')
                 amt = pz.get('flat')
+                stk = pz.get('stake')
+                if stk:
+                    amt = _stake_amount(d, stk)   # [2027-01-01] 회수형이 아닌 금액 방식
                 if pz.get('martin'):
                     # [2026-12-29 사용자] 회수형 마틴: (지금까지 잃은 돈 + 시작 금액) ÷ (배당−1) → 한 번 이기면 손실 전부 회수 + 시작 금액 이익
                     base = float(pz['martin']); loss = float(d.get('seq_loss') or 0)
@@ -365,9 +374,15 @@ def on_round(snap):
                             d['seqs'] = (d.get('seqs') or [])[-39:] + [cs]; d['cur_seq'] = None
                         d['downs'] += 1; d['day_downs'] += 1
                         loss = 0.0; d['seq_loss'] = 0.0; d['seq_n'] = 0
+                        if pz.get('wait_fav'):
+                            d['armed'] = False; d['vl'] = 0
+                            continue
                     # [2026-12-29 사용자] 'even': 연패 땐 본전만 되찾음 (잃은 돈 ÷ (배당−1)) — 이익 0.5C 를 안 더해 금액이 절반
                     amt = base if loss <= 0 else round((loss / sp + (0 if pz.get('even') else base)) / (hr - 1) + 1e-9, 2)
                 row = _apply(d, gid, hp, (cur.get('label') or '') + (cur.get('suit') or ''), when, win=hw, rate=hr, flat=amt)
+                if row and stk:
+                    _stake_after(d, stk, hw)
+                    d['max_amt'] = max(float(d.get('max_amt') or 0), amt); d['day_max_amt'] = max(float(d.get('day_max_amt') or 0), amt)
                 if row:
                     # [2026-12-29 사용자] OX 칸 팝업용: 직전 카드·정배/역배 배당·건 금액
                     pn = prev.get('number'); fav = hilo_fav(prev)
@@ -404,6 +419,8 @@ def on_round(snap):
                                 d['cur_seq'] = cs
                     d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
                     _append_row(row)
+                    if pz.get('wait_fav') and float(d.get('seq_loss') or 0) <= 0:
+                        d['armed'] = False; d['vl'] = 0   # 한 묶음이 끝나면 다시 지켜보기부터
                 if rk is not None:
                     d['by_rate'][rk] = {'seq_loss': float(d.get('seq_loss') or 0), 'seq_n': int(d.get('seq_n') or 0), 'cur_seq': d.get('cur_seq')}
                     d['seq_loss'] = round(sum(v.get('seq_loss', 0) for v in d['by_rate'].values()), 2)   # 카드엔 합계로
@@ -546,8 +563,15 @@ def desk_spec(d):
                 mine = '4·5 뒤 HI, J·Q 뒤 LO — 배당 1.33·1.5 자리만 (3·K 의 1.2 는 안 함)'
             if pz.get('after_win'):
                 mine += ' · 직전 판이 정배 성공이었을 때만'
+            stk = pz.get('stake') or {}
+            if pz.get('wait_fav'):
+                mine += f" · 정배가 {int(pz['wait_fav'])}번 연달아 틀린 걸 본 뒤에만 들어감"
             if pz.get('flat'):
                 boost = f"없음 — 매 판 {_c(pz['flat'])} 그대로"
+            elif stk.get('kind') == 'paroli':
+                boost = '이기면 올림: ' + ' → '.join(_c(a).rstrip('C') for a in stk['ladder']) + 'C · 지거나 끝까지 이기면 처음으로 (잃은 돈을 되찾으려 키우지 않음)'
+            elif stk.get('kind') == 'stair':
+                boost = f"계단: 지면 +{_c(stk['unit'])}, 이기면 −{_c(stk['unit'])} (한 번에 되찾지 않음)"
             else:
                 base = float(pz.get('martin') or 0.5)
                 boost = f"시작 {_c(base)} · 지면 " + ('잃은 돈만 되찾음(본전)' if pz.get('even') else f'잃은 돈 + {_c(base)} 를 한 번에 되찾음')
@@ -567,6 +591,10 @@ def desk_spec(d):
                 rest.append(f"앞 15장에 낮은 카드(2~5)가 {int(pz['low_skip'])}장 이하면")
             if pz.get('flat'):
                 stage = '없음 (금액이 안 올라감)'
+            elif stk.get('kind') == 'paroli':
+                stage = f"포기 없음 · 한 판 최대 {_c(max(stk['ladder']))} · 한 번 지면 그 판 금액만 잃음"
+            elif stk.get('kind') == 'stair':
+                stage = f"포기 없음 · 한 판 최대 {_c(stk['cap'])} (그 위로는 안 올라감)"
             elif pz.get('cap'):
                 ct = cap_table(d, pz, int(pz['cap'])).get(int(pz['cap'])) or {}
                 stage = (f"{int(pz['cap'])}번 지면 포기 · 가장 나쁠 때 " + ' → '.join(_c(a).rstrip('C') for a in ct.get('amts') or []) + 'C'
@@ -758,11 +786,34 @@ def _resolve_row(r, drows):
     return None, None
 
 
+def _stake_amount(d, stk):
+    """[2027-01-01 사용자 "안 겹치는 컨셉의 HL"] 회수형이 아닌 금액 방식의 이번 판 금액(C). 상태는 안 바꾼다.
+    paroli: 이기면 다음 칸으로(ladder), 지거나 끝 칸까지 이기면 처음 · stair: 지면 +unit, 이기면 −unit (unit~cap 사이)."""
+    if stk.get('kind') == 'paroli':
+        lad = stk['ladder']
+        return float(lad[min(int(d.get('stk_k') or 0), len(lad) - 1)])
+    if stk.get('kind') == 'stair':
+        u = float(stk['unit'])
+        return float(min(float(stk['cap']), max(u, float(d.get('stk_amt') or u))))
+    return None
+
+
+def _stake_after(d, stk, win):
+    if stk.get('kind') == 'paroli':
+        k = int(d.get('stk_k') or 0) + 1 if win else 0
+        d['stk_k'] = 0 if k >= len(stk['ladder']) else k
+    elif stk.get('kind') == 'stair':
+        u = float(stk['unit']); a = _stake_amount(d, stk)
+        d['stk_amt'] = max(u, a - u) if win else min(float(stk['cap']), a + u)
+
+
 def _hilo_amount(d, pz, hr, real=False):
     """[2026-12-29 사용자] 이 데스크가 배당 hr 에 다음 판 걸 금액(C). 상태를 바꾸지 않는다 — on_round 와 같은 식.
     real=True 면 데스크의 가상 손실이 아니라 실제 건 기록(_real_seq)으로 센다 (실전 신호용)."""
     if pz.get('flat'):
         return float(pz['flat'])
+    if pz.get('stake'):
+        return _stake_amount(d, pz['stake'])
     if not pz.get('martin'):
         return None
     base = float(pz['martin'])
@@ -801,6 +852,9 @@ def set_live(name, both=None):
             d = desks.get(name)
             if not d or not engine.PRESETS.get(d.get('preset') or 'server', {}).get('hilo'):
                 return {'ok': False, 'error': 'HL 데스크가 아님'}
+            if engine.PRESETS.get(d.get('preset') or 'server', {}).get('practice_only'):
+                # [2027-01-01] 이긴 뒤 올리기·계단·지켜보고 들어가기는 실전 신호 쪽 계산이 없어 연습 전용 — 실전 연결은 막음
+                return {'ok': False, 'error': '이 데스크는 연습 전용이에요 (실전 연결 안 됨)'}
         if name != _live.get('desk'):
             import time as _t
             _book_now('연결 바꿈')                                   # [2026-12-30] 바꾸기 전 세션을 장부에
@@ -1382,7 +1436,7 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_r15rec4_rep_jk3_1c', 'HL1.5회수4단계1C조커쉼'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_r15rec4_rep_jk3_1c', 'HL1.5회수4단계1C조커쉼'), ('hilo_paroli', 'HL이긴뒤올리기'), ('hilo_stair', 'HL계단'), ('hilo_wait2', 'HL2패본뒤들어가기'), ('hilo_once', 'HL한번만회수'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, 'home', '', key)
         # [2026-12-31 사용자] 고정 설정 데스크(다운 0 조합) — 봇 금액표(8단계 89.5C)로

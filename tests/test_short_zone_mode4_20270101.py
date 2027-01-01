@@ -262,3 +262,29 @@ def test_practice_desk_with_slash_in_name_opens(monkeypatch):
     # 빗금 없는 이름과 실전 연결 주소는 그대로
     assert app.test_client().get('/api/practice/' + quote('연습') + '/rows').status_code == 200
     assert app.test_client().post('/api/practice/live/ctl', json={'action': 'none'}).status_code != 404
+
+
+def test_new_hl_concepts_stake_and_wait(monkeypatch):
+    """[2027-01-01 18:10 사용자 "HL 을 hl-14 같은 금액으로 · 안 겹치는 컨셉"] 이긴 뒤 올리기 · 계단 · 정배 2패 본 뒤 들어가기 · 한 번만 회수."""
+    from services import practice, practice_engine as engine
+    par = engine.PRESETS['hilo_paroli']['stake']; d = {}
+    seq = []
+    for w in (True, True, False, True, True, True, True, False):
+        seq.append(practice._stake_amount(d, par)); practice._stake_after(d, par, w)
+    assert seq == [1, 2, 4, 1, 2, 4, 8, 1]            # 이기면 올리고, 지거나 8C 까지 이기면 1C 로
+    st = engine.PRESETS['hilo_stair']['stake']; d = {}; seq = []
+    for w in (False, False, True, False) + (False,) * 10:
+        seq.append(practice._stake_amount(d, st)); practice._stake_after(d, st, w)
+    assert seq[:5] == [1, 2, 3, 2, 3] and max(seq) == 9   # 한 칸씩, 상한 9C
+    for k in ('hilo_paroli', 'hilo_stair', 'hilo_wait2', 'hilo_once'):
+        pz = engine.PRESETS[k]; assert pz['hilo']
+        spec = dict(practice.desk_spec({'preset': k, 'name': k}))
+        assert set(spec) == {'채굴', '부스트', '쉼', '단계'}, k
+    assert '2번 연달아 틀린' in dict(practice.desk_spec({'preset': 'hilo_wait2', 'name': 'w'}))['채굴']
+    # 한 판 최대가 hl-14(27C) 안쪽
+    assert max(par['ladder']) <= 27 and st['cap'] <= 27
+    assert practice._hilo_amount({}, engine.PRESETS['hilo_paroli'], 1.5) == 1
+    # 연습 전용은 실전 연결이 안 됨
+    monkeypatch.setattr(practice, '_load', lambda: {'x': {'name': 'x', 'preset': 'hilo_paroli'}})
+    out = practice.set_live('x')
+    assert out['ok'] is False and '연습 전용' in out['error']
