@@ -40,7 +40,15 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   계속 정방향이 이겼다면 슬슬 역방향이 나오겠다 — 이걸 빠르게 캐치해야 돼"] 실험 값(기본 0 = 안 씀):
                 #   pk_age·pk_drop: 한쪽 구간(조합 55%↑/45%↓)이 pk_age 블록 넘게 이어진 뒤, 조합 % 가 그 구간의 꼭대기(바닥)에서 pk_drop 만큼 되돌아오면 반대쪽으로(꺾임을 빨리 잡기)
                 #   tr_n·tr_d·tr_mode: 최근 tr_n 블록의 큰 기울기가 tr_d 이상이면 그쪽이 '큰 방향' — trig: 큰 방향과 반대로 가며 지는 중이면 큰 방향으로 · veto: 큰 방향을 거스르는 전환(성적 비교 길)은 안 함
-                pk_age=0, pk_drop=0.10, tr_n=0, tr_d=0.12, tr_mode='trig')
+                pk_age=0, pk_drop=0.10, tr_n=0, tr_d=0.12, tr_mode='trig',
+                # [2027-01-01 22:10 사용자 "방금 다운된 게 아직 높은 구간에서 마음대로 바뀌었어"] 22:00:54 조합 82→66% 급락에 역방향으로 넘어가 7연패(−49.5C).
+                #   빠른 길(조합 급변)이 '조합이 실제로 그쪽에 와 있는지'를 안 봤다 — 사용자 원래 말은 "화살표 표시가 나면서 조합이 튈 때".
+                #   jump_side: any 예전대로(위치 안 봄) · half 급락은 조합 50% 이하·급등은 50% 이상일 때만 · avg 100블록 평균 아래/위일 때만
+                #              · arrow 화살표 표시가 뜰 때만(100블록 평균에서 화살표 기준 % 이상 벗어남) · off 빠른 길 안 씀
+                #   jump_lose: 지금 방향이 지는 중일 때만 / sud_side: 쏠리기 시작 길도 같은 위치 조건(half: 조합이 바꿀 쪽에 있어야 — 이미 그럼)
+                #   → 기본을 half 로: 급락으로 역방향에 가려면 조합이 50% 아래로 내려와 있어야 하고, 급등으로 정방향에 가려면 50% 위여야 한다.
+                #     (닷새 재현: any 7연패 29 · −1C / half 30 · −58C / avg 29 · −30C / arrow·off 32 · −166C — 합계는 비슷, 오늘 하루는 6번·−4C → 4번·+156C)
+                jump_side='half', jump_lose=False, arrow_th=0.15)
 
 
 class State:
@@ -161,10 +169,17 @@ class State:
             j = i - o['jump_k']
             if j >= 0 and self.PR[j].get('since') == since:
                 pv = self.PR[j].get('combo_w')
-            if pv is not None:
+            if pv is not None and o.get('jump_side') != 'off' and (losing or not o.get('jump_lose')):
                 mv = cw - pv
-                if mv >= o['jump_d']: want, why = False, f"조합 급등({round(pv * 100)}→{round(cw * 100)}%)"
-                elif mv <= -o['jump_d']: want, why = True, f"조합 급락({round(pv * 100)}→{round(cw * 100)}%)"
+                js = o.get('jump_side') or 'any'; c1 = r.get('combo_100r')
+                def _ok(to_recv):
+                    # 조합이 실제로 그쪽에 와 있나 (역방향으로 가려면 조합이 낮은 쪽, 정방향으로 가려면 높은 쪽)
+                    if js == 'half': return (cw <= 0.50) if to_recv else (cw >= 0.50)
+                    if js == 'avg': return c1 is None or ((cw <= c1) if to_recv else (cw >= c1))
+                    if js == 'arrow': return c1 is not None and (((c1 - cw) >= o['arrow_th']) if to_recv else ((cw - c1) >= o['arrow_th']))
+                    return True
+                if mv >= o['jump_d'] and _ok(False): want, why = False, f"조합 급등({round(pv * 100)}→{round(cw * 100)}%)"
+                elif mv <= -o['jump_d'] and _ok(True): want, why = True, f"조합 급락({round(pv * 100)}→{round(cw * 100)}%)"
         if want is None and o['sud_v'] and vrun >= o['sud_v'] and run >= o['sud_run'] and cw is not None:
             # 갑작스런 연패: 지금 방향이 연달아 틀리기 시작(쏠림 시작) + 조합 % 가 반대쪽
             tgt = not cur

@@ -225,3 +225,25 @@ def test_combo_long_for_popup(monkeypatch):
     assert b['n'] == 20 and b['w'] == sum(1 for i in range(30, 70, 2) if i % 4 == 0 and i != 44) and b['mx'] >= 1
     assert pts[[p[0] for p in pts].index(144)][6] == 0
     assert pl.combo_long('x')['n'] == 300 and pl.combo_long(5)['n'] == 50 and pl.combo_long(99999)['n'] == 1200
+
+
+def test_jump_needs_combo_on_that_side():
+    """[2027-01-01 22:10 사용자 "방금 다운된 게 아직 높은 구간에서 마음대로 바뀌었어"] 22:00:54 조합 82→66% 급락에 역방향으로 넘어가 7연패(−49.5C).
+    빠른 길(조합 급변)은 조합이 실제로 그쪽(50% 건너편)에 와 있을 때만 — 높은 구간에서 떨어졌다고 역방향으로 가지 않는다."""
+    def rows_with(cws):
+        return [_row(100 + i, R if i % 2 else B, False, cw=c) for i, c in enumerate(cws)]
+    hi = rows_with([0.80, 0.82, 0.83, 0.82, 0.74, 0.66])                 # 82 → 66% (3블록에 −16%p) 이지만 아직 66%
+    st = _state(hi, use_pong=False, use_jk=False)
+    assert st.side(len(hi) - 1, False, 40, run=2) == (False, False)      # 정방향 그대로
+    assert P.DEFAULTS['jump_side'] == 'half'
+    lo = rows_with([0.62, 0.63, 0.62, 0.60, 0.52, 0.44])                 # 60 → 44%: 50% 아래로 내려옴 → 역방향으로
+    st = _state(lo, use_pong=False, use_jk=False)
+    assert st.side(len(lo) - 1, False, 40, run=2) == (True, True) and '조합 급락' in st.trace[-1][3]
+    up = rows_with([0.30, 0.32, 0.30, 0.31, 0.40, 0.47])                 # 31 → 47%: 아직 50% 아래 → 정방향으로 안 감
+    st = _state(up, use_pong=False, use_jk=False)
+    assert st.side(len(up) - 1, True, 40, run=2) == (True, False)
+    up2 = rows_with([0.30, 0.32, 0.30, 0.36, 0.45, 0.53])                # 36 → 53%: 50% 위로 올라옴 → 정방향으로
+    st = _state(up2, use_pong=False, use_jk=False)
+    assert st.side(len(up2) - 1, True, 40, run=2) == (False, True) and '조합 급등' in st.trace[-1][3]
+    st = _state(hi, use_pong=False, use_jk=False, jump_side='any')       # 예전 방식(위치 안 봄)으로 돌리면 넘어간다
+    assert st.side(len(hi) - 1, False, 40, run=2) == (True, True)

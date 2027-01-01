@@ -286,7 +286,7 @@ def _picks(PR, cfg, use_martin=True, aux=None):
             if a_ in ('RED', 'BLACK') and n_ in ('RED', 'BLACK') and v_ in ('RED', 'BLACK'):
                 vh.append((v_ if recv else n_) == a_)
     trw = cfg.get('tr') or []
-    py = _pyo.State(PR, cfg['pyo']) if cfg.get('pyo') is not None else None
+    py = _pyo.State(PR, dict({'arrow_th': cfg.get('arrow') or 0.15}, **cfg['pyo'])) if cfg.get('pyo') is not None else None   # 화살표 기준 % 를 규칙에도 알려 줌(빠른 길의 '화살표 표시' 조건용)
     det = [None] * len(PR)
     if aux is None:
         _PYO['last'] = py; _DET['last'] = det
