@@ -153,10 +153,11 @@ def test_hilo_rate_filter_and_per_rate(tmp_path):
     r15 = P._load()['r15']; pr = P._load()['pr']
     # 1.5만: 5→HI(2 ✗, 0.5) · 3→HI 는 1.2라 안 함 · J→LO(A ✗) · 5→HI(9 ✓) — 1.2·1.33 판은 기록 없음
     assert [x['rate'] for x in r15['rows']] == [1.5, 1.5, 1.5]
-    assert r15['rows'][1]['amount'] == 2.0 and r15['rows'][2]['amount'] == 6.0   # (0.5+0.5)/0.5 · (2.5+0.5)/0.5
-    # 배당별: 5→HI 1.5 ✗(0.5) · 3→HI 1.2 ✗(0.5, 따로) · J→LO 1.5 ✗ → 1.5 마틴은 2.0 · 5→HI 1.5 ✓ 6.0
+    # [2027-01-01 사용자 "금액을 조정 — 내 14번처럼"] 본전만 회수로 바뀜: 0.5/0.5 = 1 · 1.5/0.5 = 3 (전엔 2 · 6)
+    assert r15['rows'][1]['amount'] == 1.0 and r15['rows'][2]['amount'] == 3.0
+    # 배당별: 5→HI 1.5 ✗(0.5) · 3→HI 1.2 ✗(0.5, 따로) · J→LO 1.5 ✗ → 1.5 마틴은 1.0 · 5→HI 1.5 ✓ 3.0
     amts = [(x['rate'], x['amount']) for x in pr['rows']]
-    assert amts == [(1.5, 0.5), (1.2, 0.5), (1.5, 2.0), (1.5, 6.0)]
+    assert amts == [(1.5, 0.5), (1.2, 0.5), (1.5, 1.0), (1.5, 3.0)]
     assert pr['by_rate']['1.2']['seq_loss'] == 0.5 and pr['by_rate']['1.5']['seq_loss'] == 0
 
 
@@ -433,3 +434,31 @@ def test_hilo_new_concepts_round_by_round(tmp_path):
     # 2패 본 뒤 들어가기: 105·107 두 번 틀린 걸 본 뒤 109 에서 0.5C 로 시작 → 이겨서 묶음 끝 → 111 은 다시 지켜보기
     assert rows('w') == [(109, 0.5, True)]
     assert P._load()['p']['max_amt'] == 2 and P._load()['w'].get('armed') is False
+
+
+def test_hl_old_desks_amounts_like_hl14(tmp_path):
+    """[2027-01-01 18:15 사용자 "hl-1·2·3·4·6·7·8·9·15 얘네는 금액을 조정하라고 내 14번처럼"] 아홉 개 모두 한 판 최대 27C 안쪽 + 옛 회수 대기는 한 번 지움."""
+    from services import practice as P, practice_engine as engine
+    keys = ['hilo_boost', 'hilo_winm', 'hilo_r15', 'hilo_perrate', 'hilo_cap4', 'hilo_cap4_even', 'hilo_cap4_even_jk3', 'hilo_cap4_jk3', 'hilo_cap4_jk3_rep']
+    want = {'hilo_boost': [0.5, 1, 3, 9, 27], 'hilo_r15': [0.5, 1, 3, 9, 27], 'hilo_cap4': [0.5, 2, 6, 18], 'hilo_cap4_even': [0.5, 1, 3, 9], 'hilo_cap4_jk3_rep': [0.5, 2, 6, 18]}
+    for k in keys:
+        pz = engine.PRESETS[k]; cap = int(pz['cap'])
+        if pz.get('per_rate'):
+            # 배당마다 따로: 가장 낮은 배당(1.2)으로 3단계여도 15C
+            worst = P.cap_table({}, pz, cap)[cap]; assert worst['rate'] == 1.2 and max(worst['amts']) == 15
+        else:
+            ct = P.cap_table({}, pz, cap)[cap]
+            assert ct['rate'] == 1.5 and max(ct['amts']) <= 27, k
+            if k in want: assert ct['amts'] == want[k], k
+        assert pz.get('amt_v') == 2 and dict(P.desk_spec({'preset': k, 'name': k}))['단계']
+    # 거는 자리·쉼(컨셉)은 그대로
+    assert engine.PRESETS['hilo_winm']['after_win'] and engine.PRESETS['hilo_cap4_jk3_rep']['rep_nums'] == [5, 11] and engine.PRESETS['hilo_cap4_even_jk3']['jk_rest'] == 3
+    # hl-14(실전 연결)는 안 건드림
+    p14 = engine.PRESETS['hilo_r15rec5_rep']; assert p14.get('amt_v') is None and P.cap_table({}, p14, 5)[5]['amts'] == [0.5, 1.0, 3.0, 9.0, 27.0]
+    # 옛 금액으로 쌓인 회수 대기는 한 번만 지움 (잔고·기록은 그대로)
+    P.STATE_FILE = str(tmp_path / 's.json'); P.ROWS_FILE = str(tmp_path / 'r.jsonl')
+    P.create('old', 100, 'office', preset='hilo_cap4')
+    d = P._load()['old']; d.update(seq_loss=35.5, seq_n=3, max_amt=180.0, balance=77.0); d.pop('amt_v', None)
+    P.ensure_defaults()
+    d = P._load()['old']; assert (d['seq_loss'], d['seq_n'], d['max_amt'], d['balance'], d['amt_v']) == (0.0, 0, 0.0, 77.0, 2) and d['max_amt_old'] == 180.0
+    d['seq_loss'] = 2.5; P.ensure_defaults(); assert P._load()['old']['seq_loss'] == 2.5   # 두 번째부터는 안 건드림

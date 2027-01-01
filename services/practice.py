@@ -1446,5 +1446,13 @@ def ensure_defaults():
                 if nm in desks:
                     nm = key
                 desks[nm] = _new(nm, 100, 'bot', '', key)
+        # [2027-01-01 사용자 "금액을 조정 — 내 14번처럼"] 금액 방식이 바뀐 데스크는 옛 금액으로 쌓인 회수 대기를 한 번 지운다
+        #   (안 지우면 바뀐 첫 판에 옛 손실 수십~수백 C 를 한꺼번에 되찾으려 함). 잔고·성적 기록은 그대로 둠.
+        for x in desks.values():
+            av = engine.PRESETS.get(x.get('preset') or 'server', {}).get('amt_v')
+            if av and x.get('amt_v') != av:
+                x['seq_loss'] = 0.0; x['seq_n'] = 0; x['cur_seq'] = None; x['by_rate'] = {}
+                x['max_amt_old'] = x.get('max_amt'); x['max_amt'] = 0.0; x['day_max_amt'] = 0.0
+                x['amt_v'] = av; x['amt_since'] = datetime.now(_KST).strftime('%m-%d %H:%M')
         _number_desks(desks)
         _save()
