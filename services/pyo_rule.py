@@ -48,7 +48,12 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   jump_lose: 지금 방향이 지는 중일 때만 / sud_side: 쏠리기 시작 길도 같은 위치 조건(half: 조합이 바꿀 쪽에 있어야 — 이미 그럼)
                 #   → 기본을 half 로: 급락으로 역방향에 가려면 조합이 50% 아래로 내려와 있어야 하고, 급등으로 정방향에 가려면 50% 위여야 한다.
                 #     (닷새 재현: any 7연패 29 · −1C / half 30 · −58C / avg 29 · −30C / arrow·off 32 · −166C — 합계는 비슷, 오늘 하루는 6번·−4C → 4번·+156C)
-                jump_side='half', jump_lose=False, arrow_th=0.15)
+                jump_side='half', jump_lose=False, arrow_th=0.15,
+                # [2027-01-01 22:18 사용자 "그래프의 좌우 벌어짐(높아지고 낮아지는 기울기와 폭)을 반영하는 거지?" → "응"(폭에 맞춰 기준을 움직이게 해서 돌려 보기)]
+                #   실험 값(기본 0 = 안 씀): amp_n 블록 동안의 조합 % 폭(가장 높은 값 − 가장 낮은 값, 같은 채굴기 안)을 재서
+                #   jump_f  : 빠른 길 기준을 15%p 고정 대신 '폭 × jump_f'(8~25%p 사이)로
+                #   zone_f  : 정방향/역방향 구간 경계를 55/45 고정 대신 '50 ± 폭 × zone_f'(±3~12%p 사이)로 — 구간 나이·교체 직후 판단에 쓰임
+                amp_n=0, jump_f=0.0, zone_f=0.0)
 
 
 class State:
@@ -69,14 +74,30 @@ class State:
         self.hold_until = -1      # 손으로 바꾼 뒤 이 블록 전까지는 규칙·화살표가 방향을 안 건드림
         self.run_now = 0          # 계산기가 알려 주는 '이 블록 직전 연패 수'(실전 적용에서 퐁당 쉼 판단에 씀)
         # 파동: 조합 % 55% 위 = 정방향 구간, 45% 아래 = 역방향 구간, 그 사이는 직전 구간 유지
+        # 폭: 최근 amp_n 블록(같은 채굴기 안) 조합 % 의 가장 높은 값 − 가장 낮은 값. 자료가 15블록 미만이면 None(고정 기준을 씀)
+        self.amp = [None] * len(PR)
+        an = int(self.o.get('amp_n') or 0)
+        if an:
+            win = []; ws = None
+            for i, r in enumerate(PR):
+                if r.get('since') != ws:
+                    ws = r.get('since'); win = []
+                if r.get('combo_w') is not None:
+                    win.append(r['combo_w']); win = win[-an:]
+                if len(win) >= 15:
+                    self.amp[i] = max(win) - min(win)
+        zf = float(self.o.get('zone_f') or 0)
+        self.zone = [(0.45, 0.55)] * len(PR)      # 블록마다 (역방향 구간 경계, 정방향 구간 경계)
+        if zf:
+            self.zone = [((0.45, 0.55) if a is None else (0.5 - min(0.12, max(0.03, a * zf)), 0.5 + min(0.12, max(0.03, a * zf)))) for a in self.amp]
         self.phase = []; side = None; st = 0
         self.pext = []; ext = None   # 지금 구간에서 조합 % 가 가장 멀리 간 값(정방향 구간이면 꼭대기, 역방향 구간이면 바닥)
         for i, r in enumerate(PR):
             cw = r.get('combo_w')
             new = side
             if cw is not None:
-                if cw >= 0.55: new = False
-                elif cw <= 0.45: new = True
+                if cw >= self.zone[i][1]: new = False
+                elif cw <= self.zone[i][0]: new = True
             if new != side:
                 side = new; st = i; ext = cw
             elif cw is not None and side is not None:
@@ -171,6 +192,9 @@ class State:
                 pv = self.PR[j].get('combo_w')
             if pv is not None and o.get('jump_side') != 'off' and (losing or not o.get('jump_lose')):
                 mv = cw - pv
+                jd = o['jump_d']
+                if o.get('jump_f') and self.amp[i] is not None:
+                    jd = min(0.25, max(0.08, self.amp[i] * o['jump_f']))     # 폭이 작은 날엔 작은 움직임도, 큰 날엔 큰 움직임만
                 js = o.get('jump_side') or 'any'; c1 = r.get('combo_100r')
                 def _ok(to_recv):
                     # 조합이 실제로 그쪽에 와 있나 (역방향으로 가려면 조합이 낮은 쪽, 정방향으로 가려면 높은 쪽)
@@ -178,8 +202,8 @@ class State:
                     if js == 'avg': return c1 is None or ((cw <= c1) if to_recv else (cw >= c1))
                     if js == 'arrow': return c1 is not None and (((c1 - cw) >= o['arrow_th']) if to_recv else ((cw - c1) >= o['arrow_th']))
                     return True
-                if mv >= o['jump_d'] and _ok(False): want, why = False, f"조합 급등({round(pv * 100)}→{round(cw * 100)}%)"
-                elif mv <= -o['jump_d'] and _ok(True): want, why = True, f"조합 급락({round(pv * 100)}→{round(cw * 100)}%)"
+                if mv >= jd and _ok(False): want, why = False, f"조합 급등({round(pv * 100)}→{round(cw * 100)}%)"
+                elif mv <= -jd and _ok(True): want, why = True, f"조합 급락({round(pv * 100)}→{round(cw * 100)}%)"
         if want is None and o['sud_v'] and vrun >= o['sud_v'] and run >= o['sud_run'] and cw is not None:
             # 갑작스런 연패: 지금 방향이 연달아 틀리기 시작(쏠림 시작) + 조합 % 가 반대쪽
             tgt = not cur
@@ -199,8 +223,9 @@ class State:
         if want is None and len(H) < o['swap_n'] and not self.h0_rule:
             # ⑦ 교체 직후: 조합 % 만으로
             if cw is not None:
-                if cw <= o['swap_lo']: want, why = True, f"교체 직후 조합 {round(cw * 100)}%"
-                elif cw >= o['swap_hi']: want, why = False, f"교체 직후 조합 {round(cw * 100)}%"
+                zlo, zhi = (self.zone[i] if o.get('zone_f') else (o['swap_lo'], o['swap_hi']))
+                if cw <= zlo: want, why = True, f"교체 직후 조합 {round(cw * 100)}%"
+                elif cw >= zhi: want, why = False, f"교체 직후 조합 {round(cw * 100)}%"
         elif want is None and len(H) >= o['min_h']:
             ph, page = self.phase[i]
             t15, t25 = o['t15'], o['t25']
