@@ -122,3 +122,14 @@ def test_hl14_variant_1c_cap4_jk3():
         amt = 1.0 if loss <= 0 else round(loss / 0.5, 2)
         amts.append(amt); loss += amt
     assert amts == [1.0, 2.0, 6.0, 18.0] and loss == 27.0
+
+
+# [2027-01-01 사용자 "실전 연결기 위에 카드 15개 나오게"]
+def test_practice_api_sends_last_15_cards_without_hash(monkeypatch):
+    src = open('routes/api.py', encoding='utf-8').read()
+    assert "cards_ascending()[-15:]" in src and "live['cards']" in src
+    seg = src[src.index("live['cards'] = [{"):src.index("live['cards'] = []")]
+    assert 'hash' not in seg and 'salt' not in seg
+    js = open('static/js/practice.js', encoding='utf-8').read()
+    assert 'lv-cards' in js and '${cardStrip}<div class="pr-desk pr-real">' in js
+    assert '.lv-cards' in open('static/css/mobile-neon.css', encoding='utf-8').read()

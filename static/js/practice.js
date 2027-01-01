@@ -120,7 +120,25 @@ function liveCard(live) {
     const chips = s.pick
         ? `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip">배당 <b>${s.rate}</b></span><span class="lv-chip gold">걸 금액 <b>${C(s.amount_won)}</b></span>${s.seq_loss ? `<span class="lv-chip">회수 대기 <b>${s.seq_loss}C</b></span>` : ''}`
         : `<span class="lv-chip">직전 <b>${esc(s.prev || '?')}</b></span><span class="lv-chip dim">${esc(s.why || '')}</span>`;
-    return `<div class="pr-desk pr-real">
+    // [2027-01-01 사용자 "실전 연결기 위에 카드 15개 나오게" · "배팅 중은 노란색, 맞았으면 초록색, 틀리면 빨간색 테두리"]
+    //   최근 카드 15장 (최신이 맨 왼쪽). 맨 앞 한 칸은 '다음 판' 자리: 실제로 HL 을 걸어 둔 동안 노란 테두리(▲HI/▼LO).
+    //   카드가 나오면 그 판에 실제로 건 기록으로 초록(성공)/빨강(실패) 테두리. 안 건 판은 테두리 없음. 3·4·5(▲)·J·Q·K(▼)는 작은 화살표.
+    const betOf = new Map((live.rows || []).filter((r) => r.sent !== false).map((r) => [Number(r.gid), r]));
+    const cs = live.cards || [];
+    const nextGid = cs.length ? Number(cs[0].gid) + 1 : 0;
+    const nb = betOf.get(nextGid);
+    const nextSlot = nb && nb.delta == null
+        ? `<span class="lv-card next bet" data-tip="#${String(nextGid).slice(-3)} ${esc(nb.pick || '')} 걸어 둠 · 결과 대기"><b>${nb.pick === 'HI' ? '▲' : nb.pick === 'LO' ? '▼' : '?'}</b><i>${esc(nb.pick || '')}</i></span>`
+        : `<span class="lv-card next" data-tip="#${String(nextGid).slice(-3)} 다음 판 · 건 것 없음"><b>·</b></span>`;
+    const cardStrip = cs.length ? `<div class="lv-cards" title="최근 카드 15장 · 최신이 맨 왼쪽">${nextSlot}${cs.map((c) => {
+        const r = betOf.get(Number(c.gid));
+        const st = !r ? '' : (r.delta == null ? ' bet' : (Number(r.delta) > 0 ? ' won' : ' lost'));
+        const tip = `#${String(c.gid || '').slice(-3)}${r ? ` · ${esc(r.pick || '')} ${r.delta == null ? '결과 대기' : (Number(r.delta) > 0 ? '성공' : '실패')}` : ''}`;
+        if (c.joker) return `<span class="lv-card jk${st}" data-tip="${tip} 조커">JK</span>`;
+        const n = Number(c.number); const spot = [3, 4, 5].includes(n) ? '▲' : ([11, 12, 13].includes(n) ? '▼' : '');
+        return `<span class="lv-card ${c.color === 'RED' ? 'r' : 'b'}${st}" data-tip="${tip}"><b>${esc(c.label || String(c.number || '?'))}</b><i>${esc(c.suit || '')}</i>${spot ? `<u>${spot}</u>` : ''}</span>`;
+    }).join('')}</div>` : '';
+    return `${cardStrip}<div class="pr-desk pr-real">
         <div class="pr-head"><b>실전 · ${live.no ? `<span class="pr-no hl">${esc(live.no)}</span> ` : ''}${esc(live.desk)}</b><span class="pr-badge ${!live.paused ? 'on' : ''}">HL ${live.paused ? '정지' : '켜짐'}</span><span class="pr-badge ${m.running ? 'on' : ''}">색 ${m.running ? '켜짐' : '꺼짐'}</span><span class="lv-clock" data-since="${live.since || 0}">⏱ ${elapsed(live.since)}</span></div>
         ${live.stopped ? `<div class="lv-note on">⏹ ${esc(live.stopped)} — 봇을 멈췄어요. 다시 하려면 리셋하거나 목표를 바꾸고 ▶ 재개</div>` : ''}
         <div class="lv-sig">${sigIcon}<div class="lv-chips"><div class="lv-gid">#${String(s.gid || '').slice(-3)} 블록</div>${chips}</div></div>

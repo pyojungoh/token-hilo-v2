@@ -944,6 +944,17 @@ body.m-page .pr-live-rows .px { color: #ff6b81; }
 body.m-page .pr-live-now { margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: #1b1e33; color: #e8ecff; font-size: 13px; }
 body.m-page .pr-live-now b { color: #ffd166; }
 /* [2026-12-29 사용자] 실전 연결 카드 */
+/* [2027-01-01 사용자] 실전 카드 위 최근 카드 15장 (맨 왼쪽 한 칸 = 다음 판 · 그다음부터 최신 순) · 테두리: 노랑 = 걸어 둠 / 초록 = 성공 / 빨강 = 실패 */
+.lv-cards { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin: 6px 0 6px; }
+.lv-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; aspect-ratio: 3 / 4; border-radius: 5px; font-size: 11px; line-height: 1.05; background: #12131f; color: #c3c8e6; border: 1px solid #2c3048; }
+.lv-card b { font-weight: 700; font-size: 12px; } .lv-card i { font-style: normal; font-size: 10px; opacity: .9; }
+.lv-card.r { background: #2a0a14; color: #ff5c77; }
+.lv-card.jk { background: #3a3608; color: #fcee0a; font-weight: 700; }
+.lv-card u { position: absolute; top: -1px; right: 1px; text-decoration: none; font-size: 7px; color: #9aa0c8; }
+.lv-card.next { background: transparent; border-style: dashed; color: #5a607c; }
+.lv-card.bet { border: 2px solid #fcee0a; box-shadow: 0 0 6px rgba(252, 238, 10, .55); color: #fcee0a; }
+.lv-card.won { border: 2px solid #2bff88; box-shadow: 0 0 6px rgba(43, 255, 136, .45); }
+.lv-card.lost { border: 2px solid #ff3355; box-shadow: 0 0 6px rgba(255, 51, 85, .5); }
 body.m-page .pr-real { border: 1px solid #ffd166; background: linear-gradient(180deg, #1d1a10, #15172a 60%); }
 body.m-page .pr-real .pr-head b { color: #ffd166; font-size: 15px; }
 body.m-page .pr-real .pr-badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: #2a2e48; color: #9aa0c8; }

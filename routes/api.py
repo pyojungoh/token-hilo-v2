@@ -494,6 +494,14 @@ def practice_list():
             live['signal'] = practice.live_signal((p.get('next') or {}).get('gameID'))
         except Exception as e:
             live['signal'] = {'desk': live['desk'], 'why': f'오류 {e}'}
+    # [2027-01-01 사용자 "실전 연결기 위에 카드 15개 나오게"] 최근 카드 15장(최신이 맨 앞) — 숫자·무늬·색만 (해시·솔트는 안 보냄)
+    try:
+        from services.game_state import state as _gs
+        live['cards'] = [{'gid': c.get('gameID'), 'label': c.get('label'), 'suit': c.get('suit'), 'color': c.get('color'),
+                          'joker': bool(c.get('joker')), 'number': c.get('number')}
+                         for c in reversed(_gs.cards_ascending()[-15:])]
+    except Exception:
+        live['cards'] = []
     return _no_store({'desks': practice.summary(), 'plans': practice.PLANS, 'presets': practice.presets(), 'live': live})
 
 
