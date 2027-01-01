@@ -133,3 +133,21 @@ def test_practice_api_sends_last_15_cards_without_hash(monkeypatch):
     js = open('static/js/practice.js', encoding='utf-8').read()
     assert 'lv-cards' in js and '${cardStrip}<div class="pr-desk pr-real">' in js
     assert '.lv-cards' in open('static/css/mobile-neon.css', encoding='utf-8').read()
+
+
+# [2027-01-01 사용자 "없잖아"] 푸시 뒤에도 휴대폰에 예전 화면 파일이 남던 문제
+def test_static_files_are_versioned_and_revalidated():
+    import re
+    src = open('app.py', encoding='utf-8').read()
+    assert "@app.url_defaults" in src and "resp.headers['Cache-Control'] = 'no-cache'" in src
+    from flask import Flask, url_for
+    import os
+    app = Flask('x', static_folder=os.path.abspath('static'))
+    ns = {}
+    block = src[src.index("    import os as _os"):src.index("    handlers.register")]
+    exec("def _f(app):\n" + block + "\n", ns); ns['_f'](app)
+    with app.test_request_context('/'):
+        u = url_for('static', filename='js/practice.js')
+    assert re.search(r'/static/js/practice\.js\?v=\d+$', u)
+    r = app.test_client().get('/static/js/practice.js')
+    assert r.status_code == 200 and r.headers['Cache-Control'] == 'no-cache'
