@@ -61,3 +61,15 @@ def test_right_after_swap_shows_new_past_at_once(monkeypatch):
     assert [p[5] for p in h] == [1] * 9 + [0] and [p[4] for p in h] == [0] * 9 + [1]      # 기록된 블록은 전부 새 묶음의 과거, 교체 표시는 진행 중 블록에
     assert h[0][1] == 0.70 and h[8][1] == 0.78 and h[9][1] == 0.62
     pl.set_back(0, [])
+
+
+def test_no_swap_mark_when_swap_is_outside_window(monkeypatch):
+    """[2027-01-02 01:34 점검] 교체가 그래프 창보다 왼쪽(밖)이면 맨 앞 점에 교체 표시를 붙이지 않는다."""
+    from services.prediction import pattern_log as pl
+    _setup(pl, monkeypatch)                                   # 창 안 블록 100~109 는 90·103·106 묶음
+    pl.set_back(95, [[g, 0.7, 0.6] for g in range(80, 95)])   # 지금 묶음은 95 에서 시작(창 밖) — 다시 계산한 과거도 전부 창 밖
+    monkeypatch.setattr(pl, '_recent', __import__('collections').deque([{'gid': 100 + i, 'combo_w': 0.3, 'combo_100r': 0.4, 'recv_on': True, 'since': 95} for i in range(9)], maxlen=120))
+    monkeypatch.setattr(pl, '_cur', {'gid': 109, 'snap': {'gid': 109, 'combo_w': 0.62, 'combo_100r': 0.55, 'recv_on': False, 'since': 95}})
+    h = pl.combo_hist(40)
+    assert [p[4] for p in h] == [0] * 10 and [p[5] for p in h] == [0] * 10
+    pl.set_back(0, [])

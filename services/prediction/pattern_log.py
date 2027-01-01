@@ -261,7 +261,8 @@ def combo_hist(n=40):
                     continue          # 새 분석기가 그때 보여 줄 값이 없던 블록은 뺀다
                 p = [p[0], v[0], v[1] if v[1] is not None else p[2], p[3], 0, 1]
             elif not marked:
-                p = [p[0], p[1], p[2], p[3], 1, 0]; marked = True   # 교체 표시는 지금 묶음이 시작한 자리에 하나
+                # 교체 표시는 지금 묶음이 시작한 자리에 하나 — 그 자리가 창 안에 있을 때만(앞에 다시 계산한 점이 있을 때). 교체가 창 밖이면 표시 없음
+                p = [p[0], p[1], p[2], p[3], 1 if fixed else 0, 0]; marked = True
             else:
                 p = [p[0], p[1], p[2], p[3], 0, 0]
             fixed.append(p)
