@@ -147,14 +147,15 @@ def test_engine_runs_with_rule_and_without_it_is_unchanged():
 
 def test_desk_presets_and_log(tmp_path, monkeypatch):
     from services import practice
-    assert E1.PRESETS['pyo1']['cfg'] == {'pyo': {}} and E1.PRESETS['pyo1']['plan'] == 'bot' and E1.PRESETS['auto_base']['cfg'] == {}
+    # [20:22 사용자 "내 규칙대로 한다면 4연패 쉼도 필요가 없긴 한데"] 규칙 데스크는 부스트 대기(4연패 뒤 쉼) 없이 · 짝은 지금 설정 그대로
+    assert E1.PRESETS['pyo1']['cfg'] == {'pyo': {}, 'K': 0} and E1.PRESETS['pyo1']['plan'] == 'bot' and E1.PRESETS['auto_base']['cfg'] == {}
     monkeypatch.setattr(practice, 'STATE_FILE', str(tmp_path / 'p.json')); monkeypatch.setattr(practice, 'ROWS_FILE', str(tmp_path / 'r.jsonl'))
     practice._reset_for_test()
     practice.ensure_defaults()
     ds = {x['preset']: x for x in practice.summary()}
     assert ds['pyo1']['plan'] == practice.PLANS['bot'] and ds['auto_base']['plan'] == practice.PLANS['bot']
     assert ds['pyo1']['kind'] == 'rb' and ds['pyo1']['pyo_log'] == [] and ds['auto_base']['pyo_log'] is None
-    spec = dict(ds['pyo1']['spec']); assert '표마왕 규칙' in spec['채굴'] and '퐁당' in spec['쉼']
+    spec = dict(ds['pyo1']['spec']); assert '표마왕 규칙' in spec['채굴'] and '퐁당' in spec['쉼'] and '연패 뒤' not in spec['쉼']
     # 발동 기록: 이번 블록 것만 덧붙는다
     class _Py:
         trace = [(3, 500, '역방향으로', '조합 급락(60→44%)'), (9, 501, '쉼', '연패 중 3퐁당 진행')]; cur = [False, True]; ov = True
