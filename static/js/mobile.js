@@ -197,8 +197,18 @@ function comboTrend(v) {
 }
 function renderComboGraph(el, state) {
     const md = state.prediction?.ox_panels?.mood || {};
-    const h = (md.combo_hist || []).filter((x) => x && x[1] != null).slice(-30);
-    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h.length}` : 'none';
+    let h = (md.combo_hist || []).filter((x) => x && x[1] != null).map((x) => x.slice());
+    // [2027-01-01 20:16 사용자 "그래프 시그널은 상단에 있는 조합 값이 나와야 하는 거야"] 맨 끝 점(지금)은 항상 상단 '조합 NN%' 와 같은 값(mood.combo_w)으로 맞춘다.
+    //   기록은 블록마다 한 번 찍히므로 결과가 막 나온 직후엔 한 박자 늦을 수 있다 → 진행 중 블록이 이미 있으면 그 값을 바꾸고, 없으면 지금 값을 한 점 더 붙인다.
+    const nowCw = md.combo_w; const nextG = Number(state.prediction?.next?.gameID) || 0;
+    if (nowCw != null) {
+        const last = h[h.length - 1];
+        const recvNow = state.prediction?.ox_panels?.receiver?.on ? 1 : 0;
+        if (last && nextG && Number(last[0]) >= nextG) { last[1] = nowCw; if (md.combo_100r != null) last[2] = md.combo_100r; last[3] = recvNow; }
+        else h.push([nextG || (last ? Number(last[0]) + 1 : 0), nowCw, md.combo_100r ?? (last ? last[2] : null), recvNow]);
+    }
+    h = h.slice(-30);
+    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h[h.length - 1][3]}:${h.length}` : 'none';
     if (el.dataset.k === key) return;
     el.dataset.k = key;
     if (h.length < 2) { el.className = 'm-combo-graph none'; el.innerHTML = '<small class="mcg-wait">조합 그래프<br>모으는 중</small>'; return; }
