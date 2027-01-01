@@ -408,7 +408,9 @@ def _picks(PR, cfg, use_martin=True, aux=None):
                     c = c + 1 if t[j] == t[j - 1] else 1; mx = max(mx, c)
                 if mx <= 2:
                     zrest[0] = g + cfg.get('zr', 15)
-            if p and zrest[0] > g:
+            # [2027-01-02 01:20 사용자 "저 긴 교차 주의 때문에 계속 연패가 길어지네"] 실험 값 zrun(기본 0 = 예전대로 구간 내내 쉼):
+            #   긴 교차 구간이어도 '지금 zrun 연속 실패 이상일 때만' 쉰다 — 구간 안 신호 자체는 잘 맞는 편(어제 55.8%)이라, 연속 실패가 길어지는 자리만 피하려는 것
+            if p and zrest[0] > g and run >= int(cfg.get('zrun') or 0):
                 p = None
         _trk(p, st, '긴 교차 쉼')
         # 장줄 대기 (서버 line_guard.long_line 과 같음): 같은 색 ll장+ 추세가 이어지는 동안 + 끝난 뒤 lla장
