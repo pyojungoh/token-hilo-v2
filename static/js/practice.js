@@ -7,14 +7,23 @@ const colorKo = (v) => v === 'RED' ? 'RUBY' : v === 'BLACK' ? 'ONYX' : (v ?? '-'
 window.prOxOpen = window.prOxOpen || new Set();
 window.prOxCache = window.prOxCache || {};
 const dayOf = (t) => { if (!t) return ''; const d = new Date(t * 1000); return `${d.getMonth() + 1}/${d.getDate()}`; };
+// [2027-01-01 사용자 "쉴 때 흐리게, 들어갔을 때 진하게, 역이면 보라 테두리, 정이면 노란 테두리"]
+//   kind 'rest' = 쉬느라 안 건 블록(걸었다면 났을 결과) → 흐린 칸(gh). dir 'r' 역방향 → 보라 테두리(dr) · 'n' 정방향 → 노란 테두리(dn).
+const isRest = (r) => r.kind === 'rest';
+const cellCls = (r) => `${r.down || r.kind === 'down' ? 'pd' : (r.win ? 'po' : 'px')}${isRest(r) ? ' gh' : ''}${r.dir === 'r' ? ' dr' : r.dir === 'n' ? ' dn' : ''}`;
+const cellTxt = (r) => (r.down || r.kind === 'down' ? 'D' : (r.win ? 'O' : 'X'));
+// 건 판(recent)과 쉰 판(rest)을 블록 번호순으로 합침 (쉰 판을 안 주는 데스크는 그대로)
+const withRest = (x) => [...(x.recent || []), ...(x.rest || [])].sort((a, b) => Number(a.gid) - Number(b.gid));
 function oxAllHtml(rows, tip) {
     if (!rows || !rows.length) return '<small>기록 없음</small>';
     const groups = []; let cur = null;
     rows.forEach((r) => { const k = dayOf(r.t); if (!cur || cur.day !== k) { cur = { day: k, rows: [] }; groups.push(cur); } cur.rows.push(r); });
     return groups.reverse().map((g) => {
-        const w = g.rows.filter((r) => r.kind !== 'down' && r.win).length, n = g.rows.filter((r) => r.kind !== 'down').length;
-        const cells = g.rows.slice().reverse().map((r) => `<i class="${r.down || r.kind === 'down' ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tip(r))}">${r.down || r.kind === 'down' ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
-        return `<div class="pr-oxday"><span class="pr-oxday-h">${g.day} · ${w}/${n}</span>${cells}</div>`;
+        // 성적(성공/건 판)은 실제로 건 판만 센다 — 쉰 판(흐린 칸)은 따로 몇 판인지만 적음
+        const bets = g.rows.filter((r) => r.kind !== 'down' && !isRest(r));
+        const w = bets.filter((r) => r.win).length, n = bets.length, rs = g.rows.filter(isRest).length;
+        const cells = g.rows.slice().reverse().map((r) => `<i class="${cellCls(r)}" data-tip="${esc(tip(r))}">${cellTxt(r)}</i>`).join('');
+        return `<div class="pr-oxday"><span class="pr-oxday-h">${g.day} · ${w}/${n}${rs ? ` · 쉼 ${rs}` : ''}</span>${cells}</div>`;
     }).join('');
 }
 window.prOxAll = async function prOxAll(name, btn) {
@@ -46,13 +55,20 @@ const oldTag = (x) => (x.old_no ? ` <small class="pr-old">옛 ${esc(x.old_no)}�
 function tipOf(r) {
     const L = [`#${r.gid}${r.t ? ' · ' + hm(r.t) : ''}`];
     if (r.kind === 'down') { L.push(`다운 · 잔고 ${r.lost ?? '-'}C 잃음 (필요 ${r.need ?? '-'}C)`); return L.join('\n'); }
+    const dirKo = r.dir === 'r' ? '역방향' : r.dir === 'n' ? '정방향' : '';
+    if (r.kind === 'rest') {
+        L.push(`쉼 — 안 걸었음${r.why ? ' (' + r.why + ')' : ''}`);
+        L.push(`${dirKo ? dirKo + ' · ' : ''}걸었다면 ${colorKo(r.pick)} → 결과 ${colorKo(r.actual)} · ${r.win ? '성공' : '실패'}`);
+        L.push('잔고·성적에는 안 들어감');
+        return L.join('\n');
+    }
     if (r.hilo) {
         const favTxt = r.fav ? `정배 ${r.fav} ${r.fav === 'HI' ? r.rate_hi : r.rate_lo}배 · 역배 ${r.fav === 'HI' ? 'LO' : 'HI'} ${r.fav === 'HI' ? r.rate_lo : r.rate_hi}배` : `HI ${r.rate_hi ?? '-'}배 · LO ${r.rate_lo ?? '-'}배`;
         L.push(`직전 ${r.prev ?? '-'} → 나온 카드 ${r.actual ?? '-'}`);
         L.push(favTxt);
         L.push(`신호 ${r.pick} (${r.rate ?? '-'}배) · 건 금액 ${r.amount}C`);
     } else {
-        L.push(`신호 ${colorKo(r.pick)} → 결과 ${colorKo(r.actual)}`);
+        L.push(`${dirKo ? dirKo + ' · ' : ''}신호 ${colorKo(r.pick)} → 결과 ${colorKo(r.actual)}`);
         L.push(`${r.step != null ? (r.win ? '성공 → 0단계' : r.step + '단계로') : ''} · 건 금액 ${r.amount}C`);
     }
     L.push(`${r.win ? '성공' : '실패'} ${r.delta >= 0 ? '+' : ''}${r.delta}C · 잔고 ${r.balance}C${r.down ? ' · 다운(충전)' : ''}`);
@@ -84,6 +100,7 @@ function liveTip(r) {
     L.push(`직전 ${r.prev ?? '-'} → 나온 카드 ${r.actual || (r.result ? r.result : '아직')}`);
     if (r.rate_hi || r.rate_lo) L.push(r.fav ? `정배 ${r.fav} ${r.fav === 'HI' ? r.rate_hi : r.rate_lo}배 · 역배 ${r.fav === 'HI' ? 'LO' : 'HI'} ${r.fav === 'HI' ? r.rate_lo : r.rate_hi}배` : `HI ${r.rate_hi}배 · LO ${r.rate_lo}배`);
     L.push(`걸음 ${r.pick} (${r.rate ?? '-'}배) · ${(Math.round(Number(r.amount) / 100) / 100)}C${r.desk_amount != null && Math.round(r.desk_amount * 10000) !== Number(r.amount) ? ` (연습 ${r.desk_amount}C)` : ''}`);
+    if (r.ghost) { L.length = 2; if (r.rate_hi || r.rate_lo) L.push(r.fav ? `정배 ${r.fav} ${r.fav === 'HI' ? r.rate_hi : r.rate_lo}배` : `HI ${r.rate_hi}배 · LO ${r.rate_lo}배`); L.push(`실전은 안 걸었음 — 연결한 연습기 기준 ${r.pick} (${r.rate ?? '-'}배)`); L.push(`걸었다면 ${r.win ? '성공' : '실패'} · 수익·건수에는 안 들어감`); return L.join('\n'); }
     if (r.sent === false) L.push('못 걸음');
     else if (r.delta == null) L.push('결과 대기');
     else L.push(`${r.win ? '성공' : '실패'} ${(Number(r.delta) >= 0 ? '+' : '')}${Math.round(Number(r.delta) / 100) / 100}C`);
@@ -112,8 +129,12 @@ function liveCard(live) {
     const C = (won) => `${(Math.round((Number(won) || 0) / 100) / 100).toLocaleString()}C`;
     const Cs = (won) => `${(Number(won) || 0) >= 0 ? '+' : '−'}${C(Math.abs(Number(won) || 0))}`;
     const lvAll = window.prOxOpen.has('__live');
-    const rows = (live.rows || []).slice(lvAll ? -300 : -30).reverse();
-    const ox = rows.map((r) => `<i class="${r.sent === false ? 'pm' : r.delta == null ? 'pw' : (r.win ? 'po' : 'px')}" data-tip="${esc(liveTip(r))}">${r.sent === false ? '–' : r.delta == null ? '·' : (r.win ? 'O' : 'X')}</i>`).join('')
+    // [2027-01-01 20:30 사용자 "실전 OX 도 연결이 되어 있을 때 배팅 중이 아니라면 표시는 하되 흐리게 — 결과를 내가 알 수 있게"]
+    //   live.ghost = 연결한 뒤 연습기는 걸었는데 실전은 안 건 판. 실제 건 판과 블록 번호순으로 섞어 흐린 O/X(gh) 로만 그린다(수익·건수 계산엔 없음).
+    const rows = [...(live.rows || []), ...(live.ghost || [])].sort((a, b) => Number(a.gid) - Number(b.gid)).slice(lvAll ? -300 : -30).reverse();
+    const ox = rows.map((r) => (r.ghost
+        ? `<i class="${r.win ? 'po' : 'px'} gh" data-tip="${esc(liveTip(r))}">${r.win ? 'O' : 'X'}</i>`
+        : `<i class="${r.sent === false ? 'pm' : r.delta == null ? 'pw' : (r.win ? 'po' : 'px')}" data-tip="${esc(liveTip(r))}">${r.sent === false ? '–' : r.delta == null ? '·' : (r.win ? 'O' : 'X')}</i>`)).join('')
         + `<button type="button" class="pr-oxbtn" data-lv-ox="1">${lvAll ? 'OX 접기' : 'OX 전체'}</button>`;
     const bot = m.running ? '켜짐' : (m.paused ? '일시정지' : '멈춤');
     const sigIcon = s.pick === 'HI' ? '<span class="lv-ico hi">▲<small>HI</small></span>' : s.pick === 'LO' ? '<span class="lv-ico lo">▼<small>LO</small></span>' : '<span class="lv-ico rest">⏸<small>쉼</small></span>';
@@ -150,7 +171,7 @@ function liveCard(live) {
         </div>
         <div class="lv-meta"><span>최장 연속 실패 <b>${t.max_lose || 0}</b></span><span>지금 연속 실패 <b>${a.lose_run || 0}</b></span><span>오늘 최대 <b>${C(t.max_amt)}</b></span><span>건 <b>${t.bets || 0}</b></span></div>
         <div class="pr-rec">${ox || '<small>아직 건 판 없음</small>'}</div>
-        <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 대기 · <i class="pm">–</i> 못 걸음 · 칸을 누르면 상세</div>
+        <div class="pr-legend">최신이 맨 왼쪽 · <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pw">·</i> 대기 · <i class="pm">–</i> 못 걸음 · <i class="po gh">O</i><i class="px gh">X</i> 흐린 칸 = 안 건 판(연습기 기준 결과, 수익엔 안 들어감) · 칸을 누르면 상세</div>
         <div class="lv-cap">
             <label>연패 한도 <select id="lv-cap">${Object.keys(live.cap_table || {}).map((n) => { const c = live.cap_table[n]; return `<option value="${n}" ${Number(live.cap) === Number(n) ? 'selected' : ''}>${n}단계 — 최대 ${c.amts[c.amts.length - 1]}C · 합 ${c.total}C</option>`; }).join('')}</select></label>
             <small>${live.cap ? `${live.cap}연패면 포기하고 0.5C부터 · 금액은 배당 ${(live.cap_table?.[live.cap] || {}).rate}(가장 낮은 배당) 기준 최악치` : ''}${live.cap_default && Number(live.cap) !== Number(live.cap_default) ? ` · 데스크 기본 ${live.cap_default}단계` : ''}</small>
@@ -182,10 +203,10 @@ window.practiceHtml = function practiceHtml(d) {
         <table class="pr-rank"><thead><tr><th>#</th><th>데스크 (설정)</th><th>오늘</th><th>다운</th><th>최장</th></tr></thead><tbody>
         ${list.slice().sort(byRank).map((x, i) => `<tr class="${x.preset === 'server' ? 'srv' : ''}"><td>${i + 1}</td><td><b>${noTag(x)} ${esc(x.title || x.name)}</b>${x.fixed ? ' <b class="pr-fx">고정</b>' : ''}${oldTag(x)}<br><small>${esc(x.preset_label || '')}</small></td><td class="${(x.today?.pl || 0) >= 0 ? 'up' : 'dn'}">${c(x.today?.pl || 0)}</td><td>${x.today?.downs || 0}</td><td>${x.today?.max_lose || 0}</td></tr>`).join('')}
         </tbody></table>
-        <div class="pr-legend">최근 30판 (최신이 맨 왼쪽): <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(충전) · 쉰 판은 안 그림 · 칸을 누르면 카드·배당·금액</div>`;
+        <div class="pr-legend">최근 30판 (최신이 맨 왼쪽): <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(충전) · 칸을 누르면 카드·배당·금액<br>rb-17·18: <i class="po dn">O</i> 정방향(노란 테두리) · <i class="po dr">O</i> 역방향(보라 테두리) · <i class="po gh dn">O</i><i class="px gh dr">X</i> 흐린 칸 = 쉰 판(걸었다면 났을 결과, 성적엔 안 들어감) · 다른 연습기는 쉰 판을 안 그림</div>`;
     const cardOf = (x) => {
         const t = x.today || {};
-        const rec = (x.recent || []).slice(-30).reverse().map((r) => `<i class="${r.down ? 'pd' : (r.win ? 'po' : 'px')}" data-tip="${esc(tipOf(r))}">${r.down ? 'D' : (r.win ? 'O' : 'X')}</i>`).join('');
+        const rec = withRest(x).slice(x.rest ? -40 : -30).reverse().map((r) => `<i class="${cellCls(r)}" data-tip="${esc(tipOf(r))}">${cellTxt(r)}</i>`).join('');
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
         return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
             <div class="pr-head"><b>${noTag(x)} ${esc(x.title || x.name)}</b>${x.fixed ? ' <b class="pr-fx">고정</b>' : ''}${oldTag(x)} <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>

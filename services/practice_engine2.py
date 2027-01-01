@@ -93,6 +93,7 @@ def prep(rows):
 
 def pick_last(rows, cfg):
     """최근 기록(마지막이 이번 블록, actual 포함)으로 이번 블록의 신호를 돌려준다. 이번 블록이 색 블록이 아니면 None."""
+    _DET['last'] = None
     if not rows or rows[-1].get('actual') not in ('RED', 'BLACK'):
         return None
     PR = prep(rows)[-WINDOW:]
@@ -103,6 +104,23 @@ def pick_last(rows, cfg):
 
 from services import pyo_rule as _pyo   # noqa: E402
 _PYO = {'last': None}   # 마지막 계산의 표마왕 규칙 상태(발동 기록 trace 를 꺼내 보려고)
+# [2027-01-01 사용자 "rb-17·18 OX 판도 쉴 때 흐리게, 들어갔을 때 진하게, 역이면 보라 테두리, 정이면 노란 테두리"]
+#   마지막 계산의 블록별 (역방향이었나, 쉬지 않았다면 냈을 신호, 쉰 이유). 신호 계산(picks 결과)은 건드리지 않고 옆에 적기만 한다.
+_DET = {'last': None}
+
+
+def det_last():
+    """방금 pick_last 로 계산한 이번 블록의 (역방향 여부, 쉬지 않았다면 냈을 신호, 쉰 이유). 계산이 없었으면 None."""
+    d = _DET.get('last')
+    return d[-1] if d else None
+
+
+def _trk(p, st, why):
+    """쉼 추적(신호는 안 바꿈): 신호가 살아 있으면 그것을 '가상 신호'로 기억하고, 방금 사라졌으면 그 이유를 처음 한 번만 적는다."""
+    if p:
+        st[0] = p
+    elif st[0] and not st[1]:
+        st[1] = why
 _BLS = {'n': 0}
 def _rig_losing(PR, i, kx, n):
     c = 0
@@ -259,6 +277,7 @@ def picks(PR, cfg, use_martin=True):
     trw = cfg.get('tr') or []
     py = _pyo.State(PR, cfg['pyo']) if cfg.get('pyo') is not None else None
     _PYO['last'] = py
+    det = [None] * len(PR); _DET['last'] = det
     for i, (r, recv) in enumerate(zip(PR, S)):
         if r.get('since') != since:
             since = r.get('since'); age = 0
@@ -270,11 +289,13 @@ def picks(PR, cfg, use_martin=True):
             recv, _pov = py.side(i, recv, age, run)     # [2027-01-01 표마왕 규칙] 화살표는 바탕, 규칙이 맞으면 규칙 쪽 방향으로
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
+        st = [p, '']   # [가상 신호, 쉰 이유] — OX 판에 쉰 블록을 흐리게 그리려고 적어 둠
         # [2026-12-31 14:20] 구간 모드(정/역방향)로 방향을 덮어쓴 블록: 서버는 화살표 쪽 종합 픽이 비어 있으면(동점·2:1 등) 구간 픽으로 되살리지 않고 쉼
         if p and mode == 'normal' and len(AR) == len(S) and AR[i] != recv:
             ap = r.get('recv') if AR[i] else r.get('normal')
             if ap not in ('RED', 'BLACK'):
                 p = None
+        _trk(p, st, '화살표 쪽 신호 없음')
         # [사용자 제안 2026-12-28] 1등 채굴기 따라가기 확장 실험: bst=always 항상 / bst=tie 종합이 비었을 때(동점·2:1) / bst=whip 엇박자·강화 쉼 대신
         bst = cfg.get('bst')
         if bst == 'always' and mode == 'normal':
@@ -321,33 +342,42 @@ def picks(PR, cfg, use_martin=True):
                     p = bp if bp else rp
                 elif (cfg.get('srmode') or 'rest') != 'auto':
                     p = bp if (bp or (cfg.get('srmode') or 'rest') != 'best2') else p
+        _trk(p, st, '짧은 줄 구간 쉼' if (cfg.get('srmode') or 'rest') == 'rest' else '짧은 줄 구간: 따라갈 신호 없음')
         last = acts[max(0, i - 4):i]
         if py is not None and mode == 'normal':
             p = py.after(i, p, run)                     # 퐁당 쉼 · 조커 뒤 신호
+            _trk(p, st, '퐁당 3회+ 진행 중 쉼 (표마왕 규칙)')
         if p and cfg['pong'] and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
             p = None
         if p and mode == 'pong' and not (len(last) >= 3 and last[-1] != last[-2] and last[-2] != last[-3]):
             p = None
+        _trk(p, st, '퐁당 쉼')
         if p and cfg['line']:
             n = 0
             while n < i and acts[i - 1 - n] == acts[i - 1]:
                 n += 1
             if n >= cfg['line'] and p != acts[i - 1]:
                 p = None
+        _trk(p, st, '줄 꺾는 신호 쉼')
         if p and cfg['chop'] and r.get('chop'):
             p = None
+        _trk(p, st, '구간대기')
         if p and whip[i]:
             p = best_rig_pick(PR, i) if bst == 'whip' else None
+        _trk(p, st, '엇박자 쉼')
         if p and cold[i]:
             p = best_rig_pick(PR, i) if bst == 'whip' else None
+        _trk(p, st, '강화 쉼')
         if p and trw:
             mn = _D.datetime.fromtimestamp(r['t'], _KST); mn = mn.hour * 60 + mn.minute
             if any(a <= mn < b for a, b in trw):
                 p = None
+        _trk(p, st, '시간 쉼')
         if p and (cfg.get('asr') if recv else cfg.get('asn')):   # 채굴기 5개가 전부 같은 색이면 대기
             v5 = [r.get(f'raw{q}') for q in range(1, 6)]
             if all(x in ('RED', 'BLACK') for x in v5) and len(set(v5)) == 1:
                 p = None
+        _trk(p, st, '채굴기 5개가 같은 색')
         zw = cfg.get('zw') or 0
         if zw:
             # [2026-12-31 14:15] 서버(pong_zone.step)는 블록 번호(gid)로 쉼을 센다: until = gid + rest, 쉼 = until > gid.
@@ -361,6 +391,7 @@ def picks(PR, cfg, use_martin=True):
                     zrest[0] = g + cfg.get('zr', 15)
             if p and zrest[0] > g:
                 p = None
+        _trk(p, st, '긴 교차 쉼')
         # 장줄 대기 (서버 line_guard.long_line 과 같음): 같은 색 ll장+ 추세가 이어지는 동안 + 끝난 뒤 lla장
         pv = p
         inll = False
@@ -380,8 +411,10 @@ def picks(PR, cfg, use_martin=True):
                     break
             if inll:
                 p = None
+        _trk(p, st, '장줄 쉼')
         if p and ((mode == 'normal' and age < cfg['warm']) or (mode == 'lose' and age < cfg['warml'])):
             p = None
+        _trk(p, st, '교체 직후 쉼')
         if p and cfg.get('s1') and lastb[0] == i - 1 and lastb[1] is False:
             ok = True
             if cfg.get('sl'):
@@ -392,6 +425,7 @@ def picks(PR, cfg, use_martin=True):
             if ok and cfg.get('sf') and p != acts[i - 1]:
                 ok = False
             if ok:
+                det[i] = (bool(recv), st[0], st[1] or '1패 뒤 쉼')
                 out.append(None); continue
         if use_martin and rest:
             restn += 1 + int(r.get('jk') or 0)   # [2026-12-31 14:20] 서버 martin_rest 는 until = gid + n 이라 조커 블록도 1판으로 센다
@@ -403,6 +437,7 @@ def picks(PR, cfg, use_martin=True):
             if (cfg['win'] and wins >= cfg['win']) or restn > cfg['cap']:
                 rest = False
             else:
+                det[i] = (bool(recv), st[0], st[1] or f"{cfg['K']}연패 뒤 쉼 (부스트 대기)")
                 out.append(None); continue
         if p:
             lastb[0] = i; lastb[1] = (p == r['actual'])
@@ -414,5 +449,6 @@ def picks(PR, cfg, use_martin=True):
                 run += 1
                 if use_martin and cfg['K'] and armed and run >= cfg['K']:
                     armed = False; rest = True; restn = 0; wins = 0; sp = None
+        det[i] = (bool(recv), p or st[0], '' if p else st[1])
         out.append(p)
     return out

@@ -158,6 +158,21 @@ def _save():
     os.replace(tmp, STATE_FILE)
 
 
+def _rest_keep(d, gid, when, det, actual):
+    """[2027-01-01 사용자 "rb-17·18 OX 판도 쉴 때 흐리게, 들어갔을 때 진하게, 역이면 보라 테두리, 정이면 노란 테두리"]
+    쉬느라 안 건 블록을 따로 적어 둔다: 쉬지 않았다면 냈을 신호와 그 결과, 그때 방향, 쉰 이유.
+    건 판 기록(rows)·잔고·성적에는 넣지 않는다 — 화면 OX 에 흐린 칸으로만 쓴다. 신호 자체가 없던 블록은 안 적는다."""
+    try:
+        if not det or det[1] not in ('RED', 'BLACK') or actual not in ('RED', 'BLACK'):
+            return
+        row = {'desk': d['name'], 'gid': int(gid), 't': when, 'kind': 'rest', 'pick': det[1], 'actual': actual,
+               'win': det[1] == actual, 'dir': 'r' if det[0] else 'n', 'why': str(det[2] or '쉼')[:40]}
+        d['ghost'] = (d.get('ghost') or [])[-(_KEEP_ROWS - 1):] + [row]
+        _append_row(row)
+    except Exception as e:
+        print(f'[practice] 쉰 블록 기록 오류: {e}')
+
+
 def _pyo_keep(d, gid, when):
     """[2027-01-01 사용자 "데스크를 만들고 지켜봐 보자"] 표마왕 규칙 데스크: 이번 블록에 규칙이 한 일(전환·쉼·조커 신호)과 지금 방향을 데스크에 남긴다.
     계산기는 매 블록 최근 기록을 통째로 다시 돌리므로, 방금 계산의 발동 기록 중 이번 블록 것만 덧붙인다."""
@@ -327,6 +342,7 @@ def on_round(snap):
                 continue   # 지난 블록이거나 멈춰 둔 데스크
             _roll_day(d, today)
             my_pick = pick
+            det = None   # (역방향이었나, 쉬지 않았다면 냈을 신호, 쉰 이유) — OX 에 쉰 블록·방향을 그리는 데스크만
             preset = d.get('preset') or 'server'
             if joker_round and not engine.PRESETS.get(preset, {}).get('hilo'):
                 continue   # 조커 블록은 색 데스크엔 없는 블록
@@ -473,15 +489,20 @@ def on_round(snap):
                         my_pick = engine2.pick_last(list(_rows), dict(base2, **pc)) if actual != 'JOKER' else None
                         if pc.get('pyo') is not None and actual != 'JOKER':
                             _pyo_keep(d, gid, when)
+                        if engine.PRESETS[preset].get('ox_rest') and actual != 'JOKER':
+                            det = engine2.det_last()
                 except Exception as e:
                     print(f'[practice] {d["name"]} 계산 오류: {e}')
                     my_pick = None
                 d['last_gid'] = gid
                 changed = True
                 if my_pick not in ('RED', 'BLACK'):
+                    _rest_keep(d, gid, when, det, actual)
                     continue
             row = _apply(d, gid, my_pick, actual, when)
             d['last_gid'] = gid
+            if row and det and row.get('kind') == 'bet':
+                row['dir'] = 'r' if det[0] else 'n'   # 이 판을 건 방향: r 역방향(보라 테두리) · n 정방향(노란 테두리)
             if row:
                 d['rows'] = (d.get('rows') or [])[-(_KEEP_ROWS - 1):] + [row]
                 _append_row(row)
@@ -1232,6 +1253,25 @@ def live_summary(full=False):
                          'win': (None if r.get('delta') is None else float(r.get('delta')) > 0),
                          'day': _day_of(r.get('at'))})
 
+    # [2027-01-01 20:30 사용자 "실전 OX 도 연결이 되어 있을 때 배팅 중이 아니라면 표시는 하되 흐리게 — 결과를 내가 알 수 있게"]
+    #   연결한 뒤로 연결 데스크(연습)는 걸었는데 실전은 안 건 판 → ghost (흐린 O/X). 수익·건수·연패·다음 금액 계산에는 안 들어간다(rows 와 따로 줌).
+    ghost = []
+    if name:
+        try:
+            since_ts = float(_live.get('since') or 0)
+            real = {int(r.get('gid') or 0) for r in rows}
+            src = desk_rows(name, 600) if full else list(d.get('rows') or [])
+            for r in src:
+                g = int(r.get('gid') or 0)
+                if r.get('kind') != 'bet' or r.get('win') is None or g in real or float(r.get('t') or 0) < since_ts:
+                    continue
+                ghost.append({'gid': g, 'pick': r.get('pick'), 'rate': r.get('rate'), 'prev': r.get('prev'), 'actual': r.get('actual'), 'fav': r.get('fav'),
+                              'rate_hi': r.get('rate_hi'), 'rate_lo': r.get('rate_lo'), 'win': bool(r.get('win')), 'desk_amount': r.get('amount'),
+                              'at': int(float(r.get('t') or 0) * 1000), 'ghost': True})
+        except Exception as e:
+            print(f'[practice] 실전 안 건 판 표시 오류: {e}')
+            ghost = []
+
     stats = _live_stats
     money = {}
     try:
@@ -1245,7 +1285,8 @@ def live_summary(full=False):
     with _lock:
         dl = (_load().get(name) if name else None) or {}
     pz_live = _pz_for(dl) if name else {}
-    return {'desk': name, 'rows': out_rows[-(300 if full else 40):], 'today': stats([r for r in all_rows if r['day'] == today]),
+    return {'desk': name, 'rows': out_rows[-(300 if full else 40):], 'ghost': ghost[-(300 if full else 40):],
+            'today': stats([r for r in all_rows if r['day'] == today]),
             'total': stats([r for r in all_rows if int(r.get('at') or 0) >= since * 1000]), 'money': money,
             'since': since, 'target': _live.get('target') or 0, 'limit': _live.get('limit') or 0, 'stopped': _live.get('stopped') or '',
             'both': bool(_live.get('both')), 'paused': bool(_live.get('paused')), 'stop_after_win': bool(_live.get('stop_after_win')),
@@ -1291,7 +1332,10 @@ def summary():
                             'win': r.get('win'), 'amount': r.get('amount'), 'delta': r.get('delta'), 'balance': r.get('balance'),
                             'step': r.get('step'), 'down': r.get('down') or r.get('kind') == 'down', 't': r.get('t'),
                             'rate': r.get('rate'), 'prev': r.get('prev'), 'fav': r.get('fav'), 'rate_hi': r.get('rate_hi'), 'rate_lo': r.get('rate_lo'),
-                            'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need')} for r in rows[-30:]],
+                            'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need'), 'dir': r.get('dir')} for r in rows[-30:]],
+                # 쉰 블록(안 건 판): 화면이 건 판과 블록 번호순으로 섞어 흐린 칸으로 그린다. 옛 화면·콘솔은 이 칸을 안 읽어 그대로다.
+                'rest': ([{k: r.get(k) for k in ('gid', 'kind', 'pick', 'actual', 'win', 'dir', 'why', 't')} for r in (d.get('ghost') or [])[-60:]]
+                         if engine.PRESETS.get(d.get('preset') or 'server', {}).get('ox_rest') else None),
                 'last_gid': d.get('last_gid') or 0, 'created': d.get('created'),
             })
         # [2026-12-31] 번호순: rb-1, rb-2 … 다음 hl-1, hl-2 …

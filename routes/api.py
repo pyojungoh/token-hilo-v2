@@ -544,7 +544,8 @@ def practice_rows(name):
     except ValueError:
         n = 300
     rows = practice.desk_rows(name, n)
-    keys = ('gid', 'kind', 'pick', 'actual', 'win', 'amount', 'delta', 'balance', 'step', 'down', 't', 'rate', 'prev', 'fav', 'rate_hi', 'rate_lo', 'hilo', 'lost', 'need')
+    keys = ('gid', 'kind', 'pick', 'actual', 'win', 'amount', 'delta', 'balance', 'step', 'down', 't', 'rate', 'prev', 'fav', 'rate_hi', 'rate_lo', 'hilo', 'lost', 'need',
+            'dir', 'why')   # dir: 건 방향(r 역·n 정) · why: 쉰 이유 (kind 'rest' = 쉬느라 안 건 블록 — OX 에 흐린 칸)
     return _no_store({'ok': True, 'name': name, 'rows': [{k: r.get(k) for k in keys} for r in rows]})
 
 

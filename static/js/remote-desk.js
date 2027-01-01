@@ -219,6 +219,41 @@ function checkBetResult() {
     setTimeout(() => paintNowCard(desk), FLASH_MS + 50);
 }
 
+// 이번 판 색 수익(원): 보유 − 시작할 때 보유 + 판 도중 출금 − 판 도중 충전 − HL 몫. 판이 없거나 보유를 못 읽었으면 null.
+//   메뉴의 '손익' 칸과 상단 고정줄의 '수익'이 같은 값을 쓰도록 한 곳에서 계산한다.
+function sessionProfitOf(state) {
+    const startN = state.sessionStart === null || state.sessionStart === undefined ? null : Math.floor(Number(state.sessionStart));
+    const moneyN = state.tableMoney === null || state.tableMoney === undefined ? null : Math.floor(Number(state.tableMoney));
+    const going = !!(state.running || state.paused || Math.floor(Number(state.sessionStartedAt) || 0));
+    if (!going || startN === null || moneyN === null || !Number.isFinite(startN) || !Number.isFinite(moneyN)) return null;
+    // [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더함
+    const cash = Math.max(0, Math.floor(Number(state.sessionCashout) || 0));
+    const dep = Math.max(0, Math.floor(Number(state.sessionDeposit) || 0));   // 판 도중 입금은 번 게 아님
+    const hl = Math.floor(Number(state.hlShare) || 0);   // [2026-12-29] 색 판 시작 뒤 HL 이 같은 보유금으로 움직인 돈(서버 기록)은 색 손익에서 뺌
+    return moneyN - startN + cash - dep - hl;
+}
+// [2027-01-01 20:40 사용자 "모바일 페이지 고정 상단에 작게 현재 보유·수익도 나오면 좋겠어, 채굴 용어로"]
+//   지갑 = 보유, 수익 = 이번 판 색 수익(메뉴 '손익'과 같은 값). 단위는 C (1C = 1만원).
+function cText(n) {
+    return `${(Math.round((Number(n) || 0) / 100) / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}C`;
+}
+function paintTopMoney(state) {
+    const el = document.getElementById('m-top-money');
+    if (!el) return;
+    const has = !(state.tableMoney === null || state.tableMoney === undefined) && Number.isFinite(Number(state.tableMoney));
+    const was = el.hidden;
+    el.hidden = !has;
+    if (has) {
+        const p = sessionProfitOf(state);
+        el.innerHTML = `<span><small>지갑</small><b>${cText(Math.floor(Number(state.tableMoney)))}</b></span>`
+            + `<span><small>수익</small>${p === null ? '<b class="dim">-</b>' : `<b class="${p > 0 ? 'plus' : p < 0 ? 'minus' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${cText(Math.abs(p))}</b>`}</span>`;
+    }
+    if (was !== el.hidden) {   // 줄이 생기거나 없어지면 고정 상단 높이를 다시 잼
+        const bar = document.querySelector('.topbar');
+        if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+    }
+}
+
 function paint(state) {
     desk = state;
     const live = document.getElementById('desk-live');
@@ -264,19 +299,14 @@ function paint(state) {
             : '없음';
     }
     paintNowCard(state);
+    paintTopMoney(state);
     const book = document.getElementById('desk-book');
     if (book) {
-        const startN = state.sessionStart === null || state.sessionStart === undefined ? null : Math.floor(Number(state.sessionStart));
-        const moneyN = state.tableMoney === null || state.tableMoney === undefined ? null : Math.floor(Number(state.tableMoney));
         const going = !!(state.running || state.paused || Math.floor(Number(state.sessionStartedAt) || 0));
-        if (!going || startN === null || moneyN === null || !Number.isFinite(startN) || !Number.isFinite(moneyN)) {
+        const profit = sessionProfitOf(state);
+        if (profit === null) {
             book.textContent = going ? '모름' : '-';
         } else {
-            // [사용자 규칙] 판 도중 환전한 돈은 잃은 게 아니므로 손익에 다시 더함
-            const cash = Math.max(0, Math.floor(Number(state.sessionCashout) || 0));
-            const dep = Math.max(0, Math.floor(Number(state.sessionDeposit) || 0));   // 판 도중 입금은 번 게 아님
-            const hl = Math.floor(Number(state.hlShare) || 0);   // [2026-12-29] 색 판 시작 뒤 HL 이 같은 보유금으로 움직인 돈(서버 기록)은 색 손익에서 뺌
-            const profit = moneyN - startN + cash - dep - hl;
             const sign = profit > 0 ? '+' : '';
             book.innerHTML = `<b class="${profit > 0 ? 'plus' : profit < 0 ? 'minus' : ''}">${sign}${profit.toLocaleString('ko-KR')}원</b>`;
         }
