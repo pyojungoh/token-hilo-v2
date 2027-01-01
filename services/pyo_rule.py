@@ -10,7 +10,9 @@
   ③ 한쪽이 더 잘 맞고 + 조합 % 도 그쪽(정방향이면 50% 이상, 역방향이면 50% 이하) + 지금 방향이 틀리는 중(연패·잦은 실패) → 바꾼다.
   ④ 바꿀 쪽이 직전 1~2블록에서 실제로 맞았을 때만.
   ⑤ 빠른 길: 조합 % 가 jump_k(3)블록 사이 jump_d(15%p) 이상 튀면 성적을 기다리지 않고 그 방향으로.
-  ⑥ 바꾼 뒤 hold(3)블록은 유지. 단 쉬는 동안에도 계속 계산해서, 바꾼 쪽이 곧바로 rev_n(2)번 연달아 틀리면 되돌린다.
+  ⑥ 바꾼 뒤 hold(3)블록은 유지하고, 그 뒤로는 바꾼 블록부터의 결과만 본다(쉬는 동안에도 계속 계산).
+     갑작스런 연패: 지금 방향이 sud_v(3)블록 연달아 틀리고(쏠리기 시작) 실제 sud_run(2)연패+ 중이며 조합 % 가 반대쪽이면 바꾼다.
+     (처음엔 '바꾼 쪽이 곧바로 2번 틀리면 되돌림'(rev_n)이었으나 19:53 사용자 "꼭 2연패를 보고 바꿀 순 없어" → 기본은 끔)
   ⑦ 채굴기 교체 직후(같은 채굴기 기록이 swap_n(8)블록 미만)엔 조합 % 만으로: 45% 이하면 역방향, 55% 이상이면 정방향.
   ⑧ 파동 나이: 조합 % 가 55% 위(정방향 구간)/45% 아래(역방향 구간)로 간 지 20~60블록이면 문턱을 한 칸 낮추고(꺾일 때가 가까움),
      60블록을 넘기면 큰 흐름 — 먼저 내리지 않는다(문턱을 올림). 큰 흐름 반대편에서 지고 있으면 흐름 쪽으로 탄다.
@@ -23,7 +25,12 @@
 PR 은 색 블록만(조커는 다음 색 블록의 jk 로 붙음 — practice_engine2.prep / replay_lab2.load). 상태는 PR 을 앞에서부터 한 번 훑으며 만든다."""
 
 C = ('RED', 'BLACK')
-DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k=3, jump_d=0.15, hold=3, rev_n=2, rev_w=6,
+# [2027-01-01 19:53 사용자] "꼭 2연패를 보고 바꿀 순 없어" → 바꾼 뒤 2번 틀리면 되돌리던 것(rev_n)은 끔(0).
+#   "갑자기 연패가 나오면 종합 정방향·역방향 OX 판에서 어느 쪽으로 쏠리기 시작했는지, 조합은 몇 % 인지 보고 바꾼 거야" → 갑작스런 연패 길(sud_*):
+#   지금 방향이 최근 sud_v(3)블록 연달아 틀렸고(쏠리기 시작) 실제로도 sud_run(2)연패+ 중이며 조합 % 가 반대쪽(50% 기준)이면 바꾼다.
+#   바꾼 뒤에는 바꾼 블록부터의 결과만 본다(그 전 기록이 새 방향을 다시 끌어내리지 않게) — 성적 비교는 min_h(6)블록 쌓인 뒤부터.
+DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k=3, jump_d=0.15, hold=3, rev_n=0, rev_w=6,
+                sud_v=3, sud_run=2, min_h=6,
                 swap_n=8, swap_lo=0.45, swap_hi=0.55, wave_lo=20, wave_hi=60, pong_n=3, pong_long=4, pong_win=60, pong_cnt=3,
                 jk_n=5, jk_hi=4, jk_lo=1, use_dir=True, use_pong=True, use_jk=True)
 
@@ -37,6 +44,8 @@ class State:
         self.sw_i = None          # 규칙으로 바꾼 블록(되돌리기 판단용)
         self.sw_prev = None       # 바꾸기 전 방향
         self.last_sw = -10 ** 9   # 마지막으로 규칙이 방향을 바꾼(되돌린) 블록 — hold 용
+        self.h0 = 0               # 성적을 세기 시작하는 블록(규칙으로 바꾼 자리부터 새로 센다)
+        self.h0_rule = False      # h0 이 규칙 전환 때문인가(아니면 채굴기 교체·처음)
         self.bets = []            # 이 데스크가 실제로 건 판의 성공 여부(최근 것 뒤)
         self.trace = []           # (i, gid, 사건, 설명) — 지켜보기·손으로 바꾼 자리와 맞춰 보기용
         self.cur = []             # 블록마다 최종 방향(True=역방향)
@@ -56,7 +65,7 @@ class State:
     def _hist(self, i, n):
         """같은 채굴기(since) 안에서 i 이전, 정·역방향 신호가 둘 다 있던 블록의 '역방향이 맞았나' — 최근 것부터 n개."""
         out = []; since = self.PR[i].get('since')
-        for j in range(i - 1, max(-1, i - 90), -1):
+        for j in range(i - 1, max(-1, i - 90, self.h0 - 1), -1):
             q = self.PR[j]
             if q.get('since') != since:
                 break
@@ -82,7 +91,7 @@ class State:
             self.cur.append(base); return base, False
         r = self.PR[i]
         if age == 0:                      # 채굴기 교체: 규칙 상태는 처음부터
-            self.ov = None; self.sw_i = None
+            self.ov = None; self.sw_i = None; self.h0 = i; self.h0_rule = False
         if self.ov is not None and self.ov == base:
             self.ov = None; self.sw_i = None      # 화살표가 같은 쪽으로 따라옴
         cur = base if self.ov is None else self.ov
@@ -97,7 +106,7 @@ class State:
         losing = run >= o['lose_run'] or vrun >= o['lose_run'] or (len(last6) >= 6 and last6.count(False) >= o['l6'])
         want = None; why = ''
         # ⑥ 되돌리기: 바꾼 쪽이 곧바로 연달아 틀림
-        if self.sw_i is not None:
+        if self.sw_i is not None and o['rev_n']:
             after = [x == cur for x, j in H if j >= self.sw_i]            # 최근 것부터
             if len(after) <= o['rev_w'] and len(after) >= o['rev_n'] and not any(after[:o['rev_n']]):
                 want = self.sw_prev; why = f"되돌림(바꾼 뒤 {o['rev_n']}번 연달아 틀림)"
@@ -117,12 +126,17 @@ class State:
                 mv = cw - pv
                 if mv >= o['jump_d']: want, why = False, f"조합 급등({round(pv * 100)}→{round(cw * 100)}%)"
                 elif mv <= -o['jump_d']: want, why = True, f"조합 급락({round(pv * 100)}→{round(cw * 100)}%)"
-        if want is None and len(H) < o['swap_n']:
+        if want is None and o['sud_v'] and vrun >= o['sud_v'] and run >= o['sud_run'] and cw is not None:
+            # 갑작스런 연패: 지금 방향이 연달아 틀리기 시작(쏠림 시작) + 조합 % 가 반대쪽
+            tgt = not cur
+            if (cw <= 0.50) if tgt else (cw >= 0.50):
+                want, why = tgt, f"연패 중 {'역' if tgt else '정'}방향으로 쏠리기 시작({vrun}블록 연달아) · 조합 {round(cw * 100)}%"
+        if want is None and len(H) < o['swap_n'] and not self.h0_rule:
             # ⑦ 교체 직후: 조합 % 만으로
             if cw is not None:
                 if cw <= o['swap_lo']: want, why = True, f"교체 직후 조합 {round(cw * 100)}%"
                 elif cw >= o['swap_hi']: want, why = False, f"교체 직후 조합 {round(cw * 100)}%"
-        elif want is None:
+        elif want is None and len(H) >= o['min_h']:
             ph, page = self.phase[i]
             t15, t25 = o['t15'], o['t25']
             if ph is not None and o['wave_lo'] <= page < o['wave_hi']:
@@ -164,6 +178,7 @@ class State:
             self.sw_i = None; self.sw_prev = None
         else:
             self.sw_i = i; self.sw_prev = cur
+        self.h0 = i; self.h0_rule = True          # 바꾼 블록부터 새로 센다
         self._note(i, '역방향으로' if want else '정방향으로', why)
 
     # ── 퐁당·조커 ──

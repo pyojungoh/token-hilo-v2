@@ -43,12 +43,33 @@ def test_jump_fast_lane_and_hold_and_revert():
     st = _state(rows, use_pong=False, use_jk=False)
     out = [st.side(i, True, 30 + i, run=0) for i in range(len(rows))]
     assert out[14] == (False, True) and '급등' in st.trace[-1][3]
-    # 바꾼 직후 정방향이 2번 연달아 틀리면 되돌림(역방향) — 화살표와 같아지니 덮어쓰기 해제
-    rows += [_row(115, R, True, cw=0.50), _row(116, B, True, cw=0.46), _row(117, R, True, cw=0.44)]
+    rows += [_row(115, R, True, cw=0.50), _row(116, B, True, cw=0.46), _row(117, R, True, cw=0.44), _row(118, B, True, cw=0.40)]
+    # [19:53 사용자 "꼭 2연패를 보고 바꿀 순 없어"] 기본값은 바꾼 뒤 2번 틀려도 되돌리지 않는다
     st = _state(rows, use_pong=False, use_jk=False)
-    out = [st.side(i, True, 30 + i, run=0) for i in range(len(rows))]
-    assert out[14][0] is False and out[15][0] is False           # hold: 바로는 유지
+    out = [st.side(i, True, 30 + i, run=2) for i in range(18)]
+    assert out[14][0] is False and out[15][0] is False and out[17] == (False, True)
+    # ["갑자기 연패가 나오면 … 어느 쪽으로 쏠리기 시작했는지, 조합은 몇 % 인지"] 바꾼 쪽이 3블록 연달아 틀리고 실제 2연패+ · 조합 40% → 역방향으로
+    assert st.side(18, True, 48, run=2) == (True, False) and '쏠리기 시작' in st.trace[-1][3]
+    # 실제로 지고 있지 않으면(run 0) 쏠림만으로는 안 바꾼다
+    st = _state(rows, use_pong=False, use_jk=False)
+    out = [st.side(i, True, 30 + i, run=0) for i in range(19)]
+    assert out[18] == (False, True)
+    # 예전 방식(바꾼 뒤 2번 연달아 틀리면 되돌림)은 rev_n 을 주면 그대로 쓸 수 있다
+    st = _state(rows[:18], use_pong=False, use_jk=False, rev_n=2)
+    out = [st.side(i, True, 30 + i, run=0) for i in range(18)]
     assert out[17] == (True, False) and '되돌림' in st.trace[-1][3]
+
+
+def test_history_restarts_at_rule_switch():
+    # 바꾼 블록부터 새로 센다: 그 전 25블록이 정방향 우세였어도, 역방향으로 바꾼 뒤엔 그 기록이 다시 정방향으로 끌어내리지 않는다 (19:19 → 19:22 자리)
+    rows = [_row(100 + i, R, False, cw=0.58) for i in range(25)]                      # 정방향이 25번 내리 맞음
+    rows += [_row(125, R, True, cw=0.55), _row(126, B, True, cw=0.50), _row(127, R, True, cw=0.45)]   # 갑자기 역방향 3번
+    rows += [_row(128, B, False, cw=0.50), _row(129, R, True, cw=0.47), _row(130, B, False, cw=0.51), _row(131, R, True, cw=0.48), _row(132, B, False, cw=0.52)]
+    st = _state(rows, use_pong=False, use_jk=False)
+    out = [st.side(i, False, 40 + i, run=(3 if i >= 28 else 0)) for i in range(len(rows))]
+    assert out[28] == (True, True) and '쏠리기 시작' in st.trace[-1][3]               # 128 블록에서 역방향으로
+    assert all(o == (True, True) for o in out[28:])                                   # 그 뒤 엎치락뒤치락해도 옛 기록 때문에 되돌아가지 않음
+    assert len(st._hist(32, 25)) == 4                                                 # 바꾼 자리(128)부터만 셈
 
 
 def test_after_swap_uses_combo_only():
