@@ -197,3 +197,31 @@ def test_combo_hist_for_mobile_graph(tmp_path, monkeypatch):
     from services.prediction import service
     lite = service._lite({'ox_panels': {'mood': {'combo_w': 0.61}}})
     assert lite['ox_panels']['mood']['combo_hist'][-1][0] == 16 and lite['ox_panels']['mood']['combo_w'] == 0.61
+
+
+def test_combo_long_for_popup(monkeypatch):
+    """[2027-01-01 21:57 사용자 "그래프 누르면 좀 더 많은 기록의 그래프를 팝업으로 — 분석기를 바꿀지 말지 고르게"] 긴 조합 흐름 + 채굴기 묶음별 성적."""
+    from services.prediction import pattern_log as pl
+    rows = []
+    for i in range(70):
+        since = 'A' if i < 30 else 'B'
+        pick = R if i % 2 == 0 else None
+        actual = R if i % 4 == 0 else B
+        r = {'gid': 100 + i, 't': 1798800000 + i * 21, 'since': since, 'mode': 'normal', 'combo_w': 0.5 + (i % 5) * 0.01, 'combo_100r': 0.5, 'recv_on': i >= 50, 'pick': pick, 'actual': actual}
+        if i == 44:
+            r.pop('actual')                       # 조커 블록: 신호가 나갔으면 실패로 센다
+        rows.append(r)
+    monkeypatch.setattr(pl, 'rounds', lambda since=0, limit=5000, until=0: rows[-int(limit):])
+    monkeypatch.setattr(pl, '_cur', {'gid': 170, 'snap': {'gid': 170, 't': 1798802000, 'since': 'B', 'mode': 'normal', 'combo_w': 0.61, 'combo_100r': 0.52, 'recv_on': True, 'pick': R}})
+    d = pl.combo_long(50)
+    pts, segs = d['points'], d['segs']
+    assert d['n'] == 50 and len(pts) == 50 and pts[-1][0] == 170 and pts[-1][6] is None          # 맨 끝은 진행 중 블록(결과 없음)
+    assert [p[0] for p in pts if p[5]] == [130]                                                    # 교체 자리는 A→B 한 곳
+    assert pts[0][0] == 121 and pts[0][5] == 0                                                     # 창 맨 앞은 교체로 안 침
+    assert [(s['cut'], s.get('now', False)) for s in segs] == [(True, False), (False, True)]
+    a, b = segs
+    assert a['blocks'] == 9 and b['blocks'] == 41 and b['from'] == rows[30]['t']
+    # B 묶음: 짝수 블록에만 신호(130~168 → 20번), 4의 배수 블록만 성공, 144 는 조커(실패)
+    assert b['n'] == 20 and b['w'] == sum(1 for i in range(30, 70, 2) if i % 4 == 0 and i != 44) and b['mx'] >= 1
+    assert pts[[p[0] for p in pts].index(144)][6] == 0
+    assert pl.combo_long('x')['n'] == 300 and pl.combo_long(5)['n'] == 50 and pl.combo_long(99999)['n'] == 1200

@@ -1151,3 +1151,36 @@ body.m-page .m-top-money b.dim { color: #6b7388; }
 /* [2027-01-01 21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시"] 조합 그래프의 채굴기 교체 자리: 주황 세로 점선 + 위쪽 작은 글자 */
 body.m-page .m-combo-graph .mcg-sw { stroke: #ffa53d; stroke-width: 1.5; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 body.m-page .m-combo-graph .mcg-swm { position: absolute; top: 14px; transform: translateX(-50%); z-index: 2; font: 800 7.5px/1 'Noto Sans KR', sans-serif; text-decoration: none; color: #ffa53d; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+
+/* [2027-01-01 21:57 사용자 "그래프 누르면 좀 더 많은 기록의 그래프를 팝업으로"] 조합 % 큰 그래프 팝업 */
+body.m-page .m-combo-graph { cursor: pointer; }
+body.m-page .cgp-card { width: min(96vw, 560px); max-height: 90vh; }
+body.m-page .cgp-range { display: flex; gap: 6px; margin-bottom: 8px; }
+body.m-page .cgp-range button { flex: 1 1 0; padding: 6px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+body.m-page .cgp-range button.on { color: #0b0d14; background: #7df3ff; border-color: #7df3ff; }
+body.m-page .cgp-now { font-size: 12px; color: var(--muted); margin-bottom: 6px; line-height: 1.5; }
+body.m-page .cgp-now b { color: #e8ecff; font-size: 15px; }
+body.m-page .cgp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: baseline; }
+body.m-page .cgp-dot.r, body.m-page .cgp-legend i.r { background: #b46bff; } body.m-page .cgp-dot.n, body.m-page .cgp-legend i.n { background: #00b8cc; }
+body.m-page .cgp-plot { position: relative; height: 230px; border: 1px solid var(--line); border-radius: 8px; background: #0b0d14; overflow: hidden; }
+body.m-page .cgp-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+body.m-page .cgp-mid { fill: rgba(255, 255, 255, 0.06); }
+body.m-page .cgp-50 { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+body.m-page .cgp-sw { stroke: #ffa53d; stroke-width: 1.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+body.m-page .cgp-avg { fill: none; stroke: rgba(160, 170, 210, 0.45); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+body.m-page .cgp-line { fill: none; stroke: #7df3ff; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+body.m-page .cgp-w { fill: #2bff88; } body.m-page .cgp-l { fill: #ff5c77; }
+body.m-page .cgp-r { fill: #b46bff; } body.m-page .cgp-n { fill: #00b8cc; }
+body.m-page .cgp-y { position: absolute; right: 3px; transform: translateY(-50%); font: 700 9px/1 Orbitron, sans-serif; font-style: normal; color: rgba(232, 236, 255, 0.55); text-shadow: 0 0 3px #000; pointer-events: none; }
+body.m-page .cgp-swt { position: absolute; top: 3px; transform: translateX(-50%); font: 800 9px/1 'Noto Sans KR', sans-serif; text-decoration: none; color: #ffa53d; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+body.m-page .cgp-cur { position: absolute; right: 0; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #7df3ff; transform: translate(2px, -50%); }
+body.m-page .cgp-x { display: flex; justify-content: space-between; font: 600 10px/1.6 Orbitron, sans-serif; color: var(--muted); }
+body.m-page .cgp-legend { font-size: 10.5px; line-height: 1.6; color: var(--muted); margin: 4px 0 10px; }
+body.m-page .cgp-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 2px 0 4px; }
+body.m-page .cgp-legend i.w { background: #2bff88; } body.m-page .cgp-legend i.l { background: #ff5c77; }
+body.m-page .cgp-legend u.sw { color: #ffa53d; text-decoration: none; }
+body.m-page .cgp-segs h4 { margin: 0 0 6px; font-size: 13px; }
+body.m-page .cgp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+body.m-page .cgp-seg.now { border-color: #7df3ff; }
+body.m-page .cgp-seg b { color: #e8ecff; font-family: Orbitron, sans-serif; font-size: 12px; }
+body.m-page .cgp-seg .bad { color: #ff5c77; font-weight: 700; }

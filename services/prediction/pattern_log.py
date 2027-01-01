@@ -221,6 +221,57 @@ def combo_hist(n=40):
     return out
 
 
+def combo_long(n=300):
+    """[2027-01-01 21:57 사용자 "모바일에서 그래프 누르면 좀 더 많은 기록의 그래프를 팝업으로 — 그래야 내가 분석기를 바꿀지 말지 선택을 할 테니까"]
+    최근 n블록(50~1200)의 조합 % 흐름과 채굴기 묶음별 성적. 그래프를 눌렀을 때만 부른다(파일을 읽음).
+    points: [[블록, 시각, 조합 %, 100블록 평균, 역방향이었나(1/0), 이 블록에서 채굴기 교체(1/0), 신호 결과(1 성공 · 0 실패 · None 신호 없음/진행 중)], …] 오래된 것 → 지금
+    segs: 채굴기 묶음마다 {from 시작 시각, gid 시작 블록, blocks 블록 수, n 신호 수, w 성공, mx 가장 긴 연속 실패, l5 5연속+ 실패 횟수, cut 창 밖에서 시작했나, now 지금 쓰는 중인가} 오래된 것 → 지금
+    신호가 나갔는데 결과 색이 없는 블록은 조커 → 실패로 센다(사용자 규칙)."""
+    try:
+        n = max(50, min(1200, int(n or 300)))
+    except (TypeError, ValueError):
+        n = 300
+    with _lock:
+        cur = dict(_cur['snap']) if _cur.get('snap') else None
+    rows = rounds(0, n + 1)
+    if cur and (not rows or int(cur.get('gid') or 0) > int(rows[-1].get('gid') or 0)):
+        cur['_now'] = True
+        rows = rows + [cur]
+    rows = rows[-(n + 1):]
+    have_prev = len(rows) > n
+    prev_since = rows[0].get('since') if rows else None
+    if have_prev:
+        rows = rows[1:]
+    pts, segs = [], []
+    for k, r in enumerate(rows):
+        since = r.get('since')
+        sw = 1 if ((k > 0 or have_prev) and since != prev_since) else 0
+        prev_since = since
+        pk, a = r.get('pick'), r.get('actual')
+        res = None
+        if not r.get('_now') and pk in ('RED', 'BLACK'):
+            res = 1 if pk == a else 0
+        if sw or not segs:
+            segs.append({'from': r.get('t'), 'gid': int(r.get('gid') or 0), 'blocks': 0, 'n': 0, 'w': 0, 'mx': 0, 'l5': 0, 'run': 0,
+                         'mode': r.get('mode') or 'normal', 'cut': bool(not sw)})
+        sg = segs[-1]
+        sg['blocks'] += 1
+        if res is not None:
+            sg['n'] += 1
+            if res:
+                sg['w'] += 1; sg['run'] = 0
+            else:
+                sg['run'] += 1; sg['mx'] = max(sg['mx'], sg['run'])
+                if sg['run'] == 5:
+                    sg['l5'] += 1
+        cw, c1 = r.get('combo_w'), r.get('combo_100r')
+        pts.append([int(r.get('gid') or 0), r.get('t'), None if cw is None else round(float(cw), 3), None if c1 is None else round(float(c1), 3),
+                    1 if r.get('recv_on') else 0, sw, res])
+    if segs:
+        segs[-1]['now'] = True
+    return {'n': n, 'points': pts, 'segs': segs[-8:]}
+
+
 def rounds(since=0, limit=5000, until=0):
     """회차 그림 (since 회차 이후 · until 회차 이전, 오래된 것 먼저, 최대 limit 줄).
     [2026-12-29] until: 학습용으로 20000줄보다 오래된 기록도 끊어서 받을 수 있게 (파일은 무제한으로 쌓임)."""

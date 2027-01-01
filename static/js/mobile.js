@@ -11,6 +11,7 @@ import { renderMatchStrip } from './views/match-strip-view.js';
 import { renderColorStrip } from './views/color-strip-view.js';
 import { renderOxList } from './views/ox-panels-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
+import { openComboPopup } from './combo-popup.js';
 
 
 // 이 페이지는 화면 폭과 상관없이 고정바 실제 높이만큼 본문을 내린다
@@ -612,7 +613,11 @@ function renderRecv(state) {
     mirrorTopBet();
     // [2027-01-01 사용자] 시그널·MY SIGNAL 오른쪽에 조합 % 그래프 — 올라가는 중인지 내려가는 중인지 떨고 있는지
     let cg = label.querySelector('.m-combo-graph');
-    if (!cg) { cg = document.createElement('div'); cg.className = 'm-combo-graph'; label.appendChild(cg); }
+    if (!cg) {
+        cg = document.createElement('div'); cg.className = 'm-combo-graph'; label.appendChild(cg);
+        // [2027-01-01 21:57 사용자] 그래프를 누르면 더 긴 기록의 큰 그래프 팝업 (채굴기를 바꿀지 말지 보려고)
+        cg.addEventListener('click', (ev) => { ev.stopPropagation(); openComboPopup(); });
+    }
     renderComboGraph(cg, state);
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }

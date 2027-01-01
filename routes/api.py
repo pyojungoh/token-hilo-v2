@@ -201,6 +201,13 @@ def prerun_get():
                       'rows': prerun.rows(since, request.args.get('limit') or 20000)})
 
 
+@bp.get('/api/combo-hist')
+def combo_hist_get():
+    """[2027-01-01 사용자] 모바일 조합 그래프를 눌렀을 때: 최근 n블록(기본 300)의 조합 % 흐름 + 채굴기 묶음별 성적."""
+    from services.prediction import pattern_log
+    return _no_store(dict(pattern_log.combo_long(request.args.get('n') or 300), ok=True))
+
+
 @bp.get('/api/pattern-rounds')
 def pattern_rounds_get():
     """회차별 그림 기록 (since 회차 이후). 긴 기간 다시 계산할 때 씀."""

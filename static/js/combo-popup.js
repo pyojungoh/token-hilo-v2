@@ -1,0 +1,84 @@
+// [2027-01-01 21:57 사용자 "모바일에서 그래프 누르면 좀 더 많은 기록의 그래프를 팝업으로 볼 수 있게 — 그래야 내가 분석기를 바꿀지 말지 선택을 할 테니까"]
+// 조합 % 큰 그래프 팝업: 최근 100/300/600/1200블록 · 채굴기 교체 자리 · 방향 띠 · 신호 성공/실패 눈금 · 채굴기 묶음별 성적
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const hm = (t) => { if (!t) return ''; const d = new Date((t > 1e11 ? t : t * 1000)); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+let want = 300;
+
+function draw(card, data) {
+    const pts = (data.points || []).filter((p) => p[2] != null);
+    const body = card.querySelector('.cgp-body');
+    if (pts.length < 5) { body.innerHTML = '<p class="muted">아직 기록이 모자라요</p>'; return; }
+    const W = 1000; const H = 260; const TOP = 6; const BAND = 8; const TICK = 10; const PB = H - BAND - TICK - 6;   // 그래프 바닥
+    const vals = pts.map((p) => p[2]);
+    const lo = Math.min(0.28, Math.min(...vals) - 0.03); const hi = Math.max(0.72, Math.max(...vals) + 0.03);
+    const x = (i) => (pts.length === 1 ? W : (i / (pts.length - 1)) * W);
+    const y = (v) => TOP + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (PB - TOP);
+    const bw = W / pts.length;
+    const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p[2]).toFixed(1)}`).join(' ');
+    const avg = pts.filter((p) => p[3] != null).length === pts.length ? pts.map((p, i) => `${x(i).toFixed(1)},${y(p[3]).toFixed(1)}`).join(' ') : '';
+    const sw = pts.map((p, i) => (p[5] ? i : -1)).filter((i) => i > 0);
+    // 방향 띠·성공/실패 눈금은 같은 값이 이어지는 구간을 한 칸으로 묶어 그림
+    let band = ''; let s0 = 0;
+    for (let i = 1; i <= pts.length; i += 1) {
+        if (i === pts.length || pts[i][4] !== pts[s0][4]) {
+            band += `<rect class="${pts[s0][4] ? 'cgp-r' : 'cgp-n'}" x="${(s0 * bw).toFixed(1)}" y="${H - BAND}" width="${((i - s0) * bw).toFixed(1)}" height="${BAND}"/>`;
+            s0 = i;
+        }
+    }
+    const ticks = pts.map((p, i) => (p[6] == null ? '' : `<rect class="${p[6] ? 'cgp-w' : 'cgp-l'}" x="${(i * bw).toFixed(1)}" y="${H - BAND - TICK - 2}" width="${Math.max(bw * 0.8, 1.2).toFixed(1)}" height="${TICK}"/>`)).join('');
+    const yPct = (v) => `${(((y(v)) / H) * 100).toFixed(2)}%`;
+    const last = pts[pts.length - 1];
+    const segs = (data.segs || []).slice().reverse();
+    const segRow = (g) => {
+        const rate = g.n ? Math.round((g.w / g.n) * 100) : null;
+        return `<div class="cgp-seg ${g.now ? 'now' : ''}"><b>${g.cut ? '~' : ''}${hm(g.from)}${g.now ? ' ~ 지금' : ''}</b><span>${g.blocks}블록${g.mode !== 'normal' ? ` · ${g.mode === 'lose' ? '연패형' : '교차형'}` : ''}</span>`
+            + `<span>신호 ${g.n}번 · 성공 ${g.w}${rate == null ? '' : ` (${rate}%)`}</span><span class="${g.mx >= 5 ? 'bad' : ''}">가장 긴 연속 실패 ${g.mx}${g.l5 ? ` · 5연속+ ${g.l5}번` : ''}</span></div>`;
+    };
+    body.innerHTML = `
+        <div class="cgp-now">지금 조합 <b>${Math.round(last[2] * 100)}%</b>${last[3] != null ? ` · 100블록 평균 ${Math.round(last[3] * 100)}%` : ''} · ${last[4] ? '<i class="cgp-dot r"></i>역방향' : '<i class="cgp-dot n"></i>정방향'} · ${pts.length}블록 (${hm(pts[0][1])} ~ ${hm(last[1])})</div>
+        <div class="cgp-plot">
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+                <rect class="cgp-mid" x="0" width="${W}" y="${y(0.55).toFixed(1)}" height="${(y(0.45) - y(0.55)).toFixed(1)}"/>
+                <line class="cgp-50" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>
+                ${sw.map((i) => `<line class="cgp-sw" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/>`).join('')}
+                ${avg ? `<polyline class="cgp-avg" points="${avg}"/>` : ''}
+                <polyline class="cgp-line" points="${line}"/>
+                ${ticks}${band}
+            </svg>
+            ${[0.55, 0.5, 0.45].map((v) => `<em class="cgp-y" style="top:${yPct(v)}">${Math.round(v * 100)}</em>`).join('')}
+            ${sw.map((i) => `<u class="cgp-swt" style="left:${((x(i) / W) * 100).toFixed(1)}%">교체 ${hm(pts[i][1])}</u>`).join('')}
+            <i class="cgp-cur" style="top:${yPct(last[2])}"></i>
+        </div>
+        <div class="cgp-x"><span>${hm(pts[0][1])}</span><span>${hm(pts[Math.floor(pts.length / 2)][1])}</span><span>${hm(last[1])}</span></div>
+        <div class="cgp-legend">굵은 선 조합 % · 흐린 선 100블록 평균 · 가운데 띠 45~55% · <u class="sw">주황 점선</u> 채굴기 교체 · 아래 눈금 <i class="w"></i>성공 <i class="l"></i>실패(실제로 나간 신호) · 맨 아래 띠 <i class="r"></i>역방향 <i class="n"></i>정방향</div>
+        <div class="cgp-segs"><h4>채굴기별 성적 (최신이 위)</h4>${segs.map(segRow).join('')}</div>`;
+}
+
+async function load(card) {
+    card.querySelectorAll('.cgp-range button').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === want));
+    const body = card.querySelector('.cgp-body');
+    body.innerHTML = '<p class="muted">불러오는 중…</p>';
+    try {
+        const r = await fetch(`/api/combo-hist?n=${want}`, { cache: 'no-store' });
+        draw(card, await r.json());
+    } catch (e) { body.innerHTML = '<p class="muted">기록을 불러오지 못했어요</p>'; }
+}
+
+export function openComboPopup() {
+    const old = document.getElementById('cg-popup');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'cg-popup';
+    ov.className = 'an-popup-overlay';
+    const close = () => ov.remove();
+    ov.innerHTML = `<div class="anp-card cgp-card" role="dialog" aria-modal="true"><div class="anp-head"><h3 class="anp-title">조합 % 흐름</h3><button class="anp-close" type="button" aria-label="닫기">✕</button></div>
+        <div class="cgp-range">${[100, 300, 600, 1200].map((n) => `<button type="button" data-n="${n}">${n}블록</button>`).join('')}</div><div class="cgp-body"></div></div>`;
+    ov.addEventListener('click', (e) => {
+        if (e.target === ov) { close(); return; }
+        const b = e.target.closest('.cgp-range button');
+        if (b) { want = Number(b.dataset.n) || 300; load(ov.querySelector('.cgp-card')); }
+    });
+    ov.querySelector('.anp-close').addEventListener('click', close);
+    document.body.appendChild(ov);
+    load(ov.querySelector('.cgp-card'));
+}
