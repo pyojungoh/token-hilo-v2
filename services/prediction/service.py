@@ -476,8 +476,22 @@ def _fix_ox(ox, nxt):
             _lose_fix = _rf.on('r_lose_recv') and ox.get('daily_mode') in ('lose', 'pong')
             if _arrow_on:
                 _md0 = ox.get('mood') or {}
+                _hold = False
+                if _rf.on('r_arrow_hold'):
+                    try:   # 실제로 낸 신호(상단 OX 의 진한 칸: 정상 n · 리시버 r)가 최근 몇 번 연달아 맞았나 — 가상(v)·쉼(g) 칸은 안 셈
+                        _tb = top_board(ox, 80) or {}
+                        _run = 0
+                        for _c, _k in zip(reversed(_tb.get('cells') or []), reversed(_tb.get('kind') or [])):
+                            if _k not in ('n', 'r') or _c not in ('O', 'X'):
+                                continue
+                            if _c == 'X':
+                                break
+                            _run += 1
+                        _hold = _run >= int(_rf.num('arrow_hold_n') or 3)
+                    except Exception as e:
+                        print(f'[arrow_hold] 오류: {e}')
                 ev = receiver.arrow_step(nxt, _md0.get('combo_w'), _md0.get('combo_100r'), _rf.num('arrow_pct') / 100,
-                                         since=ox.get('daily_since'))
+                                         since=ox.get('daily_since'), hold=_hold)
             elif _rf.on('r_flip') and not _shape_on and not _lose_fix:
                 # 조합% 자동 전환 (켜져 있으면 기존 자동 리시버 대신)
                 line = None

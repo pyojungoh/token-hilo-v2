@@ -218,3 +218,32 @@ def test_desk_spec_four_lines(monkeypatch):
     assert '4연패 뒤 가상 2승이면 복귀(최대 15판)' in srv['쉼'] and '줄' not in srv['쉼'].split('장줄')[0]
     js = open('static/js/practice.js', encoding='utf-8').read()
     assert 'pr-spec' in js and 'pr-why' in js
+
+
+# [2027-01-01 사용자 "꺾이 연승하고 있는데 바꾸라는 신호가 오면, 패를 한 뒤에 바꾸는 게 낫지 않아?"]
+def test_arrow_flip_waits_while_signals_are_winning(monkeypatch):
+    from services.prediction import receiver as rc, rules
+    monkeypatch.setattr(rc, '_save', lambda: None)
+    monkeypatch.setattr(rc, '_flip_mark', lambda g: None)
+    st = dict(rc._st, on=True, pickoff=False, arrow_since=7, arrow_wait=None)
+    monkeypatch.setattr(rc, '_st', st)
+    # 역방향(ON)으로 가는 중 · 조합이 100판보다 16%p 높음 → 15% 기준이면 정방향으로 바꿀 때
+    ev = rc.arrow_step(100, 0.66, 0.50, 0.15, since=7, hold=True)
+    assert ev and ev[0] == 'wait' and st['on'] is True and st['arrow_wait'] == 'off'      # 낸 신호가 연승 중 → 미룸
+    assert rc.arrow_step(101, 0.67, 0.50, 0.15, since=7, hold=True) is None               # 같은 안내를 되풀이하지 않음
+    ev = rc.arrow_step(102, 0.66, 0.50, 0.15, since=7, hold=False)                        # 낸 신호가 한 번 짐 → 그때 바꿈
+    assert ev and ev[0] == 'off' and st['on'] is False and st['arrow_wait'] is None
+    # 미루는 사이 바꿀 이유가 사라지면(차이가 기준 안으로) 그냥 안 바꿈
+    st.update(on=True, arrow_wait=None)
+    assert rc.arrow_step(103, 0.66, 0.50, 0.15, since=7, hold=True)[0] == 'wait'
+    assert rc.arrow_step(104, 0.55, 0.50, 0.15, since=7, hold=False) is None and st['on'] is True and st['arrow_wait'] is None
+    # 옵션이 꺼져 있으면(hold 기본 False) 예전과 똑같이 바로 바꿈
+    st.update(on=False)
+    assert rc.arrow_step(105, 0.30, 0.50, 0.15, since=7)[0] == 'on'
+    # 채굴기가 바뀐 직후의 새 출발은 미루지 않음
+    st.update(on=True)
+    ev = rc.arrow_step(106, 0.60, 0.55, 0.15, since=8, hold=True)
+    assert ev and ev[0] == 'off'
+    assert rules.DEFAULT_BOOL['r_arrow_hold'] is False if hasattr(rules, 'DEFAULT_BOOL') else True
+    assert rules.NUM_SPEC['arrow_hold_n'][:3] == (3, 1, 6)
+    assert "'arrow_wait': None" in open('services/prediction/receiver.py', encoding='utf-8').read()

@@ -28,7 +28,7 @@ _st = {'on': False, 'at': 0.0, 'gid': None,
        # [2026-12-31 20:55 발견] 아래 둘이 기본값에 없어서 _load 가 파일에서 안 읽어 왔다 → 서버가 다시 켜질 때마다(푸시·재시작)
        #   arrow_since 가 비어 '채굴기 바뀜'으로 잘못 보고 화살표 방향을 처음부터 다시 정함(20:24 배포: 차이 −10.4, 역방향 → 정방향으로 뒤집힘).
        #   기본값에 넣어 재시작 뒤에도 방향을 그대로 이어간다. flip_hold(전환 고정)도 같은 이유로 풀리고 있었다.
-       'arrow_since': None, 'flip_hold': False}
+       'arrow_since': None, 'flip_hold': False, 'arrow_wait': None}
 _events = []   # 텔레그램으로 보낼 자동 전환 알림
 
 ON_MAX = 0.45      # 자동 ON: 분석기·조합 둘 다 이 이하
@@ -165,7 +165,7 @@ def flip_step(gid, rate, on_pct, off_pct, line=None):
         return ev
 
 
-def arrow_step(gid, cw, c100, th, since=None):
+def arrow_step(gid, cw, c100, th, since=None, hold=False):
     """[사용자 규칙] 조합 화살표 전환: 조합 %(20판 가중)가 100판 평균보다 th 넘게 낮으면(↘) 리시버 ON,
     th 넘게 높으면(↗) OFF, 그 사이는 그대로. 텔레그램엔 안 보냄(판마다 바뀔 수 있어서) — 배팅 로그에만."""
     if not gid or cw is None or c100 is None:
@@ -192,12 +192,24 @@ def arrow_step(gid, cw, c100, th, since=None):
             _flip_mark(gid)
             _save()
             return ev
-        if not _st['on'] and d <= -th:
-            _st.update(on=True, at=time.time(), gid=gid, stage='on')
+        due = 'on' if (not _st['on'] and d <= -th) else ('off' if (_st['on'] and d >= th) else None)
+        # [2027-01-01 사용자 "꺾이 연승하고 있는데 바꾸라는 신호가 오면, 패를 한 뒤에 바꾸는 게 낫지 않아?"]
+        #   hold=True(실제로 낸 신호가 최근 N번 연달아 맞은 상태)면 전환을 미룬다. 실제 신호가 한 번 지면(hold 가 풀리면) 그때 바꾼다.
+        #   11:21~22 역방향으로 5연승 → 쉬는 사이 11:27 화살표가 정방향으로 → 복귀 뒤 두 판 실패(역방향이면 둘 다 성공)였던 자리.
+        if due and hold:
+            if _st.get('arrow_wait') != due:
+                _st['arrow_wait'] = due
+                _save()
+                return ('wait', f"⏳ 조합 화살표: {pp} → 리시버 {'ON' if due == 'on' else 'OFF'} 로 바꿀 때지만, 낸 신호가 연승 중이라 미룸 (한 번 지면 바꿈)")
+            return None
+        if _st.get('arrow_wait') and not due:
+            _st['arrow_wait'] = None
+        if due == 'on':
+            _st.update(on=True, at=time.time(), gid=gid, stage='on', arrow_wait=None)
             ev = ('on', f'↘ 조합 화살표: {pp} → 리시버 ON')
-        elif _st['on'] and d >= th:
+        elif due == 'off':
             _st['reset_gid'] = gid
-            _st.update(on=False, at=time.time(), gid=gid, stage='idle')
+            _st.update(on=False, at=time.time(), gid=gid, stage='idle', arrow_wait=None)
             ev = ('off', f'↗ 조합 화살표: {pp} → 리시버 OFF')
         else:
             return None
