@@ -311,8 +311,12 @@ def picks(PR, cfg, use_martin=True):
             else:
                 # 해당 구간에선 최근 20블록 성적이 제일 좋은 채굴기 하나만 따라감 (동점이면 쉼)
                 best, bh = None, -1; tie = False
+                # [2027-01-01 20:49 사용자 "1등 채굴기의 기준은 최근 15판 승률 중에서도 최근에 더 가중치를 둔 것"] 실험 키:
+                #   bw = 몇 블록 성적으로 1등을 정하나(기본 20 = 서버와 같음) · brn = 그중 가장 최근 몇 블록을 두 번 세나(기본 0 = 안 함)
+                bw_ = int(cfg.get('bw') or 20); brn_ = int(cfg.get('brn') or 0)
+                seg_ = PR[max(0, i - bw_):i]; cut_ = len(seg_) - brn_
                 for kx in ('daily1', 'daily2', 'daily3', 'daily4', 'daily5'):
-                    h = sum(1 for q in PR[max(0, i - 20):i] if q.get(kx) in ('RED', 'BLACK') and q.get(kx) == q.get('actual'))
+                    h = sum((2 if (brn_ and j >= cut_) else 1) for j, q in enumerate(seg_) if q.get(kx) in ('RED', 'BLACK') and q.get(kx) == q.get('actual'))
                     if h > bh: best, bh, tie = kx, h, False
                     elif h == bh: tie = True
                 bp = (r.get(best) if (best and not tie) else None)
