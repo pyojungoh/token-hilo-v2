@@ -184,7 +184,12 @@ def _lite(p):
     lox['labels'] = ox.get('labels') or {}
     lox['daily_meta'] = ox.get('daily_meta') or []
     lox['daily_retired'] = ox.get('daily_retired') or []
-    lox['mood'] = ox.get('mood') or {}
+    lox['mood'] = dict(ox.get('mood') or {})
+    try:
+        from services.prediction import pattern_log as _plh   # [2027-01-01] 모바일 조합 그래프용 최근 흐름
+        lox['mood']['combo_hist'] = _plh.combo_hist(40)
+    except Exception:
+        lox['mood']['combo_hist'] = []
     lox['receiver'] = ox.get('receiver') or {}
     lox['daily_mode'] = ox.get('daily_mode') or 'normal'
     lox['daily_warmup_left'] = ox.get('daily_warmup_left') or 0

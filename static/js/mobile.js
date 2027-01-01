@@ -178,6 +178,49 @@ function moodIcon(name, r, r100, th = 0.05) {
     const ar = r == null || r100 == null ? '' : r - r100 >= th ? '↗' : r - r100 <= -th ? '↘' : '';
     return `<span class="mmi ${cls}"><small>${name}</small>${pct(r)}${ar}</span>`;
 }
+// [2027-01-01 20:01 사용자 "아이들·마이 시그널 좌우 폭을 줄이고 그 오른쪽에 조합의 그래프를 — 올라가는 중인지 내려가는 중인지 떨고 있는 건지 파악을 더 쉽게"]
+//   서버 mood.combo_hist = [[블록, 조합 %, 100블록 평균, 역방향이었나], …] (오래된 것 → 지금). 왼쪽이 예전, 오른쪽 끝 점이 지금.
+//   세로는 20~80% 고정(날마다 같은 눈금이라 폭이 큰지 작은지 비교됨) · 점선 = 50% · 흐린 선 = 100블록 평균 · 아래 띠 = 그때 방향(보라 역방향 / 청록 정방향)
+function comboTrend(v) {
+    // 최근 8블록의 기울기(직선으로 맞춘 오르내림)로 본다: 8블록 사이 9%p 이상 오르면 오름, 내리면 내림.
+    // 기울기가 없을 땐 그 8블록의 폭이 11%p 이하면 떨림(제자리), 더 크면 출렁(방향 없이 크게 흔들림).
+    const w = v.slice(-8); const n = w.length; if (n < 4) return ['flat', '…'];
+    const mx = (n - 1) / 2; const my = w.reduce((a, b) => a + b, 0) / n;
+    let num = 0; let den = 0;
+    w.forEach((y, i) => { num += (i - mx) * (y - my); den += (i - mx) * (i - mx); });
+    const move = (den ? num / den : 0) * (n - 1);
+    const rng = Math.max(...w) - Math.min(...w);
+    if (move >= 0.09) return ['up', '↗오름'];
+    if (move <= -0.09) return ['down', '↘내림'];
+    if (rng <= 0.11) return ['flat', '≈떨림'];
+    return ['mix', '～출렁'];
+}
+function renderComboGraph(el, state) {
+    const md = state.prediction?.ox_panels?.mood || {};
+    const h = (md.combo_hist || []).filter((x) => x && x[1] != null).slice(-30);
+    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h.length}` : 'none';
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    if (h.length < 2) { el.className = 'm-combo-graph none'; el.innerHTML = '<small class="mcg-wait">조합 그래프<br>모으는 중</small>'; return; }
+    const LO = 0.20; const HI = 0.80; const W = 100; const H = 60; const PAD = 5;
+    const y = (r) => H - PAD - ((Math.min(HI, Math.max(LO, r)) - LO) / (HI - LO)) * (H - PAD * 2);
+    const x = (i) => (h.length === 1 ? W : (i / (h.length - 1)) * W);
+    const vals = h.map((r) => r[1]);
+    const line = h.map((r, i) => `${x(i).toFixed(1)},${y(r[1]).toFixed(1)}`).join(' ');
+    const avg = h.filter((r) => r[2] != null).length === h.length ? h.map((r, i) => `${x(i).toFixed(1)},${y(r[2]).toFixed(1)}`).join(' ') : '';
+    const [cls, word] = comboTrend(vals);
+    const now = vals[vals.length - 1];
+    const dirs = h.map((r) => `<i class="${r[3] ? 'r' : 'n'}"></i>`).join('');
+    el.className = `m-combo-graph ${cls}`;
+    el.innerHTML = `<b class="mcg-v">${Math.round(now * 100)}%</b><em class="mcg-s">${word}</em>`
+        + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
+        + `<line class="mcg-mid" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>`
+        + (avg ? `<polyline class="mcg-avg" points="${avg}"/>` : '')
+        + `<polyline class="mcg-line" points="${line}"/></svg>`
+        + `<i class="mcg-dot" style="top:calc(12px + (100% - 18px) * ${(y(now) / H).toFixed(3)})"></i>`
+        + `<div class="mcg-dir">${dirs}</div>`;
+    el.title = `조합 % 최근 ${h.length}블록 (왼쪽 예전 → 오른쪽 지금) · 점선 50% · 흐린 선 100블록 평균 · 아래 띠: 보라 역방향 / 청록 정방향`;
+}
 function renderMoodMini(state) {
     const el = document.getElementById('m-mood-mini');
     if (!el) return;
@@ -549,6 +592,10 @@ function renderRecv(state) {
     let tb = label.querySelector('.m-top-bet');
     if (!tb) { tb = document.createElement('div'); tb.className = 'm-top-bet'; label.appendChild(tb); }
     mirrorTopBet();
+    // [2027-01-01 사용자] 시그널·MY SIGNAL 오른쪽에 조합 % 그래프 — 올라가는 중인지 내려가는 중인지 떨고 있는지
+    let cg = label.querySelector('.m-combo-graph');
+    if (!cg) { cg = document.createElement('div'); cg.className = 'm-combo-graph'; label.appendChild(cg); }
+    renderComboGraph(cg, state);
     let why = label.querySelector('.m-pick-why');
     if (!why) { why = document.createElement('span'); why.className = 'm-pick-why'; label.appendChild(why); }
     const whyText = (state.prediction?.ox_panels?.pick_why || '').replace(/(^|[\s·(])쉼(?=$|[\s·)])/g, '$1REST');

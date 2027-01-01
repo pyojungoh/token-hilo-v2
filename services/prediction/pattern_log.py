@@ -181,6 +181,39 @@ def events(n=50):
     return list(reversed(rows[-max(1, min(int(n or 50), 500)):]))
 
 
+_hist_seed = {'done': False, 'rows': []}
+
+
+def combo_hist(n=40):
+    """[2027-01-01 20:01 사용자 "모바일 시그널 오른쪽에 조합의 그래프 — 올라가는 중인지 내려가는 중인지 떨고 있는지"]
+    최근 n블록의 조합 %(화면 숫자 = combo_w) 흐름. 돌려줌: [[블록, 조합 %, 100블록 평균, 역방향이었나(1/0)], …] 오래된 것 → 지금(진행 중 블록 포함).
+    서버가 막 켜져 최근 목록이 짧으면 파일 꼬리를 한 번 읽어 앞쪽을 채운다(배포 직후에도 그래프가 비지 않게).
+    최근 목록(_recent)은 신호 계산에도 쓰이므로 건드리지 않고, 읽어 온 것은 그래프용으로만 따로 둔다."""
+    n = max(5, min(120, int(n or 40)))
+    with _lock:
+        rows = list(_recent)
+        cur = _cur.get('snap')
+    if len(rows) < n and not _hist_seed['done']:
+        _hist_seed['done'] = True
+        try:
+            _hist_seed['rows'] = rounds(0, n + 5)
+        except Exception:
+            _hist_seed['rows'] = []
+    if len(rows) < n and _hist_seed['rows']:
+        first = int(rows[0].get('gid') or 0) if rows else 10 ** 12
+        rows = [r for r in _hist_seed['rows'] if int(r.get('gid') or 0) < first] + rows
+    if cur and (not rows or int(cur.get('gid') or 0) > int(rows[-1].get('gid') or 0)):
+        rows = rows + [cur]
+    out = []
+    for r in rows[-n:]:
+        cw = r.get('combo_w')
+        if cw is None:
+            continue
+        c1 = r.get('combo_100r')
+        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0])
+    return out
+
+
 def rounds(since=0, limit=5000, until=0):
     """회차 그림 (since 회차 이후 · until 회차 이전, 오래된 것 먼저, 최대 limit 줄).
     [2026-12-29] until: 학습용으로 20000줄보다 오래된 기록도 끊어서 받을 수 있게 (파일은 무제한으로 쌓임)."""

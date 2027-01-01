@@ -163,3 +163,24 @@ def test_desk_presets_and_log(tmp_path, monkeypatch):
     practice._pyo_keep(d, 501, 1798790000.0)
     assert [e['ev'] for e in d['pyo_log']] == ['쉼'] and d['pyo_now'] == {'recv': True, 'by_rule': True} and len(d['pyo_log'][0]['at']) == 5
     practice._reset_for_test()
+
+
+def test_combo_hist_for_mobile_graph(tmp_path, monkeypatch):
+    """[2027-01-01 20:01 사용자 "시그널 오른쪽에 조합의 그래프"] 최근 조합 % 흐름: 오래된 것 → 지금, 신호 계산용 최근 목록은 안 건드림."""
+    from collections import deque
+    from services.prediction import pattern_log as pl
+    monkeypatch.setattr(pl, '_recent', deque([{'gid': 10 + i, 'combo_w': 0.40 + i * 0.01, 'combo_100r': 0.5, 'recv_on': i % 2 == 0} for i in range(6)], maxlen=120))
+    monkeypatch.setattr(pl, '_cur', {'gid': 16, 'snap': {'gid': 16, 'combo_w': 0.61, 'combo_100r': 0.52, 'recv_on': False}})
+    monkeypatch.setattr(pl, '_hist_seed', {'done': False, 'rows': []})
+    old = [{'gid': i, 'combo_w': 0.3, 'combo_100r': 0.5, 'recv_on': True} for i in range(1, 12)] + [{'gid': 12, 'combo_w': None}]
+    monkeypatch.setattr(pl, 'rounds', lambda since=0, limit=5000, until=0: old)
+    h = pl.combo_hist(12)
+    assert [x[0] for x in h] == [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]       # 파일 꼬리(10 미만) + 최근 목록 + 진행 중 블록, 겹치지 않음
+    assert h[-1] == [16, 0.61, 0.52, 0] and h[5] == [10, 0.4, 0.5, 1]
+    assert len(pl._recent) == 6                                                    # 신호 계산에 쓰는 목록은 그대로
+    monkeypatch.setattr(pl, 'rounds', lambda *a, **k: (_ for _ in ()).throw(AssertionError('파일은 한 번만 읽는다')))
+    assert len(pl.combo_hist(12)) == 12
+    # 화면 상태(가벼운 쪽)에 실림
+    from services.prediction import service
+    lite = service._lite({'ox_panels': {'mood': {'combo_w': 0.61}}})
+    assert lite['ox_panels']['mood']['combo_hist'][-1][0] == 16 and lite['ox_panels']['mood']['combo_w'] == 0.61
