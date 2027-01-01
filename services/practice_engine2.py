@@ -34,6 +34,7 @@ def base_cfg(rl, recv_on):
         bls=int(rl.get('short_zone_lose', 0) or 0) if rl.get('c_short_zone') else 0,
         zw=int(rl.get('pong_zone_n', 12) or 0) if rl.get('c_pong_zone') else 0, zr=int(rl.get('pong_zone_rest', 15) or 0),
         fwa=int(rl.get('arrow_hold_n', 3) or 3) if rl.get('r_arrow_hold') else 0,   # [2027-01-01] 화살표 전환 미루기(낸 신호가 N연승 중이면 전환을 미룸)
+        pyo_base={'pong_in_run': bool(rl.get('pyo_pong_run', True))},   # [2027-01-02] 표마왕 규칙에 넘기는 서버 옵션(규칙을 쓰는 실전 계산·연습기에만 쓰임)
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
@@ -286,7 +287,12 @@ def _picks(PR, cfg, use_martin=True, aux=None):
             if a_ in ('RED', 'BLACK') and n_ in ('RED', 'BLACK') and v_ in ('RED', 'BLACK'):
                 vh.append((v_ if recv else n_) == a_)
     trw = cfg.get('tr') or []
-    py = _pyo.State(PR, dict({'arrow_th': cfg.get('arrow') or 0.15}, **cfg['pyo'])) if cfg.get('pyo') is not None else None   # 화살표 기준 % 를 규칙에도 알려 줌(빠른 길의 '화살표 표시' 조건용)
+    py = None
+    if cfg.get('pyo') is not None:
+        _po = {'arrow_th': cfg.get('arrow') or 0.15}      # 화살표 기준 % 를 규칙에도 알려 줌
+        _po.update(cfg.get('pyo_base') or {})             # 서버 옵션에서 온 바탕 값
+        _po.update(cfg['pyo'])                            # 방식(연습기)·실전 계산이 직접 준 값이 먼저
+        py = _pyo.State(PR, _po)   # 화살표 기준 % 를 규칙에도 알려 줌(빠른 길의 '화살표 표시' 조건용)
     det = [None] * len(PR)
     if aux is None:
         _PYO['last'] = py; _DET['last'] = det

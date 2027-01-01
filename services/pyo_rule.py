@@ -65,7 +65,10 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   [23:29 사용자 "애매할 땐 그래프에 큰 그림을 봐서 전체적으론 오르는 추세면 정으로, 내리는 추세는 역으로 가자"]
                 #   flat_dir='trend': 떨림 구간에서 최근 flat_tn 블록 조합 % 의 큰 기울기(직선으로 맞춘 처음→끝 움직임)가 +flat_td 이상이면 정방향,
                 #                     −flat_td 이하면 역방향. 기울기가 그보다 작거나 자료가 모자라면(교체 직후) 평소 규칙대로.
-                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='', flat_run=0, flat_hold=0, flat_tn=60, flat_td=0.08, flat_tinv=False)   # flat_tinv: 추세의 반대쪽으로(비교용)
+                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='', flat_run=0, flat_hold=0, flat_tn=60, flat_td=0.08, flat_tinv=False,
+                # [2027-01-02 01:28 사용자 "연패 중에 뭔가 막는 게 있으면 다 꺼"] 01:14~01:21 다운에서 정방향이 맞은 블록을 '연패 중 3퐁당 진행' 대기로 쉬었다.
+                #   pong_in_run=False 면 연속 실패 중(1번 이상)에는 퐁당 대기를 하지 않는다(긴 퐁당 구간 대기는 새로 시작하는 판에서만). 서버 옵션 pyo_pong_run 이 넘겨 준다.
+                pong_in_run=True)   # flat_tinv: 추세의 반대쪽으로(비교용)
 
 
 class State:
@@ -351,7 +354,7 @@ class State:
         o = self.o; r = self.PR[i]; rest = None; jk = None; jkw = ('', '')
         if o.get('use_pong'):
             alt = self._alt(i)
-            if alt >= o['pong_n']:
+            if alt >= o['pong_n'] and (o.get('pong_in_run', True) or run < 1):
                 if run >= o['lose_run']:
                     rest = f'연패 중 {alt}퐁당 진행'
                 elif self._long_pong(i):
