@@ -62,7 +62,10 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   [23:25 사용자 "근데 방향이 자동으로 계속 바뀔 거 아냐"] 실제로 21:47~23:25 방향 바뀜 15번 중 9번이 조합 45~56% 에서 났다(100블록당 12번 vs 밖 3번).
                 #   flat_run : flat_dir='hold' 일 때, 실제 연패가 이 수 이상이면 그대로 두지 않고 평소 규칙대로 판단(0 = 끝까지 그대로)
                 #   flat_hold: 떨림 구간에서는 바꾼 뒤 이 블록 수만큼은 다시 안 바꿈(평소 hold 3 대신 · 0 = 안 씀) — flat_dir 없이 단독으로 씀
-                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='', flat_run=0, flat_hold=0)
+                #   [23:29 사용자 "애매할 땐 그래프에 큰 그림을 봐서 전체적으론 오르는 추세면 정으로, 내리는 추세는 역으로 가자"]
+                #   flat_dir='trend': 떨림 구간에서 최근 flat_tn 블록 조합 % 의 큰 기울기(직선으로 맞춘 처음→끝 움직임)가 +flat_td 이상이면 정방향,
+                #                     −flat_td 이하면 역방향. 기울기가 그보다 작거나 자료가 모자라면(교체 직후) 평소 규칙대로.
+                flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='', flat_run=0, flat_hold=0, flat_tn=60, flat_td=0.08, flat_tinv=False)   # flat_tinv: 추세의 반대쪽으로(비교용)
 
 
 class State:
@@ -188,6 +191,17 @@ class State:
         fd = o.get('flat_dir') if (self.flat[i] and age > 0) else ''
         if fd == 'hold' and o.get('flat_run') and run >= int(o['flat_run']):
             fd = ''                       # 연패가 길어지면 그대로 두지 않고 평소 규칙대로
+        if fd == 'trend':                 # 큰 그림: 오르는 추세면 정방향, 내리는 추세면 역방향
+            mv = self._trend(i, int(o.get('flat_tn') or 60)); td = float(o.get('flat_td') or 0.08)
+            if mv is None or abs(mv) < td:
+                fd = ''                   # 큰 그림이 안 보이면 평소 규칙대로
+            else:
+                tgt = (mv <= -td) != bool(o.get('flat_tinv'))
+                prev = base if self.ov is None else self.ov
+                if tgt != prev:
+                    self._apply(i, tgt, base, prev, f"떨림 구간 · 큰 그림 {'내림 → 역' if tgt else '오름 → 정'}방향({int(o.get('flat_tn') or 60)}블록에 {round(mv * 100):+d}%p) · 조합 {round((r.get('combo_w') or 0) * 100)}%")
+                self.ov = None if tgt == base else tgt
+                self.cur.append(tgt); return tgt, True
         if fd:                            # 떨림 구간(실험): 방향을 따로 정함
             prev = self.cur[-1] if self.cur else base
             if fd == 'fwd': tgt = False
