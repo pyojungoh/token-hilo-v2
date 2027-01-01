@@ -572,15 +572,17 @@ function renderRecv(state) {
     const _mdA = state.prediction?.ox_panels?.daily_mode;
     const _idle = _mdA === 'lose' || _mdA === 'pong';
     fb.classList.toggle('idle', _idle);
-    // [2027-01-01 21:15 사용자 "화살표 ON 일 때 내 규칙이 들어가는 것"] 표마왕 규칙 스위치(r_pyo)가 켜져 있으면 버튼에 '+규칙' 과 지금 방향을 누가 잡았는지(손·규칙·화살표) 한 줄
+    // [2027-01-01 22:28 사용자 "상단 고정에 화살표 ON 몇 프로 이렇게만 나오게 해. 그래프가 잘 안 보여"]
+    //   버튼 글자는 '화살표 ON 15%' 만(21:15 에 붙였던 '+규칙'·누가 방향을 잡았는지 한 줄은 버튼을 넓혀 옆의 조합 그래프를 좁혔음).
+    //   누가 방향을 잡았는지는 버튼 설명(title)과 시그널 아래 이유 글에 그대로 남는다.
     const pyoOn = !!(state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_pyo')?.on;
     const pyo = state.prediction?.ox_panels?.pyo;
-    const _base = fr?.on ? `화살표${pyoOn ? '+규칙' : ''} ON ${ap?.value ?? 8}%` : '화살표 OFF';
-    const _who = (fr?.on && pyoOn && pyo && !_idle) ? `<small>${pyo.man || pyo.hold_left > 0 ? `손으로 · ${pyo.hold_left || 0}블록 유지` : pyo.by_rule ? '규칙이 방향 잡음' : '화살표 방향 그대로'}</small>` : '';
-    const _html = _idle ? `${_base}<small>${_mdA === 'lose' ? '연패' : '퐁당'}엔 리시버 버튼</small>` : `${_base}${_who}`;
+    const _base = fr?.on ? `화살표 ON ${ap?.value ?? 8}%` : '화살표 OFF';
+    const _who = (fr?.on && pyoOn && pyo && !_idle) ? (pyo.man || pyo.hold_left > 0 ? `손으로 바꿈 · ${pyo.hold_left || 0}블록 유지` : pyo.by_rule ? '표마왕 규칙이 방향을 잡음' : '화살표 방향 그대로') : '';
+    const _html = _idle ? `${_base}<small>${_mdA === 'lose' ? '연패' : '퐁당'}엔 리시버 버튼</small>` : _base;
     if (fb.innerHTML !== _html) fb.innerHTML = _html;
     fb.title = _idle ? '연패·퐁당 분석기에서는 화살표가 리시버를 바꾸지 않아요. 왼쪽 리시버 버튼으로 바꾸세요'
-        : '조합 %가 평소(100판)보다 기준% 넘게 ↘면 리시버 ON, ↗면 OFF (정상 분석기)';
+        : (pyoOn && fr?.on ? `표마왕 규칙 켜짐${_who ? ' · ' + _who : ''} · ` : '') + '조합 %가 평소(100판)보다 기준% 넘게 ↘면 리시버 ON, ↗면 OFF (정상 분석기)';
     // 연패/퐁당 조합 표시는 FINAL PICK 글씨에 붙임 (오른쪽 칸은 버튼용)
     box.classList.toggle('mode-lose', state.prediction?.ox_panels?.daily_mode === 'lose');
     box.classList.toggle('mode-pong', state.prediction?.ox_panels?.daily_mode === 'pong');
