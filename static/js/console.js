@@ -93,7 +93,8 @@ function idleWhy(why) {
     if (/퐁당 분석기/.test(w)) return { key: 'idle', post: ' · chop-only rig waiting', k: 'k-y' };
     if (/쉬는 구간/.test(w)) return { key: 'idle', post: ' · chop guard', k: 'k-y' };
     if (/동점/.test(w)) return { key: 'idle', post: ' · tie', k: 'k-d' };
-    if (/종합 규칙/.test(w)) return { key: 'idle', post: ' · split / no consensus', k: 'k-d' };
+    if (/신호 낸 채굴기 없음/.test(w)) return { key: 'idle', post: ' · no rig signal', k: 'k-d' };   // [2027-01-01] 쉼 문구가 실제 이유를 말하게 바뀜
+    if (/종합 규칙|채굴기 1개뿐|앞서야 검|이상이어야 검|3개 중 2:1|전부 같은 색|안 검\)/.test(w)) return { key: 'idle', post: ' · split / no consensus', k: 'k-d' };
     if (/교체완료/.test(w)) return { key: 'idle', post: ' · pick off (repick done)', k: 'k-r' };
     if (/MANUAL/.test(w)) return { key: 'manual', post: ' · waiting for your pick', k: 'k-j' };
     if (/승률|멈춤/.test(w)) return { key: 'idle', post: ' · sensor hold', k: 'k-y' };

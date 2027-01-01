@@ -112,6 +112,46 @@ _cache_lock = threading.Lock()
 LOCK_BEFORE_CLOSE = 3.0   # 배팅 마감 예상 몇 초 전부터 종합 픽을 잠글지
 
 
+def mix_rest_why(cur, ox, recv_on=False):
+    """[2027-01-01 21:12 사용자 "2:1이 아닌데 계속 2대1이라서 안 들어갔다고 왜 나오는 거야?"]
+    종합 신호가 비어서 쉴 때 그 블록의 실제 이유를 한 줄로 말한다.
+    (전엔 정방향이면 무조건 '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)' 고정 문구라 2:1 때문으로 읽혔다 — 실제로는 신호 낸 채굴기가 없거나 1개뿐인 블록이 대부분.)
+    정방향: 연패·다운으로 뺀 채굴기는 안 세고, 지금 종합 규칙(같은 색 최소 개수·차이·2:1 쉼·전부 같으면 쉼)으로 판단. 역방향: 5개 그냥 다수결의 반대라 동점(신호 없음 포함)만 쉼."""
+    old = '쉼 · 5개 동점' if recv_on else '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)'
+    try:
+        keys = [k for k in ('daily1', 'daily2', 'daily3', 'daily4', 'daily5') if k in (cur or {})]
+        if not keys:
+            return old
+        excl = {} if recv_on else (ox.get('daily_excluded') or {})
+        live = [cur.get(k) for k in keys if k not in excl]
+        r = sum(1 for v in live if v == 'RED'); b = sum(1 for v in live if v == 'BLACK')
+        ex = sum(1 for k in keys if k in excl and cur.get(k) in ('RED', 'BLACK'))
+        tail = f' · 신호 냈지만 뺀 채굴기 {ex}개(연패·다운)' if ex else ''
+        if r + b == 0:
+            return '쉼 · 신호 낸 채굴기 없음' + tail
+        if r == b:
+            return f'쉼 · 동점 {r}:{b}' + tail
+        if recv_on:
+            return old
+        rule = ox.get('mix_rule') or {}
+        hi, lo = max(r, b), min(r, b)
+        if rule.get('all_same', True) and len(keys) >= 5 and hi == len(keys):
+            return '쉼 · 5개 전부 같은 색'
+        if rule.get('skip21', True) and r + b == 3 and lo:
+            return '쉼 · 3개 중 2:1' + tail
+        same = int(rule.get('same') or 1); diff = int(rule.get('diff') or 1)
+        if hi < same:
+            return f'쉼 · 같은 색 {hi}개뿐 ({same}개 이상이어야 검)' + tail
+        if hi - lo < diff:
+            one = '신호 낸 채굴기 1개뿐' if r + b == 1 else f'{hi}:{lo}'
+            return f'쉼 · {one} ({diff}개 이상 앞서야 검)' + tail
+        if rule.get('pure') and lo:
+            return f'쉼 · {hi}:{lo} (반대 색이 있으면 안 검)' + tail
+        return f'쉼 · 종합 규칙 ({hi}:{lo})' + tail
+    except Exception:
+        return old
+
+
 def top_board(ox, n=50):
     """[사용자 요청] 상단 OX 한 줄: 정상·리시버 합쳐서 최근 n판 (최대 1000).
     칸마다 O/X(그때 화면에 뜬 픽으로 채점 · 분석기를 바꿔도 지난 칸은 그대로) · kind('n' 정상 / 'r' 리시버 / 'v' 마틴 쉼 가상 / 'g' 그 밖의 쉼으로 안 건 판) · bet(실제로 배팅이 들어갔으면 1).
@@ -751,7 +791,7 @@ def _fix_ox(ox, nxt):
             else:
                 why = sentry.describe(rate, bool(rs.get('on')))
                 if not why and not cur.get('daily_mix') and not (ss.get('chop_rest') and _chop):
-                    why = '쉼 · 5개 동점' if rs.get('on') else '쉼 · 종합 규칙(동점·2:1·전부 같음·제외)'
+                    why = mix_rest_why(cur, ox, bool(rs.get('on')))
                 if ox.get('short_zone') and cur.get('daily_mix'):
                     why = ox['short_zone']['why'] + (f' · {why}' if why else '')
             # 쉬는 구간(정상·리시버 둘 다 길게 지는 구간)이면 맨 앞에 경고

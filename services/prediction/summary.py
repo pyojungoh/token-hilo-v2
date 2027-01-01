@@ -702,6 +702,7 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
                    'combo_n': len([x for x in combo_r[-100:] if x is not None])}
     out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}
     out['daily_excluded'] = excluded_now
+    out['mix_rule'] = dict(mrule)   # 지금 종합 규칙(같은 색 최소·차이 최소·2:1 쉼·전부 같으면 쉼) — 쉼 설명 문구가 실제 이유를 말하게 하려고 같이 내보냄
     # 회차 번호·실제 색 (화면에 떴던 픽으로 다시 채점할 때 씀)
     tail = colored[-hist_n:]
     out['gids'] = [r.get('gameID') for r in tail]
