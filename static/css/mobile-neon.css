@@ -1142,7 +1142,7 @@ body.m-page .pr-rec i.gh, body.m-page .pr-legend i.gh { opacity: 0.38; }
 /* [2027-01-01 사용자 "모바일 고정 상단에 작게 현재 보유·수익도 — 채굴 용어로"] 지갑·수익 한 줄 (작게, 오른쪽 정렬) */
 body.m-page .m-top-money { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; margin: 2px 2px 4px; font-size: 11px; line-height: 13px; white-space: nowrap; }
 body.m-page .m-top-money[hidden] { display: none; }
-body.m-page .m-top-money small { font-size: 9.5px; color: #8a93ad; margin-right: 4px; letter-spacing: 0.02em; }
+body.m-page .m-top-money small { font-family: 'Orbitron', sans-serif; font-size: 8.5px; font-weight: 500; color: #8a93ad; margin-right: 5px; letter-spacing: 0.08em; }
 body.m-page .m-top-money b { font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 11px; color: #e8ecff; }
 body.m-page .m-top-money b.plus { color: #5ef2a0; }
 body.m-page .m-top-money b.minus { color: #ff5c77; }

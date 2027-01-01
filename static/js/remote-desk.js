@@ -233,7 +233,7 @@ function sessionProfitOf(state) {
     return moneyN - startN + cash - dep - hl;
 }
 // [2027-01-01 20:40 사용자 "모바일 페이지 고정 상단에 작게 현재 보유·수익도 나오면 좋겠어, 채굴 용어로"]
-//   지갑 = 보유, 수익 = 이번 판 색 수익(메뉴 '손익'과 같은 값). 단위는 C (1C = 1만원).
+//   WALLET = 보유, PROFIT = 이번 판 색 수익(메뉴 '손익'과 같은 값). 단위는 C (1C = 1만원).
 function cText(n) {
     return `${(Math.round((Number(n) || 0) / 100) / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}C`;
 }
@@ -245,8 +245,9 @@ function paintTopMoney(state) {
     el.hidden = !has;
     if (has) {
         const p = sessionProfitOf(state);
-        el.innerHTML = `<span><small>지갑</small><b>${cText(Math.floor(Number(state.tableMoney)))}</b></span>`
-            + `<span><small>수익</small>${p === null ? '<b class="dim">-</b>' : `<b class="${p > 0 ? 'plus' : p < 0 ? 'minus' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${cText(Math.abs(p))}</b>`}</span>`;
+        // [20:54 사용자 "지갑 수익을 그냥 영어로"] 글자는 WALLET · PROFIT
+        el.innerHTML = `<span><small>WALLET</small><b>${cText(Math.floor(Number(state.tableMoney)))}</b></span>`
+            + `<span><small>PROFIT</small>${p === null ? '<b class="dim">-</b>' : `<b class="${p > 0 ? 'plus' : p < 0 ? 'minus' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${cText(Math.abs(p))}</b>`}</span>`;
     }
     if (was !== el.hidden) {   // 줄이 생기거나 없어지면 고정 상단 높이를 다시 잼
         const bar = document.querySelector('.topbar');
