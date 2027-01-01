@@ -54,7 +54,12 @@ def test_engine_detail_does_not_change_picks_and_marks_rests():
     whys = {d[2] for p, d in zip(E2.picks(rows, dict(base)), E2._DET['last']) if not p and d[1]}
     assert any('연패 뒤 쉼' in w for w in whys) and '교체 직후 쉼' in whys      # 지금 설정(짝): 4연패 뒤 쉼·교체 직후 쉼이 이유로 적힌다
     whys = {d[2] for p, d in zip(E2.picks(rows, dict(base, **E1.PRESETS['pyo1']['cfg'])), E2._DET['last']) if not p and d[1]}
-    assert not any('연패 뒤 쉼' in w for w in whys) and '교체 직후 쉼' not in whys  # 규칙 데스크: 그 둘은 뺐다
+    assert '교체 직후 쉼' not in whys                                               # 규칙 데스크: 교체 직후 쉼은 뺐다
+    # [2027-01-02 02:12 사용자 "4연패 후 쉼은 있어야겠네"] 부스트 대기는 실전 설정을 따라간다 — 서버에서 켜면 규칙 데스크에도 걸리고, 끄면 안 걸린다
+    assert any('연패 뒤 쉼' in w for w in whys)
+    off = dict(base, K=0)
+    whys0 = {d[2] for p, d in zip(E2.picks(rows, dict(off, **E1.PRESETS['pyo1']['cfg'])), E2._DET['last']) if not p and d[1]}
+    assert not any('연패 뒤 쉼' in w for w in whys0)
     # 이번 블록이 색 블록이 아니면 지난 계산의 상세가 남아 있으면 안 된다
     assert E2.pick_last(rows[:-1] + [dict(rows[-1], actual='JOKER')], dict(base)) is None and E2.det_last() is None
     assert E2.pick_last(rows, dict(base)) == E2.picks(E2.prep(rows)[-E2.WINDOW:], dict(base))[-1] and E2.det_last() is not None
