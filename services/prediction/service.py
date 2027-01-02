@@ -697,6 +697,10 @@ def _fix_ox(ox, nxt):
                 _pd = locals().get('_pyo_dec')
                 if _pd:
                     ox['pyo'] = {k: _pd.get(k) for k in ('gid', 'recv', 'base', 'by_rule', 'man', 'rest', 'jk', 'jk_why', 'why', 'hold_left')}
+                    if _pd.get('tw_n') and _rules.on('pyo_turn_swap'):
+                        from services import pyo_live as _pl2
+                        if _pl2.turn_swap(nxt, _pd['tw_n'], ox.get('daily_since'), _rules.num('pyo_turn_swap_n')):
+                            ox['pyo']['swap'] = True
                     _free = (not rs.get('pickoff') and not ox.get('swap_now') and (ox.get('daily_warmup_left') or 0) <= 0
                              and not ox.get('shake_rest') and ok and not (ss.get('chop_rest') and _chop) and not ox.get('recv_pong_rest'))
                     if _pd.get('jk') in ('RED', 'BLACK') and _free:

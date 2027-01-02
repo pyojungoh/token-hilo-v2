@@ -75,3 +75,31 @@ def test_cap_and_swap_note():
     s._turn_step(55, 2); assert not s.tw_on                      # 5블록 지나 그냥 복귀
     u = R.State(PR, {'tw_run': 2, 'tw_l15': 99}); u.cur = [False]; u.tw_on = True; u.tw_i0 = 50
     u._turn_step(90, 2); assert u.tw_on and any(e == '교체 자리' for _i, _g, e, _w in u.trace)
+
+
+def test_turn_swap_only_when_long_and_not_repeated(monkeypatch):
+    from services import pyo_live as L
+    from services.prediction import daily_combo as DC
+    calls = []
+    monkeypatch.setattr(DC, 'request_repick', lambda kind, now=None, reco=None: calls.append((kind, reco)) or {})
+    L._tw['gid'] = 0
+    assert L.turn_swap(5000, 39, 4000, 40) is False                 # 아직 40블록째 전
+    assert L.turn_swap(5000, 40, 4990, 40) is False                 # 분석기를 바꾼 지 40블록이 안 됨(손으로 바꾼 것 포함)
+    assert L.turn_swap(5000, 40, 4000, 40) is True and calls[0][0] == 'normal' and '꺾임 대기' in calls[0][1]['why']
+    assert L.turn_swap(5001, 41, 4000, 40) is False                 # 같은 대기에서 곧바로 또 바꾸지 않음
+    assert L.turn_swap(5040, 80, 4000, 40) is False                 # 교체가 이뤄졌다면 since 가 바뀜 — 안 바뀌었어도 40블록 간격
+    L._tw['gid'] = 0
+
+
+def test_back_is_used_after_swap():
+    """교체 뒤에는 새 분석기의 '다시 계산한 과거'(조합 % · 정방향 종합 O/X)로 방향을 읽는다."""
+    PR = _rebound(True)
+    for k in range(15):                       # 기록에 남은 예전 분석기 모양은 반등이 아님
+        PR[k]['normal'] = 'RED'; PR[k]['combo_w'] = 0.70
+    PR[15]['since'] = 15; PR[15]['combo_w'] = 0.64
+    assert R.State(PR, {'tw_run': 2})._estab(15) is None
+    cws = [0.30] * 6 + [0.32, 0.34, 0.36, 0.40, 0.44, 0.48, 0.52, 0.56, 0.60]
+    back = {'since': 15, 'cw': {k: cws[k] for k in range(15)}, 'nm': {k: ('X' if k < 11 else 'O') for k in range(15)}}
+    s = R.State(PR, {'tw_run': 2, 'back': back})
+    assert s._estab(15) is False              # 새 분석기의 과거로는 정방향 반등
+    assert R.State(PR, {'tw_run': 2, 'back': dict(back, since=99)})._estab(15) is None   # 다른 묶음의 과거는 안 씀

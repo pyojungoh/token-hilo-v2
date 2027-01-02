@@ -711,6 +711,10 @@ def _ox_panels(colored, names, recent=50, nxt=None, hist_n=1000):
             _bk = [[_gl[i], _wrate(combo_r[:i]), _plain(combo_r[:i])] for i in range(max(0, len(acts) - 160), len(acts)) if _gl[i] < _since0]
             from services.prediction import pattern_log as _plb
             _plb.set_back(_since0, [p for p in _bk if p[1] is not None])
+            # [2027-01-02 10:53 사용자] 꺾임 대기 중 분석기를 바꾸면 새 분석기의 과거로 바로 방향을 읽는다 → 교체 전 블록의 '새 묶음이었다면 정방향 종합이 맞았나'도 같이 넘김
+            _nm = full.get('mix_normal') or []
+            if len(_nm) == len(acts):
+                out['pyo_back'] = {'since': int(_since0), 'nm': {int(_gl[i]): _nm[i] for i in range(max(0, len(acts) - 120), len(acts)) if _gl[i] < _since0 and _nm[i] in ('O', 'X')}}
     except Exception as e:
         print(f'[summary] 그래프 과거 다시 계산 오류: {e}')
     out['daily_since_keys'] = {k: pk.get('own_since') for k, pk in zip(daily_keys, picked) if pk.get('own_since')}

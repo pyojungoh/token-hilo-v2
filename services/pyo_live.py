@@ -60,8 +60,18 @@ def decide(ox, cur, nxt, man=None, man_hold=3, cfg=None):
     if cfg is None:
         from services import practice
         cfg = practice._server_cfg2() or {}
+    back = None
+    try:   # 교체한 새 분석기의 '다시 계산한 과거'(조합 % · 정방향 종합 O/X) — 꺾임 대기의 방향 읽기에 씀
+        from services.prediction import pattern_log as _pl
+        ds = int(ox.get('daily_since') or 0); pb = ox.get('pyo_back') or {}
+        bm, bs = _pl._back_for(ds)
+        if ds and bs == ds and int(pb.get('since') or 0) == ds and bm:
+            back = {'since': ds, 'cw': {int(g): v[0] for g, v in bm.items() if v and v[0] is not None}, 'nm': dict(pb.get('nm') or {})}
+    except Exception as e:
+        print(f'[pyo_live] 새 분석기 과거 읽기 오류: {e}')
+        back = None
     key = (nxt, md.get('combo_w'), md.get('combo_100r'), ox.get('daily_since'), len(rows), int(rows[-1].get('gid') or 0), rows[-1].get('actual'),
-           tuple(sorted(man.items())), int(man_hold or 3), repr(sorted((k, repr(v)) for k, v in cfg.items() if k != 'pyo')))
+           tuple(sorted(man.items())), int(man_hold or 3), (back or {}).get('since'), len((back or {}).get('nm') or ()), repr(sorted((k, repr(v)) for k, v in cfg.items() if k != 'pyo')))
     if _cache['key'] == key:
         return _cache['val']
     prov = {'gid': nxt, 't': round(time.time(), 1), 'mode': 'normal', 'since': ox.get('daily_since'),
@@ -76,7 +86,7 @@ def decide(ox, cur, nxt, man=None, man_hold=3, cfg=None):
     if len(PR) < 30 or not PR[-1].get('prov'):
         return None
     aux = {}
-    E2.picks(PR, dict(cfg, pyo={'man': man, 'man_hold': int(man_hold or 3)}), aux=aux)
+    E2.picks(PR, dict(cfg, pyo=dict({'man': man, 'man_hold': int(man_hold or 3)}, **({'back': back} if back else {}))), aux=aux)
     py, det = aux.get('py'), aux.get('det')
     i = len(PR) - 1
     if py is None or not det or det[i] is None:
@@ -94,6 +104,32 @@ def decide(ox, cur, nxt, man=None, man_hold=3, cfg=None):
         why = f'규칙 방향 유지 · {pct}'
     val = {'gid': nxt, 'recv': recv, 'base': base, 'by_rule': py.ov is not None, 'man': nxt in man,
            'rest': rest, 'jk': jk if jk in C else None, 'jk_why': (f'{jkw[0]} ({jkw[1]})' if jk in C else ''), 'why': why,
-           'hold_left': max(0, int(py.hold_until) - i), 'run': int(py.run_now or 0)}
+           'hold_left': max(0, int(py.hold_until) - i), 'run': int(py.run_now or 0),
+           'tw_n': (i - int(py.tw_i0) + 1) if (py.tw_on and i in py.tw_at) else 0}
     _cache['key'], _cache['val'] = key, val
     return val
+
+
+_tw = {'gid': 0}
+
+
+def turn_swap(nxt, tw_n, since, limit=40):
+    """[2027-01-02 10:53 사용자 "대기가 너무 길 땐 분석기를 바꾸면 되지 않나 · (손으로 바꾸는 건) 정말 최악의 수야"]
+    꺾임 대기가 limit 블록째 방향이 안 잡히면 분석기(정상)를 다시 고르게 요청한다. 교체는 다음 계산 때 이뤄지고, 새 분석기의 과거로 방향을 다시 읽는다.
+    대기 중에만 부른다(채굴 중에는 분석기를 안 건드림). 교체(손으로 바꾼 것 포함) 뒤 limit 블록은 다시 안 바꾼다. 돌려줌: 요청했나."""
+    try:
+        nxt = int(nxt or 0); limit = max(10, int(limit or 40)); since = int(since or 0)
+    except (TypeError, ValueError):
+        return False
+    if int(tw_n or 0) < limit or nxt - since < limit or nxt - int(_tw['gid'] or 0) < limit:
+        return False
+    from services.prediction import daily_combo
+    _tw['gid'] = nxt
+    why = f'꺾임 대기 {int(tw_n)}블록째 방향이 안 잡힘'
+    daily_combo.request_repick('normal', reco={'kind': 'normal', 'recv': 'off', 'why': why})
+    try:
+        from services import bet_log
+        bet_log.add_event(f'표마왕 규칙: {why} → 정상 분석기 자동 교체', 0)
+    except Exception as e:
+        print(f'[pyo_live] 교체 기록 오류: {e}')
+    return True

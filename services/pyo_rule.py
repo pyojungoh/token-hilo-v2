@@ -362,23 +362,36 @@ class State:
         if k >= o['pong_long']: cnt += 1
         return cnt >= o['pong_cnt']
 
-    def _cwp(self, j):
+    def _bk(self, i):
+        """i 블록이 '다시 계산한 과거'(back)를 넘겨받은 새 분석기 묶음에 속하면 그 과거를 돌려준다(실전에서만 넘어옴)."""
+        bk = self.o.get('back')
+        return bk if (bk and int(self.PR[i].get('since') or 0) == int(bk.get('since') or -1)) else None
+
+    def _cwp(self, j, bk=None):
+        if bk:
+            g = int(self.PR[j].get('gid') or 0)
+            if g < bk['since'] and g in bk['cw']:
+                return bk['cw'][g] * 100          # 교체 전 블록: 새 분석기였다면 그때 화면에 떴을 조합 %
         c = self.PR[j].get('combo_w')
         return 50.0 if c is None else c * 100
 
     def _estab(self, i):
         """방향이 잡혔나: False 정방향 잡힘 · True 역방향 잡힘 · None 아직. (i 블록 신호를 내기 직전 — i 의 결과는 안 씀)"""
-        o = self.o; past = []
+        o = self.o; past = []; bk = self._bk(i)
         for j in range(max(0, i - 40), i):
             q = self.PR[j]
-            if q.get('normal') in C and q.get('actual') in C:
+            if bk and int(q.get('gid') or 0) < bk['since']:
+                v = bk['nm'].get(int(q.get('gid') or 0))   # 교체 전 블록: 새 분석기의 정방향 종합이 맞았나(다시 계산한 과거)
+                if v in ('O', 'X'):
+                    past.append(v == 'O')
+            elif q.get('normal') in C and q.get('actual') in C:
                 past.append(q['normal'] == q['actual'])
         if len(past) < 15:
             return None
         rn = int(o['tw_rn']); l15 = past[-15:]; rec = l15[-rn:]; early = l15[:15 - rn]
-        c = self._cwp(i); c3 = self._cwp(max(0, i - 3))
-        a = sum(self._cwp(j) for j in range(max(0, i - 4), i + 1)) / 5
-        b = sum(self._cwp(j) for j in range(max(0, i - 9), max(1, i - 4))) / 5
+        c = self._cwp(i, bk); c3 = self._cwp(max(0, i - 3), bk)
+        a = sum(self._cwp(j, bk) for j in range(max(0, i - 4), i + 1)) / 5
+        b = sum(self._cwp(j, bk) for j in range(max(0, i - 9), max(1, i - 4))) / 5
         if early.count(False) >= o['tw_l15'] and sum(rec) >= o['tw_rw'] and c >= o['tw_lvl'] and c - c3 >= o['tw_rise'] and a > b:
             return False
         if early.count(True) >= o['tw_l15'] and rec.count(False) >= o['tw_rw'] and c <= 100 - o['tw_lvl'] and c3 - c >= o['tw_rise'] and a < b:
@@ -394,7 +407,7 @@ class State:
         if run == 0:
             self.tw_used = False
         if self.tw_on:
-            n = i - self.tw_i0; e = self._estab(i); c = self._cwp(i)
+            n = i - self.tw_i0; e = self._estab(i); c = self._cwp(i, self._bk(i))
             if e is not None and e == cur and not (o['tw_lo'] <= c <= o['tw_hi']):
                 self.tw_on = False
                 self._note(i, '꺾임 대기 끝', f"{'역' if e else '정'}방향 잡힘(반등) · 조합 {round(c)}% · {n}블록 쉼")
