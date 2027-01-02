@@ -117,7 +117,7 @@ def decide(ox, cur, nxt, man=None, man_hold=3, cfg=None):
         why = f'규칙 방향 유지 · {pct}'
     val = {'gid': nxt, 'recv': recv, 'base': base, 'by_rule': py.ov is not None, 'man': nxt in man,
            'rest': rest, 'jk': jk if jk in C else None, 'jk_why': (f'{jkw[0]} ({jkw[1]})' if jk in C else ''), 'why': why,
-           'hold_left': max(0, int(py.hold_until) - i), 'run': int(py.run_now or 0),
+           'hold_left': max(0, int(py.hold_left_now or 0)), 'run': int(py.run_now or 0),
            'tw_n': (i - int(py.tw_i0) + 1) if (py.tw_on and i in py.tw_at) else 0}
     _cache['key'], _cache['val'] = key, val
     return val

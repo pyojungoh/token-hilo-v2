@@ -134,3 +134,25 @@ def test_joker_skip():
     assert R.State(PR, {})  .peek(40, 0)[0] != '조커 뒤 건너뜀'
     cfg = E2.base_cfg({'pyo_jk_skip': True}, False)
     assert cfg['pyo_base'].get('jk_skip') is True and E2.picks(PR, dict(cfg, pyo={}))[40] is None
+
+
+def test_manual_hold_counts_bets_not_blocks():
+    """[2027-01-02 14:31 사용자 "나도"] 손으로 바꾼 방향은 실제로 건 횟수로 유지 — 쉬는 블록은 안 닳는다."""
+    PR = _pr(120)
+    g = PR[50]['gid']
+    s = R.State(PR, {'man': {g: True}, 'man_hold': 3})
+    for i in range(50):
+        s.side(i, False, i + 1, 0)
+    assert s.side(50, False, 51, 0) == (True, True) and s.hold_left_now == 3
+    for i in range(51, 60):                      # 9블록 동안 한 번도 안 걸림(쉼) → 그대로 유지
+        assert s.side(i, False, i + 1, 0)[0] is True and s.hold_left_now == 3
+    s.bet(False); s.bet(False)
+    assert s.side(60, False, 61, 0)[0] is True and s.hold_left_now == 1
+    s.bet(True)
+    s.side(61, False, 62, 0); assert s.hold_left_now == 0      # 3번 건 뒤에는 규칙·화살표가 다시 판단
+    t = R.State(PR, {'man': {g: True}, 'man_hold': 3, 'man_cap': 10})
+    for i in range(51):
+        t.side(i, False, i + 1, 0)
+    for i in range(51, 61):
+        t.side(i, False, i + 1, 0)
+    assert t.hold_left_now == 0                  # 한 번도 못 걸어도 한도 블록이 지나면 풀림

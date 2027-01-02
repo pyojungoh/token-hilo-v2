@@ -100,6 +100,8 @@ class State:
         self.cur = []             # 블록마다 최종 방향(True=역방향)
         self.man = {int(k): bool(v) for k, v in (self.o.get('man') or {}).items()}   # 손으로 방향을 바꾼 블록 → 방향
         self.hold_until = -1      # 손으로 바꾼 뒤 이 블록 전까지는 규칙·화살표가 방향을 안 건드림
+        self.man_left = 0         # [2027-01-02 14:31] 손으로 바꾼 뒤 '실제로 건 횟수'로 센 남은 유지 수(쉬는 블록은 안 닳음) · hold_until 은 이제 넉넉한 블록 한도
+        self.hold_left_now = 0    # 이 블록을 정할 때 남아 있던 유지 수(화면·기록용)
         self.rest_why = None      # 이 블록의 규칙 쉼 이유(없으면 None)
         self.run_now = 0          # 계산기가 알려 주는 '이 블록 직전 연패 수'(실전 적용에서 퐁당 쉼 판단에 씀)
         self.sdirs = []           # 이 데스크가 실제로 건 판의 방향(최근 것 뒤) — 꺾임 대기의 '쭉 가던 구간' 판단용
@@ -194,7 +196,7 @@ class State:
         # [2027-01-02 11:27 사용자 "방향을 잡았다 기준이 뭐지? 왜 계속 멈추지"] 꺾임 대기 중 반등이 '반대 방향'으로 보이면 그 방향으로 바꿔서 들어간다.
         #   (사용자 원래 말: "…반등을 보이고 전체 그래프가 올라가는 그림이면 바꿨었어" — 처음엔 '지금 방향과 같은 쪽 반등'만 기다려서,
         #    역방향으로 쉬는 동안 정방향 반등이 와도 화살표·규칙이 넘어갈 때까지 계속 쉬었다: 11:18~11:27 25블록)
-        if self.tw_on and self.o.get('tw_run') and self.o.get('use_dir') and i >= self.hold_until:
+        if self.tw_on and self.o.get('tw_run') and self.o.get('use_dir') and self.hold_left_now <= 0:
             e = self._estab(i); c = self._cwp(i, self._bk(i))
             if e is not None and e != cur and not (self.o['tw_lo'] <= c <= self.o['tw_hi']):
                 self._apply(i, e, base, cur, f"꺾임 대기 중 {'역' if e else '정'}방향 반등 · 조합 {round(c)}%")
@@ -208,16 +210,24 @@ class State:
             self.cur.append(base); return base, False
         r = self.PR[i]
         if age == 0:                      # 채굴기 교체: 규칙 상태는 처음부터
-            self.ov = None; self.sw_i = None; self.h0 = i; self.h0_rule = False; self.hold_until = -1
+            self.ov = None; self.sw_i = None; self.h0 = i; self.h0_rule = False; self.hold_until = -1; self.man_left = 0
+        self.hold_left_now = 0
         if self.man:
             m = self.man.get(int(r.get('gid') or 0))
             if m is not None:             # 손으로 바꾼 블록: 그 방향 그대로, 여기서부터 새로 센다
                 self.ov = m; self.sw_i = None; self.sw_prev = None
                 self.last_sw = i; self.h0 = i; self.h0_rule = True
-                self.hold_until = i + max(1, int(o.get('man_hold') or o['hold']))
-                self._note(i, '손으로 역방향' if m else '손으로 정방향', f"버튼 · {self.hold_until - i}블록은 그대로 둠")
+                # [2027-01-02 14:31 사용자 "나도"] 유지는 블록 수가 아니라 '실제로 건 횟수'로 센다 — 14:15 에 누른 뒤 장줄 대기 4블록 동안 한 번도 못 걸고 유지가 끝날 뻔함.
+                #   (쉬는 블록은 안 닳음 · 그래도 한없이 묶이지 않게 man_cap(40)블록이 지나면 풀림)
+                self.man_left = max(1, int(o.get('man_hold') or o['hold']))
+                self.hold_until = i + max(self.man_left, int(o.get('man_cap') or 40))
+                self.hold_left_now = self.man_left
+                self._note(i, '손으로 역방향' if m else '손으로 정방향', f"버튼 · {self.man_left}번 걸 때까지 그대로 둠")
                 self.cur.append(m); return m, True
-        if i < self.hold_until:           # 손으로 바꾼 직후: 화살표가 움직여도 그대로
+        if self.man_left > 0 and i >= self.hold_until:
+            self.man_left = 0
+        self.hold_left_now = self.man_left
+        if self.man_left > 0:             # 손으로 바꾼 직후: 화살표가 움직여도 그대로(실제로 man_hold 번 걸 때까지)
             cur = base if self.ov is None else self.ov
             self.cur.append(cur); return cur, self.ov is not None
         fd = o.get('flat_dir') if (self.flat[i] and age > 0) else ''
@@ -496,5 +506,7 @@ class State:
 
     def bet(self, won):
         self.bets.append(bool(won)); self.bets = self.bets[-12:]
+        if self.man_left > 0:
+            self.man_left -= 1
         if self.cur:
             self.sdirs.append(self.cur[-1]); self.sdirs = self.sdirs[-40:]
