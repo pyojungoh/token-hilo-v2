@@ -1356,3 +1356,12 @@ body.m-page .gp-bet.fresh { font-size: 15px; }
 body.m-page .gp-bot.pend { border-style: dashed; border-color: #ffc46b; color: #ffe2b0; background: rgba(255, 159, 26, 0.12); }
 body.m-page .gp-bot.pend::before { background: #ffc46b; }
 @media (prefers-reduced-motion: reduce) { body.m-page .gp.fx-win, body.m-page .gp.fx-fail, body.m-page .gp.fx-stop, body.m-page .gp.fx-go { animation: none; } }
+
+/* [2027-01-02 20:26 사용자 "실패 색깔과 레드의 색깔이 같으니까 헷갈리네" → "그래"(빨강은 RUBY만, 실패는 회색 바탕에 X)] 그래프 화면: 실패 = 회색, 빨강 = RUBY 전용 */
+body.m-page .gp-bet.fail { color: #e4e7f5; border-color: #8a90ab; background: #2a2e40; box-shadow: 0 0 10px rgba(170, 176, 204, 0.35); }
+body.m-page .gp-bet.fail::before { content: '✕'; font-weight: 900; color: #fff; margin-right: 2px; }
+body.m-page .gp-bet.win::before { content: '○'; font-weight: 900; color: #2bff88; margin-right: 2px; }
+body.m-page .gp.fx-fail { --fx: #c9cde0; --fx2: rgba(190, 196, 220, 0.3); }
+body.m-page .gp.fx-stop { --fx: #ffc46b; --fx2: rgba(255, 159, 26, 0.25); }
+body.m-page .gp-cells i.x { background: #2a2e40; color: #e4e7f5; }
+body.m-page .gp-ox-h .l { color: #c9cde0; }
