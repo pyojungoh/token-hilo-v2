@@ -1187,3 +1187,13 @@ body.m-page .cgp-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 1
 body.m-page .cgp-seg.now { border-color: #7df3ff; }
 body.m-page .cgp-seg b { color: #e8ecff; font-family: Orbitron, sans-serif; font-size: 12px; }
 body.m-page .cgp-seg .bad { color: #ff5c77; font-weight: 700; }
+
+
+/* ═══ [2027-01-02 15:16 사용자 "화살표 ON 위에"] 회색 선(조합 100블록 평균) 값 + 조합이 그 선보다 몇 %p 위·아래 — 화살표 버튼과 같은 칸, 버튼 바로 위 ═══ */
+body.m-page .topbar .m-top-ox .m-gray-gap { grid-column: 5; grid-row: 1; align-self: end; justify-self: end; font: 700 10px/12px 'Noto Sans KR', sans-serif; letter-spacing: -0.4px; white-space: nowrap; color: #9aa0c4; }
+body.m-page .topbar .m-top-ox .m-gray-gap b { font-size: 11px; }
+body.m-page .topbar .m-top-ox .m-gray-gap.up b { color: #5ef2e0; }
+body.m-page .topbar .m-top-ox .m-gray-gap.dn b { color: #c79bff; }
+body.m-page .topbar .m-top-ox .m-gray-gap.mid b { color: #c3c8e6; }
+/* 같은 칸 윗줄의 '성공·실패' 글은 위로 붙이고, 그 아래(= 화살표 버튼 바로 위)에 회색 선 줄 — 칸 높이 30px 안에 두 줄(14 + 12) */
+body.m-page .topbar .m-top-ox .oxp-label > small { align-self: start; line-height: 14px; }

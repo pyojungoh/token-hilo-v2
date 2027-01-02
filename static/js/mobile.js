@@ -573,6 +573,19 @@ function renderRecv(state) {
         label.appendChild(fb);
     }
     const fr = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_arrow');
+    // [2027-01-02 15:16 사용자 "시그널 옆에 말고 화살표 ON 위에 만들면 되겠네"] 그래프의 회색 선(조합 100블록 평균) 값과, 조합이 그 선보다 몇 %p 위·아래인지.
+    //   사용자가 보는 법: 조합이 회색 선 아래에서 놀면 역방향, 뚫고 올라가면 정방향, 3%p 안으로 붙어 있으면 방향이 안 보임 → 청록(위) / 보라(아래) / 회색(붙음). 표시만 하고 신호는 안 바꾼다.
+    let gg = label.querySelector('.m-gray-gap');
+    if (!gg) { gg = document.createElement('span'); gg.className = 'm-gray-gap'; label.appendChild(gg); }
+    const _mdG = state.prediction?.ox_panels?.mood || {};
+    if (_mdG.combo_w == null || _mdG.combo_100r == null) { gg.hidden = true; } else {
+        const _gd = Math.round((_mdG.combo_w - _mdG.combo_100r) * 100);
+        const _gh = `회색선 ${Math.round(_mdG.combo_100r * 100)}% <b>${_gd > 0 ? '+' : ''}${_gd}</b>`;
+        gg.hidden = false;
+        gg.className = 'm-gray-gap ' + (_gd >= 3 ? 'up' : _gd <= -3 ? 'dn' : 'mid');
+        gg.title = `조합 ${Math.round(_mdG.combo_w * 100)}% − 회색 선 ${Math.round(_mdG.combo_100r * 100)}% = ${_gd > 0 ? '+' : ''}${_gd}%p` + (_gd >= 3 ? ' · 회색 선 위' : _gd <= -3 ? ' · 회색 선 아래' : ' · 회색 선에 붙음');
+        if (gg.innerHTML !== _gh) gg.innerHTML = _gh;
+    }
     const ap = (state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'arrow_pct');
     fb.classList.toggle('on', !!fr?.on);
     // [사용자 요청] 연패·퐁당 분석기일 땐 화살표가 안 도니까 흐리게 + 안내 (리시버는 리시버 버튼으로)
