@@ -381,16 +381,25 @@ def _losses_now():
         rows = bet_log.recent(60)
     except Exception:
         return 0, 0
-    jokers = set()
-    try:                                  # 배팅 기록에 결과가 아직 안 붙었으면 카드에서 조커인지 본다
-        jokers = {int(c.get('gameID') or 0) for c in (_state.cards_ascending() if _state else [])[-40:] if c.get('joker')}
+    jokers = set(); cards = {}
+    try:                                  # 배팅 기록에 결과가 아직 안 붙었으면 카드에서 결과를 본다
+        for c in (_state.cards_ascending() if _state else [])[-40:]:
+            g = int(c.get('gameID') or 0)
+            if c.get('joker'):
+                jokers.add(g)
+            elif c.get('color') in ('RED', 'BLACK'):
+                cards[g] = c.get('color')
     except Exception:
-        jokers = set()
+        jokers = set(); cards = {}
     n = 0; lost = 0
     for r in rows or []:
         c, res = r.get('color'), r.get('result')
         if c in ('RED', 'BLACK') and not res and int(r.get('gameID') or 0) in jokers:
             res = 'JOKER'
+        # [2027-01-02 14:19 사용자 "왜 4연패에 안 멈춘 거지?"] 14:17:35 네 번째 실패의 결과가 채굴 기록에 붙기 전에 다음 신호가 나가 14:17:56 에 한 번 더 걸림.
+        #   봇이 결과를 보내오기 전이라도 서버가 이미 아는 카드 색으로 그 판의 결과를 본다.
+        if c in ('RED', 'BLACK') and not res and int(r.get('gameID') or 0) in cards:
+            res = cards[int(r.get('gameID') or 0)]
         if c not in ('RED', 'BLACK') or not res:
             continue                      # 이벤트 줄 · 아직 결과 없는 배팅
         if res == c:

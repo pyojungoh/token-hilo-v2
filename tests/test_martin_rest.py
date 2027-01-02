@@ -236,3 +236,25 @@ def test_forgiven_first_loss_is_counted(monkeypatch):
     services.bet_log.rows = [lose()] + services.bet_log.rows
     desk['martinStep'] = 3                      # 4번 틀림 · 단계는 3
     assert step(202) is not None
+
+
+def test_pending_bet_result_read_from_cards(monkeypatch):
+    """[2027-01-02 14:19] 네 번째 실패의 결과가 채굴 기록에 아직 안 붙었어도(봇 보고 전) 카드 색으로 보고 바로 쉰다."""
+    desk = {'martinStep': 2}
+    ns = _load(monkeypatch, desk, [])
+    import services
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 4, 'martin_rest_n': 10, 'martin_rest_win': 0}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: k != 'martin_rest_jk')
+
+    class St:
+        def cards_ascending(self):
+            return [{'gameID': 143, 'color': 'RED'}, {'gameID': 144, 'joker': True}]
+    ns['_state'] = St()
+    ns['_mrest'].update(armed=True, until=0)
+    lose = lambda g: {'color': 'BLACK', 'result': 'RED', 'gameID': g}
+    services.bet_log.rows = [{'color': 'BLACK', 'result': None, 'gameID': 143}, lose(142), lose(141), lose(136), {'color': 'RED', 'result': 'RED', 'gameID': 135}]
+    assert ns['_losses_now']() == (4, 0)
+    assert ns['martin_rest_step'](144) is not None
+    services.bet_log.rows = [{'color': 'RED', 'result': None, 'gameID': 143}, lose(142), lose(141), lose(136)]
+    assert ns['_losses_now']()[0] == 0            # 걸려 있는 판이 맞았으면 연속 실패 아님
