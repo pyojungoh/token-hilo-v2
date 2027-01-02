@@ -31,7 +31,7 @@ function build() {
             <div class="gp-plot"><div class="gp-scroll"></div><div class="gp-y" aria-hidden="true"></div><span class="gp-hint">‹ 밀어서 지난 흐름</span></div>
             <div class="gp-pos"><span class="gp-t0"></span><div class="gp-bar"><i></i></div><span class="gp-t1"></span><button type="button" class="gp-now">지금 ›</button></div>
         </div>
-        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>OX · 왼쪽이 최신 · <b class="gold">금테</b> = STALE 실패</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
+        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>OX · 왼쪽이 최신 · 테두리 노랑=정 보라=역 · 흐림=쉼</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
         <div class="gp-info"><span><small>다음 채굴</small><b data-i="next">-</b></span><span><small>연속 실패</small><b data-i="run">-</b></span><span><small>이번 판 수익</small><b data-i="book">-</b></span></div>
         <div class="gp-dir"><button type="button" class="gp-gbtn">그래프 OFF</button><button type="button" class="gp-n">정방향으로</button><button type="button" class="gp-r">역방향으로</button></div>
         <div class="gp-ctrl"><button type="button" data-gp="desk-run">START</button><button type="button" data-gp="desk-win-stop">STOP ON WIN</button><button type="button" data-gp="desk-reset">RESET</button></div>`;
@@ -279,7 +279,9 @@ function paint(st) {
     const idx = []; for (let i = cells.length - 1; i >= 0 && idx.length < 24; i -= 1) idx.push(i);
     root.querySelector('.gp-cells').innerHTML = idx.map((i) => {
         const c = cells[i]; const k = kind[i];
-        const cls = (c === 'O' || c === 'X') ? `${c === 'O' ? 'o' : 'x'} ${k === 'v' || k === 'g' ? 'gh' : (bet[i] ? (k === 'r' ? 'kr' : 'kn') : 'nb')}${jk[i] ? ' jk' : ''}` : 'e';
+        const d = (tb.dir || [])[i] || (k === 'r' ? 'r' : k === 'n' ? 'n' : '');   // 쉰 칸도 그때 방향(보라 = 역, 노랑 = 정) 테두리를 흐리게 보여 준다
+        const dc = d === 'r' ? ' kr' : d === 'n' ? ' kn' : '';
+        const cls = (c === 'O' || c === 'X') ? `${c === 'O' ? 'o' : 'x'} ${k === 'v' || k === 'g' ? 'gh' : (bet[i] ? '' : 'nb')}${dc}${jk[i] ? ' jk' : ''}` : 'e';
         return `<i class="${cls}">${esc(String(gids[i] ?? '').slice(-3))}</i>`;
     }).join('');
     let w = 0; let l = 0; let run = 0; let runDone = false;

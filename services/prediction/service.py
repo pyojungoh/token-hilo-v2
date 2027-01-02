@@ -182,8 +182,10 @@ def top_board(ox, n=50):
     # [사용자 요청 2026-12-22] 상단 OX는 그때 실제로 화면에 떴던(얼린) 픽으로만 채점 — 분석기를 바꿔도 지난 칸이 안 바뀜
     snaps = daily_live.snapshots(gw, 0)
     cells, kind, bet = [], [], []
+    dirs = []   # [2027-01-02 20:28 사용자 "안 들어갔을 때 OX판에 역방향인지 정방향인지 표시가 안 되잖아"] 쉰 칸(v·g)도 그때 방향을 알 수 있게 칸마다 'r'/'n'
     for i, g in enumerate(gw):
         a = 'RED' if acts[off + i] == 'R' else 'BLACK'
+        dirs.append(('r' if snaps[g].get('daily_recv_on') else 'n') if g in snaps else ('r' if g in rpick else 'n'))
         if g in snaps:
             sp = snaps[g]
             m = sp.get('daily_mix')
@@ -223,11 +225,11 @@ def top_board(ox, n=50):
                 k = len(gl)
                 while k > 0 and gl[k - 1] > j:
                     k -= 1
-                gl.insert(k, j); cells.insert(k, 'X'); kind.insert(k, 'r' if (js.get(j) or {}).get('daily_recv_on') else 'n'); bet.insert(k, 1); jk.insert(k, 1)
+                gl.insert(k, j); cells.insert(k, 'X'); kind.insert(k, 'r' if (js.get(j) or {}).get('daily_recv_on') else 'n'); bet.insert(k, 1); jk.insert(k, 1); dirs.insert(k, kind[k])
             gw = gl
     except Exception as e:
         print(f'[top_board] 조커 칸 오류: {e}')
-    return {'cells': cells, 'gids': gw, 'kind': kind, 'bet': bet, 'jk': jk}
+    return {'cells': cells, 'gids': gw, 'kind': kind, 'bet': bet, 'jk': jk, 'dir': dirs}
 
 
 def _lite(p):
