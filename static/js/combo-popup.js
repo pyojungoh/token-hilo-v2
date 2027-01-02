@@ -12,9 +12,13 @@ function draw(card, data) {
     const vals = pts.map((p) => p[2]);
     const rv = vals.concat(pts.map((p) => p[7]).filter((v) => v != null));   // 세로 범위는 전체 % 선까지 들어오게
     const lo = Math.min(0.28, Math.min(...rv) - 0.03); const hi = Math.max(0.72, Math.max(...rv) + 0.03);
-    const x = (i) => (pts.length === 1 ? W : (i / (pts.length - 1)) * W);
+    // [2027-01-02 16:23 사용자 "그래프 오른쪽 끝이 왼쪽으로 좀 나와야 — 숫자랑 겹쳐져서 안 보여. 숫자들도 5단위로 더 많이"]
+    //   그래프는 왼쪽 93%까지만 그리고 오른쪽 7%는 눈금 숫자 자리. 눈금은 보이는 범위 안의 5% 단위 전부(가로 흐린 줄과 함께).
+    const DW = W * 0.93;
+    const x = (i) => (pts.length === 1 ? DW : (i / (pts.length - 1)) * DW);
     const y = (v) => TOP + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (PB - TOP);
-    const bw = W / pts.length;
+    const bw = DW / pts.length;
+    const grid = []; for (let g = Math.ceil(lo * 20 - 1e-9) * 5; g <= hi * 100 + 1e-9; g += 5) grid.push(g / 100);
     const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p[2]).toFixed(1)}`).join(' ');
     const avg = pts.filter((p) => p[3] != null).length === pts.length ? pts.map((p, i) => `${x(i).toFixed(1)},${y(p[3]).toFixed(1)}`).join(' ') : '';
     const all = pts.map((p, i) => (p[7] != null ? `${x(i).toFixed(1)},${y(p[7]).toFixed(1)}` : '')).filter(Boolean).join(' ');   // [2027-01-02 15:44 사용자] 전체(채굴기 전부) % 선
@@ -45,8 +49,9 @@ function draw(card, data) {
         <div class="cgp-now">지금 조합 <b>${Math.round(last[2] * 100)}%</b>${last[3] != null ? ` · 100블록 평균 ${Math.round(last[3] * 100)}%` : ''}${last[7] != null ? ` · 전체 ${Math.round(last[7] * 100)}%` : ''} · ${last[4] ? '<i class="cgp-dot r"></i>역방향' : '<i class="cgp-dot n"></i>정방향'} · ${pts.length}블록 (${hm(pts[0][1])} ~ ${hm(last[1])})</div>
         <div class="cgp-plot">
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-                <rect class="cgp-mid" x="0" width="${W}" y="${y(0.55).toFixed(1)}" height="${(y(0.45) - y(0.55)).toFixed(1)}"/>
-                <line class="cgp-50" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>
+                <rect class="cgp-mid" x="0" width="${DW}" y="${y(0.55).toFixed(1)}" height="${(y(0.45) - y(0.55)).toFixed(1)}"/>
+                ${grid.filter((v) => v !== 0.5).map((v) => `<line class="cgp-grid" x1="0" x2="${DW}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join('')}
+                <line class="cgp-50" x1="0" x2="${DW}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>
                 ${sw.map((i) => `<line class="cgp-sw" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/>`).join('')}
                 ${avg ? `<polyline class="cgp-avg" points="${avg}"/>` : ''}
                 ${all.includes(' ') ? `<polyline class="cgp-all" points="${all}"/>` : ''}
@@ -54,9 +59,9 @@ function draw(card, data) {
                 ${backLine ? `<polyline class="cgp-back" points="${backLine}"/>` : ''}
                 ${ticks}${band}
             </svg>
-            ${[0.55, 0.5, 0.45].map((v) => `<em class="cgp-y" style="top:${yPct(v)}">${Math.round(v * 100)}</em>`).join('')}
+            ${grid.map((v) => `<em class="cgp-y${v === 0.5 ? ' mid' : ''}" style="top:${yPct(v)}">${Math.round(v * 100)}</em>`).join('')}
             ${sw.map((i) => `<u class="cgp-swt" style="left:${((x(i) / W) * 100).toFixed(1)}%">교체 ${hm(pts[i][1])}</u>`).join('')}
-            <i class="cgp-cur" style="top:${yPct(last[2])}"></i>
+            <i class="cgp-cur" style="top:${yPct(last[2])};left:${((DW / W) * 100).toFixed(1)}%"></i>
         </div>
         <div class="cgp-x"><span>${hm(pts[0][1])}</span><span>${hm(pts[Math.floor(pts.length / 2)][1])}</span><span>${hm(last[1])}</span></div>
         <div class="cgp-legend">굵은 선 조합 %(그때 화면 값) · ${backLine ? '<u class="bk">노란 점선</u> 지금 분석기였다면 보였을 값(교체 전) · ' : ''}흐린 선 100블록 평균 · <u class="al">분홍 선</u> 전체 % · 가운데 띠 45~55% · <u class="sw">주황 점선</u> 채굴기 교체 · 아래 눈금 <i class="w"></i>성공 <i class="l"></i>실패(실제로 나간 신호) · 맨 아래 띠 <i class="r"></i>역방향 <i class="n"></i>정방향</div>

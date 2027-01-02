@@ -1202,3 +1202,9 @@ body.m-page .topbar .m-top-ox .oxp-label > small { align-self: start; line-heigh
 body.m-page .m-combo-graph .mcg-all { fill: none; stroke: rgba(255, 122, 217, 0.75); stroke-width: 1.1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 body.m-page .cgp-all { fill: none; stroke: rgba(255, 122, 217, 0.8); stroke-width: 1.3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 body.m-page .cgp-legend u.al { color: #ff7ad9; text-decoration: none; }
+
+/* [2027-01-02 16:23 사용자 "오른쪽 끝이 숫자랑 겹쳐져서 안 보여 · 숫자도 5단위로"] 큰 그래프: 오른쪽 7%는 눈금 자리 · 5% 단위 가로줄 */
+body.m-page .cgp-grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+body.m-page .cgp-y.mid { color: #fff; }
+body.m-page .cgp-cur { right: auto; transform: translate(-50%, -50%); }
+body.m-page .cgp-x { padding-right: 7%; }
