@@ -87,7 +87,8 @@ def test_turn_swap_only_when_long_and_not_repeated(monkeypatch):
     assert L.turn_swap(5000, 40, 4990, 40) is False                 # 분석기를 바꾼 지 40블록이 안 됨(손으로 바꾼 것 포함)
     assert L.turn_swap(5000, 40, 4000, 40) is True and calls[0][0] == 'normal' and '꺾임 대기' in calls[0][1]['why']
     assert L.turn_swap(5001, 41, 4000, 40) is False                 # 같은 대기에서 곧바로 또 바꾸지 않음
-    assert L.turn_swap(5040, 80, 4000, 40) is False                 # 교체가 이뤄졌다면 since 가 바뀜 — 안 바뀌었어도 40블록 간격
+    assert L.turn_swap(5039, 79, 4000, 40) is False and L.turn_swap(5040, 80, 5001, 40) is False   # 40블록 간격 · 새 분석기로 바뀐 지 40블록 전이면 안 바꿈
+    assert L.turn_swap(5041, 81, 5001, 40) is True                  # 교체하고도 40블록 동안 안 잡히면 한 번 더
     L._tw['gid'] = 0
 
 
