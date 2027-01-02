@@ -9,7 +9,7 @@ def _load(monkeypatch, desk, events):
     src = Path(__file__).resolve().parents[1].joinpath('services/prediction/service.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     body = [n for n in tree.body if (isinstance(n, ast.Assign) and any(getattr(t, 'id', '') in ('_mrest', '_mrest_lock') for t in n.targets))
-            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual', '_joker_losses_now', '_last_bet_won'))]
+            or (isinstance(n, ast.FunctionDef) and n.name in ('martin_rest_step', '_martin_rest_inner', '_mrest_actual', '_joker_losses_now', '_losses_now', '_last_bet_won'))]
     rd = types.ModuleType('services.remote_desk')
     rd.public = lambda: dict(desk)
     bl = types.ModuleType('services.bet_log')
@@ -217,3 +217,22 @@ def test_joker_counted_when_option_on(monkeypatch):
         {'color': 'RED', 'result': 'RED'}]
     desk['martinStep'] = 4
     assert step(201) is not None
+
+
+def test_forgiven_first_loss_is_counted(monkeypatch):
+    """[2027-01-02 사용자 "넣어야지"] 봇이 2연승 뒤 첫 실패를 봐줘서 단계가 3이어도 실제로 4번 틀렸으면 쉰다."""
+    desk = {'martinStep': 0}
+    ns = _load(monkeypatch, desk, [])
+    import services
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 4, 'martin_rest_n': 10, 'martin_rest_win': 0}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: k != 'martin_rest_jk')
+    step = ns['martin_rest_step']
+    step(200)
+    lose = lambda: {'color': 'RED', 'result': 'BLACK'}
+    services.bet_log.rows = [lose(), lose(), lose(), {'color': 'RED', 'result': 'RED'}]
+    desk['martinStep'] = 2                      # 3번 틀림(첫 실패는 봐줌 → 단계 2)
+    assert step(201) is None
+    services.bet_log.rows = [lose()] + services.bet_log.rows
+    desk['martinStep'] = 3                      # 4번 틀림 · 단계는 3
+    assert step(202) is not None

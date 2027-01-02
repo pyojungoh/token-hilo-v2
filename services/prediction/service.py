@@ -374,20 +374,19 @@ def martin_rest_step(nxt, pick=None, ox=None, closed=False):
         return out
 
 
-def _joker_losses_now():
-    """[사용자 규칙 2026-12-23] 지금 연패 안에 든 조커 수. 조커도 진 건 맞지만 '마틴 쉼 K연패' 셈에서는 뺀다.
-    배팅 기록(최신부터)을 거꾸로 보며 마지막 성공 전까지의 조커 결과를 센다."""
+def _losses_now():
+    """지금 연속 실패 안의 (실패 수, 그중 조커 수). 배팅 기록(최신부터)을 거꾸로 보며 마지막 성공 전까지 센다."""
     try:
         from services import bet_log
         rows = bet_log.recent(60)
     except Exception:
-        return 0
+        return 0, 0
     jokers = set()
     try:                                  # 배팅 기록에 결과가 아직 안 붙었으면 카드에서 조커인지 본다
         jokers = {int(c.get('gameID') or 0) for c in (_state.cards_ascending() if _state else [])[-40:] if c.get('joker')}
     except Exception:
         jokers = set()
-    n = 0
+    n = 0; lost = 0
     for r in rows or []:
         c, res = r.get('color'), r.get('result')
         if c in ('RED', 'BLACK') and not res and int(r.get('gameID') or 0) in jokers:
@@ -396,10 +395,15 @@ def _joker_losses_now():
             continue                      # 이벤트 줄 · 아직 결과 없는 배팅
         if res == c:
             break                         # 마지막 성공 = 연패 시작 전
+        lost += 1
         if res == 'JOKER':
             n += 1
-    return n
+    return lost, n
 
+
+def _joker_losses_now():
+    """[사용자 규칙 2026-12-23] 지금 연패 안에 든 조커 수. 조커도 진 건 맞지만 '마틴 쉼 K연패' 셈에서는 뺀다."""
+    return _losses_now()[1]
 
 def _last_bet_won():
     """마지막으로 결과가 붙은 채굴이 성공이면 True (마틴 단계 0 보고가 진짜인지 확인용)."""
@@ -431,7 +435,11 @@ def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
     # 조커로 진 판은 쉼 기준 연패 수에서 뺀다 (마틴 단계 자체는 봇이 그대로 올림)
     # [2027-01-02 12:25·12:29 사용자 "조커도 4연패에 포함을 시켜야 하나" → "만들자"] 옵션 martin_rest_jk 를 켜면 조커 실패도 센다(= 부스트 단계 그대로).
     #   오늘·어제: 조커가 낀 채 4번 잃은 뒤 곧바로 건 5번째가 7번 모두 실패(12-24 이후 전체로는 16/37 성공으로 조커 없는 자리와 같음).
-    lose_n = (step if _r.on('martin_rest_jk') else max(0, step - _joker_losses_now())) if step else 0
+    # [2027-01-02 13:04 사용자 "넣어야지"] 봇의 '2연승 뒤 첫 실패 봐주기'(winKeepOn)는 그 실패에서 단계를 안 올린다 → 단계만 세면 실제 5번 틀린 뒤에야 쉼(13:00~13:03).
+    #   실제로 틀린 횟수(채굴 기록)가 단계보다 많으면 그 횟수로 센다. 조커는 옵션대로(기본: 뺌).
+    _lost, _jk = _losses_now()
+    _cnt = max(step, _lost) if step else 0
+    lose_n = (_cnt if _r.on('martin_rest_jk') else max(0, _cnt - _jk)) if step else 0
     if step:
         _mrest['zero_since'] = 0
     nxt = int(nxt)
