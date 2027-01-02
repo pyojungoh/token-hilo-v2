@@ -40,6 +40,7 @@ def test_long_graph_gives_overlay(monkeypatch):
     from services.prediction import pattern_log as pl
     rows = [{'gid': 100 + i, 't': 1000 + i, 'combo_w': 0.30, 'combo_100r': 0.40, 'recv_on': False, 'since': 90 if i < 60 else 160, 'pick': 'RED', 'actual': 'RED'} for i in range(80)]
     monkeypatch.setattr(pl, 'rounds', lambda since=0, limit=5000, until=0: rows[-limit:])
+    monkeypatch.setattr(pl, 'tail', lambda n: rows[-int(n):])   # 2027-01-02: 큰 그래프는 파일 끝에서 필요한 줄만 읽는다
     monkeypatch.setattr(pl, '_cur', {'gid': 179, 'snap': None})
     pl.set_back(160, [[g, 0.7, 0.6] for g in range(90, 160)])
     d = pl.combo_long(50)

@@ -212,6 +212,7 @@ def test_combo_long_for_popup(monkeypatch):
             r.pop('actual')                       # 조커 블록: 신호가 나갔으면 실패로 센다
         rows.append(r)
     monkeypatch.setattr(pl, 'rounds', lambda since=0, limit=5000, until=0: rows[-int(limit):])
+    monkeypatch.setattr(pl, 'tail', lambda n: rows[-int(n):])   # 2027-01-02: 큰 그래프는 파일 끝에서 필요한 줄만 읽는다
     monkeypatch.setattr(pl, '_cur', {'gid': 170, 'snap': {'gid': 170, 't': 1798802000, 'since': 'B', 'mode': 'normal', 'combo_w': 0.61, 'combo_100r': 0.52, 'recv_on': True, 'pick': R}})
     d = pl.combo_long(50)
     pts, segs = d['points'], d['segs']

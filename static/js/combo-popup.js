@@ -1,5 +1,7 @@
 // [2027-01-01 21:57 사용자 "모바일에서 그래프 누르면 좀 더 많은 기록의 그래프를 팝업으로 볼 수 있게 — 그래야 내가 분석기를 바꿀지 말지 선택을 할 테니까"]
 // 조합 % 큰 그래프 팝업: 최근 100/300/600/1200블록 · 채굴기 교체 자리 · 방향 띠 · 신호 성공/실패 눈금 · 채굴기 묶음별 성적
+import { subscribe } from './store.js';
+
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const hm = (t) => { if (!t) return ''; const d = new Date((t > 1e11 ? t : t * 1000)); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 let want = 300;
@@ -68,14 +70,22 @@ function draw(card, data) {
         <div class="cgp-segs"><h4>채굴기별 성적 (최신이 위)</h4>${segs.map(segRow).join('')}</div>`;
 }
 
-async function load(card) {
+// [2027-01-02 19:06 사용자 "그래프가 실시간으로 바뀌게 해줘. 계속 껐다 켰다 너무 힘들어"] 열어 둔 동안 새 블록(또는 조합 % 변화)이 올 때마다 조용히 다시 그린다.
+//   quiet = 화면을 비우지 않고 새 그림으로 바꿔치기(깜빡임 없음). 받아 오는 중에 또 부르면 건너뛰고, 실패하면 지금 그림을 그대로 둔다.
+let busy = false;
+async function load(card, quiet = false) {
     card.querySelectorAll('.cgp-range button').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === want));
     const body = card.querySelector('.cgp-body');
-    body.innerHTML = '<p class="muted">불러오는 중…</p>';
+    if (busy && quiet) return;
+    busy = true;
+    if (!quiet) body.innerHTML = '<p class="muted">불러오는 중…</p>';
     try {
-        const r = await fetch(`/api/combo-hist?n=${want}`, { cache: 'no-store' });
-        draw(card, await r.json());
-    } catch (e) { body.innerHTML = '<p class="muted">기록을 불러오지 못했어요</p>'; }
+        const n0 = want;
+        const r = await fetch(`/api/combo-hist?n=${n0}`, { cache: 'no-store' });
+        const j = await r.json();
+        if (n0 === want && card.isConnected) draw(card, j);
+    } catch (e) { if (!quiet) body.innerHTML = '<p class="muted">기록을 불러오지 못했어요</p>'; }
+    busy = false;
 }
 
 export function openComboPopup() {
@@ -84,7 +94,18 @@ export function openComboPopup() {
     const ov = document.createElement('div');
     ov.id = 'cg-popup';
     ov.className = 'an-popup-overlay';
-    const close = () => ov.remove();
+    // 새 블록이 오거나 조합 %가 바뀌면 다시 그림(가게 상태를 받아 보는 쪽에서 알려 줌) — 닫으면 그만둠
+    let key = null; let last = 0;
+    const sig = (st) => `${st?.prediction?.next?.gameID || ''}:${st?.prediction?.ox_panels?.mood?.combo_w ?? ''}:${st?.prediction?.ox_panels?.receiver?.on ? 1 : 0}`;
+    const unsub = subscribe((st) => {
+        const k = sig(st);
+        if (key === null) { key = k; return; }
+        if (k === key || Date.now() - last < 3000) return;      // 같은 블록이면 안 부름 · 아무리 자주 와도 3초에 한 번
+        key = k; last = Date.now();
+        const card = ov.querySelector('.cgp-card');
+        if (card) load(card, true);
+    });
+    const close = () => { unsub(); ov.remove(); };
     ov.innerHTML = `<div class="anp-card cgp-card" role="dialog" aria-modal="true"><div class="anp-head"><h3 class="anp-title">조합 % 흐름</h3><button class="anp-close" type="button" aria-label="닫기">✕</button></div>
         <div class="cgp-range">${[100, 300, 600, 1200].map((n) => `<button type="button" data-n="${n}">${n}블록</button>`).join('')}</div><div class="cgp-body"></div></div>`;
     ov.addEventListener('click', (e) => {

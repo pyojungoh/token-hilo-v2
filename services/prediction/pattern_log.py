@@ -283,7 +283,7 @@ def combo_long(n=300):
         n = 300
     with _lock:
         cur = dict(_cur['snap']) if _cur.get('snap') else None
-    rows = rounds(0, n + 1)
+    rows = tail(n + 1)
     if cur and (not rows or int(cur.get('gid') or 0) > int(rows[-1].get('gid') or 0)):
         cur['_now'] = True
         rows = rows + [cur]
@@ -330,6 +330,32 @@ def combo_long(n=300):
     except (TypeError, ValueError):
         back = []
     return {'n': n, 'points': pts, 'segs': segs[-8:], 'back': back}
+
+
+def tail(n):
+    """[2027-01-02 19:06 사용자 "그래프가 실시간으로 바뀌게 해줘 … 분석기 속도에 문제가 생길까?"] 기록 파일의 마지막 n줄만 읽는다(오래된 것 먼저).
+    rounds() 는 무제한으로 쌓이는 파일을 처음부터 끝까지 읽어서, 그래프를 블록마다 새로 그리면 서버가 그만큼 바빠진다 → 끝에서부터 필요한 만큼만 읽음."""
+    n = max(1, int(n or 1)); data = b''
+    try:
+        with open(ROUNDS_FILE, 'rb') as f:
+            f.seek(0, 2); pos = f.tell()
+            while pos > 0 and data.count(b'\n') <= n + 1:
+                step = min(131072, pos); pos -= step
+                f.seek(pos); data = f.read(step) + data
+    except OSError:
+        return []
+    lines = data.split(b'\n')
+    if pos > 0:
+        lines = lines[1:]          # 맨 앞 줄은 중간부터 읽혔을 수 있다
+    out = []
+    for x in lines:
+        if not x.strip():
+            continue
+        try:
+            out.append(json.loads(x))
+        except ValueError:
+            continue
+    return out[-n:]
 
 
 def rounds(since=0, limit=5000, until=0):

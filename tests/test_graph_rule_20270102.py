@@ -190,3 +190,19 @@ def test_top_board_shows_joker_loss(monkeypatch):
     assert tb['gids'] == [101, 102, 103, 104, 105, 107]    # 건 조커 블록(103)만 끼움 — 안 건 106 은 없음
     assert tb['cells'] == ['O', 'X', 'X', 'O', '', 'O'] and tb['jk'] == [0, 0, 1, 0, 0, 0]
     assert tb['kind'][2] == 'r' and tb['bet'] == [0, 1, 1, 1, 0, 0]
+
+
+def test_pattern_log_tail_reads_only_the_end(tmp_path, monkeypatch):
+    """[2027-01-02 19:06 사용자 "그래프가 실시간으로 바뀌게 … 분석기 속도에 문제가 생길까?"] 큰 그래프 자료는 기록 파일 끝에서 필요한 줄만 읽는다(전체를 읽는 rounds 와 같은 결과)."""
+    import json as _json
+    from services.prediction import pattern_log as PL
+    f = tmp_path / 'pr.jsonl'
+    with open(f, 'w', encoding='utf-8') as w:
+        for g in range(1, 5001):
+            w.write(_json.dumps({'gid': g, 'combo_w': 0.5, 'why': '가' * (g % 40)}, ensure_ascii=False) + '\n')
+    monkeypatch.setattr(PL, 'ROUNDS_FILE', str(f))
+    for n in (1, 7, 301, 1201):
+        assert [r['gid'] for r in PL.tail(n)] == [r['gid'] for r in PL.rounds(0, n)] == list(range(5001 - n, 5001))
+    assert len(PL.tail(99999)) == 5000
+    monkeypatch.setattr(PL, 'ROUNDS_FILE', str(tmp_path / 'none.jsonl'))
+    assert PL.tail(10) == []
