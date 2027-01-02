@@ -172,3 +172,8 @@ def test_gray_line_desk():
         elif pk[i]:
             assert pk[i] == (PR[i]['normal'] if PR[i]['combo_w'] == 0.60 else PR[i]['recv'])
     assert any(pk[30:]) and E2.picks(PR, E2.base_cfg({}, False)) != pk     # gl 이 없으면 예전 그대로(다른 결과)
+    # [2027-01-02 15:57 사용자] 회색선2: 폭만 2%p — 2.5%p 떨어진 블록은 회색선3 은 안 걸고 회색선2 는 건다
+    for i, r in enumerate(PR):
+        r['combo_w'] = 0.525 if i % 2 else 0.515
+    p3 = E2.picks(PR, dict(E2.base_cfg({}, False), **PE.PRESETS['gray3']['cfg'])); p2 = E2.picks(PR, dict(E2.base_cfg({}, False), **PE.PRESETS['gray2']['cfg']))
+    assert not any(p3[30:]) and any(p2[30:]) and all(p2[i] is None for i in range(30, 200) if i % 2 == 0)
