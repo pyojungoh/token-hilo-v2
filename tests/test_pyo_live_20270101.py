@@ -129,3 +129,19 @@ def test_receiver_manual_log_and_rule_step(tmp_path, monkeypatch):
 def test_rule_switch_is_off_by_default():
     assert rules.SPEC['r_pyo'][0] is False and rules.SPEC['r_pyo'][1] == 'recv'      # 스위치는 기본 꺼짐 — 켜야만 실전 방향을 잡는다
     assert 'pyo_man_hold' in rules.NUM_SPEC and rules.NUM_SPEC['pyo_man_hold'][0] == 3
+
+
+def test_manual_press_on_joker_block_moves_to_next_color_block(world):
+    """[2027-01-02 14:24 사용자] 손으로 누른 블록이 조커 블록이면(계산 줄에 없음) 무시되지 않고 바로 다음 색 블록에 누른 것으로 본다."""
+    rows, st = world
+    cfg = _cfg(); e = 260
+    st['rows'] = rows[:e]
+    ox, cur = _ox_cur(rows, e)
+    auto = L.decide(ox, cur, rows[e]['gid'], cfg=cfg)
+    want = not auto['recv']
+    ghost = rows[e]['gid'] - 0.5                                             # 줄에 없는 블록 번호(조커 자리 흉내)
+    gid_j = int(rows[e - 1]['gid']) + 0                                      # 실제로는 정수 번호 — 직전 색 블록과 다음 색 블록 사이
+    # rows 의 gid 는 연속이라 사이 번호가 없으니, 다음 블록 번호보다 작은 '없는 번호'를 만들려고 다음 블록 번호를 1 늘려 쓴다
+    nxt = rows[e]['gid'] + 1
+    d = L.decide(ox, cur, nxt, man={rows[e]['gid']: want}, man_hold=5, cfg=cfg)   # rows[e]['gid'] 는 기록에 없는(조커) 블록, nxt 가 다음 색 블록
+    assert d is not None and d['recv'] is want and d['man'] is True

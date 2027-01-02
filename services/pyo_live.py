@@ -85,6 +85,19 @@ def decide(ox, cur, nxt, man=None, man_hold=3, cfg=None):
     PR = E2.prep([r for r in rows if int(r.get('gid') or 0) < nxt] + [prov])[-E2.WINDOW:]
     if len(PR) < 30 or not PR[-1].get('prov'):
         return None
+    # [2027-01-02 14:24 사용자 "분명 정방향으로 바꿨는데 다시 역방향으로 자동 바뀌면서 연패에 들어갔어"] 14:15:34 에 누른 버튼이 조커 블록(…137)에 적혔다.
+    #   계산은 색 블록만 보기 때문에(조커 블록은 줄이 없음) 그 버튼이 통째로 무시돼 규칙이 곧바로 역방향으로 되돌렸다.
+    #   → 손으로 누른 블록이 계산 줄에 없으면(조커) 바로 다음 색 블록에 누른 것으로 옮긴다.
+    if man:
+        _pg = sorted(int(r.get('gid') or 0) for r in PR); _have = set(_pg); _mv = {}
+        for g in sorted(int(x) for x in man):
+            if g in _have:
+                _mv[g] = man[g] if g in man else man[str(g)]
+            else:
+                nx = next((x for x in _pg if x > g), None)
+                if nx is not None:
+                    _mv[nx] = man[g] if g in man else man[str(g)]
+        man = _mv
     aux = {}
     E2.picks(PR, dict(cfg, pyo=dict({'man': man, 'man_hold': int(man_hold or 3)}, **({'back': back} if back else {}))), aux=aux)
     py, det = aux.get('py'), aux.get('det')
