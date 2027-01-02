@@ -46,6 +46,7 @@ const DEFAULTS = {
     betLog: [],
     streakStopOn: false,
     streakStopN: 4,
+    winKeepOn: false,
     stopTimerOn: false,
     stopTimerMin: 60,
     sessionStartedAt: 0,
@@ -334,6 +335,7 @@ function showSettings(saved) {
     if (document.activeElement !== tokenEl) tokenEl.value = saved.telegramToken || '';
     if (document.activeElement !== chatEl) chatEl.value = saved.telegramChat || '';
     paintSwitch('streak-on', !!saved.streakStopOn);
+    paintSwitch('win-keep', !!saved.winKeepOn);
     document.getElementById('tg-goal').classList.toggle('on', saved.telegramGoal !== false);
     document.getElementById('tg-miss').classList.toggle('on', saved.telegramMiss !== false);
     document.getElementById('tg-alert').classList.toggle('on', saved.telegramEmergency !== false);
@@ -540,6 +542,11 @@ document.getElementById('streak-on').addEventListener('click', (event) => {
     const button = event.target.closest('[data-on]');
     if (!button) return;
     chrome.storage.local.set({ streakStopOn: button.getAttribute('data-on') === '1' });
+});
+document.getElementById('win-keep').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-on]');
+    if (!button) return;
+    chrome.storage.local.set({ winKeepOn: button.getAttribute('data-on') === '1' });
 });
 document.getElementById('stop-timer').addEventListener('click', (event) => {
     const button = event.target.closest('[data-on]');

@@ -13,7 +13,7 @@ _book_guard = None
 
 _COMMANDS = (
     'pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose',
-    'streakStopOn', 'streakStopN', 'bookStart', 'running', 'paused',
+    'streakStopOn', 'streakStopN', 'winKeepOn', 'bookStart', 'running', 'paused',
 )
 _ACTIONS = {
     'begin': {'running': True, 'paused': False},
@@ -34,6 +34,7 @@ def _blank():
         'stopLose': 0,
         'streakStopOn': False,
         'streakStopN': 4,
+        'winKeepOn': False,   # [2027-01-02 사용자] 2연승 이상 뒤 첫 실패는 부스트를 안 올림
         'bookStart': 0,
         'running': False,
         'paused': False,
@@ -394,6 +395,8 @@ def command(data):
                 _state['streakStopN'] = n
         if 'streakStopOn' in data:
             _state['streakStopOn'] = bool(data.get('streakStopOn'))
+        if 'winKeepOn' in data:
+            _state['winKeepOn'] = bool(data.get('winKeepOn'))
         if 'stopTimerOn' in data:
             _state['stopTimerOn'] = bool(data.get('stopTimerOn'))
         if 'stopTimerMin' in data:

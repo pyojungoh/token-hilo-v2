@@ -1365,7 +1365,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         connect();
     }
     if (changes.sessionProfit || changes.sessionWagered || changes.hlShare) syncBook();   // HL 이 움직여도 색 장부(보유 기준)를 다시 맞춤
-    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
+    const deskKeys = ['pickKey', 'betMode', 'betAmount', 'stopWin', 'stopLose', 'streakStopOn', 'streakStopN', 'winKeepOn', 'bookStart', 'sessionStart', 'running', 'paused', 'stopAfterWin', 'stopTimerOn', 'stopTimerMin', 'martinCustom', 'martinBookId', 'martinPlan', 'martinBooks', 'books', 'telegramToken', 'telegramChat', 'telegramGoal', 'telegramMiss', 'telegramEmergency'];
     // [사용자 요청 2026-12-28] 서버가 설정의 유일한 저장소: 여기서 바뀐 칸만 올린다(전체를 올리면 다른 컴퓨터 설정을 덮어씀).
     const changedDesk = deskKeys.filter((key) => changes[key]);
     if (!applyingDesk && !standbyMode && changedDesk.length) pushDesk(changedDesk);
@@ -1427,6 +1427,7 @@ function pushDesk(onlyKeys) {
         stopLose: 0,
         streakStopOn: false,
         streakStopN: 4,
+        winKeepOn: false,
         bookStart: 0,
         sessionStart: null,
         sessionStartedAt: 0,
@@ -1453,6 +1454,7 @@ function pushDesk(onlyKeys) {
         stopWin: Math.floor(Number(saved.stopWin) || 0),
         stopLose: Math.floor(Number(saved.stopLose) || 0),
         streakStopOn: !!saved.streakStopOn,
+        winKeepOn: !!saved.winKeepOn,
         streakStopN: Math.floor(Number(saved.streakStopN) || 4),
         bookStart: Math.floor(Number(saved.bookStart) || 0),
         sessionStart: saved.sessionStart === null || saved.sessionStart === undefined ? null : Math.max(0, Math.floor(Number(saved.sessionStart) || 0)),
@@ -1685,7 +1687,7 @@ function applyDeskSettings(data) {
     ['betAmount', 'stopWin', 'stopLose', 'bookStart', 'streakStopN', 'stopTimerMin'].forEach((key) => {
         if (data[key] !== undefined && data[key] !== null && Number.isFinite(Number(data[key]))) patch[key] = Math.floor(Number(data[key]));
     });
-    if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn;
+    if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn; if (data.winKeepOn !== undefined) patch.winKeepOn = !!data.winKeepOn;
     if (data.stopTimerOn !== undefined) patch.stopTimerOn = !!data.stopTimerOn;
     if (data.martinCustom !== undefined) patch.martinCustom = !!data.martinCustom;
     if (data.martinBookId !== undefined) patch.martinBookId = String(data.martinBookId || '').slice(0, 40);
@@ -1729,7 +1731,7 @@ function applyDesk(data) {
                 patch[key] = Math.floor(Number(data[key]));
             }
         });
-        if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn;
+        if (data.streakStopOn !== undefined) patch.streakStopOn = !!data.streakStopOn; if (data.winKeepOn !== undefined) patch.winKeepOn = !!data.winKeepOn;
         if (data.stopTimerOn !== undefined) patch.stopTimerOn = !!data.stopTimerOn;
         if (data.stopTimerMin !== undefined && Number.isFinite(Number(data.stopTimerMin))) {
             const mins = Math.floor(Number(data.stopTimerMin));

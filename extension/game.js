@@ -273,6 +273,8 @@ const SAVED_KEYS = {
     sessionWagered: 0,
     streakStopOn: false,
     streakStopN: 4,
+    winKeepOn: false,   // [2027-01-02 사용자] 2연승 이상 뒤 첫 실패는 부스트를 안 올리고 처음 금액부터 다시
+    winStreak: 0,       // 색 채굴 연속 성공 수(위 옵션용)
     knownResults: [],
     stopTimerOn: false,
     stopTimerMin: 60,
@@ -361,7 +363,14 @@ async function settle(saved) {
     } else {
         profit -= bet.amount;
     }
-    const step = win ? 0 : Math.floor(Number(saved.martinStep) || 0) + 1;
+    // [2027-01-02 11:18 사용자 "2연승 이상 했어, 그리고 패를 했을 땐 1개만 먹었다고 생각하고 다음번 마틴을 1C 가 아닌 0.5C 부터 다시 시작 · 맞틀맞틀 때는 원래 하던 대로"]
+    //   winKeepOn: 부스트 처음 금액(0단계)에서, 바로 앞까지 2번 이상 연달아 성공한 뒤의 첫 실패는 단계를 올리지 않는다(다음도 처음 금액).
+    //   그다음 실패부터는 원래대로 올라간다(연속 성공 수가 0 이 되므로). 어제·오늘 실제 신호 대입: 6C 이상까지 간 묶음 43 → 33 · 36 → 28.
+    const prevStep = Math.floor(Number(saved.martinStep) || 0);
+    const prevWins = Math.floor(Number(saved.winStreak) || 0);
+    const keep = !win && !!saved.winKeepOn && saved.betMode === 'martin' && prevStep === 0 && prevWins >= 2;
+    const winStreak = win ? prevWins + 1 : 0;
+    const step = win ? 0 : (keep ? 0 : prevStep + 1);
     const stopWin = Math.floor(Number(saved.stopWin) || 0);
     const stopLose = Math.floor(Number(saved.stopLose) || 0);
     const streakN = Math.floor(Number(saved.streakStopN) || 0);
@@ -390,6 +399,7 @@ async function settle(saved) {
         ...saved,
         sessionProfit: profit,
         martinStep: step,
+        winStreak,
         running,
         betState,
         lastBet: { ...bet, settled: true },
@@ -397,6 +407,7 @@ async function settle(saved) {
     await storageSet({
         sessionProfit: profit,
         martinStep: step,
+        winStreak,
         running,
         paused: !running,
         betState,

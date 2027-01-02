@@ -64,6 +64,7 @@ function fields() {
         stopLose: Math.max(0, Math.floor(Number(document.getElementById('desk-lose').value) || 0)),
         streakStopN: Number.isFinite(streak) && streak >= 1 ? streak : 4,
         streakStopOn: document.getElementById('desk-streak-on').querySelector('[data-on="1"]').classList.contains('on'),
+        winKeepOn: !!document.getElementById('desk-win-keep')?.querySelector('[data-on="1"]').classList.contains('on'),
         stopTimerMin: Number.isFinite(mins) && mins >= 1 ? mins : 60,
         stopTimerOn: !!(timer && timer.querySelector('[data-on="1"]').classList.contains('on')),
         ...keptRemote(),
@@ -334,6 +335,11 @@ function paint(state) {
     const streakBox = document.getElementById('desk-streak-on');
     streakBox.querySelector('[data-on="0"]').classList.toggle('on', !streakOn);
     streakBox.querySelector('[data-on="1"]').classList.toggle('on', streakOn);
+    const keepBox = document.getElementById('desk-win-keep');
+    if (keepBox) {
+        keepBox.querySelector('[data-on="0"]').classList.toggle('on', !state.winKeepOn);
+        keepBox.querySelector('[data-on="1"]').classList.toggle('on', !!state.winKeepOn);
+    }
     document.querySelectorAll('[data-desk-mode]').forEach((button) => {
         button.classList.toggle('on', button.getAttribute('data-desk-mode') === (state.betMode === 'martin' ? 'martin' : 'fixed'));
     });
@@ -617,6 +623,12 @@ export function initDesk(ioSocket) {
         const button = event.target.closest('[data-on]');
         if (!button) return;
         document.querySelectorAll('#desk-streak-on [data-on]').forEach((item) => item.classList.toggle('on', item === button));
+        send({});
+    });
+    document.getElementById('desk-win-keep')?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-on]');
+        if (!button) return;
+        document.querySelectorAll('#desk-win-keep [data-on]').forEach((item) => item.classList.toggle('on', item === button));
         send({});
     });
     document.getElementById('desk-timer').addEventListener('click', (event) => {
