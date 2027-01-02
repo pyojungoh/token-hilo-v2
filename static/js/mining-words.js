@@ -30,7 +30,7 @@ const RULES = [
     [/판흐름/g, '블록 흐름'], [/긴줄/g, '긴추세'], [/짧은줄/g, '짧은추세'], [/정\/꺽 그래프/g, '유지/전환 그래프'], [/롤링/g, '누적 채굴량'],
     [/(\d+)줄/g, '$1블록 추세'],
     [/(^|[\s(·])줄(?=[\s·,)×이을은만의]|$)/g, '$1추세'],
-    [/퐁당/g, '교차'], [/조커/g, '무효 블록'], [/사망|전멸/g, '다운'],
+    [/퐁당/g, '교차'], [/조커/g, 'STALE'], [/\bJOKER\b/g, 'STALE'], [/\bJK\b/g, 'ST'], [/사망|전멸/g, '다운'],   // [2027-01-02 사용자] 조커라는 말은 화면에 안 나오게 — STALE
     // 돈
     [/손익/g, '수익'], [/손실/g, '소모'], [/충전금액/g, '충전량'], [/금액/g, '투입량'],
     [/입금/g, '충전'], [/환전/g, '출금'], [/보유/g, '잔고'], [/따면/g, '채굴하면'], [/잃으면/g, '소모되면'], [/본전/g, '원금'],
@@ -72,7 +72,7 @@ function walk(root) {
         return;
     }
     if (root.nodeType !== 1 || skipEl(root)) return;
-    for (const a of ['title', 'placeholder', 'aria-label']) {
+    for (const a of ['title', 'placeholder', 'aria-label', 'data-tip']) {   // data-tip = 연습기 OX 칸을 눌렀을 때 뜨는 글
         root.querySelectorAll?.(`[${a}]`).forEach((el) => {
             const v = el.getAttribute(a);
             const nv = convertWords(v);

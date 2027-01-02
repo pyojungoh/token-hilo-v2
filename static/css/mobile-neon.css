@@ -1222,7 +1222,7 @@ body.m-page .m-flip-btn.byg { opacity: 0.45; }
 
 /* [2027-01-02 19:04 사용자 "조커 실패가 OX 판에 나와줘야지"] 걸었는데 조커가 나와 실패한 칸: 오른쪽 위에 작은 J */
 body.m-page .br-cell.jk { position: relative; }
-body.m-page .br-cell.jk::after { content: 'J'; position: absolute; top: 0; right: 1px; font: 900 7px/1 Orbitron, sans-serif; color: #ffd76a; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+body.m-page .br-cell.jk::after { content: 'S'; position: absolute; top: 0; right: 1px; font: 900 7px/1 Orbitron, sans-serif; color: #ffd76a; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 
 /* ═══ [2027-01-02 19:21 사용자 "만들어줘"] 그래프 화면 — 메인에서 오른쪽으로 밀면 나오는 한 화면 (graph-page.js) ═══ */
 body.m-page.gp-open { overflow: hidden; }
@@ -1241,9 +1241,9 @@ body.m-page .gp-diff small { font-size: 12px; color: #9aa0c4; }
 body.m-page .gp-diff-top > div:first-child { display: flex; flex-direction: column; gap: 4px; }
 body.m-page .gp-big { font: 800 40px/1 Orbitron, sans-serif; color: #c3c8e6; }
 body.m-page .gp-big i { font-style: normal; font-size: 16px; margin-left: 2px; }
-body.m-page .gp-big.up { color: #5ef2e0; } body.m-page .gp-big.dn { color: #c79bff; }
+body.m-page .gp-big.up { color: #fcee0a; } body.m-page .gp-big.dn { color: #c79bff; }
 body.m-page .gp-diff-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-body.m-page .gp-chip { padding: 5px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; background: rgba(25, 199, 216, 0.14); border: 1px solid #19c7d8; color: #a8f3fa; }
+body.m-page .gp-chip { padding: 5px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; background: rgba(252, 238, 10, 0.12); border: 1px solid #fcee0a; color: #fff7a8; }
 body.m-page .gp-chip.r { background: rgba(180, 107, 255, 0.16); border-color: #b46bff; color: #dcc2ff; }
 body.m-page .gp-chip.wait { border-style: dashed; }
 body.m-page .gp-pink b { color: #ff9ae3; }
@@ -1270,7 +1270,7 @@ body.m-page .gp-scroll .all { fill: none; stroke: #ff7ad9; stroke-width: 1.4; st
 body.m-page .gp-scroll .cw { fill: none; stroke: #7df3ff; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 body.m-page .gp-scroll .cur { fill: #fff; stroke: #7df3ff; stroke-width: 2; }
 body.m-page .gp-scroll .ticks .w { fill: #2bff88; } body.m-page .gp-scroll .ticks .l { fill: #ff5c77; }
-body.m-page .gp-scroll .band .n { fill: #19c7d8; } body.m-page .gp-scroll .band .r { fill: #b46bff; }
+body.m-page .gp-scroll .band .n { fill: #fcee0a; } body.m-page .gp-scroll .band .r { fill: #b46bff; }
 body.m-page .gp-wait { margin: 40px 0 0; text-align: center; font-size: 12px; color: #9aa0c4; }
 body.m-page .gp-y { position: absolute; right: 0; top: 0; bottom: 0; width: 20px; pointer-events: none; }
 body.m-page .gp-y em { position: absolute; right: 0; transform: translateY(-50%); font: 600 10px/1 Orbitron, sans-serif; font-style: normal; color: #9aa0c4; }
@@ -1300,7 +1300,7 @@ body.m-page .gp-info b.plus { color: #2bff88; } body.m-page .gp-info b.minus, bo
 body.m-page .gp-dir, body.m-page .gp-ctrl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: none; }
 body.m-page .gp-dir button { height: 44px; border-radius: 10px; border: 1px solid #3a3f5c; background: transparent; color: #c3c8e6; font-size: 13px; font-weight: 700; }
 body.m-page .gp-gbtn.on { border-color: #5ef2e0; background: rgba(94, 242, 224, 0.15); color: #9dfff2; }
-body.m-page .gp-n { border-color: #1b6f78; } body.m-page .gp-n.on { border-color: #19c7d8; background: rgba(25, 199, 216, 0.16); color: #a8f3fa; }
+body.m-page .gp-n { border-color: #6f6a1c; } body.m-page .gp-n.on { border-color: #fcee0a; background: rgba(252, 238, 10, 0.12); color: #fff7a8; }
 body.m-page .gp-r { border-color: #5a3a85; } body.m-page .gp-r.on { border-color: #b46bff; background: rgba(180, 107, 255, 0.16); color: #dcc2ff; }
 body.m-page .gp-ctrl button { height: 52px; border-radius: 12px; border: 1px solid #3a3f5c; background: #141828; color: #e8ecff; font: 800 12px/1.2 Orbitron, 'Noto Sans KR', sans-serif; }
 body.m-page .gp-ctrl button[data-gp="desk-run"] { border-color: #2bff88; background: rgba(43, 255, 136, 0.12); color: #b6ffd6; }

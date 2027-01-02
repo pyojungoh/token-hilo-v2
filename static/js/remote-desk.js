@@ -170,7 +170,7 @@ function paintNowCard(state) {
         const g = flash.gid ? String(flash.gid).slice(-3) : '-';
         card.className = `desk-now-card flash ${flash.win ? 'win' : 'fail'}`;
         card.innerHTML = `<span class="dnc-round"><small>ROUND</small><b>${g}</b></span>`
-            + `<span class="dnc-result">${flash.win ? 'WIN' : 'FAIL'}${flash.joker ? '<small>조커</small>' : ''}</span>`
+            + `<span class="dnc-result">${flash.win ? 'WIN' : 'FAIL'}${flash.joker ? '<small>STALE</small>' : ''}</span>`
             + `<span class="dnc-amt"><small>STAKE</small><b>${flash.amt ? won(String(flash.amt).replace(/,/g, '')) : '-'}</b></span>`;
         return;
     }

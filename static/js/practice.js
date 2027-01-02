@@ -30,7 +30,7 @@ function withBlanks(rows) {
     return out;
 }
 const cellHtml = (r, tip) => (r.kind === 'blank'
-    ? `<i class="pe" data-tip="${r.many ? `#${r.gid} 부터 ${r.many}블록 기록 없음` : `#${r.gid}\n신호 없던 블록 (채굴기 동점·신호 없음·조커)`}">${r.many ? '…' : '·'}</i>`
+    ? `<i class="pe" data-tip="${r.many ? `#${r.gid} 부터 ${r.many}블록 기록 없음` : `#${r.gid}\n신호 없던 블록 (채굴기 동점·신호 없음·STALE)`}">${r.many ? '…' : '·'}</i>`
     : `<i class="${cellCls(r)}" data-tip="${esc(tip(r))}">${cellTxt(r)}</i>`);
 function oxAllHtml(rows, tip) {
     if (!rows || !rows.length) return '<small>기록 없음</small>';
@@ -184,7 +184,7 @@ function liveCard(live) {
         const r = betOf.get(Number(c.gid));
         const st = !r ? '' : (r.delta == null ? ' bet' : (Number(r.delta) > 0 ? ' won' : ' lost'));
         const tip = `#${String(c.gid || '').slice(-3)}${r ? ` · ${esc(r.pick || '')} ${r.delta == null ? '결과 대기' : (Number(r.delta) > 0 ? '성공' : '실패')}` : ''}`;
-        if (c.joker) return `<span class="lv-card jk${st}" data-tip="${tip} 조커">JK</span>`;
+        if (c.joker) return `<span class="lv-card jk${st}" data-tip="${tip} STALE">ST</span>`;
         const n = Number(c.number); const spot = [3, 4, 5].includes(n) ? '▲' : ([11, 12, 13].includes(n) ? '▼' : '');
         return `<span class="lv-card ${c.color === 'RED' ? 'r' : 'b'}${st}" data-tip="${tip}"><b>${esc(c.label || String(c.number || '?'))}</b><i>${esc(c.suit || '')}</i>${spot ? `<u>${spot}</u>` : ''}</span>`;
     }).join('')}</div>` : '';

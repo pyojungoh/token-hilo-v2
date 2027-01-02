@@ -32,7 +32,7 @@ function build() {
             <div class="gp-plot"><div class="gp-scroll"></div><div class="gp-y" aria-hidden="true"></div><span class="gp-hint">‹ 밀어서 지난 흐름</span></div>
             <div class="gp-pos"><span class="gp-t0"></span><div class="gp-bar"><i></i></div><span class="gp-t1"></span><button type="button" class="gp-now">지금 ›</button></div>
         </div>
-        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>OX · 왼쪽이 최신 · <b class="gold">금테</b> = 조커 실패</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
+        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>OX · 왼쪽이 최신 · <b class="gold">금테</b> = STALE 실패</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
         <div class="gp-info"><span><small>다음 채굴</small><b data-i="next">-</b></span><span><small>연속 실패</small><b data-i="run">-</b></span><span><small>이번 판 수익</small><b data-i="book">-</b></span></div>
         <div class="gp-dir"><button type="button" class="gp-gbtn">그래프 OFF</button><button type="button" class="gp-n">정방향으로</button><button type="button" class="gp-r">역방향으로</button></div>
         <div class="gp-ctrl"><button type="button" data-gp="desk-run">START</button><button type="button" data-gp="desk-win-stop">STOP ON WIN</button><button type="button" data-gp="desk-reset">RESET</button></div>`;
@@ -100,7 +100,7 @@ function paintBot() {
     if (c.contains('flash')) {
         const win = c.contains('win'); const jk = !!card.querySelector('.dnc-result small');
         bet.className = `gp-bet ${win ? 'win' : 'fail'}`;
-        bet.innerHTML = `#${esc(g)} <b>${win ? '성공' : '실패'}</b>${jk ? ' (조커)' : ''}${amt && amt !== '-' ? ` · ${esc(amt)}` : ''}`;
+        bet.innerHTML = `#${esc(g)} <b>${win ? '성공' : '실패'}</b>${jk ? ' (STALE)' : ''}${amt && amt !== '-' ? ` · ${esc(amt)}` : ''}`;
     } else if (c.contains('red') || c.contains('black')) {
         const col = c.contains('red') ? 'RED' : 'BLACK';
         bet.className = `gp-bet on ${col === 'RED' ? 'red' : 'black'}`;
@@ -205,7 +205,7 @@ function paintPos() {
     root.querySelector('.gp-hint').hidden = hintSeen || sc.scrollWidth <= sc.clientWidth + 2;
 }
 
-const KIND = { wait: '확인 중', tangle: '꼬임 · 안 검', zero: '차이 0 · 안 검', jk: '조커 뒤 · 안 검', none: '계산 대기', man: '손으로 바꿈' };
+const KIND = { wait: '확인 중', tangle: '꼬임 · 안 검', zero: '차이 0 · 안 검', jk: 'STALE 뒤 · 안 검', none: '계산 대기', man: '손으로 바꿈' };
 function paint(st) {
     const o = ox(st); const md = o.mood || {};
     const cw = md.combo_w; const c1 = md.combo_100r; const aw = md.ana_w;
