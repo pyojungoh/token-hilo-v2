@@ -283,13 +283,13 @@ function paint(st) {
     root.querySelector('.gp-n').classList.toggle('on', !recv); root.querySelector('.gp-r').classList.toggle('on', recv);
     // OX: 상단 OX 와 같은 자료(top_board) — 최근 24칸, 왼쪽이 최신
     const tb = o.top_board || {}; const cells = tb.cells || []; const kind = tb.kind || []; const bet = tb.bet || []; const gids = tb.gids || []; const jk = tb.jk || [];
-    const idx = []; for (let i = cells.length - 1; i >= 0 && idx.length < 24; i -= 1) idx.push(i);
+    const idx = []; for (let i = cells.length - 1; i >= 0 && idx.length < 50; i -= 1) idx.push(i);   // [20:47 사용자 "정사각 · 한 줄에 25개씩 두 줄로 50개"]
     root.querySelector('.gp-cells').innerHTML = idx.map((i) => {
         const c = cells[i]; const k = kind[i];
         const d = (tb.dir || [])[i] || (k === 'r' ? 'r' : k === 'n' ? 'n' : '');   // 쉰 칸도 그때 방향(보라 = 역, 노랑 = 정) 테두리를 흐리게 보여 준다
         const dc = d === 'r' ? ' kr' : d === 'n' ? ' kn' : '';
         const cls = (c === 'O' || c === 'X') ? `${c === 'O' ? 'o' : 'x'} ${k === 'v' || k === 'g' ? 'gh' : (bet[i] ? '' : 'nb')}${dc}${jk[i] ? ' jk' : ''}` : 'e';
-        return `<i class="${cls}"><b>${c === 'O' ? '○' : c === 'X' ? '✕' : ''}</b><small>${esc(String(gids[i] ?? '').slice(-3))}</small></i>`;   // [20:39 사용자 "맞은 건지 틀린 건지 구분이 너무 어려운데"] 칸마다 ○/✕ 를 크게, 블록 번호는 작게
+        return `<i class="${cls}" title="${esc(String(gids[i] ?? '').slice(-3))}">${c === 'O' ? '○' : c === 'X' ? '✕' : ''}</i>`;   // 정사각 작은 칸: ○/✕ 만(블록 번호는 자리가 없어 뺌)
     }).join('');
     let w = 0; let l = 0; let run = 0; let runDone = false;
     for (let i = cells.length - 1; i >= 0; i -= 1) {
