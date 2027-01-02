@@ -14,6 +14,24 @@ const cellCls = (r) => `${r.down || r.kind === 'down' ? 'pd' : (r.win ? 'po' : '
 const cellTxt = (r) => (r.down || r.kind === 'down' ? 'D' : (r.win ? 'O' : 'X'));
 // 건 판(recent)과 쉰 판(rest)을 블록 번호순으로 합침 (쉰 판을 안 주는 데스크는 그대로)
 const withRest = (x) => [...(x.recent || []), ...(x.rest || [])].sort((a, b) => Number(a.gid) - Number(b.gid));
+// [2027-01-02 16:51 사용자 "아 빈칸을 안 넣어서 그랬구나"] 신호가 없던 블록(채굴기 동점·신호 없음·조커)은 기록이 없어 칸이 빠지고, 그래서 실전 OX 와 자리가 어긋나 보였다.
+//   쉰 칸까지 그리는 연습기는 블록 번호가 비는 자리에 빈칸(·)을 끼워 자리를 맞춘다. 한 번에 12칸 넘게 비면(연습기를 꺼 둔 동안 등) 줄임표 한 칸만.
+const BLANK = (gid) => ({ kind: 'blank', gid });
+function withBlanks(rows) {
+    const out = [];
+    rows.forEach((r, i) => {
+        const prev = i ? Number(rows[i - 1].gid) : null; const g = Number(r.gid);
+        if (prev != null && g - prev > 1) {
+            if (g - prev - 1 > 12) out.push({ kind: 'blank', gid: prev + 1, many: g - prev - 1 });
+            else for (let k = prev + 1; k < g; k += 1) out.push(BLANK(k));
+        }
+        out.push(r);
+    });
+    return out;
+}
+const cellHtml = (r, tip) => (r.kind === 'blank'
+    ? `<i class="pe" data-tip="${r.many ? `#${r.gid} 부터 ${r.many}블록 기록 없음` : `#${r.gid}\n신호 없던 블록 (채굴기 동점·신호 없음·조커)`}">${r.many ? '…' : '·'}</i>`
+    : `<i class="${cellCls(r)}" data-tip="${esc(tip(r))}">${cellTxt(r)}</i>`);
 function oxAllHtml(rows, tip) {
     if (!rows || !rows.length) return '<small>기록 없음</small>';
     const groups = []; let cur = null;
@@ -22,7 +40,7 @@ function oxAllHtml(rows, tip) {
         // 성적(성공/건 판)은 실제로 건 판만 센다 — 쉰 판(흐린 칸)은 따로 몇 판인지만 적음
         const bets = g.rows.filter((r) => r.kind !== 'down' && !isRest(r));
         const w = bets.filter((r) => r.win).length, n = bets.length, rs = g.rows.filter(isRest).length;
-        const cells = g.rows.slice().reverse().map((r) => `<i class="${cellCls(r)}" data-tip="${esc(tip(r))}">${cellTxt(r)}</i>`).join('');
+        const cells = (g.rows.some(isRest) ? withBlanks(g.rows) : g.rows).slice().reverse().map((r) => cellHtml(r, tip)).join('');
         return `<div class="pr-oxday"><span class="pr-oxday-h">${g.day} · ${w}/${n}${rs ? ` · 쉼 ${rs}` : ''}</span>${cells}</div>`;
     }).join('');
 }
@@ -217,7 +235,7 @@ window.practiceHtml = function practiceHtml(d) {
         <div class="pr-legend">최근 30판 (최신이 맨 왼쪽): <i class="po">O</i> 성공 · <i class="px">X</i> 실패 · <i class="pd">D</i> 다운(충전) · 칸을 누르면 카드·배당·금액<br>rb-17·18: <i class="po dn">O</i> 정방향(노란 테두리) · <i class="po dr">O</i> 역방향(보라 테두리) · <i class="po gh dn">O</i><i class="px gh dr">X</i> 흐린 칸 = 쉰 판(걸었다면 났을 결과, 성적엔 안 들어감) · 다른 연습기는 쉰 판을 안 그림</div>`;
     const cardOf = (x) => {
         const t = x.today || {};
-        const rec = withRest(x).slice(x.rest ? -40 : -30).reverse().map((r) => `<i class="${cellCls(r)}" data-tip="${esc(tipOf(r))}">${cellTxt(r)}</i>`).join('');
+        const rec = (x.rest ? withBlanks(withRest(x)).slice(-45) : withRest(x).slice(-30)).reverse().map((r) => cellHtml(r, tipOf)).join('');
         const days = Object.keys(x.days || {}).sort().slice(-5).reverse().map((k) => `<div class="pr-day"><span>${k.slice(5)}</span><span>${c(x.days[k].pl)} · 다운 ${x.days[k].downs} · 최장 ${x.days[k].max_lose}</span></div>`).join('');
         return `<div class="pr-desk ${x.preset === 'server' ? 'srv' : ''}" data-name="${x.name}">
             <div class="pr-head"><b>${noTag(x)} ${esc(x.title || x.name)}</b>${x.fixed ? ' <b class="pr-fx">고정</b>' : ''}${oldTag(x)} <em class="pr-on ${x.on ? 'on' : ''}">${x.on ? '연습 중' : '멈춤'}</em> <span class="pr-bal ${x.total_pl >= 0 ? 'up' : 'dn'}">${Number(x.balance).toFixed(1)}C</span></div>
