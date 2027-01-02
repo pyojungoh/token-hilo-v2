@@ -12,6 +12,7 @@ import { renderColorStrip } from './views/color-strip-view.js';
 import { renderOxList } from './views/ox-panels-view.js';
 import { renderMiniTop } from './views/prediction-view.js';
 import { openComboPopup } from './combo-popup.js';
+import { initGraphPage } from './graph-page.js';
 
 
 // 이 페이지는 화면 폭과 상관없이 고정바 실제 높이만큼 본문을 내린다
@@ -989,6 +990,8 @@ async function postRules(body) {
     await pollPick();
 }
 initSettings({ pollPick: () => pollPick() });
+// [2027-01-02 19:21 사용자 "만들어줘"] 그래프 화면: 메인에서 오른쪽으로 밀면 나오는 한 화면(그래프·회색선과의 차이·OX·방향·정지 버튼)
+initGraphPage({ pollPick: () => pollPick() });
 // 조합% 자동 전환 기준 분석: 시작하기 전에 눌러서 최근 1000판으로 제일 긴 연패가 적었던 기준 보기
 document.getElementById('flip-tune-run')?.addEventListener('click', async () => {
     const out = document.getElementById('flip-tune-out');

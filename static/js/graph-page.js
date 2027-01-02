@@ -1,0 +1,256 @@
+// [2027-01-02 19:16~19:21 사용자 "모바일에서 화면을 오른쪽으로 밀면 지금 조합 % 흐름 페이지가 나오고, 거기서 정지·마틴 후 정지·리셋 버튼 있게 해주고,
+//   현재 회색선과 몇 프로 차이 나는지, 내가 그래프 상태에서 보기 좋은 상태. 거기에 OX 판도 있어야 하고 · 방향 수동으로 바꿀 수 있는 버튼 · 그래프도 좌우 스크롤로 많이 볼 수 있게 … 만들어줘"]
+// 그래프 화면: 메인에서 오른쪽으로 밀면 왼쪽에서 들어오는 한 화면. 스크롤 없이 위에서 아래로
+//   ① 조합 − 회색선 차이(크게) · 지금 상태 · 세 선 값  ② 좌우로 미는 그래프(최근 1200블록 · 50/100/200/400블록 폭)  ③ OX 24칸
+//   ④ 다음 채굴 · 연속 실패 · 이번 판 수익  ⑤ 그래프 ON/OFF · 정방향으로 · 역방향으로  ⑥ 정지 · 성공 뒤 정지 · 초기화(메뉴의 같은 버튼을 그대로 누름)
+// 신호·금액을 계산하지 않는다 — 서버 값과 메뉴 화면의 글자를 그대로 비춘다. 그래프 자료는 큰 그래프와 같은 /api/combo-hist.
+import { getState, subscribe } from './store.js';
+
+const MAXN = 1200;
+const ZOOMS = [50, 100, 200, 400];
+let root = null; let isOpen = false; let pts = []; let zoom = 100; let follow = true; let busy = false; let lastLoad = 0; let dataKey = null; let fresh = false;
+let hintSeen = false;
+let pollPick = async () => {};
+const pct = (v) => (v == null ? '-' : `${Math.round(v * 100)}`);
+const hm = (t) => { if (!t) return ''; const d = new Date((t > 1e11 ? t : t * 1000)); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const ox = (st) => st?.prediction?.ox_panels || {};
+
+function build() {
+    root = document.createElement('section');
+    root.id = 'graph-page'; root.className = 'gp'; root.setAttribute('aria-label', '그래프 화면'); root.hidden = true;
+    root.innerHTML = `
+        <div class="gp-head"><button type="button" class="gp-back">‹ 메인</button><h2>GRAPH</h2><span class="gp-gid"></span></div>
+        <div class="gp-card gp-diff">
+            <div class="gp-diff-top"><div><small>조합 − 회색선</small><b class="gp-big">-</b></div><div class="gp-diff-r"><span class="gp-chip">-</span><small class="gp-pink"></small></div></div>
+            <div class="gp-vals"><span class="c"><small>━ 조합</small><b data-v="cw">-</b></span><span class="g"><small>━ 회색선</small><b data-v="c1">-</b></span><span class="p"><small>━ 전체</small><b data-v="aw">-</b></span></div>
+            <p class="gp-why"></p>
+        </div>
+        <div class="gp-card gp-graph">
+            <div class="gp-zoom">${ZOOMS.map((z) => `<button type="button" data-z="${z}">${z}블록</button>`).join('')}</div>
+            <div class="gp-plot"><div class="gp-scroll"></div><div class="gp-y" aria-hidden="true"></div><span class="gp-hint">‹ 밀어서 지난 흐름</span></div>
+            <div class="gp-pos"><span class="gp-t0"></span><div class="gp-bar"><i></i></div><span class="gp-t1"></span><button type="button" class="gp-now">지금 ›</button></div>
+        </div>
+        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>OX · 왼쪽이 최신 · <b class="gold">금테</b> = 조커 실패</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
+        <div class="gp-info"><span><small>다음 채굴</small><b data-i="next">-</b></span><span><small>연속 실패</small><b data-i="run">-</b></span><span><small>이번 판 수익</small><b data-i="book">-</b></span></div>
+        <div class="gp-dir"><button type="button" class="gp-gbtn">그래프 OFF</button><button type="button" class="gp-n">정방향으로</button><button type="button" class="gp-r">역방향으로</button></div>
+        <div class="gp-ctrl"><button type="button" data-gp="desk-run">START</button><button type="button" data-gp="desk-win-stop">STOP ON WIN</button><button type="button" data-gp="desk-reset">RESET</button></div>`;
+    document.body.appendChild(root);
+    root.querySelector('.gp-back').addEventListener('click', close);
+    root.querySelector('.gp-zoom').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-z]'); if (!b) return;
+        zoom = Number(b.dataset.z) || 100;
+        try { localStorage.setItem('gpZoom', String(zoom)); } catch (err) { /* 저장 못 해도 화면은 바뀜 */ }
+        follow = true; draw();
+    });
+    const sc = root.querySelector('.gp-scroll');
+    sc.addEventListener('scroll', () => { follow = sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 12; if (follow) fresh = false; paintPos(); }, { passive: true });
+    root.querySelector('.gp-now').addEventListener('click', () => { follow = true; fresh = false; sc.scrollLeft = sc.scrollWidth; paintPos(); });
+    // 방향을 손으로: 메인의 리시버 버튼과 같은 요청(/api/receiver) — 이미 그 방향이면 아무것도 안 보냄
+    const setDir = async (on) => {
+        if (busy || !!ox(getState()).receiver?.on === on) return;
+        busy = true;
+        try { await fetch('/api/receiver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) }); await pollPick(); } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+        busy = false;
+    };
+    root.querySelector('.gp-n').addEventListener('click', () => setDir(false));
+    root.querySelector('.gp-r').addEventListener('click', () => setDir(true));
+    root.querySelector('.gp-gbtn').addEventListener('click', async (e) => {
+        if (busy) return;
+        busy = true;
+        const on = !e.currentTarget.classList.contains('on');
+        try { await fetch('/api/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules: { r_graph: on } }) }); await pollPick(); } catch (err) { /* 다음 갱신 때 맞춰짐 */ }
+        busy = false;
+    });
+    // 정지·성공 뒤 정지·초기화: 메뉴의 같은 버튼을 그대로 누른다(글자·켜짐 상태도 그 버튼을 따라감). 초기화는 메뉴에서 저장 여부를 묻기 때문에 메뉴로 넘어가서 누름.
+    root.querySelectorAll('.gp-ctrl [data-gp]').forEach((b) => {
+        const src = document.getElementById(b.dataset.gp);
+        if (!src) { b.hidden = true; return; }
+        const sync = () => {
+            b.textContent = src.textContent; b.hidden = src.hidden; b.disabled = src.disabled;
+            b.classList.toggle('on', src.classList.contains('on'));
+            b.dataset.state = /STOP NOW|PAUSE/.test(src.textContent) ? 'run' : '';
+        };
+        sync();
+        try { new MutationObserver(sync).observe(src, { attributes: true, childList: true, characterData: true, subtree: true }); } catch (e) { /* 무시 */ }
+        b.addEventListener('click', () => {
+            if (b.dataset.gp === 'desk-reset') { close(); document.querySelector('.m-tabs [data-m="desk"]')?.click(); }
+            src.click();
+        });
+    });
+}
+
+function open() {
+    if (!root) build();
+    if (isOpen) return;
+    isOpen = true; follow = true; fresh = false;
+    root.hidden = false;
+    document.body.classList.add('gp-open');
+    requestAnimationFrame(() => root.classList.add('show'));
+    paint(getState());
+    load();
+}
+function close() {
+    if (!isOpen) return;
+    isOpen = false;
+    root.classList.remove('show');
+    document.body.classList.remove('gp-open');
+    setTimeout(() => { if (!isOpen) root.hidden = true; }, 220);
+}
+
+async function load() {
+    if (busyLoad) return;
+    busyLoad = true; lastLoad = Date.now();
+    try {
+        const r = await fetch(`/api/combo-hist?n=${MAXN}`, { cache: 'no-store' });
+        const j = await r.json();
+        const next = (j.points || []).filter((p) => p[2] != null);
+        const grew = pts.length && next.length && next[next.length - 1][0] !== pts[pts.length - 1][0];
+        pts = next;
+        if (grew && !follow) fresh = true;
+        if (isOpen) draw();
+    } catch (e) { /* 지금 그림 그대로 */ }
+    busyLoad = false;
+}
+let busyLoad = false;
+
+function draw() {
+    const sc = root.querySelector('.gp-scroll'); const yb = root.querySelector('.gp-y');
+    root.querySelectorAll('.gp-zoom button').forEach((b) => b.classList.toggle('on', Number(b.dataset.z) === zoom));
+    if (pts.length < 5) { sc.innerHTML = '<p class="gp-wait">기록을 모으는 중</p>'; yb.innerHTML = ''; return; }
+    const VW = sc.clientWidth || 300; const H = sc.clientHeight || 240;
+    const ppb = VW / zoom; const n = pts.length; const W = Math.max(VW, Math.round(n * ppb));
+    // 보던 자리 기억(최신을 따라가는 중이 아니면 왼쪽 끝 블록을 그대로 둠)
+    const keepGid = (!follow && sc.dataset.ppb) ? (pts0Gid(sc)) : null;
+    const BAND = 6; const TICK = 8; const PB = H - BAND - TICK - 6; const TOP = 6;
+    const all = pts.flatMap((p) => [p[2], p[3], p[7]]).filter((v) => v != null);
+    const lo = Math.min(0.25, Math.floor((Math.min(...all) - 0.01) * 20) / 20); const hi = Math.max(0.75, Math.ceil((Math.max(...all) + 0.01) * 20) / 20);
+    const x = (i) => (i + 0.5) * (W / n);
+    const y = (v) => TOP + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (PB - TOP);
+    const line = (k) => pts.map((p, i) => (p[k] != null ? `${x(i).toFixed(1)},${y(p[k]).toFixed(1)}` : '')).filter(Boolean).join(' ');
+    const grid = []; for (let g = Math.round(lo * 100) + 5; g < Math.round(hi * 100); g += 5) grid.push(g / 100);
+    const bw = W / n;
+    let band = ''; let s0 = 0;
+    for (let i = 1; i <= n; i += 1) {
+        if (i === n || pts[i][4] !== pts[s0][4]) { band += `<rect class="${pts[s0][4] ? 'r' : 'n'}" x="${(s0 * bw).toFixed(1)}" y="${H - BAND}" width="${((i - s0) * bw).toFixed(1)}" height="${BAND}"/>`; s0 = i; }
+    }
+    const tw = Math.max(1.2, Math.min(6, bw * 0.8));
+    const ticks = pts.map((p, i) => (p[6] == null ? '' : `<rect class="${p[6] ? 'w' : 'l'}" x="${(x(i) - tw / 2).toFixed(1)}" y="${H - BAND - TICK - 2}" width="${tw.toFixed(1)}" height="${TICK}"/>`)).join('');
+    const sw = pts.map((p, i) => (p[5] && i > 0 ? i : -1)).filter((i) => i > 0);
+    const last = pts[n - 1];
+    sc.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="조합·회색선·전체 세 선의 흐름">
+        <rect class="mid" x="0" width="${W}" y="${y(0.55).toFixed(1)}" height="${(y(0.45) - y(0.55)).toFixed(1)}"/>
+        ${grid.filter((v) => Math.abs(v - 0.5) > 0.001).map((v) => `<line class="grid" x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join('')}
+        <line class="half" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>
+        ${sw.map((i) => `<line class="sw" x1="${(i * bw).toFixed(1)}" x2="${(i * bw).toFixed(1)}" y1="0" y2="${H}"/><text class="swt" x="${(i * bw + 3).toFixed(1)}" y="11">교체 ${hm(pts[i][1])}</text>`).join('')}
+        <polyline class="avg" points="${line(3)}"/><polyline class="all" points="${line(7)}"/><polyline class="cw" points="${line(2)}"/>
+        <circle class="cur" cx="${x(n - 1).toFixed(1)}" cy="${y(last[2]).toFixed(1)}" r="4.5"/>
+        <g class="ticks">${ticks}</g><g class="band">${band}</g></svg>`;
+    const step = (PB - TOP) / ((hi - lo) * 100) * 10 >= 26 ? 5 : 10;      // 눈금 글자가 겹치지 않게: 촘촘하면 10 단위
+    yb.innerHTML = grid.concat([lo, hi]).filter((v) => Math.round(v * 100) % step === 0 && v > lo && v < hi).map((v) => `<em class="${Math.abs(v - 0.5) < 0.001 ? 'mid' : ''}" style="top:${y(v).toFixed(1)}px">${Math.round(v * 100)}</em>`).join('');
+    sc.dataset.ppb = String(W / n); sc.dataset.g0 = String(pts[0][0]);
+    if (follow || keepGid == null) sc.scrollLeft = sc.scrollWidth;
+    else { const k = pts.findIndex((p) => p[0] >= keepGid); sc.scrollLeft = Math.max(0, (k < 0 ? 0 : k) * (W / n)); }
+    paintPos();
+}
+function pts0Gid(sc) {
+    const ppb = Number(sc.dataset.ppb) || 1; const i = Math.max(0, Math.min(pts.length - 1, Math.round(sc.scrollLeft / ppb)));
+    return pts[i] ? pts[i][0] : null;
+}
+function paintPos() {
+    const sc = root.querySelector('.gp-scroll'); const bar = root.querySelector('.gp-bar i');
+    const W = sc.scrollWidth || 1; const n = pts.length;
+    bar.style.width = `${Math.max(6, (sc.clientWidth / W) * 100).toFixed(1)}%`;
+    bar.style.left = `${Math.min(94, (sc.scrollLeft / W) * 100).toFixed(1)}%`;
+    if (n) {
+        const ppb = W / n; const a = Math.max(0, Math.min(n - 1, Math.floor(sc.scrollLeft / ppb))); const b = Math.max(0, Math.min(n - 1, Math.ceil((sc.scrollLeft + sc.clientWidth) / ppb) - 1));
+        root.querySelector('.gp-t0').textContent = hm(pts[a][1]); root.querySelector('.gp-t1').textContent = hm(pts[b][1]);
+    }
+    const nb = root.querySelector('.gp-now'); nb.classList.toggle('away', !follow); nb.classList.toggle('new', !follow && fresh);
+    // 안내 글은 한 번 밀어 보면 다시 안 띄운다(그래프를 가리지 않게)
+    const away = sc.scrollLeft < sc.scrollWidth - sc.clientWidth - 12;
+    if (away && !hintSeen) { hintSeen = true; try { localStorage.setItem('gpHintSeen', '1'); } catch (e) { /* 이번 화면에서만 */ } }
+    root.querySelector('.gp-hint').hidden = hintSeen || sc.scrollWidth <= sc.clientWidth + 2;
+}
+
+const KIND = { wait: '확인 중', tangle: '꼬임 · 안 검', zero: '차이 0 · 안 검', jk: '조커 뒤 · 안 검', none: '계산 대기', man: '손으로 바꿈' };
+function paint(st) {
+    const o = ox(st); const md = o.mood || {};
+    const cw = md.combo_w; const c1 = md.combo_100r; const aw = md.ana_w;
+    const big = root.querySelector('.gp-big'); const chip = root.querySelector('.gp-chip');
+    const df = (cw == null || c1 == null) ? null : Math.round((cw - c1) * 1000) / 10;
+    big.innerHTML = df == null ? '-' : `${df > 0 ? '+' : df < 0 ? '−' : ''}${Math.abs(df).toFixed(1)}<i>%p</i>`;
+    big.className = `gp-big ${df == null ? '' : df > 0 ? 'up' : df < 0 ? 'dn' : 'mid'}`;
+    const gp = (cw == null || aw == null) ? null : Math.round((cw - aw) * 1000) / 10;
+    root.querySelector('.gp-pink').innerHTML = gp == null ? '' : `전체 선과는 <b>${gp > 0 ? '+' : ''}${gp.toFixed(1)}</b>`;
+    root.querySelector('[data-v="cw"]').textContent = pct(cw); root.querySelector('[data-v="c1"]').textContent = pct(c1); root.querySelector('[data-v="aw"]').textContent = pct(aw);
+    const recv = !!o.receiver?.on; const g = o.graph;
+    const gOn = !!(o.rules || []).find((r) => r.key === 'r_graph')?.on;
+    const dir = recv ? '역방향' : '정방향';
+    chip.textContent = g ? `${g.recv ? '역방향' : '정방향'} · ${g.bet ? (g.kind === 'man' ? '손으로 바꿈' : '들어감') : (KIND[g.kind] || '안 검')}` : `${dir}${gOn ? '' : ' · 그래프 꺼짐'}`;
+    chip.className = `gp-chip ${(g ? g.recv : recv) ? 'r' : 'n'}${g && !g.bet ? ' wait' : ''}`;
+    root.querySelector('.gp-why').textContent = o.pick_why || '';
+    const ng = st?.prediction?.next?.gameID;
+    root.querySelector('.gp-gid').textContent = ng ? `블록 #${String(ng).slice(-3)}` : '';
+    const gb = root.querySelector('.gp-gbtn'); gb.classList.toggle('on', gOn); gb.textContent = gOn ? '그래프 ON' : '그래프 OFF';
+    root.querySelector('.gp-n').classList.toggle('on', !recv); root.querySelector('.gp-r').classList.toggle('on', recv);
+    // OX: 상단 OX 와 같은 자료(top_board) — 최근 24칸, 왼쪽이 최신
+    const tb = o.top_board || {}; const cells = tb.cells || []; const kind = tb.kind || []; const bet = tb.bet || []; const gids = tb.gids || []; const jk = tb.jk || [];
+    const idx = []; for (let i = cells.length - 1; i >= 0 && idx.length < 24; i -= 1) idx.push(i);
+    root.querySelector('.gp-cells').innerHTML = idx.map((i) => {
+        const c = cells[i]; const k = kind[i];
+        const cls = (c === 'O' || c === 'X') ? `${c === 'O' ? 'o' : 'x'} ${k === 'v' || k === 'g' ? 'gh' : (bet[i] ? (k === 'r' ? 'kr' : 'kn') : 'nb')}${jk[i] ? ' jk' : ''}` : 'e';
+        return `<i class="${cls}">${esc(String(gids[i] ?? '').slice(-3))}</i>`;
+    }).join('');
+    let w = 0; let l = 0; let run = 0; let runDone = false;
+    for (let i = cells.length - 1; i >= 0; i -= 1) {
+        if (!bet[i] || (kind[i] !== 'n' && kind[i] !== 'r')) continue;
+        if (cells[i] === 'O') { w += 1; runDone = true; } else if (cells[i] === 'X') { l += 1; if (!runDone) run += 1; }
+    }
+    root.querySelector('.gp-ox-s').innerHTML = `<b class="w">${w}성공</b> <b class="l">${l}실패</b>`;
+    const rEl = root.querySelector('[data-i="run"]'); rEl.textContent = String(run); rEl.className = run >= 4 ? 'bad' : '';
+    // 다음 채굴·이번 판 수익: 메뉴 화면의 글자를 그대로(금액은 여기서 계산하지 않음)
+    const nx = document.getElementById('desk-next'); const bk = document.getElementById('desk-book');
+    root.querySelector('[data-i="next"]').textContent = (nx?.textContent || '-').trim() || '-';
+    const bt = (bk?.textContent || '-').trim() || '-'; const bEl = root.querySelector('[data-i="book"]');
+    bEl.textContent = bt; bEl.className = /^[-−]/.test(bt) ? 'minus' : /^\+/.test(bt) ? 'plus' : '';
+}
+
+// 메인에서 오른쪽으로 밀면 열고, 그래프 화면에서 왼쪽으로 밀면 닫는다. 좌우로 미는 칸(그래프 등) 위에서 시작한 손짓은 그 칸의 것이라 건드리지 않는다.
+function scrollsX(el) {
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+        if (e.scrollWidth > e.clientWidth + 4) { const ov = getComputedStyle(e).overflowX; if (ov === 'auto' || ov === 'scroll') return true; }
+    }
+    return false;
+}
+function bindSwipe() {
+    let t0 = null;
+    document.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { t0 = null; return; }
+        const t = e.touches[0]; const el = e.target;
+        if (t.clientX < 28 || el.closest?.('input, textarea, select, .an-popup-overlay, [role="dialog"]') || scrollsX(el)) { t0 = null; return; }   // 화면 맨 왼쪽 끝은 브라우저의 뒤로 가기 손짓
+        t0 = { x: t.clientX, y: t.clientY, at: Date.now(), inPage: !!el.closest?.('#graph-page') };
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+        if (!t0) return;
+        const t = e.changedTouches[0]; const dx = t.clientX - t0.x; const dy = t.clientY - t0.y; const dt = Date.now() - t0.at; const was = t0; t0 = null;
+        if (dt > 700 || Math.abs(dy) > 60 || Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2) return;
+        if (!isOpen && !was.inPage && dx > 0) open();
+        else if (isOpen && was.inPage && dx < 0) close();
+    }, { passive: true });
+}
+
+export function initGraphPage(opts = {}) {
+    if (opts.pollPick) pollPick = opts.pollPick;
+    try { const z = Number(localStorage.getItem('gpZoom')); if (ZOOMS.includes(z)) zoom = z; hintSeen = localStorage.getItem('gpHintSeen') === '1'; } catch (e) { /* 기본 100 */ }
+    bindSwipe();
+    window.openGraphPage = open;
+    window.addEventListener('resize', () => { if (isOpen) draw(); });
+    subscribe((st) => {
+        if (!isOpen || !root) return;
+        paint(st);
+        const k = `${st?.prediction?.next?.gameID || ''}:${ox(st).mood?.combo_w ?? ''}:${ox(st).receiver?.on ? 1 : 0}`;
+        if (dataKey === null) { dataKey = k; return; }
+        if (k !== dataKey && Date.now() - lastLoad > 3000) { dataKey = k; load(); }
+    });
+}
