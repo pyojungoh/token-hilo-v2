@@ -632,6 +632,37 @@ function renderRecv(state) {
     cb.classList.toggle('on', !!cr.on);
     cb.classList.toggle('active', !!cr.on && !!cr.active);
     cb.textContent = cr.on ? (cr.active ? '쉬는 중' : '구간쉼 ON') : '구간쉼 OFF';
+    // [2027-01-02 18:25 사용자 "그래프 버튼을 메인에 만들고 지금 내 규칙을 넣어서 진행을 해봐야겠는데"] 그래프 규칙 켜기/끄기 버튼 — 구간쉼 버튼 왼쪽, 같은 줄
+    //   켜면 방향과 들어갈 자리를 조합 그래프의 세 선(조합·회색 선·전체)이 정한다(서버 옵션 r_graph). 화살표·표마왕 규칙은 그동안 쉰다.
+    let r3 = label.querySelector('.m-row3');
+    if (!r3) { r3 = document.createElement('span'); r3.className = 'm-row3'; label.appendChild(r3); }
+    let gb = r3.querySelector('.m-graph-btn');
+    if (!gb) {
+        gb = document.createElement('button');
+        gb.type = 'button';
+        gb.className = 'm-graph-btn';
+        gb.addEventListener('click', async () => {
+            if (recvBusy) return;
+            recvBusy = true;
+            const on = !gb.classList.contains('on');
+            gb.textContent = '…';
+            try {
+                await fetch('/api/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules: { r_graph: on } }) });
+                await pollPick();
+            } catch (e) { /* 다음 갱신 때 맞춰짐 */ }
+            recvBusy = false;
+        });
+        r3.appendChild(gb);
+    }
+    if (cb.parentElement !== r3) r3.appendChild(cb);      // 구간쉼 버튼을 같은 줄 묶음으로 옮김(그래프 버튼 오른쪽)
+    const gOn = !!(state.prediction?.ox_panels?.rules || []).find((r) => r.key === 'r_graph')?.on;
+    const gSt = state.prediction?.ox_panels?.graph;
+    gb.classList.toggle('on', gOn);
+    gb.classList.toggle('wait', gOn && !!gSt && !gSt.bet);
+    const gTxt = gOn ? '그래프 ON' : '그래프 OFF';
+    if (gb.textContent !== gTxt) gb.textContent = gTxt;
+    gb.title = gOn ? (gSt ? (gSt.bet ? gSt.why : `안 들어감 · ${gSt.rest || ''}`) : '그래프 규칙 켜짐 (정상 분석기일 때만 작동)') : '그래프 규칙: 조합이 회색 선 위면 정방향·아래면 역방향, 선을 넘으면 확인 뒤 들어감';
+    fb.classList.toggle('byg', gOn && !_idle);          // 그래프 규칙이 방향을 잡는 동안 화살표 버튼은 흐리게
     // 고정바: FINAL PICK 바로 옆에 현재 배팅(회차·색·금액)과 결과(WIN/FAIL) — 메뉴의 현재 배팅 카드를 그대로 비춤
     let tb = label.querySelector('.m-top-bet');
     if (!tb) { tb = document.createElement('div'); tb.className = 'm-top-bet'; label.appendChild(tb); }

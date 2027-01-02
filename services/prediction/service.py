@@ -274,6 +274,7 @@ def _lite(p):
     except Exception:
         lox['bet_gids'] = []
     lox['daily_excluded'] = ox.get('daily_excluded') or {}
+    lox['graph'] = ox.get('graph')   # [2027-01-02] 그래프 규칙이 실전에 적용 중일 때: 방향·들어가나·쉰 이유·차이 (꺼져 있으면 None)
     lox['pyo'] = ox.get('pyo')   # [2027-01-01] 표마왕 규칙이 실전에 적용 중일 때: 방향·바탕·손으로 정했나·퐁당 쉼·조커 신호 (꺼져 있으면 None)
     lox['live_fixed'] = ox.get('live_fixed', 0)
     # 모바일 OX 줄(최근 50칸)에 조커 회차를 'J' 칸으로 끼워 넣는다
@@ -539,7 +540,23 @@ def _fix_ox(ox, nxt):
             _shape_on = _rf.on('r_shape') and _normal_mode and not _arrow_on
             # [사용자 규칙] 연패·퐁당 분석기는 리시버 고정 (조합% 전환 안 함 — 데이터상 계속 리시버가 연패 짧았음)
             _lose_fix = _rf.on('r_lose_recv') and ox.get('daily_mode') in ('lose', 'pong')
-            if _arrow_on:
+            # [2027-01-02 18:50 사용자 "그래프 버튼을 메인에 만들고 지금 내 규칙을 넣어서 … 만들어"] 그래프 규칙(r_graph · 정상 분석기일 때):
+            #   방향과 들어갈 자리를 조합 그래프의 세 선(조합·회색 선·전체)으로 정한다. 켜져 있는 동안 화살표·표마왕 규칙의 방향 전환은 쓰지 않는다.
+            #   계산이 아직 안 되는 순간(앞 블록 결과 대기 등)엔 방향을 그대로 두고 이번 신호는 비운다. 계산 자체가 오류면 예전 방식(화살표·표마왕 규칙)으로 간다.
+            _gr_dec = None; _gr_on = False
+            if _rf.on('r_graph') and _normal_mode:
+                try:
+                    from services import graph_live
+                    _go = graph_live.options(_rf.num)
+                    if not _rf.on('graph_split'): _go['split'] = 0
+                    if not _rf.on('graph_tangle'): _go['tangle'] = 0
+                    _gr_dec = graph_live.decide(ox, cur, nxt, opt=_go, man=receiver.man_map(), man_hold=_rf.num('pyo_man_hold'))
+                    _gr_on = True
+                except Exception as e:
+                    print(f'[graph_live] 오류: {e}')
+            if _gr_on:
+                ev = receiver.pyo_step(nxt, _gr_dec['recv'], _gr_dec.get('why') or '', since=ox.get('daily_since'), who='그래프 규칙') if _gr_dec else None
+            elif _arrow_on:
                 _md0 = ox.get('mood') or {}
                 _hold = False
                 if _rf.on('r_arrow_hold'):
@@ -664,7 +681,7 @@ def _fix_ox(ox, nxt):
             from services.prediction import rules as _rules
             _eff_recv = _lose_fix or (rs.get('on') and ox.get('daily_mode') not in ('lose', 'pong'))
             ox['recv_pong_rest'] = bool(_eff_recv and long_pong and ox.get('daily_mode') != 'pong'
-                                        and _rules.on('r_pong_rest') and not _shape_on)
+                                        and _rules.on('r_pong_rest') and not _shape_on and not _gr_on)
             if ox['recv_pong_rest']:
                 cur['daily_mix'] = None
             if ox.get('shake_rest'):
@@ -691,7 +708,7 @@ def _fix_ox(ox, nxt):
                 cur['daily_mix'] = None
             # [사용자 요청 2026-12-28] 짧은 줄 구간: 엇갈림 구간이면 종합 대신 쉼 / 1등 채굴기만 / 역방향만 (항상 켜 두고 감지되면 자동)
             ox['short_zone'] = None
-            if _rules.on('c_short_zone'):
+            if _rules.on('c_short_zone') and not _gr_on:   # 그래프 규칙이 켜져 있으면 조커 뒤·장줄 대기 말고는 쉼·대체 신호를 안 쓴다
                 from services.prediction import short_zone as _szn
                 _sz = _szn.check(ox, cur, _rules.num('short_zone_n'), _rules.num('short_zone_k'), _rules.num('short_zone_mode'), _rules.num('short_zone_lose'), _rules.num('short_zone_auto_n'), _rules.num('short_zone_auto_m'))
                 if _sz:
@@ -730,9 +747,17 @@ def _fix_ox(ox, nxt):
                         ox['pyo']['applied'] = 'rest'
             except Exception as e:
                 print(f'[pyo_live] 쉼·조커 적용 오류: {e}')
+            # [2027-01-02 18:50 사용자] 그래프 규칙: 들어갈 자리가 아니면(선을 넘고 확인 중 · 세 선 꼬임 · 차이 0% · 조커 뒤) 이번 신호를 비운다. 방향은 위에서 이미 반영.
+            ox['graph'] = None
+            if _gr_on:
+                _gd = _gr_dec or {'gid': nxt, 'recv': bool(rs.get('on')), 'bet': False, 'rest': '계산 대기 (앞 블록 결과를 기다리는 중)', 'why': '', 'kind': 'none'}
+                ox['graph'] = {k: _gd.get(k) for k in ('gid', 'recv', 'bet', 'rest', 'why', 'kind', 'df', 'gp', 'man', 'hold_left')}
+                if not _gd.get('bet') and cur.get('daily_mix'):
+                    cur['daily_mix'] = None
+                    ox['graph']['applied'] = 'rest'
             # [사용자 규칙] 줄 역배팅 쉼: 줄이 이어지는데 픽이 반대 색이면 줄이 끝날 때까지 쉼 (정상·리시버 모두)
             ox['line_guard'] = None
-            if _rules.on('c_line_guard'):
+            if _rules.on('c_line_guard') and not _gr_on:
                 from services.prediction import line_guard
                 _lg, _ln, _lc = line_guard.against(cur.get('daily_mix'), _ac, _rules.num('line_guard_k'))
                 if _lg:
@@ -754,7 +779,7 @@ def _fix_ox(ox, nxt):
                 from services.prediction import time_rest as _tr
                 from services.prediction.auto_swap import martin_busy as _mb
                 _trw, _trwait = _tr.check(_rules.on, lambda: _mb()[0])
-                if _trw:
+                if _trw and not _gr_on:
                     cur['daily_mix'] = None
                     ox['time_rest'] = _trw
                 ox['time_rest_wait'] = _trwait   # [사용자 요청 2026-12-24] 부스트 중이라 시간 쉼을 미룬 중
@@ -765,7 +790,7 @@ def _fix_ox(ox, nxt):
             try:
                 from services.prediction import whip_rest as _wr
                 _wr.record(nxt, bool(_eff_recv) or ox.get('daily_mode') in ('lose', 'pong'))
-                if _rules.on('c_whip_rest'):
+                if _rules.on('c_whip_rest') and not _gr_on:
                     _wrs = _wr.check(nxt, _rules.num('whip_n'), _rules.num('whip_k'))
                     if _wrs:
                         cur['daily_mix'] = None
@@ -775,7 +800,7 @@ def _fix_ox(ox, nxt):
             # [사용자 요청 2026-12-24] 엇박자 강화 쉼: 최근 n번 가상 신호 중 성공 k번 이하면 쉼
             ox['whip_cold'] = None
             try:
-                if _rules.on('c_whip_cold'):
+                if _rules.on('c_whip_cold') and not _gr_on:
                     from services.prediction import whip_cold as _wc
                     _wcs = _wc.check(nxt, ox, _rules.num('whip_cold_n'), _rules.num('whip_cold_k'))
                     if _wcs:
@@ -787,7 +812,7 @@ def _fix_ox(ox, nxt):
             ox['pong_zone'] = None
             try:
                 from services.prediction import pong_zone as _pz
-                _pzs = _pz.step(nxt, _ac, _rules.on('c_pong_zone'), _rules.num('pong_zone_n'), _rules.num('pong_zone_rest'))
+                _pzs = _pz.step(nxt, _ac, _rules.on('c_pong_zone') and not _gr_on, _rules.num('pong_zone_n'), _rules.num('pong_zone_rest'))
                 if _pzs:
                     ox['pong_zone'] = _pzs
                     if _pzs['rest']:
@@ -845,6 +870,8 @@ def _fix_ox(ox, nxt):
             elif ox.get('line_guard'):
                 _lgd = ox['line_guard']
                 why = f"줄 역배팅 쉼 · {_lgd['color']} {_lgd['n']}줄 끝날 때까지"
+            elif (ox.get('graph') or {}).get('applied') == 'rest' and not cur.get('daily_mix'):
+                why = f"그래프 규칙 쉼 · {ox['graph'].get('rest')}"
             elif (ox.get('pyo') or {}).get('applied') == 'rest' and not cur.get('daily_mix'):
                 why = f"표마왕 규칙 쉼 · {ox['pyo'].get('rest')}"
             elif ox.get('short_zone') and not cur.get('daily_mix'):
@@ -857,6 +884,9 @@ def _fix_ox(ox, nxt):
                     why = mix_rest_why(cur, ox, bool(rs.get('on')))
                 if ox.get('short_zone') and cur.get('daily_mix'):
                     why = ox['short_zone']['why'] + (f' · {why}' if why else '')
+                _gg = ox.get('graph') or {}
+                if _gg and cur.get('daily_mix') and not why:
+                    why = f"그래프 규칙 · {_gg.get('why')}"
                 _po = ox.get('pyo') or {}
                 if _po and cur.get('daily_mix') and not why:
                     # 신호가 나가는 블록: 규칙이 무엇을 보고 이 방향(또는 조커 신호)인지 한 줄

@@ -109,7 +109,7 @@ def man_map():
         return out
 
 
-def pyo_step(gid, want, why='', since=None):
+def pyo_step(gid, want, why='', since=None, who='표마왕 규칙'):
     """[2027-01-01 21:15 사용자 "내가 만든 규칙을 적용시켜 · 화살표 ON 일 때 내 규칙이 들어가는 것"]
     표마왕 규칙이 정한 방향(want: True=역방향)으로 리시버를 맞춘다. 바뀌면 ('on'|'off', 글), 그대로면 None.
     화살표 전환(arrow_step)과 같은 방식으로 상태를 바꾼다(끌 때 reset_gid · 전환 횟수 표시). 픽 OFF 중엔 안 함."""
@@ -130,11 +130,11 @@ def pyo_step(gid, want, why='', since=None):
             return None
         if want:
             _st.update(on=True, at=time.time(), gid=gid, stage='on')
-            ev = ('on', f'◆ 표마왕 규칙: {why} → 리시버 ON (역방향)')
+            ev = ('on', f'◆ {who}: {why} → 리시버 ON (역방향)')
         else:
             _st['reset_gid'] = gid
             _st.update(on=False, at=time.time(), gid=gid, stage='idle')
-            ev = ('off', f'◆ 표마왕 규칙: {why} → 리시버 OFF (정방향)')
+            ev = ('off', f'◆ {who}: {why} → 리시버 OFF (정방향)')
         _flip_mark(gid)
         _save()
         return ev

@@ -35,6 +35,11 @@ def base_cfg(rl, recv_on):
         zw=int(rl.get('pong_zone_n', 12) or 0) if rl.get('c_pong_zone') else 0, zr=int(rl.get('pong_zone_rest', 15) or 0),
         fwa=int(rl.get('arrow_hold_n', 3) or 3) if rl.get('r_arrow_hold') else 0,   # [2027-01-01] 화살표 전환 미루기(낸 신호가 N연승 중이면 전환을 미룸)
         pyo_base=dict({'pong_in_run': bool(rl.get('pyo_pong_run', True))}, **({'tw_run': 2} if rl.get('pyo_turn_rest') else {}), **({'jk_skip': True} if rl.get('pyo_jk_skip') else {})),   # [2027-01-02] 표마왕 규칙에 넘기는 서버 옵션(규칙을 쓰는 실전 계산·연습기에만 쓰임)
+        # [2027-01-02 18:50] 그래프 규칙에 넘기는 서버 숫자(분리·꼬임은 스위치가 꺼져 있으면 0) — 방식(연습기)이 준 값이 먼저
+        gr_base=dict(enter=float(rl.get('graph_enter_pct', 2) or 2), hold=int(rl.get('graph_hold_n', 2) or 2), near=float(rl.get('graph_near_pct', 3) or 3),
+                     near_enter=float(rl.get('graph_near_enter_pct', 5) or 5),
+                     split=float(rl.get('graph_split_pct', 3) or 3) if rl.get('graph_split', True) else 0,
+                     tangle=float(rl.get('graph_tangle_pct', 3) or 3) if rl.get('graph_tangle', True) else 0),
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
@@ -105,6 +110,7 @@ def pick_last(rows, cfg):
 
 
 from services import pyo_rule as _pyo   # noqa: E402
+from services import graph_rule as _graph   # noqa: E402
 _PYO = {'last': None}   # 마지막 계산의 표마왕 규칙 상태(발동 기록 trace 를 꺼내 보려고)
 # [2027-01-01 사용자 "rb-17·18 OX 판도 쉴 때 흐리게, 들어갔을 때 진하게, 역이면 보라 테두리, 정이면 노란 테두리"]
 #   마지막 계산의 블록별 (역방향이었나, 쉬지 않았다면 냈을 신호, 쉰 이유). 신호 계산(picks 결과)은 건드리지 않고 옆에 적기만 한다.
@@ -293,6 +299,11 @@ def _picks(PR, cfg, use_martin=True, aux=None):
         _po.update(cfg.get('pyo_base') or {})             # 서버 옵션에서 온 바탕 값
         _po.update(cfg['pyo'])                            # 방식(연습기)·실전 계산이 직접 준 값이 먼저
         py = _pyo.State(PR, _po)   # 화살표 기준 % 를 규칙에도 알려 줌(빠른 길의 '화살표 표시' 조건용)
+    # [2027-01-02 18:50 사용자 "그래프 버튼을 메인에 만들고 지금 내 규칙을 넣어서 … 만들어"] gr(그래프 규칙 · 기본 없음): 방향과 들어갈 자리를 조합·회색 선·전체 선으로 정한다(services/graph_rule.py).
+    gst = None
+    if cfg.get('gr') is not None:
+        _go = dict(cfg.get('gr_base') or {}); _go.update(cfg['gr'])
+        gst = _graph.State(_go)
     det = [None] * len(PR)
     if aux is None:
         _PYO['last'] = py; _DET['last'] = det
@@ -320,14 +331,26 @@ def _picks(PR, cfg, use_martin=True, aux=None):
                 recv = _df < 0
             if abs(_df) <= float(_gl):
                 _gl_rest = True
+        _gr_rest = ''
+        if gst is not None and mode == 'normal':
+            _gd = gst.step(r.get('gid'), r.get('combo_w'), r.get('combo_100r'), r.get('ana_w'))
+            if _gd['recv'] is not None:
+                recv = _gd['recv']
+            if not _gd['bet']:
+                _gr_rest = {'zero': '그래프 규칙: 차이 0% — 안 검', 'wait': '그래프 규칙: 회색 선을 넘고 확인 중', 'tangle': '그래프 규칙: 세 선이 꼬임 — 안 검'}.get(_gd.get('kind'), '그래프 규칙: 값이 아직 없음')
+            elif int(r.get('jk') or 0) > 0:
+                _gr_rest = '조커 뒤 한 블록 건너뜀'
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
         st = [p, '']   # [가상 신호, 쉰 이유] — OX 판에 쉰 블록을 흐리게 그리려고 적어 둠
+        if _gr_rest:
+            p = None
+            _trk(p, st, _gr_rest)
         if _gl_rest:
             p = None
             _trk(p, st, f'조합이 회색 선에 붙음(±{_gl:g}%p) — 방향이 안 보여 안 검')
         # [2026-12-31 14:20] 구간 모드(정/역방향)로 방향을 덮어쓴 블록: 서버는 화살표 쪽 종합 픽이 비어 있으면(동점·2:1 등) 구간 픽으로 되살리지 않고 쉼
-        if p and mode == 'normal' and len(AR) == len(S) and AR[i] != recv and _gl is None:
+        if p and mode == 'normal' and len(AR) == len(S) and AR[i] != recv and _gl is None and gst is None:
             ap = r.get('recv') if AR[i] else r.get('normal')
             if ap not in ('RED', 'BLACK'):
                 p = None

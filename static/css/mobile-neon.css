@@ -1211,3 +1211,11 @@ body.m-page .cgp-x { padding-right: 7%; }
 
 /* [2027-01-02 16:51 사용자 "빈칸을 안 넣어서"] 연습기 OX: 신호 없던 블록 자리의 빈칸 */
 body.m-page .pr-rec i.pe { background: transparent; color: #565c80; box-shadow: inset 0 0 0 1px #2a2e48; font-weight: 400; }
+
+/* ═══ [2027-01-02 18:25 사용자 "그래프 버튼을 메인에 만들고"] 그래프 규칙 버튼 — 구간쉼 버튼과 같은 줄(왼쪽) ═══ */
+body.m-page .topbar .m-top-ox .m-row3 { grid-column: 5; grid-row: 3; display: flex; gap: 4px; justify-content: flex-end; align-items: center; min-width: 0; }
+body.m-page .topbar .m-top-ox .m-row3 .m-chop-btn { padding: 0 4px; letter-spacing: -0.6px; }
+body.m-page .m-graph-btn { background: transparent; border: 1px solid #3a3f5c; color: var(--muted); border-radius: 8px; white-space: nowrap; letter-spacing: -0.6px; height: 26px; font-size: 10px; padding: 0 4px; }
+body.m-page .m-graph-btn.on { background: rgba(94, 242, 224, 0.15); border-color: #5ef2e0; color: #9dfff2; box-shadow: 0 0 8px rgba(94, 242, 224, 0.35); }
+body.m-page .m-graph-btn.on.wait { background: rgba(94, 242, 224, 0.05); box-shadow: none; border-style: dashed; }
+body.m-page .m-flip-btn.byg { opacity: 0.45; }
