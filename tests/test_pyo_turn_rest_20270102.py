@@ -104,3 +104,23 @@ def test_back_is_used_after_swap():
     s = R.State(PR, {'tw_run': 2, 'back': back})
     assert s._estab(15) is False              # 새 분석기의 과거로는 정방향 반등
     assert R.State(PR, {'tw_run': 2, 'back': dict(back, since=99)})._estab(15) is None   # 다른 묶음의 과거는 안 씀
+
+
+def test_rebound_to_other_side_switches_direction():
+    """역방향으로 쉬는 중 정방향 반등이 보이면 정방향으로 바꿔서 들어간다(조합 48~53% 면 아직 아님)."""
+    PR = _rebound(True); s = R.State(PR, {'tw_run': 2})
+    for k in range(15):
+        s.cur.append(True)
+    s.tw_on = True; s.tw_i0 = 5
+    d, ov = s.side(15, True, 50, 2)
+    assert d is False and ov is True and s.cur[-1] is False
+    s._turn_step(15, 2); assert not s.tw_on
+    PRz = _rebound(True)
+    for k, c in enumerate([0.30] * 9 + [0.34, 0.38, 0.42, 0.46, 0.48, 0.50, 0.52]):
+        PRz[k]['combo_w'] = c
+    z = R.State(PRz, {'tw_run': 2, 'use_dir': True})
+    for k in range(15):
+        z.cur.append(True)
+    z.tw_on = True; z.tw_i0 = 5
+    d, _ = z.side(15, True, 50, 2)
+    z._turn_step(15, 2); assert z.tw_on

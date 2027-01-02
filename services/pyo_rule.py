@@ -187,6 +187,19 @@ class State:
     # ── 방향 ──
     def side(self, i, base, age, run):
         """base: 화살표(바탕)가 정한 방향(True=역방향). 돌려줌: (최종 방향, 규칙이 덮어썼나)."""
+        cur, ov = self._side_core(i, base, age, run)
+        # [2027-01-02 11:27 사용자 "방향을 잡았다 기준이 뭐지? 왜 계속 멈추지"] 꺾임 대기 중 반등이 '반대 방향'으로 보이면 그 방향으로 바꿔서 들어간다.
+        #   (사용자 원래 말: "…반등을 보이고 전체 그래프가 올라가는 그림이면 바꿨었어" — 처음엔 '지금 방향과 같은 쪽 반등'만 기다려서,
+        #    역방향으로 쉬는 동안 정방향 반등이 와도 화살표·규칙이 넘어갈 때까지 계속 쉬었다: 11:18~11:27 25블록)
+        if self.tw_on and self.o.get('tw_run') and self.o.get('use_dir') and i >= self.hold_until:
+            e = self._estab(i); c = self._cwp(i, self._bk(i))
+            if e is not None and e != cur and not (self.o['tw_lo'] <= c <= self.o['tw_hi']):
+                self._apply(i, e, base, cur, f"꺾임 대기 중 {'역' if e else '정'}방향 반등 · 조합 {round(c)}%")
+                self.cur[-1] = e
+                return e, True
+        return cur, ov
+
+    def _side_core(self, i, base, age, run):
         o = self.o
         if not o.get('use_dir'):
             self.cur.append(base); return base, False
