@@ -20,8 +20,7 @@ function build() {
     root = document.createElement('section');
     root.id = 'graph-page'; root.className = 'gp'; root.setAttribute('aria-label', '그래프 화면'); root.hidden = true;
     root.innerHTML = `
-        <div class="gp-head"><button type="button" class="gp-back">‹ 메인</button><h2>GRAPH</h2><span class="gp-gid"></span></div>
-        <div class="gp-state" role="status"><span class="gp-bot idle">대기</span><span class="gp-bet none">걸린 채굴 없음</span></div>
+        <div class="gp-head" role="status"><button type="button" class="gp-back" aria-label="메인으로">‹</button><span class="gp-bot idle">대기</span><span class="gp-bet none">걸린 채굴 없음</span></div>
         <div class="gp-card gp-diff">
             <div class="gp-diff-top"><div><small>조합 − 회색선</small><b class="gp-big">-</b></div><div class="gp-diff-r"><span class="gp-chip">-</span><small class="gp-pink"></small></div></div>
             <div class="gp-vals"><span class="c"><small>━ 조합</small><b data-v="cw">-</b></span><span class="g"><small>━ 회색선</small><b data-v="c1">-</b></span><span class="p"><small>━ 전체</small><b data-v="aw">-</b></span></div>
@@ -222,8 +221,6 @@ function paint(st) {
     chip.textContent = g ? `${g.recv ? '역방향' : '정방향'} · ${g.bet ? (g.kind === 'man' ? '손으로 바꿈' : '들어감') : (KIND[g.kind] || '안 검')}` : `${dir}${gOn ? '' : ' · 그래프 꺼짐'}`;
     chip.className = `gp-chip ${(g ? g.recv : recv) ? 'r' : 'n'}${g && !g.bet ? ' wait' : ''}`;
     root.querySelector('.gp-why').textContent = o.pick_why || '';
-    const ng = st?.prediction?.next?.gameID;
-    root.querySelector('.gp-gid').textContent = ng ? `블록 #${String(ng).slice(-3)}` : '';
     const gb = root.querySelector('.gp-gbtn'); gb.classList.toggle('on', gOn); gb.textContent = gOn ? '그래프 ON' : '그래프 OFF';
     root.querySelector('.gp-n').classList.toggle('on', !recv); root.querySelector('.gp-r').classList.toggle('on', recv);
     // OX: 상단 OX 와 같은 자료(top_board) — 최근 24칸, 왼쪽이 최신

@@ -1327,3 +1327,17 @@ body.m-page .gp-bet.on.red { border-color: #ff5c77; background: rgba(255, 51, 85
 body.m-page .gp-bet.on.black b { color: #7df3ff; }
 body.m-page .gp-bet.win { color: #b6ffd6; border-color: #2bff88; background: rgba(43, 255, 136, 0.14); box-shadow: 0 0 10px rgba(43, 255, 136, 0.35); }
 body.m-page .gp-bet.fail { color: #ffc2cc; border-color: #ff5c77; background: rgba(255, 51, 85, 0.16); box-shadow: 0 0 10px rgba(255, 51, 85, 0.35); }
+
+/* ═══ [2027-01-02 20:03 사용자 화면] 그래프 화면이 휴대폰에서 아래 버튼까지 한 화면에 들어오게: 브라우저 위아래 막대를 뺀 높이(dvh)에 맞추고 칸을 조금씩 줄임 ═══ */
+body.m-page .gp { inset: 0 0 auto 0; height: 100vh; height: 100dvh; gap: 7px; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(8px + env(safe-area-inset-bottom, 0px)); }
+body.m-page .gp-head { height: 38px; gap: 8px; justify-content: flex-start; }
+body.m-page .gp-back { flex: none; width: 34px; height: 38px; padding: 0; border: 1px solid #262b44; border-radius: 10px; background: #0e111c; color: #c3c8e6; font-size: 20px; line-height: 1; }
+body.m-page .gp-diff { padding: 8px 12px; gap: 6px; }
+body.m-page .gp-big { font-size: 34px; }
+body.m-page .gp-vals span { padding: 6px 10px; }
+body.m-page .gp-graph { min-height: 200px; padding: 8px 10px 6px; gap: 6px; }
+body.m-page .gp-plot { min-height: 120px; }
+body.m-page .gp-ox { padding: 7px 10px; gap: 5px; }
+body.m-page .gp-info span { padding: 6px 10px; gap: 2px; }
+body.m-page .gp-dir button { height: 42px; }
+body.m-page .gp-ctrl button { height: 46px; }
