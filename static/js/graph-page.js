@@ -79,6 +79,13 @@ function build() {
         try { new MutationObserver(sync).observe(src, { attributes: true, childList: true, characterData: true, subtree: true }); } catch (e) { /* 무시 */ }
         b.addEventListener('click', () => {
             if (b.dataset.gp === 'desk-reset') { close(); document.querySelector('.m-tabs [data-m="desk"]')?.click(); }
+            else {
+                // 누른 즉시 알 수 있게: 테두리 번쩍 + 상태 칸에 '보내는 중'(봇이 받아 상태가 바뀌면 사라짐)
+                const stopping = b.dataset.gp === 'desk-run' && b.dataset.state === 'run';
+                pend = { kind: b.dataset.gp === 'desk-win-stop' ? 'win' : stopping ? 'stop' : 'start', at: Date.now() };
+                fx(stopping || b.dataset.gp === 'desk-win-stop' ? 'stop' : 'go');
+                paintBot(); setTimeout(paintBot, 8200);
+            }
             src.click();
         });
     });
@@ -87,23 +94,67 @@ function build() {
 // [2027-01-02 19:26 사용자 "지금 멈춰 있는지 배팅됐는지 아닌지 어떻게 알아?"] 맨 위 한 줄: 봇 상태(채굴 중·멈춤·성공 뒤 멈춤) + 이번 블록에 걸렸는지·방금 결과
 //   메뉴 화면의 상태 칸(#desk-bet)과 현재 채굴 카드(#desk-now-card)를 그대로 읽어 말로 옮긴다 — 그 칸들이 바뀌는 즉시 따라 바뀜.
 const COLOR = { RED: 'RUBY', BLACK: 'ONYX' };
+// [2027-01-02 20:18 사용자 "결과가 너무 늦게 나오는 것 같고, 결과 대기 이렇게만 나와 있고, 맞았는지 틀렸는지 얘기도 없고, 스톱을 하면 스톱을 한 이펙트가 있어야 되는데 이펙트도 없고"]
+//   ① 결과는 메뉴 카드의 4초짜리 표시를 기다리지 않고, 받은 카드 결과(state.results)로 직접 판정해 바로 띄운다. 다음 채굴이 걸릴 때까지 '#블록 성공/실패'를 계속 남긴다.
+//   ② 결과가 나오는 순간 화면 테두리가 초록/빨강으로 번쩍인다. ③ 정지·성공 뒤 정지를 누르면 누른 즉시 테두리가 번쩍이고 '멈춤 보내는 중'이 뜬다(봇이 받으면 '멈춤').
+let curBet = null;      // 지금 걸려 있는 채굴 {gid, col, amt}
+let lastRes = null;     // 마지막 결과 {gid, win, jk, amt, at}
+let pend = null;        // 방금 누른 버튼 {kind: 'stop'|'start'|'win', at}
+let botKind = 'idle';
+function fx(kind) {
+    if (!root) return;
+    root.classList.remove('fx-win', 'fx-fail', 'fx-stop', 'fx-go');
+    void root.offsetWidth;                       // 같은 효과를 연달아 다시 틀 수 있게
+    root.classList.add(`fx-${kind}`);
+    setTimeout(() => root && root.classList.remove(`fx-${kind}`), 1300);
+}
+function setResult(res) {
+    if (lastRes && lastRes.gid === res.gid) return;
+    lastRes = { ...res, at: Date.now() };
+    if (isOpen) fx(res.win ? 'win' : 'fail');
+    setTimeout(paintBot, 5200);                  // 번쩍임 표시(새 결과)가 가라앉는 때
+}
+function readCard() {
+    const card = document.getElementById('desk-now-card');
+    if (!card) return;
+    const c = card.classList; const g = (card.querySelector('.dnc-round b')?.textContent || '').trim(); const amt = (card.querySelector('.dnc-amt b')?.textContent || '').trim();
+    if (c.contains('flash')) {
+        if (g && g !== '-') setResult({ gid: g, win: c.contains('win'), jk: !!card.querySelector('.dnc-result small'), amt });
+        curBet = null;
+    } else if (c.contains('red') || c.contains('black')) {
+        if (!lastRes || lastRes.gid !== g) curBet = { gid: g, col: c.contains('red') ? 'RED' : 'BLACK', amt };
+        else curBet = null;                      // 결과가 이미 나온 블록(봇이 아직 카드를 안 지움)
+    } else curBet = null;
+}
+function checkResults(st) {
+    if (!curBet || !st?.results) return;
+    const card = st.results.find((x) => String(x.gameID).slice(-3) === curBet.gid);
+    if (!card || !(card.joker || card.color === 'RED' || card.color === 'BLACK')) return;
+    const b = curBet; curBet = null;
+    setResult({ gid: b.gid, win: !card.joker && card.color === b.col, jk: !!card.joker, amt: b.amt });
+    paintBot();
+}
 function paintBot() {
     if (!root) return;
-    const st = document.getElementById('desk-bet'); const card = document.getElementById('desk-now-card');
+    readCard();
+    const st = document.getElementById('desk-bet');
     const bot = root.querySelector('.gp-bot'); const bet = root.querySelector('.gp-bet');
     const kind = ['win', 'run', 'pause', 'idle'].find((k) => st?.classList.contains(k)) || 'idle';
-    bot.className = `gp-bot ${kind}`;
-    bot.textContent = { run: '채굴 중', win: '채굴 중 · 성공하면 멈춤', pause: '멈춤', idle: '시작 전' }[kind];
-    if (!card) { bet.className = 'gp-bet none'; bet.textContent = ''; return; }
-    const c = card.classList; const g = card.querySelector('.dnc-round b')?.textContent || ''; const amt = card.querySelector('.dnc-amt b')?.textContent || '';
-    if (c.contains('flash')) {
-        const win = c.contains('win'); const jk = !!card.querySelector('.dnc-result small');
-        bet.className = `gp-bet ${win ? 'win' : 'fail'}`;
-        bet.innerHTML = `#${esc(g)} <b>${win ? '성공' : '실패'}</b>${jk ? ' (STALE)' : ''}${amt && amt !== '-' ? ` · ${esc(amt)}` : ''}`;
-    } else if (c.contains('red') || c.contains('black')) {
-        const col = c.contains('red') ? 'RED' : 'BLACK';
-        bet.className = `gp-bet on ${col === 'RED' ? 'red' : 'black'}`;
-        bet.innerHTML = `#${esc(g)} <b>${COLOR[col]}</b> ${esc(amt)} 걸림 · 결과 대기`;
+    if (kind !== botKind) {
+        if (botKind !== 'idle' || kind === 'pause') { if (kind === 'pause') fx('stop'); else if (kind === 'run' && botKind === 'pause') fx('go'); }
+        botKind = kind; pend = null;
+    }
+    if (pend && Date.now() - pend.at > 8000) pend = null;
+    bot.className = `gp-bot ${kind}${pend ? ' pend' : ''}`;
+    bot.textContent = pend ? { stop: '멈춤 보내는 중…', start: '시작 보내는 중…', win: '보내는 중…' }[pend.kind]
+        : { run: '채굴 중', win: '채굴 중 · 성공하면 멈춤', pause: '멈춤', idle: '시작 전' }[kind];
+    if (curBet) {
+        bet.className = `gp-bet on ${curBet.col === 'RED' ? 'red' : 'black'}`;
+        bet.innerHTML = `#${esc(curBet.gid)} <b>${COLOR[curBet.col]}</b> ${esc(curBet.amt)} 걸림 · 결과 대기`;
+    } else if (lastRes) {
+        const freshRes = Date.now() - lastRes.at < 5000;
+        bet.className = `gp-bet ${lastRes.win ? 'win' : 'fail'}${freshRes ? ' fresh' : ''}`;
+        bet.innerHTML = `#${esc(lastRes.gid)} <b>${lastRes.win ? '성공' : '실패'}</b>${lastRes.jk ? ' (STALE)' : ''}${lastRes.amt && lastRes.amt !== '-' ? ` · ${esc(lastRes.amt)}` : ''}`;
     } else {
         bet.className = 'gp-bet none';
         bet.textContent = kind === 'pause' || kind === 'idle' ? '걸린 채굴 없음' : '이번 블록은 아직 안 걸림';
@@ -271,6 +322,7 @@ function bindSwipe() {
 
 export function initGraphPage(opts = {}) {
     if (opts.pollPick) pollPick = opts.pollPick;
+    subscribe((st) => { if (root) checkResults(st); });     // 화면을 닫아 둔 동안 나온 결과도 놓치지 않게
     try { const z = Number(localStorage.getItem('gpZoom')); if (ZOOMS.includes(z)) zoom = z; hintSeen = localStorage.getItem('gpHintSeen') === '1'; } catch (e) { /* 기본 100 */ }
     bindSwipe();
     window.openGraphPage = open;
@@ -279,6 +331,7 @@ export function initGraphPage(opts = {}) {
     subscribe((st) => {
         if (!isOpen || !root) return;
         paint(st);
+        checkResults(st);
         const k = `${st?.prediction?.next?.gameID || ''}:${ox(st).mood?.combo_w ?? ''}:${ox(st).receiver?.on ? 1 : 0}`;
         if (dataKey === null) { dataKey = k; return; }
         if (k !== dataKey && Date.now() - lastLoad > 3000) { dataKey = k; load(); }
