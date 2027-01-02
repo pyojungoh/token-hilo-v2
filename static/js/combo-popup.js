@@ -10,12 +10,14 @@ function draw(card, data) {
     if (pts.length < 5) { body.innerHTML = '<p class="muted">아직 기록이 모자라요</p>'; return; }
     const W = 1000; const H = 260; const TOP = 6; const BAND = 8; const TICK = 10; const PB = H - BAND - TICK - 6;   // 그래프 바닥
     const vals = pts.map((p) => p[2]);
-    const lo = Math.min(0.28, Math.min(...vals) - 0.03); const hi = Math.max(0.72, Math.max(...vals) + 0.03);
+    const rv = vals.concat(pts.map((p) => p[7]).filter((v) => v != null));   // 세로 범위는 전체 % 선까지 들어오게
+    const lo = Math.min(0.28, Math.min(...rv) - 0.03); const hi = Math.max(0.72, Math.max(...rv) + 0.03);
     const x = (i) => (pts.length === 1 ? W : (i / (pts.length - 1)) * W);
     const y = (v) => TOP + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (PB - TOP);
     const bw = W / pts.length;
     const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p[2]).toFixed(1)}`).join(' ');
     const avg = pts.filter((p) => p[3] != null).length === pts.length ? pts.map((p, i) => `${x(i).toFixed(1)},${y(p[3]).toFixed(1)}`).join(' ') : '';
+    const all = pts.map((p, i) => (p[7] != null ? `${x(i).toFixed(1)},${y(p[7]).toFixed(1)}` : '')).filter(Boolean).join(' ');   // [2027-01-02 15:44 사용자] 전체(채굴기 전부) % 선
     const sw = pts.map((p, i) => (p[5] ? i : -1)).filter((i) => i > 0);
     // [2027-01-01 23:44 사용자 "그래프도 갖고 온 분석기의 과거 내역으로"] 마지막 교체 전 구간에 '지금 분석기였다면 보였을 조합 %'를 노란 점선으로 겹친다(기록 선은 그대로)
     const gi = new Map(pts.map((p, i) => [p[0], i]));
@@ -40,13 +42,14 @@ function draw(card, data) {
             + `<span>신호 ${g.n}번 · 성공 ${g.w}${rate == null ? '' : ` (${rate}%)`}</span><span class="${g.mx >= 5 ? 'bad' : ''}">가장 긴 연속 실패 ${g.mx}${g.l5 ? ` · 5연속+ ${g.l5}번` : ''}</span></div>`;
     };
     body.innerHTML = `
-        <div class="cgp-now">지금 조합 <b>${Math.round(last[2] * 100)}%</b>${last[3] != null ? ` · 100블록 평균 ${Math.round(last[3] * 100)}%` : ''} · ${last[4] ? '<i class="cgp-dot r"></i>역방향' : '<i class="cgp-dot n"></i>정방향'} · ${pts.length}블록 (${hm(pts[0][1])} ~ ${hm(last[1])})</div>
+        <div class="cgp-now">지금 조합 <b>${Math.round(last[2] * 100)}%</b>${last[3] != null ? ` · 100블록 평균 ${Math.round(last[3] * 100)}%` : ''}${last[7] != null ? ` · 전체 ${Math.round(last[7] * 100)}%` : ''} · ${last[4] ? '<i class="cgp-dot r"></i>역방향' : '<i class="cgp-dot n"></i>정방향'} · ${pts.length}블록 (${hm(pts[0][1])} ~ ${hm(last[1])})</div>
         <div class="cgp-plot">
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
                 <rect class="cgp-mid" x="0" width="${W}" y="${y(0.55).toFixed(1)}" height="${(y(0.45) - y(0.55)).toFixed(1)}"/>
                 <line class="cgp-50" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>
                 ${sw.map((i) => `<line class="cgp-sw" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/>`).join('')}
                 ${avg ? `<polyline class="cgp-avg" points="${avg}"/>` : ''}
+                ${all.includes(' ') ? `<polyline class="cgp-all" points="${all}"/>` : ''}
                 <polyline class="cgp-line" points="${line}"/>
                 ${backLine ? `<polyline class="cgp-back" points="${backLine}"/>` : ''}
                 ${ticks}${band}
@@ -56,7 +59,7 @@ function draw(card, data) {
             <i class="cgp-cur" style="top:${yPct(last[2])}"></i>
         </div>
         <div class="cgp-x"><span>${hm(pts[0][1])}</span><span>${hm(pts[Math.floor(pts.length / 2)][1])}</span><span>${hm(last[1])}</span></div>
-        <div class="cgp-legend">굵은 선 조합 %(그때 화면 값) · ${backLine ? '<u class="bk">노란 점선</u> 지금 분석기였다면 보였을 값(교체 전) · ' : ''}흐린 선 100블록 평균 · 가운데 띠 45~55% · <u class="sw">주황 점선</u> 채굴기 교체 · 아래 눈금 <i class="w"></i>성공 <i class="l"></i>실패(실제로 나간 신호) · 맨 아래 띠 <i class="r"></i>역방향 <i class="n"></i>정방향</div>
+        <div class="cgp-legend">굵은 선 조합 %(그때 화면 값) · ${backLine ? '<u class="bk">노란 점선</u> 지금 분석기였다면 보였을 값(교체 전) · ' : ''}흐린 선 100블록 평균 · <u class="al">분홍 선</u> 전체 % · 가운데 띠 45~55% · <u class="sw">주황 점선</u> 채굴기 교체 · 아래 눈금 <i class="w"></i>성공 <i class="l"></i>실패(실제로 나간 신호) · 맨 아래 띠 <i class="r"></i>역방향 <i class="n"></i>정방향</div>
         <div class="cgp-segs"><h4>채굴기별 성적 (최신이 위)</h4>${segs.map(segRow).join('')}</div>`;
 }
 

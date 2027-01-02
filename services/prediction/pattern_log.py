@@ -245,7 +245,8 @@ def combo_hist(n=40):
         if cw is None:
             continue
         c1 = r.get('combo_100r')
-        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0, sw, 0])
+        aw = r.get('ana_w')   # [2027-01-02 15:44 사용자 "그래프에 전체 퍼센트도 라인으로"] 일곱째 칸 = 전체(채굴기 전부) 최근 20블록 성공률 — 조합을 바꿔도 같은 값
+        out.append([int(r.get('gid') or 0), round(float(cw), 3), None if c1 is None else round(float(c1), 3), 1 if r.get('recv_on') else 0, sw, 0, None if aw is None else round(float(aw), 3)])
     # 교체 전 블록은 '지금 분석기였다면 보였을 값'으로 바꾼다(여섯째 칸 1 = 다시 계산한 과거). 그 구간의 예전 교체 표시는 지움 — 지금 분석기 기준으로 한 줄이 되게.
     try:
         cur_since = int((rows[-1].get('since') if rows else 0) or 0)
@@ -259,12 +260,12 @@ def combo_hist(n=40):
                 v = bk.get(p[0])
                 if v is None:
                     continue          # 새 분석기가 그때 보여 줄 값이 없던 블록은 뺀다
-                p = [p[0], v[0], v[1] if v[1] is not None else p[2], p[3], 0, 1]
+                p = [p[0], v[0], v[1] if v[1] is not None else p[2], p[3], 0, 1, p[6]]
             elif not marked:
                 # 교체 표시는 지금 묶음이 시작한 자리에 하나 — 그 자리가 창 안에 있을 때만(앞에 다시 계산한 점이 있을 때). 교체가 창 밖이면 표시 없음
-                p = [p[0], p[1], p[2], p[3], 1 if fixed else 0, 0]; marked = True
+                p = [p[0], p[1], p[2], p[3], 1 if fixed else 0, 0, p[6]]; marked = True
             else:
-                p = [p[0], p[1], p[2], p[3], 0, 0]
+                p = [p[0], p[1], p[2], p[3], 0, 0, p[6]]
             fixed.append(p)
         out = fixed
     return out
@@ -315,7 +316,7 @@ def combo_long(n=300):
                     sg['l5'] += 1
         cw, c1 = r.get('combo_w'), r.get('combo_100r')
         pts.append([int(r.get('gid') or 0), r.get('t'), None if cw is None else round(float(cw), 3), None if c1 is None else round(float(c1), 3),
-                    1 if r.get('recv_on') else 0, sw, res])
+                    1 if r.get('recv_on') else 0, sw, res, None if r.get('ana_w') is None else round(float(r['ana_w']), 3)])   # 여덟째 칸 = 전체(채굴기 전부) %
     if segs:
         segs[-1]['now'] = True
     # 큰 그래프: 기록은 그대로 두고, 마지막 교체 전 구간에 '지금 분석기였다면'을 겹쳐 그릴 수 있게 따로 준다

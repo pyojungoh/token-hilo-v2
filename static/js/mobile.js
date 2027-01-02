@@ -205,8 +205,8 @@ function renderComboGraph(el, state) {
     if (nowCw != null) {
         const last = h[h.length - 1];
         const recvNow = state.prediction?.ox_panels?.receiver?.on ? 1 : 0;
-        if (last && nextG && Number(last[0]) >= nextG) { last[1] = nowCw; if (md.combo_100r != null) last[2] = md.combo_100r; last[3] = recvNow; }
-        else h.push([nextG || (last ? Number(last[0]) + 1 : 0), nowCw, md.combo_100r ?? (last ? last[2] : null), recvNow, 0, 0]);
+        if (last && nextG && Number(last[0]) >= nextG) { last[1] = nowCw; if (md.combo_100r != null) last[2] = md.combo_100r; last[3] = recvNow; if (md.ana_w != null) last[6] = md.ana_w; }
+        else h.push([nextG || (last ? Number(last[0]) + 1 : 0), nowCw, md.combo_100r ?? (last ? last[2] : null), recvNow, 0, 0, md.ana_w ?? (last ? last[6] : null)]);
     }
     h = h.slice(-30);
     // [2027-01-01 21:31 사용자 "채굴기가 바뀌면 그래프에 어디서 교체가 됐는지 표시가 되어야"] 다섯째 칸(1) = 그 블록에서 채굴기 교체 → 주황 세로선
@@ -215,7 +215,7 @@ function renderComboGraph(el, state) {
     let bEnd = -1; h.forEach((r, i) => { if (r[5]) bEnd = i; });
     if (bEnd >= 0 && bEnd < h.length - 1) h[bEnd + 1][4] = 1;   // 교체 직후(기록에 새 묶음이 아직 없을 때)에도 경계에 교체선
     const swAt = h.map((r, i) => (r[4] ? i : -1)).filter((i) => i > 0);
-    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h[h.length - 1][3]}:${h.length}:${swAt.join(',')}:${bEnd}:${bEnd >= 0 ? h[bEnd][1] : ''}` : 'none';
+    const key = h.length ? `${h[h.length - 1][0]}:${h[h.length - 1][1]}:${h[h.length - 1][3]}:${h.length}:${h.length ? h[h.length - 1][6] : ''}:${swAt.join(',')}:${bEnd}:${bEnd >= 0 ? h[bEnd][1] : ''}` : 'none';
     if (el.dataset.k === key) return;
     el.dataset.k = key;
     if (h.length < 2) { el.className = 'm-combo-graph none'; el.innerHTML = '<small class="mcg-wait">조합 그래프<br>모으는 중</small>'; return; }
@@ -227,6 +227,8 @@ function renderComboGraph(el, state) {
     const line = h.map((r, i) => (i >= bEnd ? pt(r, i) : '')).filter(Boolean).join(' ');                 // 교체 뒤(실제 기록) — 이어지게 교체 전 마지막 점부터
     const backLine = bEnd >= 1 ? h.map((r, i) => (i <= bEnd ? pt(r, i) : '')).filter(Boolean).join(' ') : '';   // 교체 전 = 새 분석기의 과거
     const avg = h.filter((r) => r[2] != null).length === h.length ? h.map((r, i) => `${x(i).toFixed(1)},${y(r[2]).toFixed(1)}`).join(' ') : '';
+    // [2027-01-02 15:44 사용자 "그래프에 전체 퍼센트도 라인으로 넣어줘봐"] 분홍 가는 선 = 전체(채굴기 전부) % — 시그널 옆 '전체' 숫자와 같은 값. 값이 없는 블록은 건너뛰고 잇는다.
+    const allLine = h.map((r, i) => (r[6] != null ? `${x(i).toFixed(1)},${y(r[6]).toFixed(1)}` : '')).filter(Boolean).join(' ');
     const [cls, word] = comboTrend(vals);
     const now = vals[vals.length - 1];
     const dirs = h.map((r) => `<i class="${r[3] ? 'r' : 'n'}"></i>`).join('');
@@ -235,6 +237,7 @@ function renderComboGraph(el, state) {
         + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
         + `<line class="mcg-mid" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>`
         + (avg ? `<polyline class="mcg-avg" points="${avg}"/>` : '')
+        + (allLine.includes(' ') ? `<polyline class="mcg-all" points="${allLine}"/>` : '')
         + swAt.map((i) => `<line class="mcg-sw" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/>`).join('')
         + (backLine ? `<polyline class="mcg-line mcg-back" points="${backLine}"/>` : '')
         + (line.includes(' ') ? `<polyline class="mcg-line" points="${line}"/>` : '') + `</svg>`

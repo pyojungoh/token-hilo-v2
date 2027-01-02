@@ -45,7 +45,8 @@ def test_long_graph_gives_overlay(monkeypatch):
     d = pl.combo_long(50)
     g0 = d['points'][0][0]
     assert d['back'] and d['back'][0][0] == g0 and d['back'][-1][0] == 159 and all(g0 <= b[0] < 160 for b in d['back'])   # 창 안 · 교체 전 블록만
-    assert all(len(p) == 7 for p in d['points'])                                                         # 기록 점은 그대로
+    assert all(len(p) == 8 for p in d['points'])   # 2027-01-02 여덟째 칸 = 전체 %
+                                                             # 기록 점은 그대로
     pl.set_back(0, [])
     assert pl.combo_long(50)['back'] == []
 
