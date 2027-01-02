@@ -68,7 +68,17 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 flat_n=0, flat_lo=48, flat_hi=53, flat_k=0, flat_dir='', flat_rest='', flat_run=0, flat_hold=0, flat_tn=60, flat_td=0.08, flat_tinv=False,
                 # [2027-01-02 01:28 사용자 "연패 중에 뭔가 막는 게 있으면 다 꺼"] 01:14~01:21 다운에서 정방향이 맞은 블록을 '연패 중 3퐁당 진행' 대기로 쉬었다.
                 #   pong_in_run=False 면 연속 실패 중(1번 이상)에는 퐁당 대기를 하지 않는다(긴 퐁당 구간 대기는 새로 시작하는 판에서만). 서버 옵션 pyo_pong_run 이 넘겨 준다.
-                pong_in_run=True)   # flat_tinv: 추세의 반대쪽으로(비교용)
+                pong_in_run=True,   # flat_tinv: 추세의 반대쪽으로(비교용)
+                # [2027-01-02 10:20~10:45 사용자 "연패는 방향이 바뀌는 순간인데, 그때를 어떻게 해야 쉴 수 있을까 — 방향잡기를 보다가 방향 잡히면 다시 들어가고"]
+                #   꺾임 대기(기본 0 = 안 씀). tw_run: 이 데스크가 건 최근 tw_stable 번이 모두 같은 방향(쭉 가던 구간)인데 tw_run 번 연달아 실패하면 쉰다.
+                #   복귀("조합 OX 최근 15회에 정에 패가 많았는데 갑자기 승이 올라오면서 45% 이상 올라가려는 반등 + 전체 그래프가 올라가는 그림이면 바꿨었어"):
+                #     정방향 잡힘 = 정방향 결과 최근 15개 중 앞쪽(15 − tw_rn 개)에 패 tw_l15 개 이상 + 최근 tw_rn 개 중 tw_rw 개 이상 승
+                #                  + 조합 tw_lvl% 이상 + 3블록 전보다 tw_rise%p 이상 오름 + 최근 5블록 평균이 그 앞 5블록 평균보다 높음. 역방향 잡힘은 거울 모양.
+                #     잡힌 방향이 지금 방향과 같을 때 들어간다. ("48~53 사이가 제일 애매해") 조합이 tw_lo~tw_hi 안이면 잡혔다고 보지 않고 더 기다린다.
+                #   tw_cap: 이 블록 수를 넘기면 그냥 복귀(0 = 잡힐 때까지). tw_swap: 이 블록 수째에도 안 잡히면 '분석기 교체 자리'로 기록만 남긴다
+                #     ("대기가 너무 길 땐 분석기를 바꾸면 되지 않나" — 실제 교체는 아직 안 함).
+                #   대입(12-31 23:05~01-02 10:10 서버 실제 신호 · 5연속+ / 7연속+): 안 쉼 어제 26 / 5 · 오늘 21 / 2 → 어제 8 / 2 · 오늘 7 / 0 (채굴은 어제 1/3 · 오늘 60%)
+                tw_run=0, tw_stable=10, tw_l15=7, tw_rn=4, tw_rw=3, tw_lvl=45, tw_rise=3, tw_lo=48, tw_hi=53, tw_cap=0, tw_swap=40)
 
 
 class State:
@@ -87,7 +97,10 @@ class State:
         self.cur = []             # 블록마다 최종 방향(True=역방향)
         self.man = {int(k): bool(v) for k, v in (self.o.get('man') or {}).items()}   # 손으로 방향을 바꾼 블록 → 방향
         self.hold_until = -1      # 손으로 바꾼 뒤 이 블록 전까지는 규칙·화살표가 방향을 안 건드림
+        self.rest_why = None      # 이 블록의 규칙 쉼 이유(없으면 None)
         self.run_now = 0          # 계산기가 알려 주는 '이 블록 직전 연패 수'(실전 적용에서 퐁당 쉼 판단에 씀)
+        self.sdirs = []           # 이 데스크가 실제로 건 판의 방향(최근 것 뒤) — 꺾임 대기의 '쭉 가던 구간' 판단용
+        self.tw_on = False; self.tw_i0 = 0; self.tw_used = False; self.tw_at = {}   # 꺾임 대기: 쉬는 중 · 시작 블록 · 이번 연패에서 이미 봤나 · 블록별 쉼 이유
         # 파동: 조합 % 55% 위 = 정방향 구간, 45% 아래 = 역방향 구간, 그 사이는 직전 구간 유지
         # 폭: 최근 amp_n 블록(같은 채굴기 안) 조합 % 의 가장 높은 값 − 가장 낮은 값. 자료가 15블록 미만이면 None(고정 기준을 씀)
         self.amp = [None] * len(PR)
@@ -349,6 +362,58 @@ class State:
         if k >= o['pong_long']: cnt += 1
         return cnt >= o['pong_cnt']
 
+    def _cwp(self, j):
+        c = self.PR[j].get('combo_w')
+        return 50.0 if c is None else c * 100
+
+    def _estab(self, i):
+        """방향이 잡혔나: False 정방향 잡힘 · True 역방향 잡힘 · None 아직. (i 블록 신호를 내기 직전 — i 의 결과는 안 씀)"""
+        o = self.o; past = []
+        for j in range(max(0, i - 40), i):
+            q = self.PR[j]
+            if q.get('normal') in C and q.get('actual') in C:
+                past.append(q['normal'] == q['actual'])
+        if len(past) < 15:
+            return None
+        rn = int(o['tw_rn']); l15 = past[-15:]; rec = l15[-rn:]; early = l15[:15 - rn]
+        c = self._cwp(i); c3 = self._cwp(max(0, i - 3))
+        a = sum(self._cwp(j) for j in range(max(0, i - 4), i + 1)) / 5
+        b = sum(self._cwp(j) for j in range(max(0, i - 9), max(1, i - 4))) / 5
+        if early.count(False) >= o['tw_l15'] and sum(rec) >= o['tw_rw'] and c >= o['tw_lvl'] and c - c3 >= o['tw_rise'] and a > b:
+            return False
+        if early.count(True) >= o['tw_l15'] and rec.count(False) >= o['tw_rw'] and c <= 100 - o['tw_lvl'] and c3 - c >= o['tw_rise'] and a < b:
+            return True
+        return None
+
+    def _turn_step(self, i, run):
+        """꺾임 대기 한 블록 진행(블록마다 한 번 · after 에서 부름). 쉬어야 하면 이유를 tw_at[i] 에 적는다."""
+        o = self.o; k = int(o.get('tw_run') or 0)
+        if not k or not self.cur:
+            return
+        cur = self.cur[-1]
+        if run == 0:
+            self.tw_used = False
+        if self.tw_on:
+            n = i - self.tw_i0; e = self._estab(i); c = self._cwp(i)
+            if e is not None and e == cur and not (o['tw_lo'] <= c <= o['tw_hi']):
+                self.tw_on = False
+                self._note(i, '꺾임 대기 끝', f"{'역' if e else '정'}방향 잡힘(반등) · 조합 {round(c)}% · {n}블록 쉼")
+            elif o.get('tw_cap') and n >= int(o['tw_cap']):
+                self.tw_on = False
+                self._note(i, '꺾임 대기 끝', f"{n}블록 지나 그냥 복귀")
+            else:
+                if o.get('tw_swap') and n == int(o['tw_swap']):
+                    self._note(i, '교체 자리', f"{n}블록째 방향이 안 잡힘 — 분석기를 바꿔 볼 자리")
+                self.tw_at[i] = f"꺾임 대기 · 방향 잡힐 때까지 ({n + 1}블록째)"
+            return
+        if run >= k and not self.tw_used:
+            self.tw_used = True               # 이번 연패에서는 한 번만 본다(쭉 가던 구간이 아니면 그대로 감)
+            st = int(o['tw_stable']); s = self.sdirs
+            if len(s) >= st and all(x == cur for x in s[-st:]):
+                self.tw_on = True; self.tw_i0 = i
+                self._note(i, '꺾임 대기', f"{'역' if cur else '정'}방향으로 쭉 가다 {run}번 연달아 실패 · 조합 {round(self._cwp(i))}%")
+                self.tw_at[i] = '꺾임 대기 · 방향 잡힐 때까지 (1블록째)'
+
     def peek(self, i, run):
         """이 블록에서 퐁당 쉼·조커 신호가 걸리는지만 본다(상태·기록은 안 건드림). 돌려줌: (쉼 이유 또는 None, 조커 색 또는 None, (조커 사건, 설명))."""
         o = self.o; r = self.PR[i]; rest = None; jk = None; jkw = ('', '')
@@ -374,16 +439,24 @@ class State:
                     jk = prev; jkw = ('조커 뒤 같은 색', f"최근 {o['jk_n']}번 중 {n}번 같은 색")
                 elif n <= o['jk_lo']:
                     jk = 'BLACK' if prev == 'RED' else 'RED'; jkw = ('조커 뒤 다른 색', f"최근 {o['jk_n']}번 중 {n}번만 같은 색")
+        tw = self.tw_at.get(i)
+        if tw:                            # 꺾임 대기 중에는 조커 신호로도 들어가지 않는다
+            return tw, None, ('', '')
         return rest, jk, jkw
 
     def after(self, i, p, run):
         """방향·구간 신호가 정해진 뒤: 퐁당 쉼 → 조커 신호(우선). 돌려줌: 신호."""
+        self._turn_step(i, run)
         rest, jk, jkw = self.peek(i, run)
+        self.rest_why = rest
         if rest and p:
-            p = None; self._note(i, '쉼', rest)
+            p = None
+            if not str(rest).startswith('꺾임'): self._note(i, '쉼', rest)
         if jk:
             p = jk; self._note(i, jkw[0], jkw[1])
         return p
 
     def bet(self, won):
         self.bets.append(bool(won)); self.bets = self.bets[-12:]
+        if self.cur:
+            self.sdirs.append(self.cur[-1]); self.sdirs = self.sdirs[-40:]

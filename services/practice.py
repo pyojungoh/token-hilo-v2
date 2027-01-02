@@ -697,7 +697,9 @@ def desk_spec(d):
         if cfg.get('wc'):
             rest.append(f"강화 {cfg['wc']}블록 중 {cfg.get('wck')}번 이하")
         if cfg.get('pyo') is not None:
-            rest.append('퐁당 3회+ 진행 중(긴 퐁당 구간이거나 연패 중일 때)')
+            rest.append('퐁당 3회+ 진행 중(긴 퐁당 구간' + ('이거나 연패 중일 때)' if (cfg.get('pyo_base') or {}).get('pong_in_run', True) else ' · 새로 시작하는 판만)'))
+            if dict(cfg.get('pyo_base') or {}, **cfg['pyo']).get('tw_run'):
+                rest.append('꺾임 대기(쭉 가다 2연속 실패 → 방향 잡힐 때까지)')
         if cfg.get('warm'):
             rest.append(f"교체 직후 {cfg['warm']}판")
         if cfg.get('tr'):
@@ -1334,7 +1336,7 @@ def summary():
                 'fixed': bool(engine.PRESETS.get(d.get('preset') or 'server', {}).get('fixed')), 'on': bool(d.get('on', True)), 'note': d.get('note', ''),
                 'preset': d.get('preset') or 'server', 'preset_label': engine.PRESETS.get(d.get('preset') or 'server', {}).get('label', '지금 설정 그대로'),
                 'preset_desc': engine.PRESETS.get(d.get('preset') or 'server', {}).get('desc', ''), 'spec': desk_spec(d), 'plan_name': d.get('plan_name'), 'plan': d['plan'],
-                'pyo_log': (d.get('pyo_log') or [])[-15:] if d.get('pyo_log') is not None or d.get('preset') == 'pyo1' else None, 'pyo_now': d.get('pyo_now'),
+                'pyo_log': (d.get('pyo_log') or [])[-15:] if d.get('pyo_log') is not None or d.get('preset') in ('pyo1', 'pyo2') else None, 'pyo_now': d.get('pyo_now'),
                 'start': d['start'], 'balance': round(d['balance'], 2), 'refills': int(d.get('refills') or 0),
                 'total_pl': round(float(d.get('pl') or 0), 2),
                 'step': d['step'], 'next_amount': d['plan'][d['step']] if d['step'] < len(d['plan']) else None,
@@ -1523,7 +1525,7 @@ def ensure_defaults():
             desks.pop(n)
         if gone: _save()
         desks = _load()
-        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('pyo1', '표마왕규칙'), ('auto_base', '지금설정자동'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_r15rec4_rep_jk3_1c', 'HL1.5회수4단계1C조커쉼'), ('hilo_paroli', 'HL이긴뒤올리기'), ('hilo_stair', 'HL계단'), ('hilo_wait2', 'HL2패본뒤들어가기'), ('hilo_once', 'HL한번만회수'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
+        for key, name in (('arrow12', '화살표12'), ('sz_rest', '짧은줄쉼'), ('sz_recv', '짧은줄역방향'), ('sz_auto', '짧은줄자동'), ('sz_nolose', '1등연패무시'), ('color_mom', '색몰림'), ('pyo1', '표마왕규칙'), ('pyo2', '표마왕규칙2'), ('auto_base', '지금설정자동'), ('hilo_boost', 'HL마틴'), ('hilo_r15', 'HL1.5만'), ('hilo_perrate', 'HL배당별'), ('hilo_r15cap4', 'HL1.5만4단계'), ('hilo_no12cap4', 'HL1.2제외4단계'), ('hilo_no12cap4_low', 'HL1.2제외+낮은카드쉼'), ('hilo_r15rec5', 'HL1.5회수5단계'), ('hilo_r15rec5_win', 'HL1.5회수5단계성공뒤'), ('hilo_r15rec5_rep', 'HL1.5회수5단계같은숫자쉼'), ('hilo_r15rec4_rep_jk3_1c', 'HL1.5회수4단계1C조커쉼'), ('hilo_paroli', 'HL이긴뒤올리기'), ('hilo_stair', 'HL계단'), ('hilo_wait2', 'HL2패본뒤들어가기'), ('hilo_once', 'HL한번만회수'), ('hilo_cap4', 'HL4단계한도'), ('hilo_cap4_even', 'HL4단계한도본전(14-1)'), ('hilo_cap4_even_jk3', 'HL4단계한도본전조커뒤3장쉼(14-2)'), ('hilo_cap4_jk3', 'HL한도조커쉼0.5먹기(14-3)'), ('hilo_cap4_jk3_rep', 'HL조커쉼+55·JJ쉼(14-4)'), ('hilo_winm', 'HL성공뒤'), ('recv_only', '역방향고정')):
             if name not in desks and not any(x.get('preset') == key for x in desks.values()):
                 desks[name] = _new(name, 100, engine.PRESETS.get(key, {}).get('plan') or 'home', '', key)
         # [2026-12-31 사용자] 고정 설정 데스크(다운 0 조합) — 봇 금액표(8단계 89.5C)로
