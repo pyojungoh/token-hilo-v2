@@ -21,6 +21,7 @@ function build() {
     root.id = 'graph-page'; root.className = 'gp'; root.setAttribute('aria-label', '그래프 화면'); root.hidden = true;
     root.innerHTML = `
         <div class="gp-head"><button type="button" class="gp-back">‹ 메인</button><h2>GRAPH</h2><span class="gp-gid"></span></div>
+        <div class="gp-state" role="status"><span class="gp-bot idle">대기</span><span class="gp-bet none">걸린 채굴 없음</span></div>
         <div class="gp-card gp-diff">
             <div class="gp-diff-top"><div><small>조합 − 회색선</small><b class="gp-big">-</b></div><div class="gp-diff-r"><span class="gp-chip">-</span><small class="gp-pink"></small></div></div>
             <div class="gp-vals"><span class="c"><small>━ 조합</small><b data-v="cw">-</b></span><span class="g"><small>━ 회색선</small><b data-v="c1">-</b></span><span class="p"><small>━ 전체</small><b data-v="aw">-</b></span></div>
@@ -36,6 +37,10 @@ function build() {
         <div class="gp-dir"><button type="button" class="gp-gbtn">그래프 OFF</button><button type="button" class="gp-n">정방향으로</button><button type="button" class="gp-r">역방향으로</button></div>
         <div class="gp-ctrl"><button type="button" data-gp="desk-run">START</button><button type="button" data-gp="desk-win-stop">STOP ON WIN</button><button type="button" data-gp="desk-reset">RESET</button></div>`;
     document.body.appendChild(root);
+    ['desk-bet', 'desk-now-card'].forEach((id) => {
+        const el = document.getElementById(id);
+        try { if (el) new MutationObserver(paintBot).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); } catch (e) { /* 무시 */ }
+    });
     root.querySelector('.gp-back').addEventListener('click', close);
     root.querySelector('.gp-zoom').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-z]'); if (!b) return;
@@ -80,6 +85,32 @@ function build() {
     });
 }
 
+// [2027-01-02 19:26 사용자 "지금 멈춰 있는지 배팅됐는지 아닌지 어떻게 알아?"] 맨 위 한 줄: 봇 상태(채굴 중·멈춤·성공 뒤 멈춤) + 이번 블록에 걸렸는지·방금 결과
+//   메뉴 화면의 상태 칸(#desk-bet)과 현재 채굴 카드(#desk-now-card)를 그대로 읽어 말로 옮긴다 — 그 칸들이 바뀌는 즉시 따라 바뀜.
+const COLOR = { RED: 'RUBY', BLACK: 'ONYX' };
+function paintBot() {
+    if (!root) return;
+    const st = document.getElementById('desk-bet'); const card = document.getElementById('desk-now-card');
+    const bot = root.querySelector('.gp-bot'); const bet = root.querySelector('.gp-bet');
+    const kind = ['win', 'run', 'pause', 'idle'].find((k) => st?.classList.contains(k)) || 'idle';
+    bot.className = `gp-bot ${kind}`;
+    bot.textContent = { run: '채굴 중', win: '채굴 중 · 성공하면 멈춤', pause: '멈춤', idle: '시작 전' }[kind];
+    if (!card) { bet.className = 'gp-bet none'; bet.textContent = ''; return; }
+    const c = card.classList; const g = card.querySelector('.dnc-round b')?.textContent || ''; const amt = card.querySelector('.dnc-amt b')?.textContent || '';
+    if (c.contains('flash')) {
+        const win = c.contains('win'); const jk = !!card.querySelector('.dnc-result small');
+        bet.className = `gp-bet ${win ? 'win' : 'fail'}`;
+        bet.innerHTML = `#${esc(g)} <b>${win ? '성공' : '실패'}</b>${jk ? ' (조커)' : ''}${amt && amt !== '-' ? ` · ${esc(amt)}` : ''}`;
+    } else if (c.contains('red') || c.contains('black')) {
+        const col = c.contains('red') ? 'RED' : 'BLACK';
+        bet.className = `gp-bet on ${col === 'RED' ? 'red' : 'black'}`;
+        bet.innerHTML = `#${esc(g)} <b>${COLOR[col]}</b> ${esc(amt)} 걸림 · 결과 대기`;
+    } else {
+        bet.className = 'gp-bet none';
+        bet.textContent = kind === 'pause' || kind === 'idle' ? '걸린 채굴 없음' : '이번 블록은 아직 안 걸림';
+    }
+}
+
 function open() {
     if (!root) build();
     if (isOpen) return;
@@ -88,6 +119,7 @@ function open() {
     document.body.classList.add('gp-open');
     requestAnimationFrame(() => root.classList.add('show'));
     paint(getState());
+    paintBot();
     load();
 }
 function close() {
