@@ -16,7 +16,7 @@
 판단에는 그 블록의 신호가 나갈 때 화면에 보이던 값만 쓴다(그 블록의 결과는 안 씀). 상태는 블록 기록을 처음부터 다시 훑어 만든다(따로 기억해 두는 것 없음).
 숫자는 전부 옵션(서버 rules.py 의 graph_*). 0 을 주면 그 항목은 끈다(split·tangle)."""
 
-DEFAULTS = dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, look=5, tangle=3.0, man_hold=3, man_cap=40)
+DEFAULTS = dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, look=5, tangle=3.0, lead=0.0, man_hold=3, man_cap=40)
 
 
 def _f(v):
@@ -103,6 +103,12 @@ class State:
                 note = '분리가 풀려 회색 선 쪽으로'
         elif s and s != self.cur:
             self.cur = s; self.armed = False; self.ok = 0   # 회색 선을 넘음 → 방향만 바꾸고 확인 대기
+            # lead(기본 0 = 안 씀): 넘는 순간 전체 선이 새 방향 쪽으로 lead %p 이상 앞서 있으면(조합을 그쪽으로 끌고 가는 자리) 확인 없이 바로 들어간다
+            #   [2027-01-02 19:03 사용자 "역방향으로 바꿨어 — OX 가 패가 나오기 시작했고 회색 선을 뚫었어" · 조합 48 · 회색 52 · 전체 42]
+            ld = float(o.get('lead') or 0)
+            if ld > 0 and gp is not None and gp * s <= -ld:
+                self.armed = True
+                note = '회색 선을 넘음 · 전체 선이 ' + ('위에서' if s > 0 else '아래에서') + ' 끌고 감'
         if s == 0 and not self.by_split:
             return res(False, f"차이 0% — 안 검 ({tag})", 'zero')
         d = '역방향' if self.cur < 0 else '정방향'
