@@ -1341,3 +1341,6 @@ body.m-page .gp-ox { padding: 7px 10px; gap: 5px; }
 body.m-page .gp-info span { padding: 6px 10px; gap: 2px; }
 body.m-page .gp-dir button { height: 42px; }
 body.m-page .gp-ctrl button { height: 46px; }
+
+/* [2027-01-02 20:11 사용자] 상단 고정 줄의 GRAPH 버튼 — 그래프 화면 열기 */
+body.m-page .m-ctrl .m-open-graph { flex: 0 0 auto; padding: 0 10px; border-color: #7df3ff; color: #b8f9ff; background: rgba(125, 243, 255, 0.1); }

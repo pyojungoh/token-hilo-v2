@@ -274,6 +274,7 @@ export function initGraphPage(opts = {}) {
     try { const z = Number(localStorage.getItem('gpZoom')); if (ZOOMS.includes(z)) zoom = z; hintSeen = localStorage.getItem('gpHintSeen') === '1'; } catch (e) { /* 기본 100 */ }
     bindSwipe();
     window.openGraphPage = open;
+    document.getElementById('m-open-graph')?.addEventListener('click', open);
     window.addEventListener('resize', () => { if (isOpen) draw(); });
     subscribe((st) => {
         if (!isOpen || !root) return;
