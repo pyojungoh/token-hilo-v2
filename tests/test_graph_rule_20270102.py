@@ -14,8 +14,8 @@ R, B = 'RED', 'BLACK'
 
 
 def _run(seq, opt=None, man=None):
-    """seq: [(조합, 회색 선, 전체)] (% 단위) → 블록마다 결과."""
-    st = G.State(opt, man); out = []
+    """seq: [(조합, 회색 선, 전체)] (% 단위) → 블록마다 결과. 띠 쉼(band)은 따로 검사하므로 여기선 기본으로 끈다."""
+    st = G.State(dict({'band': 0}, **(opt or {})), man); out = []
     for i, (cw, c1, aw) in enumerate(seq):
         d = st.step(100 + i, cw / 100, c1 / 100, None if aw is None else aw / 100); out.append(d)
         if d['bet']:
@@ -165,7 +165,7 @@ def test_engine_desk_uses_same_rule_and_skips_other_rests():
             assert aux['det'][i][2].startswith('그래프 규칙') and bool(aux['det'][i][0]) == bool(full[i]['recv'])
     assert sum(1 for p in pk[40:] if p) > 150
     # 서버 숫자(그래프 옵션)를 따라간다 — 분리 스위치를 끄면 gr_base 의 split 이 0
-    assert E2.base_cfg({'graph_split': False, 'graph_enter_pct': 4}, False)['gr_base'] == dict(enter=4.0, hold=2, near=3.0, near_enter=5.0, split=0, tangle=3.0)
+    assert E2.base_cfg({'graph_split': False, 'graph_enter_pct': 4}, False)['gr_base'] == dict(enter=4.0, hold=2, near=3.0, near_enter=5.0, split=0, tangle=3.0, band=5.0)
 
 
 def test_server_options():
@@ -173,7 +173,8 @@ def test_server_options():
     for k, v in (('graph_enter_pct', 2), ('graph_hold_n', 2), ('graph_near_pct', 3), ('graph_near_enter_pct', 5), ('graph_split_pct', 3), ('graph_tangle_pct', 3)):
         assert rules.NUM_SPEC[k][0] == v and len(rules.NUM_SPEC[k]) == 8
     o = L.options(lambda k: rules.NUM_SPEC[k][0])
-    assert o == dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, tangle=3.0)
+    assert o == dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, tangle=3.0, band=5.0)
+    assert rules.SPEC['graph_band'][0] is True and rules.NUM_SPEC['graph_band_pct'][0] == 5
 
 
 def test_top_board_shows_joker_loss(monkeypatch):
@@ -206,3 +207,16 @@ def test_pattern_log_tail_reads_only_the_end(tmp_path, monkeypatch):
     assert len(PL.tail(99999)) == 5000
     monkeypatch.setattr(PL, 'ROUNDS_FILE', str(tmp_path / 'none.jsonl'))
     assert PL.tail(10) == []
+
+
+def test_band_rest_when_three_lines_sit_near_fifty():
+    """[2027-01-02 20:07~20:10 사용자 "50% 선 안에서 이렇게 꼬이는 상황 — 정인지 역인지 알 수가 없는 상황이잖아"] 세 선이 모두 45~55 안이면 안 건다(분리 신호가 떠도)."""
+    seq = [(60, 50, 40)] * 3 + [(47, 51, 52), (46, 51, 50), (43, 51, 46), (44, 51, 47), (58, 52, 53)]
+    o = _run(seq, {'band': 5})
+    assert not o[3]['bet'] and not o[4]['bet'] and o[4]['kind'] == 'band'     # 셋 다 띠 안 → 쉼(막 넘은 첫 블록은 '확인 중'이 먼저 — 어느 쪽이든 안 검)
+    assert o[5]['kind'] != 'band' and o[6]['kind'] != 'band'                                          # 조합이 45 아래로 나가면 띠 쉼이 아니다
+    assert o[7]['kind'] != 'band'                                                                      # 위로 나가도 마찬가지
+    assert '45~55' in o[4]['why']
+    off = _run(seq, {'band': 0})
+    assert all(d['kind'] != 'band' for d in off)
+    assert _run([(52, 50, None)] * 3, {'band': 5})[2]['kind'] == 'band'                               # 전체 선 값이 없으면 두 선으로 본다

@@ -16,7 +16,7 @@
 판단에는 그 블록의 신호가 나갈 때 화면에 보이던 값만 쓴다(그 블록의 결과는 안 씀). 상태는 블록 기록을 처음부터 다시 훑어 만든다(따로 기억해 두는 것 없음).
 숫자는 전부 옵션(서버 rules.py 의 graph_*). 0 을 주면 그 항목은 끈다(split·tangle)."""
 
-DEFAULTS = dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, look=5, tangle=3.0, lead=0.0, man_hold=3, man_cap=40)
+DEFAULTS = dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, look=5, tangle=3.0, band=5.0, lead=0.0, man_hold=3, man_cap=40)
 
 
 def _f(v):
@@ -122,6 +122,11 @@ class State:
                 note = f"선을 넘어 {th:g}%p 이상 {need}블록 이어짐"
             else:
                 return res(False, f"회색 선을 넘음({d}) · " + ('전체 선과 붙어 있어 ' if tight else '') + f"{th:g}%p 이상 {need}블록 이어지면 들어감 · 지금 {self.ok}블록 ({tag})", 'wait')
+        # [2027-01-02 20:07~20:10 사용자 "여기서 중요한 거는 50% 선 안에서 이렇게 꼬이는 상황 — 정인지 역인지 알 수가 없는 상황이잖아" → "괜찮은 것 같아"]
+        #   세 선(조합·회색 선·전체)이 모두 50 ± band 띠(기본 45~55) 안에 모여 있으면 안 건다 — 분리 신호가 떠도. 조합이 띠 밖으로 나가면 위 규칙대로 그 방향.
+        bd = float(o.get('band') or 0)
+        if bd > 0 and all(v is not None and abs(v * 100 - 50) <= bd + 1e-9 for v in (cw, c1)) and (aw is None or abs(aw * 100 - 50) <= bd + 1e-9):
+            return res(False, f"세 선이 50 근처({50 - bd:g}~{50 + bd:g})에 모여 있음 — 방향을 알 수 없어 안 검 ({tag})", 'band')
         tg = float(o['tangle'] or 0)
         if tg > 0 and gp is not None and abs(df) <= tg and abs(gp) <= tg:
             return res(False, f"세 선이 꼬임(±{tg:g}%p) — 안 검 ({tag})", 'tangle')

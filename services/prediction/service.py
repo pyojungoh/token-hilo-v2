@@ -566,6 +566,7 @@ def _fix_ox(ox, nxt):
                     _go = graph_live.options(_rf.num)
                     if not _rf.on('graph_split'): _go['split'] = 0
                     if not _rf.on('graph_tangle'): _go['tangle'] = 0
+                    if not _rf.on('graph_band'): _go['band'] = 0
                     _gr_dec = graph_live.decide(ox, cur, nxt, opt=_go, man=receiver.man_map(), man_hold=_rf.num('pyo_man_hold'))
                     _gr_on = True
                 except Exception as e:

@@ -18,7 +18,7 @@ WINDOW = 400
 def options(num):
     """서버 옵션(rules.num / rules.on 을 합친 읽기 함수) → 규칙 옵션. 분리·꼬임은 스위치가 꺼져 있으면 0."""
     return dict(enter=float(num('graph_enter_pct')), hold=int(num('graph_hold_n')), near=float(num('graph_near_pct')),
-                near_enter=float(num('graph_near_enter_pct')), split=float(num('graph_split_pct')), tangle=float(num('graph_tangle_pct')))
+                near_enter=float(num('graph_near_enter_pct')), split=float(num('graph_split_pct')), tangle=float(num('graph_tangle_pct')), band=float(num('graph_band_pct')))
 
 
 def decide(ox, cur, nxt, opt=None, man=None, man_hold=3, jk_skip=True):

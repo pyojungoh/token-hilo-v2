@@ -39,7 +39,8 @@ def base_cfg(rl, recv_on):
         gr_base=dict(enter=float(rl.get('graph_enter_pct', 2) or 2), hold=int(rl.get('graph_hold_n', 2) or 2), near=float(rl.get('graph_near_pct', 3) or 3),
                      near_enter=float(rl.get('graph_near_enter_pct', 5) or 5),
                      split=float(rl.get('graph_split_pct', 3) or 3) if rl.get('graph_split', True) else 0,
-                     tangle=float(rl.get('graph_tangle_pct', 3) or 3) if rl.get('graph_tangle', True) else 0),
+                     tangle=float(rl.get('graph_tangle_pct', 3) or 3) if rl.get('graph_tangle', True) else 0,
+                     band=float(rl.get('graph_band_pct', 5) or 5) if rl.get('graph_band', True) else 0),
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
@@ -337,7 +338,7 @@ def _picks(PR, cfg, use_martin=True, aux=None):
             if _gd['recv'] is not None:
                 recv = _gd['recv']
             if not _gd['bet']:
-                _gr_rest = {'zero': '그래프 규칙: 차이 0% — 안 검', 'wait': '그래프 규칙: 회색 선을 넘고 확인 중', 'tangle': '그래프 규칙: 세 선이 꼬임 — 안 검'}.get(_gd.get('kind'), '그래프 규칙: 값이 아직 없음')
+                _gr_rest = {'zero': '그래프 규칙: 차이 0% — 안 검', 'wait': '그래프 규칙: 회색 선을 넘고 확인 중', 'tangle': '그래프 규칙: 세 선이 꼬임 — 안 검', 'band': '그래프 규칙: 세 선이 50 근처에 모임 — 안 검'}.get(_gd.get('kind'), '그래프 규칙: 값이 아직 없음')
             elif int(r.get('jk') or 0) > 0:
                 _gr_rest = '조커 뒤 한 블록 건너뜀'
         p = r.get('recv') if recv else r.get('normal')

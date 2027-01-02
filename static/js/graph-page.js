@@ -204,7 +204,7 @@ function paintPos() {
     root.querySelector('.gp-hint').hidden = hintSeen || sc.scrollWidth <= sc.clientWidth + 2;
 }
 
-const KIND = { wait: '확인 중', tangle: '꼬임 · 안 검', zero: '차이 0 · 안 검', jk: 'STALE 뒤 · 안 검', none: '계산 대기', man: '손으로 바꿈' };
+const KIND = { wait: '확인 중', tangle: '꼬임 · 안 검', band: '50 근처 꼬임 · 안 검', zero: '차이 0 · 안 검', jk: 'STALE 뒤 · 안 검', none: '계산 대기', man: '손으로 바꿈' };
 function paint(st) {
     const o = ox(st); const md = o.mood || {};
     const cw = md.combo_w; const c1 = md.combo_100r; const aw = md.ana_w;
