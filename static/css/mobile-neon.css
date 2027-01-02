@@ -1369,3 +1369,7 @@ body.m-page .gp-ox-h .l { color: #c9cde0; }
 /* [2027-01-02 20:28 사용자 "안 들어갔을 때 OX판에 역방향인지 정방향인지 표시가 안 되잖아"] 그래프 화면 OX: 쉰 칸도 방향 테두리(보라 = 역, 노랑 = 정) · 점선 대신 방향 테두리를 쓴다 */
 body.m-page .gp-cells i.gh.kr, body.m-page .gp-cells i.gh.kn { outline: none; opacity: 0.55; }
 body.m-page .gp-cells i.gh.kr { box-shadow: inset 0 0 0 1.5px #b46bff; } body.m-page .gp-cells i.gh.kn { box-shadow: inset 0 0 0 1.5px #fcee0a; }
+
+/* [2027-01-02 20:30 사용자 "남들이 봤을 때 전혀 안 그래 보이게 · 주식 차트 같은 느낌"] 그래프 화면: 차트 아래 결과 눈금도 실패는 회색(빨강은 R 종목 전용) */
+body.m-page .gp-scroll .ticks .l { fill: #8a90ab; }
+body.m-page .gp-dir .gp-n, body.m-page .gp-dir .gp-r, body.m-page .gp-dir .gp-gbtn { font-family: Orbitron, sans-serif; letter-spacing: 0.04em; }

@@ -20,20 +20,20 @@ function build() {
     root = document.createElement('section');
     root.id = 'graph-page'; root.className = 'gp'; root.setAttribute('aria-label', '그래프 화면'); root.hidden = true;
     root.innerHTML = `
-        <div class="gp-head" role="status"><button type="button" class="gp-back" aria-label="메인으로">‹</button><span class="gp-bot idle">대기</span><span class="gp-bet none">걸린 채굴 없음</span></div>
+        <div class="gp-head" role="status"><button type="button" class="gp-back" aria-label="메인으로">‹</button><span class="gp-bot idle">대기</span><span class="gp-bet none">미체결 주문 없음</span></div>
         <div class="gp-card gp-diff">
-            <div class="gp-diff-top"><div><small>조합 − 회색선</small><b class="gp-big">-</b></div><div class="gp-diff-r"><span class="gp-chip">-</span><small class="gp-pink"></small></div></div>
-            <div class="gp-vals"><span class="c"><small>━ 조합</small><b data-v="cw">-</b></span><span class="g"><small>━ 회색선</small><b data-v="c1">-</b></span><span class="p"><small>━ 전체</small><b data-v="aw">-</b></span></div>
+            <div class="gp-diff-top"><div><small>SRCH 지수 − MA100</small><b class="gp-big">-</b></div><div class="gp-diff-r"><span class="gp-chip">-</span><small class="gp-pink"></small></div></div>
+            <div class="gp-vals"><span class="c"><small>━ 지수</small><b data-v="cw">-</b></span><span class="g"><small>━ MA100</small><b data-v="c1">-</b></span><span class="p"><small>━ 기준선</small><b data-v="aw">-</b></span></div>
             <p class="gp-why"></p>
         </div>
         <div class="gp-card gp-graph">
-            <div class="gp-zoom">${ZOOMS.map((z) => `<button type="button" data-z="${z}">${z}블록</button>`).join('')}</div>
-            <div class="gp-plot"><div class="gp-scroll"></div><div class="gp-y" aria-hidden="true"></div><span class="gp-hint">‹ 밀어서 지난 흐름</span></div>
+            <div class="gp-zoom">${ZOOMS.map((z) => `<button type="button" data-z="${z}">${z}봉</button>`).join('')}</div>
+            <div class="gp-plot"><div class="gp-scroll"></div><div class="gp-y" aria-hidden="true"></div><span class="gp-hint">‹ 밀어서 지난 차트</span></div>
             <div class="gp-pos"><span class="gp-t0"></span><div class="gp-bar"><i></i></div><span class="gp-t1"></span><button type="button" class="gp-now">지금 ›</button></div>
         </div>
-        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>OX · 왼쪽이 최신 · 테두리 노랑=정 보라=역 · 흐림=쉼</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
-        <div class="gp-info"><span><small>다음 채굴</small><b data-i="next">-</b></span><span><small>연속 실패</small><b data-i="run">-</b></span><span><small>이번 판 수익</small><b data-i="book">-</b></span></div>
-        <div class="gp-dir"><button type="button" class="gp-gbtn">그래프 OFF</button><button type="button" class="gp-n">정방향으로</button><button type="button" class="gp-r">역방향으로</button></div>
+        <div class="gp-card gp-ox"><div class="gp-ox-h"><span>체결 · 노랑=LONG 보라=SHORT · 흐림=관망</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
+        <div class="gp-info"><span><small>다음 주문</small><b data-i="next">-</b></span><span><small>연속 손절</small><b data-i="run">-</b></span><span><small>실현 손익</small><b data-i="book">-</b></span></div>
+        <div class="gp-dir"><button type="button" class="gp-gbtn">AUTO OFF</button><button type="button" class="gp-n">LONG</button><button type="button" class="gp-r">SHORT</button></div>
         <div class="gp-ctrl"><button type="button" data-gp="desk-run">START</button><button type="button" data-gp="desk-win-stop">STOP ON WIN</button><button type="button" data-gp="desk-reset">RESET</button></div>`;
     document.body.appendChild(root);
     ['desk-bet', 'desk-now-card'].forEach((id) => {
@@ -71,7 +71,7 @@ function build() {
         const src = document.getElementById(b.dataset.gp);
         if (!src) { b.hidden = true; return; }
         const sync = () => {
-            b.textContent = src.textContent; b.hidden = src.hidden; b.disabled = src.disabled;
+            b.textContent = src.textContent.replace('STOP ON WIN', '익절 후 STOP'); b.hidden = src.hidden; b.disabled = src.disabled;
             b.classList.toggle('on', src.classList.contains('on'));
             b.dataset.state = /STOP NOW|PAUSE/.test(src.textContent) ? 'run' : '';
         };
@@ -93,7 +93,7 @@ function build() {
 
 // [2027-01-02 19:26 사용자 "지금 멈춰 있는지 배팅됐는지 아닌지 어떻게 알아?"] 맨 위 한 줄: 봇 상태(채굴 중·멈춤·성공 뒤 멈춤) + 이번 블록에 걸렸는지·방금 결과
 //   메뉴 화면의 상태 칸(#desk-bet)과 현재 채굴 카드(#desk-now-card)를 그대로 읽어 말로 옮긴다 — 그 칸들이 바뀌는 즉시 따라 바뀜.
-const COLOR = { RED: 'RUBY', BLACK: 'ONYX' };
+const COLOR = { RED: 'R', BLACK: 'B' };   // 주식 차트 모양: 색 이름 대신 종목 글자
 // [2027-01-02 20:18 사용자 "결과가 너무 늦게 나오는 것 같고, 결과 대기 이렇게만 나와 있고, 맞았는지 틀렸는지 얘기도 없고, 스톱을 하면 스톱을 한 이펙트가 있어야 되는데 이펙트도 없고"]
 //   ① 결과는 메뉴 카드의 4초짜리 표시를 기다리지 않고, 받은 카드 결과(state.results)로 직접 판정해 바로 띄운다. 다음 채굴이 걸릴 때까지 '#블록 성공/실패'를 계속 남긴다.
 //   ② 결과가 나오는 순간 화면 테두리가 초록/빨강으로 번쩍인다. ③ 정지·성공 뒤 정지를 누르면 누른 즉시 테두리가 번쩍이고 '멈춤 보내는 중'이 뜬다(봇이 받으면 '멈춤').
@@ -146,18 +146,18 @@ function paintBot() {
     }
     if (pend && Date.now() - pend.at > 8000) pend = null;
     bot.className = `gp-bot ${kind}${pend ? ' pend' : ''}`;
-    bot.textContent = pend ? { stop: '멈춤 보내는 중…', start: '시작 보내는 중…', win: '보내는 중…' }[pend.kind]
-        : { run: '채굴 중', win: '채굴 중 · 성공하면 멈춤', pause: '멈춤', idle: '시작 전' }[kind];
+    bot.textContent = pend ? { stop: '정지 전송 중…', start: '시작 전송 중…', win: '전송 중…' }[pend.kind]
+        : { run: 'AUTO 매매 중', win: 'AUTO · 익절 후 정지', pause: '정지', idle: '대기' }[kind];
     if (curBet) {
         bet.className = `gp-bet on ${curBet.col === 'RED' ? 'red' : 'black'}`;
-        bet.innerHTML = `#${esc(curBet.gid)} <b>${COLOR[curBet.col]}</b> ${esc(curBet.amt)} 걸림 · 결과 대기`;
+        bet.innerHTML = `#${esc(curBet.gid)} <b>${COLOR[curBet.col]}</b> ${esc(curBet.amt)} 주문 · 체결 대기`;
     } else if (lastRes) {
         const freshRes = Date.now() - lastRes.at < 5000;
         bet.className = `gp-bet ${lastRes.win ? 'win' : 'fail'}${freshRes ? ' fresh' : ''}`;
-        bet.innerHTML = `#${esc(lastRes.gid)} <b>${lastRes.win ? '성공' : '실패'}</b>${lastRes.jk ? ' (STALE)' : ''}${lastRes.amt && lastRes.amt !== '-' ? ` · ${esc(lastRes.amt)}` : ''}`;
+        bet.innerHTML = `#${esc(lastRes.gid)} <b>${lastRes.win ? '익절' : '손절'}</b>${lastRes.jk ? ' (STALE)' : ''}${lastRes.amt && lastRes.amt !== '-' ? ` · ${esc(lastRes.amt)}` : ''}`;
     } else {
         bet.className = 'gp-bet none';
-        bet.textContent = kind === 'pause' || kind === 'idle' ? '걸린 채굴 없음' : '이번 블록은 아직 안 걸림';
+        bet.textContent = kind === 'pause' || kind === 'idle' ? '미체결 주문 없음' : '이번 봉은 아직 주문 없음';
     }
 }
 
@@ -220,7 +220,7 @@ function draw() {
     const ticks = pts.map((p, i) => (p[6] == null ? '' : `<rect class="${p[6] ? 'w' : 'l'}" x="${(x(i) - tw / 2).toFixed(1)}" y="${H - BAND - TICK - 2}" width="${tw.toFixed(1)}" height="${TICK}"/>`)).join('');
     const sw = pts.map((p, i) => (p[5] && i > 0 ? i : -1)).filter((i) => i > 0);
     const last = pts[n - 1];
-    sc.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="조합·회색선·전체 세 선의 흐름">
+    sc.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="지수·MA100·기준선 차트">
         <rect class="mid" x="0" width="${W}" y="${y(0.55).toFixed(1)}" height="${(y(0.45) - y(0.55)).toFixed(1)}"/>
         ${grid.filter((v) => Math.abs(v - 0.5) > 0.001).map((v) => `<line class="grid" x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join('')}
         <line class="half" x1="0" x2="${W}" y1="${y(0.5).toFixed(1)}" y2="${y(0.5).toFixed(1)}"/>
@@ -255,7 +255,10 @@ function paintPos() {
     root.querySelector('.gp-hint').hidden = hintSeen || sc.scrollWidth <= sc.clientWidth + 2;
 }
 
-const KIND = { wait: '확인 중', tangle: '꼬임 · 안 검', band: '50 근처 꼬임 · 안 검', zero: '차이 0 · 안 검', jk: 'STALE 뒤 · 안 검', none: '계산 대기', man: '손으로 바꿈' };
+// [2027-01-02 20:30 사용자 "그래프 화면이 너무 도박하는 것 같다 · 남들이 봤을 때 전혀 안 그래 보이게" → "주식 차트 같은 느낌"] 이 화면의 글자만 주식 말로 바꾼다(계산·버튼 동작은 그대로)
+const WORDS = [['조합이', '지수가'], ['조합은', '지수는'], ['조합을', '지수를'], ['그래프 규칙', 'AUTO'], ['역방향', 'SHORT'], ['정방향', 'LONG'], ['회색선', 'MA100'], ['전체 선', '기준선'], ['전체선', '기준선'], ['조합', '지수'], ['꼬임', '횡보'], ['쉼', '관망'], ['채굴', '주문'], ['블록', '봉'], ['부스트', '분할'], ['성공', '익절'], ['실패', '손절'], ['RUBY', 'R'], ['ONYX', 'B'], ['신호', '시그널']];
+const stockWords = (t) => WORDS.reduce((x, [a, b]) => x.split(a).join(b), String(t || ''));
+const KIND = { wait: '확인 중', tangle: '횡보 · 관망', band: '50선 횡보 · 관망', zero: '차이 0 · 관망', jk: 'STALE 뒤 · 관망', none: '계산 대기', man: '수동 전환' };
 function paint(st) {
     const o = ox(st); const md = o.mood || {};
     const cw = md.combo_w; const c1 = md.combo_100r; const aw = md.ana_w;
@@ -264,15 +267,15 @@ function paint(st) {
     big.innerHTML = df == null ? '-' : `${df > 0 ? '+' : df < 0 ? '−' : ''}${Math.abs(df).toFixed(1)}<i>%p</i>`;
     big.className = `gp-big ${df == null ? '' : df > 0 ? 'up' : df < 0 ? 'dn' : 'mid'}`;
     const gp = (cw == null || aw == null) ? null : Math.round((cw - aw) * 1000) / 10;
-    root.querySelector('.gp-pink').innerHTML = gp == null ? '' : `전체 선과는 <b>${gp > 0 ? '+' : ''}${gp.toFixed(1)}</b>`;
+    root.querySelector('.gp-pink').innerHTML = gp == null ? '' : `기준선과는 <b>${gp > 0 ? '+' : ''}${gp.toFixed(1)}</b>`;
     root.querySelector('[data-v="cw"]').textContent = pct(cw); root.querySelector('[data-v="c1"]').textContent = pct(c1); root.querySelector('[data-v="aw"]').textContent = pct(aw);
     const recv = !!o.receiver?.on; const g = o.graph;
     const gOn = !!(o.rules || []).find((r) => r.key === 'r_graph')?.on;
-    const dir = recv ? '역방향' : '정방향';
-    chip.textContent = g ? `${g.recv ? '역방향' : '정방향'} · ${g.bet ? (g.kind === 'man' ? '손으로 바꿈' : '들어감') : (KIND[g.kind] || '안 검')}` : `${dir}${gOn ? '' : ' · 그래프 꺼짐'}`;
+    const dir = recv ? 'SHORT' : 'LONG';
+    chip.textContent = g ? `${g.recv ? 'SHORT' : 'LONG'} · ${g.bet ? (g.kind === 'man' ? '수동 전환' : '진입') : (KIND[g.kind] || '관망')}` : `${dir}${gOn ? '' : ' · AUTO 꺼짐'}`;
     chip.className = `gp-chip ${(g ? g.recv : recv) ? 'r' : 'n'}${g && !g.bet ? ' wait' : ''}`;
-    root.querySelector('.gp-why').textContent = o.pick_why || '';
-    const gb = root.querySelector('.gp-gbtn'); gb.classList.toggle('on', gOn); gb.textContent = gOn ? '그래프 ON' : '그래프 OFF';
+    root.querySelector('.gp-why').textContent = stockWords(o.pick_why || '');
+    const gb = root.querySelector('.gp-gbtn'); gb.classList.toggle('on', gOn); gb.textContent = gOn ? 'AUTO ON' : 'AUTO OFF';
     root.querySelector('.gp-n').classList.toggle('on', !recv); root.querySelector('.gp-r').classList.toggle('on', recv);
     // OX: 상단 OX 와 같은 자료(top_board) — 최근 24칸, 왼쪽이 최신
     const tb = o.top_board || {}; const cells = tb.cells || []; const kind = tb.kind || []; const bet = tb.bet || []; const gids = tb.gids || []; const jk = tb.jk || [];
@@ -289,7 +292,7 @@ function paint(st) {
         if (!bet[i] || (kind[i] !== 'n' && kind[i] !== 'r')) continue;
         if (cells[i] === 'O') { w += 1; runDone = true; } else if (cells[i] === 'X') { l += 1; if (!runDone) run += 1; }
     }
-    root.querySelector('.gp-ox-s').innerHTML = `<b class="w">${w}성공</b> <b class="l">${l}실패</b>`;
+    root.querySelector('.gp-ox-s').innerHTML = `<b class="w">${w}익절</b> <b class="l">${l}손절</b>`;
     const rEl = root.querySelector('[data-i="run"]'); rEl.textContent = String(run); rEl.className = run >= 4 ? 'bad' : '';
     // 다음 채굴·이번 판 수익: 메뉴 화면의 글자를 그대로(금액은 여기서 계산하지 않음)
     const nx = document.getElementById('desk-next'); const bk = document.getElementById('desk-book');
