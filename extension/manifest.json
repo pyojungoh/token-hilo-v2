@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Serch 픽 받기",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "배팅 사이트 밖에 메뉴를 두고, 고른 픽과 금액 방식을 보여 줍니다.",
   "permissions": ["storage", "scripting", "alarms", "sidePanel", "tabs", "offscreen", "system.display"],
   "host_permissions": [

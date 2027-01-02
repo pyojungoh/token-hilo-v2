@@ -429,7 +429,9 @@ def _martin_rest_inner(nxt, pick=None, ox=None, closed=False):
     except Exception:
         return None
     # 조커로 진 판은 쉼 기준 연패 수에서 뺀다 (마틴 단계 자체는 봇이 그대로 올림)
-    lose_n = max(0, step - _joker_losses_now()) if step else 0
+    # [2027-01-02 12:25·12:29 사용자 "조커도 4연패에 포함을 시켜야 하나" → "만들자"] 옵션 martin_rest_jk 를 켜면 조커 실패도 센다(= 부스트 단계 그대로).
+    #   오늘·어제: 조커가 낀 채 4번 잃은 뒤 곧바로 건 5번째가 7번 모두 실패(12-24 이후 전체로는 16/37 성공으로 조커 없는 자리와 같음).
+    lose_n = (step if _r.on('martin_rest_jk') else max(0, step - _joker_losses_now())) if step else 0
     if step:
         _mrest['zero_since'] = 0
     nxt = int(nxt)

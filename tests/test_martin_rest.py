@@ -162,7 +162,7 @@ def test_joker_not_counted_for_rest(monkeypatch):
     import services
     from services.prediction import rules as _r
     monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 4, 'martin_rest_n': 10, 'martin_rest_win': 2}[k])
-    monkeypatch.setattr(_r, 'on', lambda k: True)
+    monkeypatch.setattr(_r, 'on', lambda k: k != 'martin_rest_jk')   # [2027-01-02] 조커도 넣는 옵션은 기본 끔
     step = ns['martin_rest_step']
     step(200)
     # 최신부터: 실패 · 조커 · 실패 · 실패 · (성공)
@@ -199,3 +199,21 @@ def test_joker_from_cards_when_row_pending(monkeypatch):
     services.bet_log.rows = [{'color': 'RED', 'result': None, 'gameID': 11}, {'color': 'RED', 'result': 'BLACK', 'gameID': 10},
                              {'color': 'RED', 'result': 'RED', 'gameID': 9}]
     assert ns['_joker_losses_now']() == 1
+
+
+def test_joker_counted_when_option_on(monkeypatch):
+    """[2027-01-02 사용자 "조커도 4연패에 포함 … 만들자"] martin_rest_jk 를 켜면 조커 실패도 세어 부스트 4번 잃은 자리에서 바로 쉰다."""
+    desk = {'martinStep': 0}
+    ns = _load(monkeypatch, desk, [])
+    import services
+    from services.prediction import rules as _r
+    monkeypatch.setattr(_r, 'num', lambda k: {'martin_rest_k': 4, 'martin_rest_n': 10, 'martin_rest_win': 0}[k])
+    monkeypatch.setattr(_r, 'on', lambda k: True)
+    step = ns['martin_rest_step']
+    step(200)
+    services.bet_log.rows = [
+        {'color': 'RED', 'result': 'BLACK'}, {'color': 'RED', 'result': 'JOKER'},
+        {'color': 'BLACK', 'result': 'RED'}, {'color': 'RED', 'result': 'BLACK'},
+        {'color': 'RED', 'result': 'RED'}]
+    desk['martinStep'] = 4
+    assert step(201) is not None
