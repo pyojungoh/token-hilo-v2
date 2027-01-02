@@ -124,3 +124,13 @@ def test_rebound_to_other_side_switches_direction():
     z.tw_on = True; z.tw_i0 = 5
     d, _ = z.side(15, True, 50, 2)
     z._turn_step(15, 2); assert z.tw_on
+
+
+def test_joker_skip():
+    PR = _pr(80)
+    PR[40]['jk'] = 1
+    s = R.State(PR, {'jk_skip': True})
+    assert s.peek(40, 0)[0] == '조커 뒤 건너뜀' and s.peek(40, 0)[1] is None and s.peek(41, 0)[0] != '조커 뒤 건너뜀'
+    assert R.State(PR, {})  .peek(40, 0)[0] != '조커 뒤 건너뜀'
+    cfg = E2.base_cfg({'pyo_jk_skip': True}, False)
+    assert cfg['pyo_base'].get('jk_skip') is True and E2.picks(PR, dict(cfg, pyo={}))[40] is None

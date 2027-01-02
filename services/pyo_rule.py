@@ -78,7 +78,10 @@ DEFAULTS = dict(n1=15, n2=25, nr=5, t15=3, t25=4, d5=3, lose_run=2, l6=4, jump_k
                 #   tw_cap: 이 블록 수를 넘기면 그냥 복귀(0 = 잡힐 때까지). tw_swap: 이 블록 수째에도 안 잡히면 '분석기 교체 자리'로 기록만 남긴다
                 #     ("대기가 너무 길 땐 분석기를 바꾸면 되지 않나" — 실제 교체는 아직 안 함).
                 #   대입(12-31 23:05~01-02 10:10 서버 실제 신호 · 5연속+ / 7연속+): 안 쉼 어제 26 / 5 · 오늘 21 / 2 → 어제 8 / 2 · 오늘 7 / 0 (채굴은 어제 1/3 · 오늘 60%)
-                tw_run=0, tw_stable=10, tw_l15=7, tw_rn=4, tw_rw=3, tw_lvl=45, tw_rise=3, tw_lo=48, tw_hi=53, tw_cap=0, tw_swap=40)
+                tw_run=0, tw_stable=10, tw_l15=7, tw_rn=4, tw_rw=3, tw_lvl=45, tw_rise=3, tw_lo=48, tw_hi=53, tw_cap=0, tw_swap=40, tw_side=0,
+                # [2027-01-02 11:43·11:45 사용자 "조커 나온 뒤는 건너뛰자 그냥"] jk_skip: 조커 바로 다음 블록은 걸지 않는다(조커 뒤 같은 색/다른 색 신호도 안 냄). 서버 옵션 pyo_jk_skip.
+                #   (14일 실제 채굴: 조커 바로 다음 성공 139/255 = 54.5% · 최근 이틀 30/59 — 나아질 근거는 없지만 사용자 결정)
+                jk_skip=False)
 
 
 class State:
@@ -409,6 +412,13 @@ class State:
             return False
         if early.count(True) >= o['tw_l15'] and rec.count(False) >= o['tw_rw'] and c <= 100 - o['tw_lvl'] and c3 - c >= o['tw_rise'] and a < b:
             return True
+        # [2027-01-02 11:33] 반등 '순간'을 놓친 뒤(그때 조합이 48~53% 였거나 방향이 아직 안 넘어옴)에도 계속 쉬던 문제:
+        #   조합이 이미 한쪽에 와 있고(tw_side% 이상 / 100−tw_side% 이하) 그 방향의 최근 tw_rn 개 중 tw_rw 개 이상이 맞으면 잡힌 것으로 본다(0 = 안 씀).
+        sd = float(o.get('tw_side') or 0)
+        if sd and c >= sd and sum(rec) >= o['tw_rw']:
+            return False
+        if sd and c <= 100 - sd and rec.count(False) >= o['tw_rw']:
+            return True
         return None
 
     def _turn_step(self, i, run):
@@ -465,6 +475,8 @@ class State:
                     jk = prev; jkw = ('조커 뒤 같은 색', f"최근 {o['jk_n']}번 중 {n}번 같은 색")
                 elif n <= o['jk_lo']:
                     jk = 'BLACK' if prev == 'RED' else 'RED'; jkw = ('조커 뒤 다른 색', f"최근 {o['jk_n']}번 중 {n}번만 같은 색")
+        if o.get('jk_skip') and int(r.get('jk') or 0) >= 1:
+            return (self.tw_at.get(i) or '조커 뒤 건너뜀'), None, ('', '')
         tw = self.tw_at.get(i)
         if tw:                            # 꺾임 대기 중에는 조커 신호로도 들어가지 않는다
             return tw, None, ('', '')
@@ -477,7 +489,7 @@ class State:
         self.rest_why = rest
         if rest and p:
             p = None
-            if not str(rest).startswith('꺾임'): self._note(i, '쉼', rest)
+            if not str(rest).startswith(('꺾임', '조커 뒤')): self._note(i, '쉼', rest)
         if jk:
             p = jk; self._note(i, jkw[0], jkw[1])
         return p

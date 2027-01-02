@@ -34,7 +34,7 @@ def base_cfg(rl, recv_on):
         bls=int(rl.get('short_zone_lose', 0) or 0) if rl.get('c_short_zone') else 0,
         zw=int(rl.get('pong_zone_n', 12) or 0) if rl.get('c_pong_zone') else 0, zr=int(rl.get('pong_zone_rest', 15) or 0),
         fwa=int(rl.get('arrow_hold_n', 3) or 3) if rl.get('r_arrow_hold') else 0,   # [2027-01-01] 화살표 전환 미루기(낸 신호가 N연승 중이면 전환을 미룸)
-        pyo_base=dict({'pong_in_run': bool(rl.get('pyo_pong_run', True))}, **({'tw_run': 2} if rl.get('pyo_turn_rest') else {})),   # [2027-01-02] 표마왕 규칙에 넘기는 서버 옵션(규칙을 쓰는 실전 계산·연습기에만 쓰임)
+        pyo_base=dict({'pong_in_run': bool(rl.get('pyo_pong_run', True))}, **({'tw_run': 2} if rl.get('pyo_turn_rest') else {}), **({'jk_skip': True} if rl.get('pyo_jk_skip') else {})),   # [2027-01-02] 표마왕 규칙에 넘기는 서버 옵션(규칙을 쓰는 실전 계산·연습기에만 쓰임)
         tr=[w for on, w in ((rl.get('c_time_rest_am'), (480, 540)), (rl.get('c_time_rest_noon'), (720, 750)), (rl.get('c_time_rest_eve'), (1080, 1140)), (rl.get('c_time_rest_night'), (1410, 1440))) if on])
 
 
@@ -371,7 +371,7 @@ def _picks(PR, cfg, use_martin=True, aux=None):
         last = acts[max(0, i - 4):i]
         if py is not None and mode == 'normal':
             p = py.after(i, p, run)                     # 퐁당 쉼 · 조커 뒤 신호
-            _trk(p, st, ('꺾임 대기 — 방향 잡힐 때까지 쉼 (표마왕 규칙)' if str(py.rest_why or '').startswith('꺾임') else '퐁당 3회+ 진행 중 쉼 (표마왕 규칙)'))
+            _trk(p, st, ('꺾임 대기 — 방향 잡힐 때까지 쉼 (표마왕 규칙)' if str(py.rest_why or '').startswith('꺾임') else '조커 뒤 한 블록 건너뜀 (표마왕 규칙)' if str(py.rest_why or '').startswith('조커 뒤') else '퐁당 3회+ 진행 중 쉼 (표마왕 규칙)'))
         if p and cfg['pong'] and recv and mode != 'pong' and len(last) >= 4 and all(last[j] != last[j + 1] for j in range(3)):
             p = None
         if p and mode == 'pong' and not (len(last) >= 3 and last[-1] != last[-2] and last[-2] != last[-3]):
