@@ -308,11 +308,24 @@ def _picks(PR, cfg, use_martin=True, aux=None):
         if py is not None and mode == 'normal':
             py.run_now = run
             recv, _pov = py.side(i, recv, age, run)     # [2027-01-01 표마왕 규칙] 화살표는 바탕, 규칙이 맞으면 규칙 쪽 방향으로
+        # [2027-01-02 14:44~14:52 사용자 "그래프 회색선 아래에 조합이 놀고 있으면 역방향, 거길 뚫고 올라가면 정방향 … 전체와 조합이 2프로 차이 위아래로 날 땐 아예 안 건드리면"]
+        #   gl(회색 선 방식 · 기본 없음): 방향을 조합 %(밝은 선)와 100블록 평균(회색 선)의 위아래로만 정한다 — 위면 정방향, 아래면 역방향,
+        #   두 선이 gl %p 안으로 붙어 있으면 그 블록은 걸지 않는다. 화살표 기준 %·표마왕 규칙의 방향 전환은 쓰지 않는다.
+        _gl = cfg.get('gl'); _gl_rest = False
+        if _gl is not None and mode == 'normal' and r.get('combo_w') is not None and r.get('combo_100r') is not None:
+            _df = (r['combo_w'] - r['combo_100r']) * 100
+            if abs(_df) <= float(_gl):
+                _gl_rest = True
+            else:
+                recv = _df < 0
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
         st = [p, '']   # [가상 신호, 쉰 이유] — OX 판에 쉰 블록을 흐리게 그리려고 적어 둠
+        if _gl_rest:
+            p = None
+            _trk(p, st, f'조합이 회색 선에 붙음(±{_gl:g}%p) — 방향이 안 보여 안 검')
         # [2026-12-31 14:20] 구간 모드(정/역방향)로 방향을 덮어쓴 블록: 서버는 화살표 쪽 종합 픽이 비어 있으면(동점·2:1 등) 구간 픽으로 되살리지 않고 쉼
-        if p and mode == 'normal' and len(AR) == len(S) and AR[i] != recv:
+        if p and mode == 'normal' and len(AR) == len(S) and AR[i] != recv and _gl is None:
             ap = r.get('recv') if AR[i] else r.get('normal')
             if ap not in ('RED', 'BLACK'):
                 p = None

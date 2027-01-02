@@ -156,3 +156,19 @@ def test_manual_hold_counts_bets_not_blocks():
     for i in range(51, 61):
         t.side(i, False, i + 1, 0)
     assert t.hold_left_now == 0                  # 한 번도 못 걸어도 한도 블록이 지나면 풀림
+
+
+def test_gray_line_desk():
+    """[2027-01-02 14:52 사용자] 회색 선 방식: 조합 % 가 100블록 평균보다 3%p 넘게 위면 정방향, 아래면 역방향, 그 사이는 안 검."""
+    PR = _pr(200)
+    for i, r in enumerate(PR):
+        r['combo_100r'] = 0.50
+        r['combo_w'] = 0.60 if i % 3 == 0 else 0.40 if i % 3 == 1 else 0.52
+    cfg = dict(E2.base_cfg({}, False), **PE.PRESETS['gray3']['cfg'])
+    aux = {}; pk = E2.picks(PR, cfg, aux=aux)
+    for i in range(30, 200):
+        if PR[i]['combo_w'] == 0.52:
+            assert pk[i] is None                                 # 두 선이 붙어 있으면 안 검
+        elif pk[i]:
+            assert pk[i] == (PR[i]['normal'] if PR[i]['combo_w'] == 0.60 else PR[i]['recv'])
+    assert any(pk[30:]) and E2.picks(PR, E2.base_cfg({}, False)) != pk     # gl 이 없으면 예전 그대로(다른 결과)
