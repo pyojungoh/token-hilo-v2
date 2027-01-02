@@ -211,7 +211,23 @@ def top_board(ox, n=50):
             cells.append('')
             kind.append('')
         bet.append(1 if int(g) in bets else 0)
-    return {'cells': cells, 'gids': gw, 'kind': kind, 'bet': bet}
+    # [2027-01-02 19:04 사용자 "조커 실패가 OX 판에 나와줘야지"] 조커 블록은 색 기록에 없어서 칸이 빠졌다 → 실제로 건 블록에서 조커가 나왔으면 실패(X) 칸으로 끼운다.
+    #   (걸지 않은 조커 블록은 지금처럼 칸 없음. 끼운 칸은 jk 목록에 1 — 화면에서 'J' 표시)
+    jk = [0] * len(gw)
+    try:
+        gl = [int(g) for g in gw]
+        jb = sorted(int(j) for j in (ox.get('jokers') or ()) if int(j) > lo and int(j) in bets)
+        if jb:
+            js = daily_live.snapshots(jb, 0)
+            for j in reversed(jb):
+                k = len(gl)
+                while k > 0 and gl[k - 1] > j:
+                    k -= 1
+                gl.insert(k, j); cells.insert(k, 'X'); kind.insert(k, 'r' if (js.get(j) or {}).get('daily_recv_on') else 'n'); bet.insert(k, 1); jk.insert(k, 1)
+            gw = gl
+    except Exception as e:
+        print(f'[top_board] 조커 칸 오류: {e}')
+    return {'cells': cells, 'gids': gw, 'kind': kind, 'bet': bet, 'jk': jk}
 
 
 def _lite(p):

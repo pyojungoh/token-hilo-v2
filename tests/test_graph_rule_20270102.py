@@ -174,3 +174,19 @@ def test_server_options():
         assert rules.NUM_SPEC[k][0] == v and len(rules.NUM_SPEC[k]) == 8
     o = L.options(lambda k: rules.NUM_SPEC[k][0])
     assert o == dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, tangle=3.0)
+
+
+def test_top_board_shows_joker_loss(monkeypatch):
+    """[2027-01-02 19:04 사용자 "조커 실패가 OX 판에 나와줘야지"] 걸었는데 조커가 나온 블록은 상단 OX 에 실패(X) 칸으로 끼운다. 안 건 조커 블록은 칸 없음."""
+    from services import bet_log
+    from services.prediction import daily_live, service
+    gids = [101, 102, 104, 105, 107]                       # 103·106 은 조커 블록(색 기록에 없음)
+    ox = {'gids': gids, 'acts': 'RBRBR', 'jokers': [103, 106], 'history': {'daily_mix': {'cells': ['O', 'X', 'O', '', 'O']}}}
+    monkeypatch.setattr(bet_log, '_cached', lambda: [{'gameID': 102, 'color': 'RED'}, {'gameID': 103, 'color': 'BLACK'}, {'gameID': 104, 'color': 'RED'}])
+    monkeypatch.setattr(daily_live, 'snapshots', lambda g, since=0: {103: {'daily_recv_on': True}} if 103 in g else {})
+    monkeypatch.setattr(daily_live, 'recv_shown', lambda g: {})
+    monkeypatch.setattr(daily_live, 'recv_gids', lambda g: [])
+    tb = service.top_board(ox, 50)
+    assert tb['gids'] == [101, 102, 103, 104, 105, 107]    # 건 조커 블록(103)만 끼움 — 안 건 106 은 없음
+    assert tb['cells'] == ['O', 'X', 'X', 'O', '', 'O'] and tb['jk'] == [0, 0, 1, 0, 0, 0]
+    assert tb['kind'][2] == 'r' and tb['bet'] == [0, 1, 1, 1, 0, 0]

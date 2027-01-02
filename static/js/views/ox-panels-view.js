@@ -245,7 +245,7 @@ export function renderOxList(state, elId, keys, stale = false, betsOnly = false)
 // 칸 종류: kn 정상 / kr 리시버 (안 건 판도 표시) + bt 실제 배팅 / nbt 안 건 판 · kv 마틴 쉼 중 가상으로 센 판(흐린 점선)
 function boardClasses(tb) {
     return tb.cells.map((c, i) => (c === 'O' || c === 'X')
-        ? (tb.kind[i] === 'v' ? 'kv nbt' : tb.kind[i] === 'g' ? 'kg nbt' : `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}`) : '');
+        ? (tb.kind[i] === 'v' ? 'kv nbt' : tb.kind[i] === 'g' ? 'kg nbt' : `${tb.kind[i] === 'r' ? 'kr' : 'kn'} ${tb.bet[i] ? 'bt' : 'nbt'}${tb.jk && tb.jk[i] ? ' jk' : ''}`) : '');   // jk = 걸었는데 조커가 나와 실패한 칸
 }
 
 // [사용자 요청] 상단 OX 를 누르면 최근 1000판 기록 (정상·리시버 합침, 실제 배팅 여부까지)

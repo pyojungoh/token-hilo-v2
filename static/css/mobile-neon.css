@@ -1219,3 +1219,7 @@ body.m-page .m-graph-btn { background: transparent; border: 1px solid #3a3f5c; c
 body.m-page .m-graph-btn.on { background: rgba(94, 242, 224, 0.15); border-color: #5ef2e0; color: #9dfff2; box-shadow: 0 0 8px rgba(94, 242, 224, 0.35); }
 body.m-page .m-graph-btn.on.wait { background: rgba(94, 242, 224, 0.05); box-shadow: none; border-style: dashed; }
 body.m-page .m-flip-btn.byg { opacity: 0.45; }
+
+/* [2027-01-02 19:04 사용자 "조커 실패가 OX 판에 나와줘야지"] 걸었는데 조커가 나와 실패한 칸: 오른쪽 위에 작은 J */
+body.m-page .br-cell.jk { position: relative; }
+body.m-page .br-cell.jk::after { content: 'J'; position: absolute; top: 0; right: 1px; font: 900 7px/1 Orbitron, sans-serif; color: #ffd76a; text-shadow: 0 0 2px #000, 0 0 2px #000; }
