@@ -194,3 +194,18 @@ def test_desk_rows_carry_combo_values():
         assert 'cw' not in hl
     finally:
         P._mix_now.clear()
+
+
+def test_gray_line_edge_and_rest_direction():
+    """[2027-01-02 16:44 사용자 "rb20 21 OX 결과값이 이상해"] 차이가 딱 3.0%p 면 쉰다(셈 오차로 걸지 않는다) · 쉰 칸의 방향은 선 위아래대로."""
+    PR = _pr(120)
+    for i, r in enumerate(PR):
+        r['combo_100r'] = 0.458
+        r['combo_w'] = 0.428 if i % 2 else 0.44          # 0.428 - 0.458 = -3.0%p (셈으로는 -3.0000000000000027) · 0.44 → -1.8%p
+    cfg = dict(E2.base_cfg({}, False), **PE.PRESETS['gray3']['cfg'])
+    aux = {}; pk = E2.picks(PR, cfg, aux=aux)
+    assert not any(pk[30:])                               # 둘 다 ±3%p 안 → 안 검
+    det = aux.get('det') or {}
+    seen = [det[i] for i in range(30, 120) if det.get(i) if isinstance(det, dict)] if isinstance(det, dict) else [d for d in det[30:] if d]
+    assert seen and all(d[0] for d in seen)               # 회색 선 아래에서 쉰 칸은 역방향으로 찍힌다
+    assert all(d[1] == PR[i]['recv'] for i, d in (enumerate(det) if not isinstance(det, dict) else det.items()) if d and i >= 30 and PR[i].get('recv') in ('RED', 'BLACK'))

@@ -313,11 +313,13 @@ def _picks(PR, cfg, use_martin=True, aux=None):
         #   두 선이 gl %p 안으로 붙어 있으면 그 블록은 걸지 않는다. 화살표 기준 %·표마왕 규칙의 방향 전환은 쓰지 않는다.
         _gl = cfg.get('gl'); _gl_rest = False
         if _gl is not None and mode == 'normal' and r.get('combo_w') is not None and r.get('combo_100r') is not None:
-            _df = (r['combo_w'] - r['combo_100r']) * 100
+            # [2027-01-02 16:44 사용자 "rb20 21 OX 결과값이 이상해"] ① 차이는 소수 첫째 자리로 맞춘 뒤 비교 — 딱 3.0%p 인데 셈 오차(3.0000000000000027)로 '넘었다'가 되어 걸던 것
+            #   ② 붙어서 쉬는 블록도 방향은 선의 위아래대로 — 전엔 쉰 칸이 늘 정방향(노란 테두리)·정방향 신호로 찍혀, 역방향이 이어지는 중간에 엉뚱한 칸이 끼었다(딱 0 이면 바탕 방향 그대로)
+            _df = round((r['combo_w'] - r['combo_100r']) * 100, 1)
+            if _df:
+                recv = _df < 0
             if abs(_df) <= float(_gl):
                 _gl_rest = True
-            else:
-                recv = _df < 0
         p = r.get('recv') if recv else r.get('normal')
         p = p if p in ('RED', 'BLACK') else None
         st = [p, '']   # [가상 신호, 쉰 이유] — OX 판에 쉰 블록을 흐리게 그리려고 적어 둠
