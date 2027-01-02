@@ -10,13 +10,16 @@
   3. 분리: 붙어 있던(near %p 안) 조합과 분홍 선이 split %p 이상 벌어지면, 회색 선을 아직 못 넘었어도 벌어진 쪽으로 바로 들어간다
      ("분리가 되면서 민트 선이 더 위에 오자마자 정방향으로, 회색 선보다 밑에 있어도 들어갔어").
      그렇게 들어간 뒤 조합이 분홍 선 쪽으로 도로 돌아오면(분리가 풀리면) 회색 선 쪽 방향으로 돌아간다.
+     [2027-01-02 20:36~20:38 사용자 "50% 위에서 놀고 있는데 … 정방향 쪽이니까 정으로 한 번은 끊을 수가 있을 텐데 여기서 역방향을 타버리면 안 되지" → "수정해줘"]
+       회색 선이 먼저다: 조합이 회색 선에서 split_gray %p 넘게 떨어져 있으면 분리 신호가 떠도 회색 선 반대편으로는 안 뒤집는다(20:32 조합 51 · 회색 47 · 전체 56 → 역방향 4번 연속 실패).
+       분리로 반대편에 들어가 있다가 조합이 회색 선에서 split_gray %p 넘게 다시 멀어지면 바로 회색 선 쪽 방향으로 돌아간다.
   4. 꼬임: 조합이 회색 선·분홍 선 둘 다에 tangle %p 안으로 붙어 있으면 안 건다 ("3선이 꼬여 있잖아. 이럴 때가 제일 애매해. 안 들어가").
   손으로 방향을 바꾼 블록은 그 방향이 먼저다 — man_hold 번 걸 때까지(길어도 man_cap 블록) 그대로 두고, 그 뒤 다시 규칙이 읽는다.
 
 판단에는 그 블록의 신호가 나갈 때 화면에 보이던 값만 쓴다(그 블록의 결과는 안 씀). 상태는 블록 기록을 처음부터 다시 훑어 만든다(따로 기억해 두는 것 없음).
 숫자는 전부 옵션(서버 rules.py 의 graph_*). 0 을 주면 그 항목은 끈다(split·tangle)."""
 
-DEFAULTS = dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, look=5, tangle=3.0, band=5.0, lead=0.0, man_hold=3, man_cap=40)
+DEFAULTS = dict(enter=2.0, hold=2, near=3.0, near_enter=5.0, split=3.0, split_gray=3.0, look=5, tangle=3.0, band=5.0, lead=0.0, man_hold=3, man_cap=40)
 
 
 def _f(v):
@@ -82,6 +85,9 @@ class State:
         P = 0
         if split > 0 and gp is not None and abs(gp) >= split and was_near:
             P = 1 if gp > 0 else -1
+        sg = float(o.get('split_gray') or 0)
+        if P and s and P != s and sg > 0 and abs(df) > sg + 1e-9:
+            P = 0                                           # 회색 선에서 멀리 있음 → 분리 신호로 반대편에 안 간다
         note = ''
         if self.cur == 0:
             if s == 0:
@@ -96,11 +102,12 @@ class State:
         elif self.by_split:
             if s == self.cur:
                 self.by_split = False                      # 회색 선도 같은 쪽이 됨 → 보통 상태
-            elif gp is None or gp * self.cur <= 0:
-                self.by_split = False                      # 분리가 풀림 → 회색 선 쪽 방향으로 돌아감(그쪽은 가던 방향이라 확인 없이)
+            elif gp is None or gp * self.cur <= 0 or (sg > 0 and abs(df) > sg + 1e-9):
+                far = not (gp is None or gp * self.cur <= 0)
+                self.by_split = False                      # 분리가 풀림(또는 조합이 회색 선에서 다시 멀어짐) → 회색 선 쪽 방향으로 돌아감(그쪽은 가던 방향이라 확인 없이)
                 if s:
                     self.cur = s; self.armed = True
-                note = '분리가 풀려 회색 선 쪽으로'
+                note = '회색 선에서 다시 멀어져 회색 선 쪽으로' if far else '분리가 풀려 회색 선 쪽으로'
         elif s and s != self.cur:
             self.cur = s; self.armed = False; self.ok = 0   # 회색 선을 넘음 → 방향만 바꾸고 확인 대기
             # lead(기본 0 = 안 씀): 넘는 순간 전체 선이 새 방향 쪽으로 lead %p 이상 앞서 있으면(조합을 그쪽으로 끌고 가는 자리) 확인 없이 바로 들어간다

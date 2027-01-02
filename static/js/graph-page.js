@@ -32,10 +32,14 @@ function build() {
             <div class="gp-pos"><span class="gp-t0"></span><div class="gp-bar"><i></i></div><span class="gp-t1"></span><button type="button" class="gp-now">지금 ›</button></div>
         </div>
         <div class="gp-card gp-ox"><div class="gp-ox-h"><span>체결 · 노랑=LONG 보라=SHORT · 흐림=관망</span><span class="gp-ox-s"></span></div><div class="gp-cells"></div></div>
-        <div class="gp-info"><span><small>다음 주문</small><b data-i="next">-</b></span><span><small>연속 손절</small><b data-i="run">-</b></span><span><small>실현 손익</small><b data-i="book">-</b></span></div>
+        <div class="gp-info"><span><small>잔고</small><b data-i="money">-</b></span><span><small>다음 주문</small><b data-i="next">-</b></span><span><small>연속 손절</small><b data-i="run">-</b></span><span><small>실현 손익</small><b data-i="book">-</b></span></div>
         <div class="gp-dir"><button type="button" class="gp-gbtn">AUTO OFF</button><button type="button" class="gp-n">LONG</button><button type="button" class="gp-r">SHORT</button></div>
         <div class="gp-ctrl"><button type="button" data-gp="desk-run">START</button><button type="button" data-gp="desk-win-stop">STOP ON WIN</button><button type="button" data-gp="desk-reset">RESET</button></div>`;
     document.body.appendChild(root);
+    ['desk-money', 'desk-book', 'desk-next'].forEach((id) => {
+        const el = document.getElementById(id);
+        try { if (el) new MutationObserver(() => { if (isOpen) paint(getState()); }).observe(el, { childList: true, characterData: true, subtree: true }); } catch (e) { /* 무시 */ }
+    });
     ['desk-bet', 'desk-now-card'].forEach((id) => {
         const el = document.getElementById(id);
         try { if (el) new MutationObserver(paintBot).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); } catch (e) { /* 무시 */ }
@@ -285,7 +289,7 @@ function paint(st) {
         const d = (tb.dir || [])[i] || (k === 'r' ? 'r' : k === 'n' ? 'n' : '');   // 쉰 칸도 그때 방향(보라 = 역, 노랑 = 정) 테두리를 흐리게 보여 준다
         const dc = d === 'r' ? ' kr' : d === 'n' ? ' kn' : '';
         const cls = (c === 'O' || c === 'X') ? `${c === 'O' ? 'o' : 'x'} ${k === 'v' || k === 'g' ? 'gh' : (bet[i] ? '' : 'nb')}${dc}${jk[i] ? ' jk' : ''}` : 'e';
-        return `<i class="${cls}">${esc(String(gids[i] ?? '').slice(-3))}</i>`;
+        return `<i class="${cls}"><b>${c === 'O' ? '○' : c === 'X' ? '✕' : ''}</b><small>${esc(String(gids[i] ?? '').slice(-3))}</small></i>`;   // [20:39 사용자 "맞은 건지 틀린 건지 구분이 너무 어려운데"] 칸마다 ○/✕ 를 크게, 블록 번호는 작게
     }).join('');
     let w = 0; let l = 0; let run = 0; let runDone = false;
     for (let i = cells.length - 1; i >= 0; i -= 1) {
@@ -297,6 +301,8 @@ function paint(st) {
     // 다음 채굴·이번 판 수익: 메뉴 화면의 글자를 그대로(금액은 여기서 계산하지 않음)
     const nx = document.getElementById('desk-next'); const bk = document.getElementById('desk-book');
     root.querySelector('[data-i="next"]').textContent = (nx?.textContent || '-').trim() || '-';
+    // [2027-01-02 20:40 사용자 "지금 보유 금액은 왜 안 나오는 거야?"] 메뉴의 보유 칸(#desk-money)을 그대로 비춘다
+    root.querySelector('[data-i="money"]').textContent = (document.getElementById('desk-money')?.textContent || '-').trim() || '-';
     const bt = (bk?.textContent || '-').trim() || '-'; const bEl = root.querySelector('[data-i="book"]');
     bEl.textContent = bt; bEl.className = /^[-−]/.test(bt) ? 'minus' : /^\+/.test(bt) ? 'plus' : '';
 }

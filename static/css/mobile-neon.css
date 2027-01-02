@@ -1373,3 +1373,16 @@ body.m-page .gp-cells i.gh.kr { box-shadow: inset 0 0 0 1.5px #b46bff; } body.m-
 /* [2027-01-02 20:30 사용자 "남들이 봤을 때 전혀 안 그래 보이게 · 주식 차트 같은 느낌"] 그래프 화면: 차트 아래 결과 눈금도 실패는 회색(빨강은 R 종목 전용) */
 body.m-page .gp-scroll .ticks .l { fill: #8a90ab; }
 body.m-page .gp-dir .gp-n, body.m-page .gp-dir .gp-r, body.m-page .gp-dir .gp-gbtn { font-family: Orbitron, sans-serif; letter-spacing: 0.04em; }
+
+/* [2027-01-02 20:39 사용자 "그래프 안에 있는 OX판이 맞은 건지 틀린 건지 구분이 너무 어려운데"] 칸마다 ○(밝은 초록 바탕)·✕(어두운 바탕에 흰 ✕)를 크게, 블록 번호는 작게 */
+body.m-page .gp-cells { min-height: 67px; }
+body.m-page .gp-cells i { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 32px; line-height: 1; padding: 0; }
+body.m-page .gp-cells i b { font: 900 15px/1 sans-serif; } body.m-page .gp-cells i small { font: 600 8px/1 Orbitron, sans-serif; margin-top: 2px; opacity: 0.75; }
+body.m-page .gp-cells i.o { background: #1fd67a; color: #04210f; } body.m-page .gp-cells i.o b { color: #04210f; }
+body.m-page .gp-cells i.x { background: #1a1d2b; color: #aeb4cf; } body.m-page .gp-cells i.x b { color: #fff; }
+body.m-page .gp-cells i.kn, body.m-page .gp-cells i.gh.kn { box-shadow: inset 0 0 0 2px #fcee0a; } body.m-page .gp-cells i.kr, body.m-page .gp-cells i.gh.kr { box-shadow: inset 0 0 0 2px #b46bff; }
+body.m-page .gp-cells i.gh, body.m-page .gp-cells i.gh.kr, body.m-page .gp-cells i.gh.kn { opacity: 0.4; }
+
+/* [2027-01-02 20:40 사용자 "보유 금액은 왜 안 나오는 거야?"] 그래프 화면 정보 줄 4칸(잔고 · 다음 주문 · 연속 손절 · 실현 손익) */
+body.m-page .gp-info { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+body.m-page .gp-info span { padding: 7px 8px; } body.m-page .gp-info small { font-size: 10px; white-space: nowrap; } body.m-page .gp-info b { font-size: 13px; }

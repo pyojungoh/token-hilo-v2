@@ -50,8 +50,8 @@ def test_near_pink_needs_bigger_gap():
 def test_split_enters_before_gray_cross_and_falls_back():
     """"분리가 되면서 민트 선이 더 위에 오자마자 정방향으로, 회색 선보다 밑에 있어도 들어갔어"."""
     seq = [(40, 50, 39), (41, 50, 40), (42, 50, 41),                 # 역방향, 조합과 전체가 붙어 있음
-           (46, 50, 42),                                              # 조합이 전체 위로 4%p 분리(회색 선은 아직 아래) → 정방향으로 들어감
-           (47, 50, 43),
+           (48, 50, 44),                                              # 조합이 전체 위로 4%p 분리(회색 선은 아직 아래 · 3%p 안) → 정방향으로 들어감
+           (48, 50, 44),
            (43, 50, 43)]                                              # 분리가 풀림 → 회색 선 쪽(역방향)으로 돌아감
     o = _run(seq, {'tangle': 0})
     assert [(d['recv'], d['bet']) for d in o] == [(True, True), (True, True), (True, True), (False, True), (False, True), (True, True)]
@@ -220,3 +220,23 @@ def test_band_rest_when_three_lines_sit_near_fifty():
     off = _run(seq, {'band': 0})
     assert all(d['kind'] != 'band' for d in off)
     assert _run([(52, 50, None)] * 3, {'band': 5})[2]['kind'] == 'band'                               # 전체 선 값이 없으면 두 선으로 본다
+
+
+def test_split_does_not_flip_when_far_from_gray():
+    """[2027-01-02 20:38 사용자 "50% 위에서 놀고 있는데 … 여기서 역방향을 타버리면 안 되지" → "수정해줘"] 20:30~20:33 실제 값"""
+    from services import graph_rule as G
+    st = G.State()
+    seq = [(0.567, 0.492, 0.547), (0.615, 0.492, 0.592), (0.563, 0.482, 0.559), (0.563, 0.482, 0.533),
+           (0.512, 0.472, 0.559), (0.556, 0.472, 0.573), (0.599, 0.472, 0.608), (0.638, 0.482, 0.649)]
+    out = [st.step(100 + i, *v) for i, v in enumerate(seq)]
+    assert all(d['recv'] is False for d in out)          # 회색 선 위 4%p → 분리가 떠도 정방향 그대로
+
+
+def test_split_near_gray_still_enters_and_returns_when_far():
+    from services import graph_rule as G
+    st = G.State()
+    st.step(1, 0.55, 0.60, 0.55); st.step(2, 0.54, 0.60, 0.55)          # 역방향, 전체 선과 붙어 있음
+    d = st.step(3, 0.59, 0.60, 0.55)                                    # 회색 선 1 아래 · 전체 선 위로 4 분리 → 먼저 정방향
+    assert d['recv'] is False and d['kind'] == 'split'
+    d = st.step(4, 0.55, 0.60, 0.51)                                    # 분리는 그대로인데 회색 선에서 5 로 다시 멀어짐 → 역방향으로 돌아감
+    assert d['recv'] is True
