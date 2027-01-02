@@ -52,6 +52,15 @@ if (!window.__prTabInit) {
 const noTag = (x) => `<span class="pr-no ${x.kind === 'hl' ? 'hl' : 'rb'}">${esc(x.no || '?')}</span>`;
 const oldTag = (x) => (x.old_no ? ` <small class="pr-old">옛 ${esc(x.old_no)}번</small>` : '');
 
+// [2027-01-02 16:20 사용자 "조합 차이가 정확히 몇 프로였는지, 해당 픽이 걸릴 때가 몇이었는지도 OX 누르면 나오게"] 그 신호가 나갈 때의 조합 % · 회색 선(100블록 평균) · 둘의 차이 · 전체 %
+function mixLine(r) {
+    if (r.cw == null) return '';
+    const p = (v) => `${Math.round(v * 1000) / 10}%`;
+    let s = `조합 ${p(r.cw)}`;
+    if (r.c1 != null) { const d = Math.round((r.cw - r.c1) * 1000) / 10; s += ` · 회색선 ${p(r.c1)} · 차이 ${d > 0 ? '+' : ''}${d}%p`; }
+    if (r.aw != null) s += ` · 전체 ${p(r.aw)}`;
+    return s;
+}
 function tipOf(r) {
     const L = [`#${r.gid}${r.t ? ' · ' + hm(r.t) : ''}`];
     if (r.kind === 'down') { L.push(`다운 · 잔고 ${r.lost ?? '-'}C 잃음 (필요 ${r.need ?? '-'}C)`); return L.join('\n'); }
@@ -59,6 +68,7 @@ function tipOf(r) {
     if (r.kind === 'rest') {
         L.push(`쉼 — 안 걸었음${r.why ? ' (' + r.why + ')' : ''}`);
         L.push(`${dirKo ? dirKo + ' · ' : ''}걸었다면 ${colorKo(r.pick)} → 결과 ${colorKo(r.actual)} · ${r.win ? '성공' : '실패'}`);
+        if (mixLine(r)) L.push(mixLine(r));
         L.push('잔고·성적에는 안 들어감');
         return L.join('\n');
     }
@@ -72,6 +82,7 @@ function tipOf(r) {
         L.push(`${r.step != null ? (r.win ? '성공 → 0단계' : r.step + '단계로') : ''} · 건 금액 ${r.amount}C`);
     }
     L.push(`${r.win ? '성공' : '실패'} ${r.delta >= 0 ? '+' : ''}${r.delta}C · 잔고 ${r.balance}C${r.down ? ' · 다운(충전)' : ''}`);
+    if (!r.hilo && mixLine(r)) L.push(mixLine(r));
     return L.join('\n');
 }
 (function installTip() {

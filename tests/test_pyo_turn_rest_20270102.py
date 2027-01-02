@@ -177,3 +177,20 @@ def test_gray_line_desk():
         r['combo_w'] = 0.525 if i % 2 else 0.515
     p3 = E2.picks(PR, dict(E2.base_cfg({}, False), **PE.PRESETS['gray3']['cfg'])); p2 = E2.picks(PR, dict(E2.base_cfg({}, False), **PE.PRESETS['gray2']['cfg']))
     assert not any(p3[30:]) and any(p2[30:]) and all(p2[i] is None for i in range(30, 200) if i % 2 == 0)
+
+
+def test_desk_rows_carry_combo_values():
+    """[2027-01-02 16:20 사용자 "조합 차이가 정확히 몇 프로였는지, 해당 픽이 걸릴 때가 몇이었는지도 OX 누르면 나오게"]
+    색 데스크의 건 판·쉰 판 기록에 그 블록의 조합 %·회색 선·전체 %가 같이 적힌다. HL(배당 있는 판)에는 안 적는다."""
+    from services import practice as P
+    assert P._mix_of({'combo_w': 0.6154, 'combo_100r': 0.577, 'ana_w': None}) == {'cw': 0.615, 'c1': 0.577}
+    P._mix_now.clear(); P._mix_now.update({'cw': 0.615, 'c1': 0.577, 'aw': 0.409})
+    try:
+        d = {'name': 't', 'plan': [0.5, 1, 2], 'step': 0, 'balance': 100.0, 'start': 100.0, 'wins': 0, 'day_wins': 0, 'lose_run': 0, 'max_lose': 0,
+             'day_max_lose': 0, 'l4': 0, 'l6': 0, 'day_pl': 0.0, 'pl': 0.0, 'downs': 0, 'day_downs': 0, 'bets': 0, 'day_bets': 0}
+        row = P._apply(d, 1, 'RED', 'RED', 1.0)
+        assert row['cw'] == 0.615 and row['c1'] == 0.577 and row['aw'] == 0.409
+        hl = P._apply(d, 2, 'HI', 'K♠', 2.0, win=True, rate=1.5, flat=1)
+        assert 'cw' not in hl
+    finally:
+        P._mix_now.clear()

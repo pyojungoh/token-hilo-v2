@@ -31,6 +31,20 @@ WIN_RATE = 0.97
 _lock = threading.Lock()
 _desks = None   # name -> desk dict
 _KEEP_ROWS = 60
+# [2027-01-02 16:20 사용자 "rb 에 조합 차이가 정확히 몇 프로였는지, 해당 픽이 걸릴 때가 몇이었는지도 OX 누르면 나오게"]
+#   지금 처리 중인 블록의 조합 %(cw) · 회색 선 = 조합 100블록 평균(c1) · 전체 %(aw). 색(RB) 데스크의 건 판·쉰 판 기록에 같이 적는다(표시용 — 계산엔 안 씀).
+_mix_now = {}
+
+
+def _mix_of(snap):
+    out = {}
+    for k, src in (('cw', 'combo_w'), ('c1', 'combo_100r'), ('aw', 'ana_w')):
+        try:
+            if snap.get(src) is not None:
+                out[k] = round(float(snap[src]), 3)
+        except (TypeError, ValueError):
+            pass
+    return out
 _rows = deque(maxlen=max(engine.WINDOW, engine2.WINDOW) + 120)   # 조커 블록도 들어가므로 넉넉히   # [3단계] 프로필 데스크 계산용 최근 블록 기록
 _rows_loaded = False
 
@@ -185,6 +199,7 @@ def _rest_keep(d, gid, when, det, actual):
             return
         row = {'desk': d['name'], 'gid': int(gid), 't': when, 'kind': 'rest', 'pick': det[1], 'actual': actual,
                'win': det[1] == actual, 'dir': 'r' if det[0] else 'n', 'why': str(det[2] or '쉼')[:40]}
+        row.update(_mix_now)
         d['ghost'] = (d.get('ghost') or [])[-(_KEEP_ROWS - 1):] + [row]
         _append_row(row)
     except Exception as e:
@@ -314,6 +329,8 @@ def _apply(d, gid, pick, actual, when, win=None, rate=None, flat=None):
            'win': win, 'delta': round(delta, 4), 'step': d['step'], 'balance': round(d['balance'], 2), 'lose_run': d['lose_run']}
     if rate:
         row['rate'] = rate
+    else:
+        row.update(_mix_now)   # 색 데스크: 이 신호가 나갈 때의 조합 %·회색 선·전체 %
     if d['step'] >= len(plan) and not flat:
         # 금액표 끝까지 실패 = 다운 (봇은 '정한 금액이 없어 멈춤') → 시작 금액으로 충전하고 0단계부터
         d['downs'] += 1; d['day_downs'] += 1; d['refills'] = int(d.get('refills') or 0) + 1
@@ -349,6 +366,7 @@ def on_round(snap):
     when = round(float(snap.get('t') or time.time()), 1)
     today = _today()
     with _lock:
+        _mix_now.clear(); _mix_now.update(_mix_of(snap))
         _load_rows()
         if not _rows or int(_rows[-1].get('gid') or 0) < gid:
             _rows.append(dict(snap))
@@ -1330,6 +1348,20 @@ def summary():
     with _lock:
         desks = _load()
         out = []
+        # 예전에 적힌 줄(조합 값이 없던 때)은 최근 블록 기록에서 찾아 붙인다
+        _mx = {}
+        for _r in list(_rows):
+            try:
+                if _r.get('combo_w') is not None: _mx[int(_r.get('gid') or 0)] = _mix_of(_r)
+            except (TypeError, ValueError, AttributeError):
+                pass
+        def _mixk(r):
+            if r.get('hilo') or r.get('rate'): return {}
+            if r.get('cw') is not None: return {k: r.get(k) for k in ('cw', 'c1', 'aw')}
+            try:
+                return _mx.get(int(r.get('gid') or 0)) or {}
+            except (TypeError, ValueError):
+                return {}
         for d in desks.values():
             _roll_day(d, _today())
             rows = d.get('rows') or []
@@ -1354,9 +1386,9 @@ def summary():
                             'win': r.get('win'), 'amount': r.get('amount'), 'delta': r.get('delta'), 'balance': r.get('balance'),
                             'step': r.get('step'), 'down': r.get('down') or r.get('kind') == 'down', 't': r.get('t'),
                             'rate': r.get('rate'), 'prev': r.get('prev'), 'fav': r.get('fav'), 'rate_hi': r.get('rate_hi'), 'rate_lo': r.get('rate_lo'),
-                            'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need'), 'dir': r.get('dir')} for r in rows[-30:]],
+                            'hilo': r.get('hilo'), 'lost': r.get('lost'), 'need': r.get('need'), 'dir': r.get('dir'), **_mixk(r)} for r in rows[-30:]],
                 # 쉰 블록(안 건 판): 화면이 건 판과 블록 번호순으로 섞어 흐린 칸으로 그린다. 옛 화면·콘솔은 이 칸을 안 읽어 그대로다.
-                'rest': ([{k: r.get(k) for k in ('gid', 'kind', 'pick', 'actual', 'win', 'dir', 'why', 't')} for r in (d.get('ghost') or [])[-60:]]
+                'rest': ([dict({k: r.get(k) for k in ('gid', 'kind', 'pick', 'actual', 'win', 'dir', 'why', 't')}, **_mixk(r)) for r in (d.get('ghost') or [])[-60:]]
                          if engine.PRESETS.get(d.get('preset') or 'server', {}).get('ox_rest') else None),
                 'last_gid': d.get('last_gid') or 0, 'created': d.get('created'),
             })
